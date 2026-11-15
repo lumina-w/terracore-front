@@ -128,7 +128,7 @@ beforeEach(async () => {
 describe('Finanzas tables show every field the backend takes', () => {
   it('Ventas has Sede', async () => {
     render(<SalesTab {...tab} />)
-    await screen.findByText('Leche')
+    await screen.findByRole('cell', { name: 'Leche' })
     expect(heads()).toContain('Sede')
   })
 

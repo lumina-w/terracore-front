@@ -44,6 +44,7 @@ import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import { SalesCharts } from './SalesCharts'
 
 interface BatchOption {
   id: string
@@ -349,7 +350,7 @@ export function SalesTab({
   const columns = useMemo(
     () => [
       col<Sale>({ key: 'date', label: 'Fecha', filter: 'date', value: (s) => s.date }),
-      col<Sale>({ key: 'product', label: 'Producto', filter: 'text', value: (s) => s.product }),
+      col<Sale>({ key: 'product', label: 'Producto', filter: 'list', value: (s) => s.product }),
       col<Sale>({ key: 'customer', label: 'Cliente', filter: 'text', value: (s) => s.customer }),
       col<Sale>({
         key: 'batch',
@@ -368,21 +369,21 @@ export function SalesTab({
         key: 'price',
         label: 'Precio unit.',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (s) => s.unitPrice,
       }),
       col<Sale>({
         key: 'total',
         label: 'Total',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (s) => s.total,
       }),
       col<Sale>({
         key: 'owed',
         label: 'Por cobrar',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (s) => outstandingFor(s.total, payments, s.id),
       }),
       col<Sale>({
@@ -435,6 +436,7 @@ export function SalesTab({
 
   return (
     <>
+      {sales.length > 0 && <SalesCharts sales={sales} payments={payments} />}
       <ListPanel
         toolbar={
           <ListPanelHeader>
@@ -510,7 +512,7 @@ export function SalesTab({
                       </Badge>
                     </td>
                     <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{s.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

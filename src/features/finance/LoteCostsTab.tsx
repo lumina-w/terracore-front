@@ -1,5 +1,6 @@
 import { SectionCard } from '@/components/molecules/section-card'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
 import { col, useTableControls } from '@/components/shared/useTableControls'
@@ -11,6 +12,7 @@ import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtMoney, fmtPct, productLabel } from './format'
 import { CardNote, StateMessage } from './ui'
+import { ProfitabilityChart } from './ProfitabilityChart'
 
 type LoteCost = ReturnType<typeof useLoteCosts>['loteCosts'][number]
 
@@ -20,7 +22,7 @@ const money = (key: string, label: string, value: (c: LoteCost) => number | null
   col<LoteCost>({ key, label, filter: 'number', format: 'money', value })
 
 const columns = [
-  col<LoteCost>({ key: 'lote', label: 'Lote', filter: 'text', value: (c) => c.batchCode }),
+  col<LoteCost>({ key: 'lote', label: 'Lote', filter: 'list', value: (c) => c.batchCode }),
   col<LoteCost>({
     key: 'producto',
     label: 'Producto',
@@ -53,10 +55,23 @@ export function LoteCostsTab() {
 
   return (
     <div className="space-y-4">
+      {loteCosts.length > 0 && (
+        <ProfitabilityChart
+          title="Comparativo de rentabilidad por lote"
+          subtitle="Elige la métrica para comparar cada lote."
+          rows={loteCosts.map((cost) => ({
+            label: cost.batchCode,
+            revenue: cost.revenue,
+            costs: cost.totalCost,
+            profit: cost.margin,
+          }))}
+        />
+      )}
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por lote"
         subtitle="Ordenado por margen. El costo se recalcula cuando cambia el lote de producción."
+        action={table.isDirty && <ClearFiltersButton onClick={() => table.reset()} />}
       >
         <CardNote>
           El costo total suma los insumos que consumió el lote, la mano de obra y los demás gastos

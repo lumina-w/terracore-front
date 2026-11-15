@@ -88,20 +88,20 @@ const GASTOS = {
 }
 
 describe('SummaryTab plan gating', () => {
-  it('semilla sees neither the expense breakdown nor the enterprise block', () => {
+  it('semilla sees the result breakdown but not the enterprise block', () => {
     render(<SummaryTab summary={BASE_SUMMARY} />)
-    expect(screen.getByText('Patrimonio estimado')).toBeInTheDocument()
-    expect(screen.queryByText('Gastos detallados')).not.toBeInTheDocument()
+    expect(screen.getByText('Valor actual de tu finca')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('profesional sees the expense breakdown only', () => {
+  it('profesional adds its expense lines to the result breakdown', () => {
     render(<SummaryTab summary={{ ...BASE_SUMMARY, plan_level: 'profesional', gastos: GASTOS }} />)
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('enterprise sees the expense breakdown and the cost/loss block', () => {
+  it('enterprise shows the result breakdown and the cost/loss block', () => {
     render(
       <SummaryTab
         summary={{
@@ -114,7 +114,7 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.getByText('Estructura de costos y pérdidas')).toBeInTheDocument()
     expect(screen.getByText('Pérdidas')).toBeInTheDocument()
   })
@@ -149,8 +149,7 @@ describe('SummaryTab plan gating', () => {
         summary={{ ...BASE_SUMMARY, plan_level: 'profesional', patrimonio_estimado: 123_456 }}
       />,
     )
-    // The Patrimonio card on top and the total row of its detail card.
-    expect(screen.getAllByText(/123\.456/)).toHaveLength(2)
+    expect(screen.getAllByText(/123\.456/)).toHaveLength(1)
   })
 
   it('labels income rows with the production product names', () => {

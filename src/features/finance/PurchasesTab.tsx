@@ -50,6 +50,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import { PurchasesCharts } from './PurchasesCharts'
 
 const STATUS_LABELS: Record<PurchaseStatus, string> = {
   pendiente: 'Pendiente',
@@ -430,7 +431,7 @@ export function PurchasesTab({
         key: 'total',
         label: 'Total',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (p) => p.totalAmount,
       }),
       col<Purchase>({
@@ -445,7 +446,7 @@ export function PurchasesTab({
         key: 'owed',
         label: 'Por pagar',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (p) =>
           p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id),
       }),
@@ -492,6 +493,7 @@ export function PurchasesTab({
 
   return (
     <>
+      {purchases.length > 0 && <PurchasesCharts purchases={purchases} payments={payments} />}
       <ListPanel
         toolbar={
           <ListPanelHeader>
@@ -555,7 +557,7 @@ export function PurchasesTab({
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtNumber(p.items.length)}
                     </td>
-                    <td className={cn(tdCls, 'max-w-[18rem] truncate')} title={itemsText(p)}>
+                    <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
                       {itemsText(p) || '-'}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
@@ -576,7 +578,7 @@ export function PurchasesTab({
                       )}
                     </td>
                     <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{p.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{p.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

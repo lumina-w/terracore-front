@@ -10,12 +10,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { ChartChipGroup, ChartFilterBar } from '@/components/molecules/chart-filter-bar'
+import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { ChartLegend } from '@/components/molecules/chart-legend'
 import { BarChartPlaceholder } from '@/components/molecules/chart-placeholders'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { Chip } from '@/components/ui/chip'
+import { CustomSelect } from '@/components/shared/form-fields'
 import { fmtMoney, fmtMoneyShort } from '@/features/finance/format'
 import type { ExpenseBreakdown, FinancePlanLevel } from '@/features/finance/types'
 import { chartColor } from '@/lib/chartColors'
@@ -62,7 +62,7 @@ export function FinanceBarChart({
     setOwnPeriod(p)
     onPeriodChange?.(p)
   }
-  const [hidden, setHidden] = useState<SeriesKey[]>([])
+  const [seriesFilter, setSeriesFilter] = useState<SeriesKey | 'all'>('all')
   const [category, setCategory] = useState<keyof ExpenseBreakdown>('total')
   const [active, setActive] = useState<string | null>(null)
   const months = PRODUCTION_PERIODS.find((p) => p.value === period)?.months ?? 6
@@ -92,10 +92,8 @@ export function FinanceBarChart({
     [snapshot, level, facilityId, today],
   )
   const categories = EXPENSE_CATEGORIES.filter((c) => sample?.[c.key] !== undefined)
-  const shown = SERIES.filter((s) => !hidden.includes(s.key))
+  const shown = seriesFilter === 'all' ? SERIES : SERIES.filter((s) => s.key === seriesFilter)
   const empty = data.every((d) => d.ingresos === 0 && d.gastos === 0 && d.resultado === 0)
-  const toggle = (k: SeriesKey) =>
-    setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]))
   const categoryLabel = EXPENSE_CATEGORIES.find((c) => c.key === category)?.label ?? ''
   const seriesLabel = (k: SeriesKey) =>
     k === 'gastos' && category !== 'total'
@@ -112,20 +110,31 @@ export function FinanceBarChart({
         searchPlaceholder: 'Buscar categoría…',
       }}
     >
-      <ChartChipGroup label="Periodo">
-        {PRODUCTION_PERIODS.map((p) => (
-          <Chip key={p.value} active={period === p.value} onClick={() => setPeriod(p.value)}>
-            {p.label}
-          </Chip>
-        ))}
-      </ChartChipGroup>
-      <ChartChipGroup label="Serie">
-        {SERIES.map((s) => (
-          <Chip key={s.key} active={!hidden.includes(s.key)} onClick={() => toggle(s.key)}>
-            {s.label}
-          </Chip>
-        ))}
-      </ChartChipGroup>
+      <div className="w-36">
+        <CustomSelect
+          ariaLabel="Periodo del gráfico"
+          value={period}
+          options={PRODUCTION_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
+          onChange={(value) => setPeriod(value as ProductionPeriod)}
+          searchable
+          searchPlaceholder="Buscar período…"
+          size="sm"
+        />
+      </div>
+      <div className="w-40">
+        <CustomSelect
+          ariaLabel="Serie del gráfico"
+          value={seriesFilter}
+          options={[
+            { value: 'all', label: 'Todas las series' },
+            ...SERIES.map((item) => ({ value: item.key, label: item.label })),
+          ]}
+          onChange={(value) => setSeriesFilter(value as SeriesKey | 'all')}
+          searchable
+          searchPlaceholder="Buscar serie…"
+          size="sm"
+        />
+      </div>
     </ChartFilterBar>
   )
 

@@ -25,9 +25,9 @@ const base: FinanceSummary = {
 describe('SummaryTab plan gating', () => {
   it('hides the tools value on Semilla and shows the total the backend sends', () => {
     render(<SummaryTab summary={base} />)
-    expect(screen.queryByText('Valor herramientas')).toBeNull()
+    expect(screen.queryByText('Equipos')).toBeNull()
     // The backend already leaves tools out of the equity: 500 + 200 = 700.
-    expect(screen.getAllByText(/700/)).toHaveLength(2)
+    expect(screen.getAllByText(/700/)).toHaveLength(1)
   })
 
   it('shows the tools value on Profesional', () => {
@@ -43,7 +43,35 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Valor herramientas')).toBeInTheDocument()
+    expect(screen.getByText('Equipos')).toBeInTheDocument()
+  })
+
+  it('shows cash and pending balances only when they have an amount', () => {
+    const { rerender } = render(
+      <SummaryTab
+        summary={{
+          ...base,
+          caja: { cobros: 0, pagos: 0, neto: 0 },
+          saldos: { por_cobrar: 0, por_pagar: 0 },
+        }}
+      />,
+    )
+    expect(screen.queryByText('Dinero que ya se movió')).toBeNull()
+    expect(screen.queryByText('Pagos pendientes')).toBeNull()
+
+    rerender(
+      <SummaryTab
+        summary={{
+          ...base,
+          caja: { cobros: 1_000, pagos: 400, neto: 600 },
+          saldos: { por_cobrar: 200, por_pagar: 50 },
+        }}
+      />,
+    )
+    expect(screen.getByText('Dinero que ya se movió')).toBeInTheDocument()
+    expect(screen.getByText('Pagos pendientes')).toBeInTheDocument()
+    expect(screen.getByText('Cobrado')).toBeInTheDocument()
+    expect(screen.getByText('Debes')).toBeInTheDocument()
   })
 })
 
@@ -90,12 +118,14 @@ describe('SummaryTab explanations', () => {
   it('puts a dropdown in each card and keeps tools out of Semilla', async () => {
     const user = userEvent.setup()
     render(<SummaryTab summary={base} />)
-    // 3 KPIs + the Patrimonio card + patrimonio rows (inventario, hato, total)
-    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(7)
+    // Three main figures plus one explanation per secondary section.
+    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(5)
     expect(screen.queryByText(/herramientas/i)).toBeNull()
     await user.click(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })[2])
-    expect(screen.getByText(/ingresos del período - total gastos del período/)).toBeInTheDocument()
-    expect(screen.getByText(/No es la caja/)).toBeInTheDocument()
+    expect(screen.getAllByText(/ingresos del período - total gastos del período/)).not.toHaveLength(
+      0,
+    )
+    expect(screen.getAllByText(/No es la caja/)).not.toHaveLength(0)
   })
 
   it('explains the tools value on Profesional', () => {

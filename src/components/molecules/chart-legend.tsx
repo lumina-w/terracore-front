@@ -55,27 +55,29 @@ export function ChartLegend({
         const dimmed = activeKey !== null && activeKey !== item.key
         const body = (
           <>
-            <Swatch color={item.color} />
+            <Swatch color={item.color} className={list ? 'mt-1 shrink-0' : 'shrink-0'} />
             <span
               className={cn(
-                list ? 'min-w-0 flex-1 truncate text-left' : 'text-xs text-muted-foreground',
+                list
+                  ? 'min-w-0 flex-1 break-words text-left leading-snug'
+                  : 'text-xs text-muted-foreground break-words',
               )}
             >
               {item.label}
             </span>
             {item.value !== undefined && (
-              <span className="font-semibold tabular-nums">{item.value}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{item.value}</span>
             )}
             {item.share !== undefined && (
-              <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {item.share}
               </span>
             )}
           </>
         )
         const look = cn(
-          'flex items-center transition-opacity duration-180',
-          list ? 'gap-2.5 rounded-md text-sm text-foreground' : 'gap-1.5',
+          'flex transition-opacity duration-180',
+          list ? 'items-start gap-2.5 rounded-md text-sm text-foreground' : 'items-center gap-1.5',
           dimmed && 'opacity-35',
         )
         const hover = onActiveChange

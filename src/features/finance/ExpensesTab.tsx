@@ -49,6 +49,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import { ExpensesCharts } from './ExpensesCharts'
 
 function emptyDraft(facilityId: string | null): ExpenseDraft {
   return {
@@ -345,19 +346,19 @@ export function ExpensesTab({
         filter: 'list',
         value: (e) => (e.batch ? (batchLabel.get(e.batch) ?? '') : ''),
       }),
-      col<Expense>({ key: 'events', label: 'Eventos de salud', filter: 'text', value: eventsOf }),
+      col<Expense>({ key: 'events', label: 'Eventos de salud', filter: 'list', value: eventsOf }),
       col<Expense>({
         key: 'amount',
         label: 'Valor',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (e) => e.amount,
       }),
       col<Expense>({
         key: 'owed',
         label: 'Por pagar',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (e) => outstandingFor(e.amount, payments, e.id),
       }),
       col<Expense>({
@@ -401,6 +402,7 @@ export function ExpensesTab({
 
   return (
     <>
+      {expenses.length > 0 && <ExpensesCharts expenses={expenses} payments={payments} />}
       <ListPanel
         toolbar={
           <ListPanelHeader>
@@ -463,7 +465,7 @@ export function ExpensesTab({
                     <td className={cn(tdCls, 'font-mono text-xs')}>
                       {(e.batch && batchLabel.get(e.batch)) || '-'}
                     </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{eventsOf(e) || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{eventsOf(e) || '-'}</td>
                     <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
                       {fmtMoney(e.amount)}
                     </td>
@@ -471,7 +473,7 @@ export function ExpensesTab({
                       <BalanceCell owed={owedOf(e)} settled="Pagado" onOpen={() => setPaying(e)} />
                     </td>
                     <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{e.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{e.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

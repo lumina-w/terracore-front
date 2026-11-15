@@ -46,7 +46,7 @@ describe('Resumen on Semilla', () => {
     render(<SummaryTab summary={SEMILLA} />)
     expect(screen.getByText('Ventas registradas')).toBeInTheDocument()
     expect(screen.getByText('Ventas de animales')).toBeInTheDocument()
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     for (const label of [
       'Animales',
       'Insumos consumidos',
@@ -56,12 +56,12 @@ describe('Resumen on Semilla', () => {
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
-    expect(screen.getByText('Total gastos').parentElement).toHaveTextContent('1.978')
-    expect(screen.getByText('Resultado de la operación')).toBeInTheDocument()
-    expect(screen.getByText('Patrimonio estimado')).toBeInTheDocument()
+    expect(screen.getAllByText('Total gastos')[0].parentElement).toHaveTextContent('1.978')
+    expect(screen.getAllByText('Resultado de la operación')).not.toHaveLength(0)
+    expect(screen.getByText('Valor actual de tu finca')).toBeInTheDocument()
     // Herramientas is not part of Semilla
     expect(screen.queryByText('Mantenimiento de herramientas')).toBeNull()
-    expect(screen.queryByText('Valor herramientas')).toBeNull()
+    expect(screen.queryByText('Equipos')).toBeNull()
   })
 })
 

@@ -43,6 +43,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import type { LossCause, LossDraft, LossRecord } from './types'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import { LossesCharts } from './LossesCharts'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
   enfermedad: 'Enfermedad',
@@ -265,7 +266,7 @@ function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof 
   return <span>{label}</span>
 }
 
-export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
+function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
   const { losses, loading, error, create, update, remove } = useLosses()
   const showToast = useToast()
   const { canWrite, canDelete } = useRole()
@@ -305,7 +306,7 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         key: 'value',
         label: 'Valor estimado',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (l) => l.estimatedValue,
       }),
       col<LossRecord>({
@@ -318,12 +319,12 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
       col<LossRecord>({
         key: 'linked',
         label: 'Vinculado a',
-        filter: 'text',
+        filter: 'list',
         value: (l) => linkedLabel(l, links),
       }),
       col<LossRecord>({
         key: 'recordedBy',
-        label: 'Registró',
+        label: 'Responsable',
         filter: 'list',
         value: (l) => l.recordedByName,
       }),
@@ -369,6 +370,7 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
 
   return (
     <>
+      {losses.length > 0 && <LossesCharts losses={losses} />}
       <ListPanel
         toolbar={
           <ListPanelHeader>
@@ -428,7 +430,9 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       {CAUSE_LABELS[l.cause] ?? l.cause}
                       <DirtyIndicator isDirty={l.pending} />
                     </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{l.description || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
+                      {l.description || '-'}
+                    </td>
                     <td
                       className={cn(
                         tdCls,
@@ -515,3 +519,5 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
     </>
   )
 }
+
+export { LossesTab }

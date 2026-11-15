@@ -78,13 +78,20 @@ export function DonutChart({
     .filter((p): p is { i: number; midA: number; path: string } => p !== null)
 
   const hovered = hoveredI !== null ? slices[hoveredI] : null
+  const centerLabel = hovered ? capitalize(hovered.name) : totalLabel
+  const centerLines = (() => {
+    if (centerLabel.length <= 12 || !centerLabel.includes(' ')) return [centerLabel]
+    const words = centerLabel.split(/\s+/)
+    const mid = Math.ceil(words.length / 2)
+    return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')]
+  })()
 
   return (
     // The ring follows the card's own width, not the screen's: in a narrow card the
     // legend goes under it with the whole width, in a wide one beside it.
     <div className="@container flex flex-1 flex-col">
-      <div className="flex flex-1 flex-col items-center gap-5 px-6 pt-1 pb-6 @md:flex-row @md:gap-8">
-        <div className="w-48 shrink-0 @md:w-56">
+      <div className="flex flex-1 flex-col items-center gap-5 px-6 pt-1 pb-6 @lg:flex-row @lg:gap-6">
+        <div className="w-44 shrink-0 @lg:w-48">
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-auto w-full">
             {paths.map(({ i, midA, path }) => (
               <path
@@ -106,15 +113,23 @@ export function DonutChart({
               />
             ))}
             <g textAnchor="middle" className="pointer-events-none font-sans">
-              <text x={C} y={C - 4} className="fill-foreground text-2xl font-bold">
+              <text
+                x={C}
+                y={C - (centerLines.length > 1 ? 8 : 4)}
+                className="fill-foreground text-2xl font-bold"
+              >
                 {hovered ? formatCenter(hovered.value) : total}
               </text>
-              <text x={C} y={C + 14} className="fill-muted-foreground text-2xs">
-                {hovered
-                  ? capitalize(
-                      hovered.name.length > 10 ? hovered.name.slice(0, 9) + '…' : hovered.name,
-                    )
-                  : totalLabel}
+              <text
+                x={C}
+                y={C + (centerLines.length > 1 ? 8 : 14)}
+                className="fill-muted-foreground text-2xs"
+              >
+                {centerLines.map((line, idx) => (
+                  <tspan key={idx} x={C} dy={idx === 0 ? 0 : 11}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           </svg>

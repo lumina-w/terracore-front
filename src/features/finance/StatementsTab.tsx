@@ -2,11 +2,21 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Icon } from '@/components/ui/icon'
+import { Badge } from '@/components/ui/badge'
 import { SectionCard } from '@/components/molecules/section-card'
-import { useEffect, useState } from 'react'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  NameCell,
+  NoResultsRow,
+  TD,
+} from '@/components/shared/DataTable'
+import { useEffect, useMemo, useState } from 'react'
 import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
-import { PeriodBar } from '@/components/shared/PeriodBar'
-import { CustomSelect } from '@/components/shared/form-fields'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { HISTORY_PERIODS } from '@/components/shared/periods'
 import { todayInBogota } from '@/lib/dates'
 import { addDaysISO, rangeErrorText, resolveHistoryRange, validateRange } from '@/lib/periodRange'
@@ -14,8 +24,11 @@ import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
 import { hasLevel } from './tabs'
-import { AmountRow, CardNote, Field, NotComputedRow, StateMessage } from './ui'
+import { AmountRow, CardNote, NotComputedRow, StateMessage } from './ui'
 import type { FinancePlanLevel, Statement } from './types'
+import { StatementHistoryCharts } from './StatementHistoryCharts'
+import { col, useTableControls } from '@/components/shared/useTableControls'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 
 const PLAN_NAMES: Record<FinancePlanLevel, string> = {
   semilla: 'Semilla',
@@ -242,17 +255,32 @@ export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = 
   const serverError = rangeErrorText(ranged.fieldErrors ?? null)
 
   const bar = restricted ? null : (
-    <PeriodBar
-      period={period}
-      setPeriod={setPeriod}
-      customFrom={customFrom}
-      customTo={customTo}
-      setCustomFrom={setCustomFrom}
-      setCustomTo={setCustomTo}
-      options={HISTORY_PERIODS}
-      max={today}
-      error={rangeErrorText(customErrors) ?? serverError}
-    />
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-full sm:max-w-56">
+          <CustomSelect
+            ariaLabel="Período"
+            value={period}
+            onChange={setPeriod}
+            options={HISTORY_PERIODS.map((item) => ({ value: item.id, label: item.label }))}
+            searchable
+            searchPlaceholder="Buscar período…"
+          />
+        </div>
+        {period === 'custom' && (
+          <div className="inline-flex flex-wrap items-center gap-2">
+            <DatePickerInput value={customFrom} onChange={setCustomFrom} max={today} />
+            <span className="text-sm text-muted-foreground">a</span>
+            <DatePickerInput value={customTo} onChange={setCustomTo} max={today} />
+          </div>
+        )}
+      </div>
+      {period === 'custom' && (rangeErrorText(customErrors) ?? serverError) && (
+        <p role="alert" className="m-0 text-xs text-destructive">
+          {rangeErrorText(customErrors) ?? serverError}
+        </p>
+      )}
+    </div>
   )
 
   return (
@@ -315,6 +343,41 @@ function MonthlyHistory({
       setSelectedId(statements[0].id)
     }
   }, [statements, selectedId])
+  const columns = useMemo(
+    () => [
+      col<Statement>({ key: 'period', label: 'Período', filter: 'date', value: (s) => s.periodEnd }),
+      col<Statement>({
+        key: 'income',
+        label: 'Ingresos',
+        filter: 'number',
+        format: 'money',
+        value: (s) => s.revenueTotal,
+      }),
+      col<Statement>({
+        key: 'expenses',
+        label: 'Gastos',
+        filter: 'number',
+        format: 'money',
+        value: (s) => s.expensesTotal,
+      }),
+      col<Statement>({
+        key: 'result',
+        label: 'Utilidad neta',
+        filter: 'number',
+        format: 'money',
+        value: (s) => s.netProfit,
+      }),
+      col<Statement>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'list',
+        options: ['Cerrado', 'Abierto'],
+        value: (s) => (s.isClosed ? 'Cerrado' : 'Abierto'),
+      }),
+    ],
+    [],
+  )
+  const table = useTableControls(statements, columns, {}, { key: 'period', dir: 'desc' })
 
   if (loading) return <TableSkeleton rows={5} label="Cargando histórico…" />
   if (error) {
@@ -355,23 +418,50 @@ function MonthlyHistory({
   }
 
   const selected = statements.find((s) => s.id === selectedId) ?? statements[0]
-
   return (
     <div className="space-y-6">
-      <div className="max-w-sm">
-        <Field id="finance-period" label="Período">
-          {/* The list only holds monthly periods: the month alone names each one. */}
-          <CustomSelect
-            id="finance-period"
-            value={periodLabel(selected)}
-            onChange={(label) => {
-              const match = statements.find((s) => periodLabel(s) === label)
-              if (match) setSelectedId(match.id)
-            }}
-            options={statements.map(periodLabel)}
-          />
-        </Field>
-      </div>
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Períodos registrados"
+              subtitle={`${statements.length} período${statements.length === 1 ? '' : 's'} disponible${statements.length === 1 ? '' : 's'}`}
+            />
+            {table.isDirty && <ClearFiltersButton onClick={table.reset} />}
+          </ListPanelHeader>
+        }
+      >
+        <DataTable>
+          <DataHead>
+            <ColumnHeads columns={columns} controls={table} />
+          </DataHead>
+          <tbody>
+            {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+            {table.rows.map((statement) => (
+              <DataRow key={statement.id} selected={statement.id === selected.id}>
+                <NameCell name={periodLabel(statement)} onOpen={() => setSelectedId(statement.id)} />
+                <td className={`${TD} text-right tabular-nums`}>{fmtMoney(statement.revenueTotal)}</td>
+                <td className={`${TD} text-right tabular-nums`}>{fmtMoney(statement.expensesTotal)}</td>
+                <td className={`${TD} text-right tabular-nums`}>
+                  <Badge tone={statement.netProfit < 0 ? 'error' : 'success'} dot={false}>
+                    {fmtMoney(statement.netProfit)}
+                  </Badge>
+                </td>
+                <td className={TD}>
+                  <Badge tone={statement.isClosed ? 'neutral' : 'info'}>
+                    {statement.isClosed ? 'Cerrado' : 'Abierto'}
+                  </Badge>
+                </td>
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
+      </ListPanel>
+      <StatementHistoryCharts
+        statements={statements}
+        selected={selected}
+        onSelectStatement={setSelectedId}
+      />
       <StatementDetail statement={selected} currentLevel={planLevel} />
     </div>
   )

@@ -50,6 +50,7 @@ import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import { PersonnelCharts } from './PersonnelCharts'
 
 function emptyWorker(facilityId: string | null): WorkerDraft {
   return {
@@ -408,7 +409,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         key: 'paid',
         label: 'Gastos de personal',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (w) => paidTo.get(w.id) ?? 0,
       }),
       col<Worker>({
@@ -466,7 +467,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       col<WorkLog>({
         key: 'event',
         label: 'Evento de salud',
-        filter: 'text',
+        filter: 'list',
         value: (l) => (l.healthEvent ? (eventLabel.get(l.healthEvent) ?? '') : ''),
       }),
       col<WorkLog>({
@@ -528,6 +529,10 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         TerraCore. Su pago se registra como gasto de personal en la pestaña Gastos; las horas solo
         quedan registradas y no suman otra vez.
       </Notice>
+
+      {(logsApi.workLogs.length > 0 || expenses.some((expense) => PERSONNEL_CATEGORIES.includes(expense.category))) && (
+        <PersonnelCharts workers={workers} workLogs={logsApi.workLogs} expenses={expenses} />
+      )}
 
       <ListPanel
         toolbar={
@@ -593,7 +598,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                     </td>
                     <td className={tdCls}>{w.isActive ? 'Activo' : 'Inactivo'}</td>
                     <td className={tdCls}>{facilityNameOf(w.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{w.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{w.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={
@@ -684,12 +689,12 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                     <td className={cn(tdCls, 'font-mono text-xs')}>
                       {(l.batch && batchLabel.get(l.batch)) || '-'}
                     </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                       {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(l.hours)}</td>
                     <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{l.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

@@ -91,7 +91,7 @@ describe('FinanceBarChart', () => {
       <FinanceBarChart snapshot={EMPTY} level="semilla" facilityId={null} today="2026-11-14" />,
     )
     expect(screen.getByText('Sin movimientos registrados')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '6 meses' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Periodo del gráfico' })).toHaveTextContent('6 meses')
   })
 
   it('offers only the expense categories of the plan', async () => {

@@ -36,6 +36,11 @@ import { resetFakeDb, type FakeDb } from './fakeDexie'
 const fake = db as unknown as FakeDb
 const TODAY = '2026-10-06'
 
+async function selectHistoryPeriod(label: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Período' }))
+  await userEvent.click(await screen.findByText(label))
+}
+
 describe('presets end today, today included', () => {
   it('7 días is the last 7 days, 90 días 90 and 180 días 180', () => {
     expect(presetRange('7d', TODAY)).toEqual({ start: '2026-09-30', end: TODAY })
@@ -156,7 +161,7 @@ describe('Histórico online', () => {
       return { ok: true, status: 200, headers: new Headers(), json: async () => body } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: '7 días' }))
+    await selectHistoryPeriod('7 días')
 
     expect(await screen.findByText('Patrimonio al día de hoy')).toBeInTheDocument()
     // the server's note is what the card shows
@@ -189,7 +194,7 @@ describe('Histórico online', () => {
       } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Personalizado' }))
+    await selectHistoryPeriod('Personalizado')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'La fecha final no puede ser futura.',
     )
@@ -213,9 +218,9 @@ describe('Histórico online', () => {
       } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: '7 días' }))
+    await selectHistoryPeriod('7 días')
     expect(await screen.findByText('Tu cuenta está limitada a algunas sedes.')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: '7 días' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Período' })).toBeNull()
   })
 
   it('keeps the monthly list as the default option', async () => {
@@ -226,7 +231,7 @@ describe('Histórico online', () => {
       json: async () => ({ results: [], next: null }),
     } as Response)
     render(<StatementsTab planLevel="semilla" />)
-    expect(await screen.findByRole('tab', { name: 'Mensual', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Período' })).toHaveTextContent('Mensual')
     const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
     expect(urls.some((u) => u.includes('/statements/range/'))).toBe(false)
   })

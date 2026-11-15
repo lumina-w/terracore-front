@@ -315,7 +315,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
                         {s.isActive ? 'Activo' : 'Inactivo'}
                       </Badge>
                     </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{s.notes || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={canWrite ? () => setEditing(s) : undefined}

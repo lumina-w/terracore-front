@@ -69,7 +69,10 @@ describe('StatementsTab', () => {
     expect(fixed).toHaveTextContent('En desarrollo')
     expect(fixed).not.toHaveTextContent('$')
     expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('En desarrollo')
-    expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
+    const losses = screen
+      .getAllByText('Pérdidas')
+      .find((element) => element.parentElement?.textContent?.includes('80.000'))
+    expect(losses?.parentElement).toHaveTextContent('80.000')
   })
 
   it('hides the lines an older-plan row never computed and says why', async () => {

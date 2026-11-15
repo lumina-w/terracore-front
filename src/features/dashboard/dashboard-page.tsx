@@ -80,7 +80,7 @@ import {
   KpiRowList,
 } from '@/components/molecules/kpi-card'
 import { CropDonut } from '@/components/dashboard/CropDonut'
-import { FinanceBarChart } from '@/components/dashboard/FinanceBarChart'
+import { FinanceChartCard } from '@/components/dashboard/FinanceChartCard'
 import type { CropGrouping } from '@/components/dashboard/cropBreakdown'
 import { activeArea, fmtHa, isCropClosed, type Crop } from '@/features/cultivos/types'
 import { ChartSkeleton } from '@/components/ui/skeleton'
@@ -800,28 +800,19 @@ export function DashboardPage() {
 
   const financeLevel = knownLevel(thisMonth?.plan_level ?? lastMonth?.plan_level)
   const financeCard = (
-    <SectionCard
-      title={`Finanzas últimos ${financePeriod} meses`}
-      subtitle="Ingresos, gastos y resultado de cada mes, como en el Resumen de Finanzas."
+    <FinanceChartCard
+      snapshot={snapshot}
+      level={financeLevel}
+      facilityId={facilityId}
+      today={todayInBogota()}
+      period={financePeriod}
+      onPeriodChange={setFinancePeriod}
       action={
         <TextAction onClick={() => navigate('/finanzas')} icon={<Icon name="wallet" size={14} />}>
           Ver finanzas
         </TextAction>
       }
-    >
-      {snapshot && financeLevel ? (
-        <FinanceBarChart
-          snapshot={snapshot}
-          level={financeLevel}
-          facilityId={facilityId}
-          today={todayInBogota()}
-          period={financePeriod}
-          onPeriodChange={setFinancePeriod}
-        />
-      ) : (
-        <ChartSkeleton label="Cargando finanzas…" />
-      )}
-    </SectionCard>
+    />
   )
 
   const activeFacilities = facilities.filter((f) => f.is_active)

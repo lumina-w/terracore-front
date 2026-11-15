@@ -1,5 +1,6 @@
 import { SectionCard } from '@/components/molecules/section-card'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { useAnimalProfitability, useCropProfitability } from '@/hooks/useFinance'
@@ -21,6 +22,7 @@ import {
   type LossCause,
 } from '@/features/cultivos/types'
 import { LoteCostsTab } from './LoteCostsTab'
+import { ProfitabilityChart } from './ProfitabilityChart'
 import { hasLevel } from './tabs'
 import { fmtDate, fmtMoney, fmtPct } from './format'
 import { CardNote, StateMessage } from './ui'
@@ -71,8 +73,8 @@ const CROP_COLUMNS = [
   col<CropProfitabilityRow>({
     key: 'cultivo',
     label: 'Cultivo',
-    filter: 'text',
-    value: (r) => `${r.code} ${cropName(r)} ${r.variety ?? ''}`,
+    filter: 'list',
+    value: (r) => `${r.code} ${cropName(r)}${r.variety ? ` · ${r.variety}` : ''}`,
   }),
   col<CropProfitabilityRow>({ key: 'ciclo', label: 'Ciclo', filter: 'list', value: cycleLabel }),
   cropMoney('ingresos', 'Ingresos', (r) => r.ingresos),
@@ -103,8 +105,9 @@ const ANIMAL_COLUMNS = [
   col<AnimalProfitabilityRow>({
     key: 'animal',
     label: 'Animal',
-    filter: 'text',
-    value: (r) => `${r.code} ${r.name ?? ''} ${animalType(r)} ${r.breed ?? ''}`,
+    filter: 'list',
+    value: (r) =>
+      `${r.code} ${r.name && r.name !== r.code ? `${r.name} · ` : ''}${animalType(r)}${r.breed ? ` · ${r.breed}` : ''}`,
   }),
   col<AnimalProfitabilityRow>({
     key: 'vendido',
@@ -144,10 +147,23 @@ function CropProfitabilitySection() {
 
   return (
     <div className="space-y-4">
+      {rows.length > 0 && (
+        <ProfitabilityChart
+          title="Comparativo de rentabilidad por cultivo"
+          subtitle="Elige la métrica para comparar cada cultivo."
+          rows={rows.map((row) => ({
+            label: row.code,
+            revenue: n(row.ingresos),
+            costs: n(row.costos_total),
+            profit: n(row.utilidad),
+          }))}
+        />
+      )}
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por cultivo"
         subtitle="Ordenado por margen. Los cultivos sin ingresos van al final."
+        action={table.isDirty && <ClearFiltersButton onClick={() => table.reset()} />}
       >
         <CardNote>
           {calculo.costo_insumos ??
@@ -228,10 +244,23 @@ function AnimalProfitabilitySection() {
 
   return (
     <div className="space-y-4">
+      {rows.length > 0 && (
+        <ProfitabilityChart
+          title="Comparativo de rentabilidad por animal"
+          subtitle="Elige la métrica para comparar cada animal vendido."
+          rows={rows.map((row) => ({
+            label: row.code,
+            revenue: n(row.ingresos),
+            costs: n(row.costos_total),
+            profit: n(row.utilidad),
+          }))}
+        />
+      )}
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por animal"
         subtitle="Animales vendidos, del más reciente al más antiguo."
+        action={table.isDirty && <ClearFiltersButton onClick={() => table.reset()} />}
       >
         <CardNote>
           {typeof profitability?.calculo === 'string'
