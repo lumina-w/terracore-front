@@ -442,8 +442,7 @@ function HistorialTab({
   canDelete,
   canExportCsv,
   canExport,
-  isBlocked,
-  isReadOnly,
+  isExportBlocked,
   onBlocked,
   onPastDue,
   rowLock = () => null,
@@ -459,8 +458,8 @@ function HistorialTab({
   canDelete?: boolean
   canExportCsv?: boolean
   canExport?: boolean
-  isBlocked?: boolean
-  isReadOnly?: boolean
+  /** The export guard of `useTrialGuard`, not the write one. */
+  isExportBlocked?: boolean
   onBlocked?: () => void
   onPastDue?: () => void
   rowLock?: (r: VacunaRecord) => FacilityLock | null
@@ -2093,7 +2092,7 @@ function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const guard = (action: () => void) => {
@@ -2252,10 +2251,8 @@ function SaludContent() {
               canDelete={canDelete}
               canExportCsv={canExportCsv}
               canExport={canExport}
-              isBlocked={isBlocked}
-              isReadOnly={isReadOnly}
+              isExportBlocked={isExportBlocked}
               onBlocked={() => setBlockModal(true)}
-              onPastDue={() => setPastDueModal(true)}
               onToast={showToast}
             />
           )}
@@ -2355,8 +2352,8 @@ function SaludContent() {
                         return
                       }
                       // From here the record exists, on the server or in the
-                      // outbox: the modal closes whatever the dose discount does,
-                      // or saving again would register the vaccination twice.
+                      // outbox: the modal closes, or saving again would register
+                      // the vaccination twice.
                       setCalSyncKey((k) => k + 1)
                       // The POST (or the /sync/ push) discounts both the extra
                       // `supply_used` and the product dose (`dose_supply`, converted

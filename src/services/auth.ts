@@ -1,7 +1,8 @@
 import { apiErrorMessage } from '@/lib/apiError'
 import { clearWeatherCache } from '@/lib/weather'
 import { normalizeEmail } from '@/lib/email'
-import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
+import { cacheMerge, isQueueable, queueOfflineWrite, wasQueued } from '@/lib/pendingActions'
+import { ACCEPT_TERMS_PATH } from '@/lib/terms'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
 import {
@@ -86,14 +87,18 @@ export async function registerUser(
   nombreLegal = '',
   referralCode = '',
   documentoTipo = '',
+  // The "Acepto los Términos y la Política de privacidad" checkbox of the form.
+  // The backend refuses the signup without it and stores when it was accepted.
+  acceptTerms = false,
 ): Promise<{ detail: string }> {
   let res: Response
   try {
-    const body: Record<string, string> = {
+    const body: Record<string, string | boolean> = {
       full_name: fullName,
       email: normalizeEmail(email),
       password,
       farm_name: farmName,
+      accept_terms: acceptTerms,
     }
     if (phone) body.phone = phone
     if (position) body.position = position
@@ -324,6 +329,9 @@ type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable'
 
 let refreshInFlight: Promise<RefreshOutcome> | null = null
 
+/** Password changes sent whose answer has not been read yet (see `changePassword`). */
+let passwordChangesInFlight = 0
+
 /**
  * Trades the stored refresh token for a new pair.
  *
@@ -335,7 +343,10 @@ let refreshInFlight: Promise<RefreshOutcome> | null = null
  * - `refreshed`: new tokens stored.
  * - `rejected`: the server refused the refresh token (400/401), the session is over.
  * - `unavailable`: the server answered something else (5xx, 429): the session
- *   may still be valid, so it is kept.
+ *   may still be valid, so it is kept. Also a refusal while a password change
+ *   of this device is in flight: the server closes the old pair when it applies
+ *   the change, before its answer brings the new one, so that refusal says
+ *   nothing yet.
  * A network failure rejects with the `fetch` TypeError: the server was not
  * reached, which says nothing about the session either.
  */
@@ -354,6 +365,7 @@ async function runRefresh(): Promise<RefreshOutcome> {
     // stored is the valid one, so this tab keeps the session.
     const current = getToken('tc_refresh')
     if (current && current !== refresh) return 'refreshed'
+    if (passwordChangesInFlight > 0) return 'unavailable'
     return res.status === 400 || res.status === 401 ? 'rejected' : 'unavailable'
   }
 
@@ -630,19 +642,53 @@ async function fetchRenewingSession(url: string, options: RequestInit): Promise<
 /**
  * `oldPassword` is null for an account that has no password yet (Google signup,
  * `has_usable_password === false`): the backend then takes no `current_password`.
+ *
+ * Changing the password closes every session of the user on the server, the one
+ * that asked for it included, and the answer carries the pair that keeps this
+ * device signed in: it is stored here, so every caller (the profile, the forced
+ * change of `/cambiar-clave`) gets it. An older backend sends no pair and closes
+ * nothing, so the stored one stays. The change is never queued (see
+ * `lib/pendingActions.ts`): there is no later replay that would need the pair.
  */
 export async function changePassword(
   oldPassword: string | null,
   newPassword: string,
 ): Promise<{ detail: string }> {
-  const res = await fetchWithAuth(`${BASE_URL}/auth/users/me/change-password/`, {
+  passwordChangesInFlight += 1
+  try {
+    const res = await fetchWithAuth(`${BASE_URL}/auth/users/me/change-password/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        oldPassword === null
+          ? { new_password: newPassword }
+          : { current_password: oldPassword, new_password: newPassword },
+      ),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+    if (typeof body.access === 'string' && typeof body.refresh === 'string') {
+      saveTokens(body.access, body.refresh)
+    }
+    return { detail: typeof body.detail === 'string' ? body.detail : '' }
+  } finally {
+    passwordChangesInFlight -= 1
+  }
+}
+
+/**
+ * Records that the signed-in user accepts the Términos and the Política de
+ * privacidad (`AcceptTermsPage`, the screen an account without an acceptance
+ * gets). Without a connection the request is queued and answered as accepted,
+ * so the user goes on working and the server records it when the queue is
+ * replayed. Either way the saved `/auth/users/me/` stops saying it is required,
+ * so a later cold start offline does not ask again.
+ */
+export async function acceptTerms(): Promise<void> {
+  const res = await fetchWithAuth(ACCEPT_TERMS_PATH, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(
-      oldPassword === null
-        ? { new_password: newPassword }
-        : { current_password: oldPassword, new_password: newPassword },
-    ),
+    body: JSON.stringify({ accept_terms: true }),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))

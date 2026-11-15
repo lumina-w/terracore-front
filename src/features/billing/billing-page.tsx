@@ -172,6 +172,12 @@ function OperationTypeSection({
 
 export function BillingPage() {
   const { data, loading, refetch, updateOperationType } = useBilling()
+  // The card and the payments belong to the administrator: the backend answers
+  // 403 to any other role on `payment-method/` and `payments/`, and sends them
+  // `/billing/status/` without the card. The menu hides this screen from them,
+  // but the url still opens it, so those two sections are simply not drawn (and
+  // the payment history is never requested).
+  const { isAdmin } = useRole()
 
   // A refetch with a status already on screen keeps the page (and the state of
   // its sections, like a just-saved referral code) instead of blanking it.
@@ -203,12 +209,12 @@ export function BillingPage() {
             <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
 
             {/* ── Payment Method ───────────────────────────────────────── */}
-            <PaymentMethodSection status={data} onChange={refetch} />
+            {isAdmin && <PaymentMethodSection status={data} onChange={refetch} />}
 
             <ReferralCodeSection status={data} onChange={refetch} />
 
             {/* ── Payment History ──────────────────────────────────────── */}
-            <PaymentHistorySection />
+            {isAdmin && <PaymentHistorySection />}
 
             {/* ── Cancellation ─────────────────────────────────────────── */}
             <CancelSubscriptionSection status={data} onChange={refetch} />

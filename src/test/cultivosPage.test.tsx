@@ -18,7 +18,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({ csvImport: true, csvExport: true }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({

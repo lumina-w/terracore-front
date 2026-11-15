@@ -114,6 +114,7 @@ describe('FacilitiesPage', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
       isReadOnly: false,
+      isExportBlocked: false,
       needsCard: false,
       status: null,
     })
@@ -155,6 +156,7 @@ describe('FacilitiesPage facility limit', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
       isReadOnly: false,
+      isExportBlocked: false,
       needsCard: false,
       status: null,
     })

@@ -103,6 +103,8 @@ describe('FacilityProvider', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })
@@ -165,6 +167,8 @@ describe('FacilityProvider', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     renderWithProvider(<Probe />)
     expect(vi.mocked(useFacilities)).toHaveBeenCalledWith(false)
@@ -181,6 +185,8 @@ describe('FacilitySelector', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })
@@ -265,6 +271,8 @@ describe('ScopeBadge', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })

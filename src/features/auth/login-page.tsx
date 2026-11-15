@@ -190,6 +190,11 @@ export function LoginPage() {
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [googleLoading, setGoogleLoading] = useState(false)
+  // Creating an account with Google needs the acceptance of the Términos first: the backend
+  // answers `terms_required` and creates nothing. The Google token waits here, in memory only,
+  // while the checkbox is on screen, and the same request is repeated with the acceptance.
+  const [googleTerms, setGoogleTerms] = useState<{ accessToken: string } | null>(null)
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false)
 
   // Signing in as a different account than the one this device last synced for wipes the
   // local database, unsynced changes included: ask first. Cancelling leaves the tokens unsaved.
@@ -308,6 +313,7 @@ export function LoginPage() {
         nombreLegal,
         referralCode,
         documentoTipo,
+        signupAcceptTerms,
       )
       setConfirmationEmail(signupEmail)
       setConfirmFromLogin(false)
@@ -401,27 +407,43 @@ export function LoginPage() {
           )
           return
         }
-        if (data.is_new_user) {
-          setPendingAccess(data.access)
-          setPendingRefresh(data.refresh)
-          // What Google knows about the person fills the form; all of it stays editable. The
-          // phone is null when Google has none or the person did not share it.
-          const profile: GoogleProfile = data.profile ?? {}
-          const fromGoogle =
-            profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
-          setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
-          setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
-          setOnboardingStep(1)
-          setGoogleOnboarding(true)
-        } else {
-          await signIn(data.access, data.refresh)
-        }
-      } catch {
-        setLoginError('Error de conexión con Google.')
-      } finally {
-        setGoogleLoading(false)
+        setGoogleTerms(null)
+        // A token Google accepted a moment ago and refuses now ran out while the step was open.
+        const expired = acceptTerms && Boolean(data.errors?.access_token)
+        setLoginError(
+          expired
+            ? 'Tu sesión de Google venció y no creamos la cuenta. Vuelve a entrar con Google.'
+            : data.detail || 'Error al autenticar con Google.',
+        )
+        return
       }
-    },
+      setGoogleTerms(null)
+      if (data.is_new_user) {
+        setPendingAccess(data.access)
+        setPendingRefresh(data.refresh)
+        // What Google knows about the person fills the form; all of it stays editable. The
+        // phone is null when Google has none or the person did not share it.
+        const profile: GoogleProfile = data.profile ?? {}
+        const fromGoogle =
+          profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
+        setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
+        setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
+        setOnboardingStep(1)
+        setGoogleOnboarding(true)
+      } else {
+        await signIn(data.access, data.refresh)
+      }
+    } catch {
+      setGoogleTerms(null)
+      setLoginError('Error de conexión con Google.')
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
+
+  const handleGoogleLogin = useGoogleLogin({
+    scope: GOOGLE_SCOPE,
+    onSuccess: (tokenResponse) => signInWithGoogle(tokenResponse.access_token, false),
     // Closing the window or refusing everything. Refusing only the phone is not an error: Google
     // still hands over the token with the scopes that were granted, and the backend leaves the
     // phone empty.

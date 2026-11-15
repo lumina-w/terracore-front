@@ -468,6 +468,44 @@ describe('processPendingActions', () => {
     expect(await fake.sync_rejections.count()).toBe(0)
   })
 
+  it('a read-only account still sends its export flow, past the writes that wait', async () => {
+    await addAction({ url: '/api/v1/auth/users/' })
+    await addAction({ url: '/api/v1/exports/request/' })
+    await addAction({ url: '/api/v1/auth/users/u-1/', method: 'PATCH' })
+    await addAction({ url: '/api/v1/exports/e-1/consume/' })
+    send.mockImplementation(async (url) =>
+      String(url).includes('/exports/')
+        ? json({ ok: true })
+        : json({ detail: 'Solo lectura', billing_status: 'past_due' }, 403),
+    )
+
+    const result = await processPendingActions(send)
+
+    // The second write of another module is not even tried: the account is read-only.
+    expect(send.mock.calls.map((c) => c[0])).toEqual([
+      '/api/v1/auth/users/',
+      '/api/v1/exports/request/',
+      '/api/v1/exports/e-1/consume/',
+    ])
+    expect(result).toMatchObject({ readOnly: true, sent: 2, remaining: 2 })
+    const left = await fake.pending_actions.toArray()
+    expect(left.map((a) => a.url)).toEqual(['/api/v1/auth/users/', '/api/v1/auth/users/u-1/'])
+    expect(left.every((a) => a.state === 'pending')).toBe(true)
+    expect(await fake.sync_rejections.count()).toBe(0)
+  })
+
+  it('stops for good when the export itself is refused as read-only (a trial that ended)', async () => {
+    await addAction({ url: '/api/v1/exports/request/' })
+    await addAction({ url: '/api/v1/exports/e-1/consume/' })
+    send.mockResolvedValue(json({ detail: 'Solo lectura', billing_status: 'trial' }, 403))
+
+    const result = await processPendingActions(send)
+
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ readOnly: true, remaining: 2 })
+    expect(await fake.sync_rejections.count()).toBe(0)
+  })
+
   it('a role refusal (403 without billing status) is a final answer', async () => {
     await addAction()
     send.mockResolvedValue(json({ detail: 'No tienes permiso.' }, 403))

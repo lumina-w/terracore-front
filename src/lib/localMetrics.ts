@@ -793,6 +793,7 @@ function backendStatementOf(
   level: FinancePlanLevel,
   meta: {
     id: string
+    facility: string | null
     start: string
     end: string
     type: BackendStatement['period_type']
@@ -805,6 +806,7 @@ function backendStatementOf(
   const isEnterprise = level === 'enterprise'
   return {
     id: meta.id,
+    facility: meta.facility,
     period_start: meta.start,
     period_end: meta.end,
     period_type: meta.type,
@@ -847,24 +849,29 @@ function backendStatementOf(
 }
 
 /**
- * The statement of the current month as `GET /finance/statements/` serves it
- * (consolidated, company-wide), so the history shows this month while offline.
- * `id` reuses the saved statement of the same period when there is one.
+ * The statement of the current month as `GET /finance/statements/` serves it,
+ * so the history shows this month while offline: the consolidated one with
+ * `facilityId` null, the one of that facility otherwise (a record with no
+ * facility only counts in the consolidated one, like on the server). `saved`
+ * is the saved history of that same scope; `id` reuses its statement of the
+ * same period when there is one.
  */
 export function currentStatement(
   snap: LocalSnapshot,
   level: FinancePlanLevel,
+  facilityId: string | null,
   saved: BackendStatement[],
   today: string = todayInBogota(),
   now: string = new Date().toISOString(),
 ): BackendStatement {
   const { start, end } = monthBounds(today)
-  const d = statementData(snap, start, end, level, null)
+  const d = statementData(snap, start, end, level, facilityId)
   const existing = saved.find(
     (s) => s.period_start === start && s.period_end === end && s.period_type === 'mensual',
   )
   return backendStatementOf(d, level, {
     id: existing?.id ?? `local-${start}`,
+    facility: facilityId,
     start,
     end,
     type: 'mensual',
@@ -878,19 +885,22 @@ export function currentStatement(
  * here from Dexie: the flows (income, expenses by category) are exact for the
  * records on this device; Semilla's supply expense (built from stock movements)
  * and the equity (always the value of today) are approximate, and the screen
- * says so. Consolidated, like the endpoint.
+ * says so. Scoped like the endpoint: consolidated with `facilityId` null, that
+ * facility otherwise, where a record with no facility does not count.
  */
 export function rangeStatement(
   snap: LocalSnapshot,
   level: FinancePlanLevel,
   start: string,
   end: string,
+  facilityId: string | null,
   now: string = new Date().toISOString(),
 ): BackendStatement {
-  const d = statementData(snap, start, end, level, null)
+  const d = statementData(snap, start, end, level, facilityId)
   return {
     ...backendStatementOf(d, level, {
       id: `range-${start}-${end}`,
+      facility: facilityId,
       start,
       end,
       type: 'personalizado',

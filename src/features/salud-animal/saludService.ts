@@ -9,7 +9,6 @@ import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased 
 import { TIPO_EVENTO_LABEL } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
-import type { Insumo } from '@/features/insumos/types'
 import type { Usuario } from '@/features/usuarios/types'
 
 const BASE_VAC = '/api/v1/health/vaccines'

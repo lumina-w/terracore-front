@@ -59,6 +59,9 @@ const MODULE_ROUTE: Record<string, string> = {
   vaccine_created: '/salud-animal',
   vaccine_updated: '/salud-animal',
   vaccine_deleted: '/salud-animal',
+  // The next-dose reminders open Salud Animal, whose first tab is Alertas.
+  vacuna_hoy: '/salud-animal',
+  vacuna_vencida: '/salud-animal',
   crop_created: '/cultivos',
   crop_updated: '/cultivos',
   crop_deleted: '/cultivos',
@@ -277,6 +280,10 @@ const TYPE_TO_MODEL: Record<string, string> = {
   vaccine_created: 'vaccine_record',
   vaccine_updated: 'vaccine_record',
   vaccine_deleted: 'vaccine_record',
+  // The reminders speak of a vaccine record and carry its keys (`vacuna`,
+  // `animal`, `fecha_vencimiento`: the next-dose date they are about).
+  vacuna_hoy: 'vaccine_record',
+  vacuna_vencida: 'vaccine_record',
   csv_import_request: 'csv_import',
   csv_export_completado: 'csv_export',
   export_request_pending: 'export_request',

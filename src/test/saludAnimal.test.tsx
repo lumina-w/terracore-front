@@ -33,6 +33,9 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import {
   fromBackend,
   importVacunas,
+  doseDecreasedOf,
+  isNextDoseBeforeApplied,
+  NEXT_DOSE_BEFORE_APPLIED_MSG,
   supplyDecreasedOf,
   toBackend,
   toBackendUpdate,
@@ -41,7 +44,6 @@ import {
 import { fmtDateTime } from '@/features/salud-animal/dates'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
-import type { Insumo } from '@/features/insumos/types'
 import type { Animal } from '@/features/animales/types'
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -154,6 +156,32 @@ describe('registering a vaccination', () => {
     expect(supplyDecreasedOf(BACKEND_RECORD)).toBeNull()
     expect(supplyDecreasedOf(null)).toBeNull()
     expect(supplyDecreasedOf(undefined)).toBeNull()
+  })
+})
+
+describe('the next dose and the applied dose', () => {
+  it('refuses a next dose before the day of the application', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-09')).toBe(true)
+    expect(isNextDoseBeforeApplied('2026-03-10T08:30:00-05:00', '2026-03-09')).toBe(true)
+  })
+
+  it('accepts the same day and any later one', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10T23:30:00', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '2027-03-10')).toBe(false)
+  })
+
+  it('leaves an empty or unreadable date to the rules that own it', () => {
+    expect(isNextDoseBeforeApplied('', '2026-03-09')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '—')).toBe(false)
+    expect(isNextDoseBeforeApplied('10/03/2026', '2026-03-09')).toBe(false)
+  })
+
+  it('says it with the words of the backend', () => {
+    expect(NEXT_DOSE_BEFORE_APPLIED_MSG).toBe(
+      'La fecha de la próxima dosis no puede ser anterior a la fecha de aplicación.',
+    )
   })
 })
 

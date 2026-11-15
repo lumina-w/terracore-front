@@ -1,6 +1,7 @@
 import { db, type PendingAction } from './db'
 import { OfflineError, OFFLINE_WRITE_MESSAGE } from './apiCache'
 import { apiErrorMessage } from './apiError'
+import { ACCEPT_TERMS_DEDUPE } from './terms'
 
 /**
  * Queue of deferred REST actions: the offline support of every write that is
@@ -24,7 +25,10 @@ import { apiErrorMessage } from './apiError'
  *   refusal is kept in `sync_rejections` with the server's message, so nothing
  *   is lost silently. The screens reload from the server and show the truth.
  * - A 401 (the session could not be renewed) or the 403 of a read-only account
- *   leave everything queued: it is not the action's fault.
+ *   leave everything queued: it is not the action's fault. The one thing a
+ *   read-only account still sends is its export flow (request, approve, reject,
+ *   consume), which the backend keeps open for an overdue or cancelled account:
+ *   those actions go out even when an earlier action of another kind is waiting.
  *
  * Idempotency. An action is sent by one runner at a time (`running`), and its
  * row is marked `sending` before the request leaves. If the page dies while
@@ -83,6 +87,12 @@ interface Rule {
   methods: Method[]
   path: RegExp
   plan: (ctx: RuleCtx) => Promise<Plan>
+  /**
+   * Runs once the server accepted the replay of an action of this rule, for what
+   * has to be true locally from then on (a saved answer that a request made in
+   * between left stale).
+   */
+  sent?: () => Promise<void>
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +285,31 @@ const RULES: Rule[] = [
         },
         apply: () => cacheAdd(USERS, user),
       }
+    },
+  },
+  // Accepting the Términos is what lets an account without an acceptance into the
+  // app, so it cannot depend on the connection: a device may learn it is required
+  // (the saved `/me`) and then go offline. The saved `/me` stops asking right away
+  // and the server records the acceptance at replay (it keeps the first one, so a
+  // repeat is harmless). `sent` patches `/me` again: a fresh `/me` read while the
+  // action was waiting still said "required" and was saved over the patch.
+  {
+    methods: ['POST'],
+    path: /^\/api\/v1\/auth\/users\/me\/accept-terms\/$/,
+    plan: async () => ({
+      module: 'Perfil',
+      label: 'Aceptar los Términos y la Política de privacidad',
+      dedupe_key: ACCEPT_TERMS_DEDUPE,
+      response: {
+        status: 202,
+        body: { detail: 'Registramos tu aceptación.', terms_acceptance_required: false },
+      },
+      apply: async () => {
+        await cacheMerge(`${USERS}me/`, { terms_acceptance_required: false })
+      },
+    }),
+    sent: async () => {
+      await cacheMerge(`${USERS}me/`, { terms_acceptance_required: false })
     },
   },
   // Password changes are deliberately not queued: the new password would sit in
@@ -785,6 +820,15 @@ export function backoffMs(attempts: number): number {
   return Math.min(5_000 * 2 ** Math.max(0, attempts - 1), 600_000)
 }
 
+/**
+ * The export flow (`/exports/request/`, `/exports/<id>/approve|reject|consume/`).
+ * Its actions only point at each other, so they can go out past a write of
+ * another module that a read-only account has to keep waiting.
+ */
+function isExportFlow(url: string): boolean {
+  return /^\/api\/v1\/exports\//.test(pathOf(url))
+}
+
 function isDuplicateAnswer(status: number, message: string): boolean {
   return (
     (status === 400 || status === 409) &&
@@ -847,12 +891,16 @@ export async function processPendingActions(send: Send): Promise<ActionRunResult
   try {
     // A `sending` mark left by a page that died mid-request: the answer is unknown.
     const ordered = (await db.pending_actions.toArray()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+    // Set once the server says the account is read-only: from there on only
+    // the export flow is sent, everything else waits in its place.
+    let exportsOnly = false
     for (const listed of ordered) {
       if (listed.id === undefined) continue
       // Read again: an earlier action of this run may have rewritten this one
       // (a real id in place of a placeholder) or the user may have cancelled it.
       const action = await db.pending_actions.get(listed.id)
       if (!action || action.id === undefined) continue
+      if (exportsOnly && !isExportFlow(action.url)) continue
       if (action.next_attempt_at && action.next_attempt_at > nowIso()) break
       const ambiguous = action.state === 'sending'
       await db.pending_actions.update(action.id, { state: 'sending' })
@@ -888,6 +936,9 @@ export async function processPendingActions(send: Send): Promise<ActionRunResult
           const real = createdId(answer)
           if (real) await replaceTempId(action.temp_id, real)
         }
+        await ruleFor(action.method, pathOf(action.url))
+          ?.rule.sent?.()
+          .catch(() => {})
         result.sent++
         continue
       }
@@ -903,7 +954,10 @@ export async function processPendingActions(send: Send): Promise<ActionRunResult
       if (res.status === 403 && body && typeof body === 'object' && 'billing_status' in body) {
         await db.pending_actions.update(action.id, { state: 'pending' })
         result.readOnly = true
-        break
+        // An export refused as read-only (a trial that ended): nothing goes out.
+        if (isExportFlow(action.url)) break
+        exportsOnly = true
+        continue
       }
 
       if (res.status >= 500 || res.status === 429 || res.status === 408) {

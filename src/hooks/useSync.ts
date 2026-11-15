@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useOnlineStatus } from './useOnlineStatus'
+import { useRole } from './useRole'
 import { syncAll } from '@/lib/sync'
 import { fetchWithAuth, fetchLive, fetchAllPages } from '@/services/auth'
 import { warmApiCache } from '@/lib/warmCache'
@@ -23,6 +24,7 @@ interface SyncState {
  */
 export function useSync() {
   const isOnline = useOnlineStatus()
+  const { isAdmin } = useRole()
   const isSyncingRef = useRef(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
 
@@ -58,13 +60,17 @@ export function useSync() {
     }))
 
     // Every screen that reads the API gets its saved copy for offline use.
-    if (result.success) void warmApiCache(fetchWithAuth, fetchAllPages)
+    if (result.success) void warmApiCache(fetchWithAuth, fetchAllPages, Date.now(), { isAdmin })
 
-    // The screens that read the API load again once the server has the changes.
-    if (result.success && (result.pushed > 0 || result.actions?.sent || result.actions?.rejected)) {
+    // The screens that read the API load again once the server has the changes,
+    // or once the facilities this user may see are not the ones they showed.
+    if (
+      result.success &&
+      (result.pushed > 0 || result.actions?.sent || result.actions?.rejected || result.scopeChanged)
+    ) {
       announceDataSynced()
     }
-  }, [])
+  }, [isAdmin])
 
   // Keep a stable ref to sync so the interval always calls the latest version
   const syncRef = useRef(sync)

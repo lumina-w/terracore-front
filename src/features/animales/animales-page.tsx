@@ -1421,12 +1421,9 @@ function AnimalesContent() {
   }
 
   const onExportClick = async () => {
-    if (isBlocked) {
+    // Not the write guard: an overdue or cancelled account still exports.
+    if (isExportBlocked) {
       setBlockModal(true)
-      return
-    }
-    if (isReadOnly) {
-      setPastDueModal(true)
       return
     }
     if (!canExport) {

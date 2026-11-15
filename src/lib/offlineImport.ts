@@ -64,6 +64,8 @@ export async function queueImportedRows(
     if (model === 'production_batches') {
       await setEffect(model, id, 'create', await batchConsumption(payload.supplies_used))
     } else if (model === 'vaccine_records') {
+      // Only `supply_used`: an imported history carries `skip_dose_discount`, so
+      // the server leaves its dose alone, like the online import does.
       await setEffect(
         model,
         id,

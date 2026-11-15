@@ -167,7 +167,7 @@ describe('loadStatements', () => {
     })
     vi.mocked(fetchWithAuth).mockResolvedValue(page({ results: [closed], next: null }, true))
 
-    const r = await loadStatements()
+    const r = await loadStatements(null)
 
     expect(r.source).toBe('local')
     expect(r.rows).toHaveLength(2)
@@ -179,7 +179,7 @@ describe('loadStatements', () => {
     signIn('semilla')
     vi.mocked(fetchWithAuth).mockRejectedValue(new OfflineError())
 
-    const r = await loadStatements()
+    const r = await loadStatements(null)
 
     expect(r.source).toBe('local')
     expect(r.rows).toHaveLength(1)

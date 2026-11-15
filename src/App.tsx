@@ -209,6 +209,14 @@ export default function App() {
                     }
                   />
                   <Route
+                    path="/aceptar-terminos"
+                    element={
+                      <ProtectedRoute>
+                        <AcceptTermsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
                     path="/aceptar-invitacion"
                     element={
                       <PublicRoute>

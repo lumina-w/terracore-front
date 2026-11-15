@@ -50,6 +50,26 @@ export type SupplyDecreased = {
   unit?: string
 }
 
+/**
+ * `dose_decreased` of a create response: what the backend did with the applied
+ * dose and the `Vacuna` supply named like the vaccine. `discounted: false`
+ * comes with the reason: `insufficient_stock` (the record was saved, nothing
+ * was taken, the user must be told) or `same_supply` (that supply is the
+ * record's own `supply_used`, already discounted once). No block at all means
+ * no supply matched, or a backend that does not discount the dose.
+ */
+export type DoseDecreased = {
+  supply_id: string
+  supply_name: string
+  discounted: boolean
+  reason?: string
+  quantity_decreased?: number
+  remaining?: number
+  available?: number
+  requested?: number
+  unit?: string
+}
+
 export type AnimalSimple = {
   _uuid: string
   id: string // code (BOV-043)

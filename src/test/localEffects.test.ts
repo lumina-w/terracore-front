@@ -3,8 +3,8 @@ import { renderHook } from '@testing-library/react'
 
 // The stock that records made offline move in another module (a batch consumes
 // supplies, takes or gives back the difference when it is edited and gives
-// everything back when it is deleted; a vaccine record discounts one and
-// deleting it gives it back), shown on the device at once and never applied
+// everything back when it is deleted; a vaccine record discounts its supply and
+// its dose and deleting it gives both back), shown on the device at once and never applied
 // twice: the effect is a provisional overlay that the server's figure replaces
 // when the record syncs, and that goes with the record when the server rejects
 // it or the user cancels it. The server moves the stock: no request from here
@@ -30,7 +30,7 @@ vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 import { db } from '@/lib/db'
 import { pullFromServer, syncAll } from '@/lib/sync'
 import { fetchWithAuth } from '@/services/auth'
-import { readLiveSupplies } from '@/lib/localEffects'
+import { matchDoseSupply, readLiveSupplies, vaccineDoseDiscount } from '@/lib/localEffects'
 import { readSnapshot, supplyStats } from '@/lib/localMetrics'
 import { queueStockAdjustment } from '@/features/insumos/insumosService'
 import { useProduccion } from '@/hooks/useProduccion'
@@ -55,7 +55,8 @@ class FakeStockServer {
   readonly batches = new Map<string, ServerBatch>()
   readonly known = new Set<string>()
   readonly returned = new Set<string>()
-  readonly vaccines = new Map<string, { supply: string; qty: number }>()
+  /** What each vaccine record discounted, per supply: its `supply_used` and its dose. */
+  readonly vaccines = new Map<string, [string, number][]>()
   /** Every request that is not `/sync/`, as `METHOD path`. */
   readonly requests: string[] = []
   down = false
@@ -65,7 +66,7 @@ class FakeStockServer {
     return new Date(Date.UTC(2026, 9, 3, 12, 0, ++this.tick)).toISOString()
   }
 
-  seed(id: string, quantity: number, name = 'Concentrado') {
+  seed(id: string, quantity: number, name = 'Concentrado', extra: Row = {}) {
     this.supplies.set(id, {
       id,
       name,
@@ -73,8 +74,17 @@ class FakeStockServer {
       version: 1,
       deleted_at: null,
       facility: 'f1',
+      ...extra,
       updated_at: this.now(),
     })
+  }
+
+  /** `match_dose_supply`: the live `vacuna` supply named like the vaccine. */
+  private doseSupply(name: unknown): string | undefined {
+    const match = [...this.supplies.values()].find(
+      (row) => !row.deleted_at && row.category === 'vacuna' && row.name === name,
+    )
+    return match ? String(match.id) : undefined
   }
 
   stock(id: string) {
@@ -153,6 +163,7 @@ class FakeStockServer {
     const accepted: string[] = []
     const conflicts: Row[] = []
     const rejected: Row[] = []
+    const warnings: Row[] = []
     for (const r of body.supplies ?? []) {
       const row = this.supplies.get(String(r.id))!
       if (r.quantity !== undefined && r.quantity_base !== undefined) {
@@ -210,18 +221,20 @@ class FakeStockServer {
     for (const r of body.vaccine_records ?? []) {
       const id = String(r.id)
       if (r.deleted_at) {
-        const v = this.vaccines.get(id)
-        if (v && !this.returned.has(id)) {
-          this.move(v.supply, v.qty)
+        const discounted = this.vaccines.get(id)
+        if (discounted && !this.returned.has(id)) {
+          for (const [supply, qty] of discounted) this.move(supply, qty)
           this.returned.add(id)
         }
         accepted.push(id)
         continue
       }
+      // A creation sent again, or an edit: neither moves any stock.
       if (this.known.has(id)) {
         accepted.push(id)
         continue
       }
+      const discounted: [string, number][] = []
       const supply = String(r.supply_used ?? '')
       const qty = Number(r.quantity_used ?? 0)
       if (supply && qty) {
@@ -235,12 +248,29 @@ class FakeStockServer {
           continue
         }
         this.move(supply, -qty)
-        this.vaccines.set(id, { supply, qty })
+        discounted.push([supply, qty])
       }
+      // `discount_vaccine_dose`: never the same supply twice, never a refusal.
+      const dose = Number(r.dose ?? 0)
+      const doseSupply = r.skip_dose_discount === true ? undefined : this.doseSupply(r.vaccine_name)
+      if (dose > 0 && doseSupply && doseSupply !== supply) {
+        if (this.stock(doseSupply) >= dose) {
+          this.move(doseSupply, -dose)
+          discounted.push([doseSupply, dose])
+        } else {
+          warnings.push({
+            model: 'vaccine_records',
+            id,
+            code: 'dose_not_discounted',
+            detail: `La vacunación se registró, pero la dosis no se descontó de '${r.vaccine_name}'. Ajusta el stock en Insumos.`,
+          })
+        }
+      }
+      this.vaccines.set(id, discounted)
       this.known.add(id)
       accepted.push(id)
     }
-    return { accepted, conflicts, rejected }
+    return { accepted, conflicts, rejected, warnings }
   }
 
   private pull(lastSync: string | null) {
@@ -900,5 +930,289 @@ describe('a vaccine record made offline', () => {
     await syncKeepingServerStock()
     expect(await shown()).toBe(2)
     expect(await fake.sync_rejections.count()).toBe(1)
+  })
+})
+
+// The applied dose is the server's to discount too: the `Vacuna` supply named
+// like the vaccine, in the same write that creates the record. This device
+// mirrors it as part of the record's effect and never asks for an adjustment.
+describe('the dose of a vaccine record', () => {
+  const DOSE = {
+    _uuid: 'v-2',
+    animalId: 'a1',
+    vacuna: 'Aftosa',
+    dosis: 2,
+    unidad: 'ml',
+  } as unknown as VacunaRecord
+
+  /** A `Vacuna` supply named like the vaccine, on the server and on this device. */
+  async function seedVaccine(quantity = 10, id = 'vac', extra: Row = {}) {
+    server.seed(id, quantity, 'Aftosa', { category: 'vacuna', unit: 'ml', ...extra })
+    await pullFromServer(server.fetch)
+  }
+
+  function stockRequests() {
+    return server.requests.filter((r) => /stock/.test(r))
+  }
+
+  it('is discounted at once from the Vacuna supply named like the vaccine, and once', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create(DOSE)
+
+    expect(outcome.doseShortage).toBeNull()
+    expect(await shown('vac')).toBe(8)
+    // An overlay, not an adjustment: the row and the outbox hold no stock change.
+    expect(Number((await fake.supplies.get('vac'))?.quantity)).toBe(10)
+    expect(fake.outbox.rows().map((e) => e.model)).toEqual(['vaccine_records'])
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(8)
+    expect(await shown('vac')).toBe(8)
+    expect(await fake.local_effects.count()).toBe(0)
+    expect(stockRequests()).toEqual([])
+  })
+
+  it('travels with the explicit supply of the record, each to its own supply', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await result.current.create({ ...DOSE, supply_used: 's1', quantity_used: 4 })
+    expect(await shown('s1')).toBe(46)
+    expect(await shown('vac')).toBe(8)
+
+    await syncKeepingServerStock()
+    expect(server.stock('s1')).toBe(46)
+    expect(server.stock('vac')).toBe(8)
+    expect(await shown('s1')).toBe(46)
+    expect(await shown('vac')).toBe(8)
+  })
+
+  it('never takes the same supply twice', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await result.current.create({ ...DOSE, supply_used: 'vac', quantity_used: 3 })
+    expect(await shown('vac')).toBe(7)
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(7)
+    expect(await shown('vac')).toBe(7)
+  })
+
+  it('keeps three decimals with no float drift', async () => {
+    await seedVaccine(1)
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await result.current.create({ ...DOSE, dosis: 0.125 })
+
+    expect(await shown('vac')).toBe(0.875)
+  })
+
+  it('saves the record and discounts nothing when the stock shown does not cover it', async () => {
+    await seedVaccine(1)
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create(DOSE)
+
+    expect(outcome.doseShortage).toEqual({
+      supply_id: 'vac',
+      supply_name: 'Aftosa',
+      available: 1,
+      requested: 2,
+      unit: 'ml',
+    })
+    expect(await shown('vac')).toBe(1)
+    expect(await fake.local_effects.count()).toBe(0)
+    expect(fake.outbox.rows().map((e) => e.operation)).toEqual(['create'])
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(1)
+    expect(await fake.outbox.count()).toBe(0)
+  })
+
+  it('says so in the tray when the server had less stock than this device showed', async () => {
+    await seedVaccine()
+    // Another device used the vaccine meanwhile: this one still shows 10.
+    server.move('vac', -9)
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create(DOSE)
+    expect(outcome.doseShortage).toBeNull()
+    expect(await shown('vac')).toBe(8)
+
+    await syncKeepingServerStock()
+
+    // The record synced; only its dose was left out, and the user is told.
+    expect(await fake.outbox.count()).toBe(0)
+    expect(server.stock('vac')).toBe(1)
+    expect(await shown('vac')).toBe(1)
+    const [notice] = fake.sync_rejections.rows()
+    expect(notice).toMatchObject({
+      model: 'vaccine_records',
+      record_id: 'v-2',
+      operation: 'create',
+      label: 'Aftosa',
+    })
+    expect(notice.message).toMatch(/la dosis no se descontó de 'Aftosa'/)
+  })
+
+  it('goes back when the record is deleted before it syncs', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+    await result.current.create(DOSE)
+    expect(await shown('vac')).toBe(8)
+
+    await result.current.remove('v-2')
+
+    expect(await shown('vac')).toBe(10)
+    expect(await fake.outbox.count()).toBe(0)
+  })
+
+  it('is recomputed when the record is edited while its creation still waits', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+    await result.current.create(DOSE)
+
+    await result.current.update({ ...DOSE, dosis: 3 })
+    expect(await shown('vac')).toBe(7)
+    expect(fake.outbox.rows().map((e) => e.operation)).toEqual(['create'])
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(7)
+    expect(await shown('vac')).toBe(7)
+    expect(stockRequests()).toEqual([])
+  })
+
+  it('moves nothing when a record the server already has is edited', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+    await result.current.create(DOSE)
+    await syncKeepingServerStock()
+
+    await result.current.update({ ...DOSE, dosis: 5, vacuna: 'Otra' })
+    expect(await shown('vac')).toBe(8)
+    expect(await fake.local_effects.count()).toBe(0)
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(8)
+  })
+
+  it('is given back at once when a synced record is deleted offline, and once', async () => {
+    await seedVaccine()
+    const { result } = renderHook(() => useSaludAnimal())
+    await result.current.create({ ...DOSE, supply_used: 's1', quantity_used: 4 })
+    await syncKeepingServerStock()
+    // The server's copy of the record says what it discounted and from where.
+    await fake.vaccine_records.put({
+      id: 'v-2',
+      vaccine_name: 'Aftosa',
+      dose: '2.000',
+      supply_used: 's1',
+      quantity_used: '4.000',
+      dose_supply: 'vac',
+      dose_quantity_used: '2.000',
+      version: 1,
+      deleted_at: null,
+    })
+
+    await result.current.remove('v-2')
+    expect(await shown('vac')).toBe(10)
+    expect(await shown('s1')).toBe(50)
+
+    await syncKeepingServerStock()
+    expect(server.stock('vac')).toBe(10)
+    expect(server.stock('s1')).toBe(50)
+    expect(await shown('vac')).toBe(10)
+    expect(await fake.local_effects.count()).toBe(0)
+    expect(stockRequests()).toEqual([])
+  })
+
+  it('gives nothing back for a record from before the server discounted the dose', async () => {
+    await seedVaccine(8)
+    await fake.vaccine_records.put({
+      id: 'v-old',
+      vaccine_name: 'Aftosa',
+      dose: '2.000',
+      version: 1,
+      deleted_at: null,
+    })
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await result.current.remove('v-old')
+
+    expect(await shown('vac')).toBe(8)
+    expect(await fake.local_effects.count()).toBe(0)
+  })
+
+  it('is left alone for a row of an imported history', async () => {
+    await seedVaccine()
+
+    const effect = await vaccineDoseDiscount({
+      vaccine_name: 'Aftosa',
+      dose: '2',
+      animal: 'a1',
+      skip_dose_discount: true,
+    })
+
+    expect(effect).toEqual({ lines: [], short: null })
+  })
+})
+
+describe('the supply a dose comes out of', () => {
+  async function put(id: string, extra: Row = {}) {
+    await fake.supplies.put({
+      id,
+      name: 'Aftosa',
+      category: 'vacuna',
+      quantity: '10.000',
+      facility: 'f1',
+      code: 'IN-500',
+      deleted_at: null,
+      ...extra,
+    })
+  }
+
+  beforeEach(async () => {
+    await fake.animals.put({ id: 'a1', facility: 'f1', deleted_at: null })
+  })
+
+  it('is a live Vacuna supply with exactly the name of the vaccine', async () => {
+    await put('other-name', { name: 'Brucelosis' })
+    await put('other-case', { name: 'aftosa' })
+    await put('medicine', { category: 'medicamento' })
+    await put('deleted', { deleted_at: '2026-01-01T00:00:00Z' })
+    expect(await matchDoseSupply('Aftosa', 'a1')).toBeUndefined()
+
+    await put('match')
+    expect((await matchDoseSupply('Aftosa', 'a1'))?.id).toBe('match')
+  })
+
+  it('prefers the facility of the animal, whatever the code', async () => {
+    await put('elsewhere', { facility: 'f2', code: 'IN-001' })
+    await put('here', { facility: 'f1', code: 'IN-999' })
+
+    expect((await matchDoseSupply('Aftosa', 'a1'))?.id).toBe('here')
+  })
+
+  it('falls back to the lowest code, then the lowest id', async () => {
+    await put('b', { facility: 'f2', code: 'IN-200' })
+    await put('c', { facility: 'f3', code: 'IN-100' })
+    await put('a', { facility: 'f2', code: 'IN-200' })
+
+    expect((await matchDoseSupply('Aftosa', 'a1'))?.id).toBe('c')
+    await fake.supplies.delete('c')
+    expect((await matchDoseSupply('Aftosa', 'a1'))?.id).toBe('a')
+  })
+
+  it('does not look at the stock: the one that matches may still fall short', async () => {
+    await put('here', { quantity: '0.000' })
+    await put('elsewhere', { facility: 'f2', quantity: '50.000' })
+
+    const effect = await vaccineDoseDiscount({ vaccine_name: 'Aftosa', dose: '2', animal: 'a1' })
+
+    expect(effect.lines).toEqual([])
+    expect(effect.short).toMatchObject({ supply_id: 'here', available: 0, requested: 2 })
   })
 })

@@ -11,11 +11,12 @@
  * Every key must exist as a value of `Notification.Type` in
  * `back/notifications/models.py`, the only thing the backend ever puts in a
  * notification's `type`; a type not listed falls back to a safe default
- * instead of silently mismatching. Three of those values are in the enum but
+ * instead of silently mismatching. Four of those values are in the enum but
  * nothing in the backend emits them today (`csv_import_approved`,
- * `csv_import_rejected`, `welcome`); they stay mapped because they are valid
- * choices of the column, so a row or a future emitter would not fall to the
- * generic fallback.
+ * `csv_import_rejected`, `welcome` and `dosis_completada`, whose emitter went
+ * with the retired vaccination subsystem); they stay mapped because they are
+ * valid choices of the column, so a row or a future emitter would not fall to
+ * the generic fallback.
  *
  * The activity types the backend added after that (crops, facilities, facility
  * access, users, suppliers, purchases, losses, company, plan, operation type and

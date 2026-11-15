@@ -8,6 +8,7 @@ import {
   monthLabel,
   planToLevel,
   purchaseTotal,
+  rangeStatement,
   statementData,
   supplyStats,
   type LocalSnapshot,
@@ -446,9 +447,10 @@ describe('financeSummary (build_statement_data)', () => {
 
 describe('currentStatement', () => {
   it('builds the month of the history with the lines the plan has', () => {
-    const semilla = currentStatement(fixture(), 'semilla', [], TODAY, '2026-09-15T12:00:00Z')
+    const semilla = currentStatement(fixture(), 'semilla', null, [], TODAY, '2026-09-15T12:00:00Z')
     expect(semilla).toMatchObject({
       id: 'local-2026-09-01',
+      facility: null,
       period_start: '2026-09-01',
       period_end: '2026-09-30',
       period_type: 'mensual',
@@ -465,7 +467,7 @@ describe('currentStatement', () => {
     expect(semilla.crop_expenses).toBe('0.00')
     expect(semilla.animal_sales).toBe('0.00')
 
-    const enterprise = currentStatement(fixture(), 'enterprise', [], TODAY)
+    const enterprise = currentStatement(fixture(), 'enterprise', null, [], TODAY)
     expect(enterprise).toMatchObject({
       supply_expenses: '0.00',
       loss_total: '25.50',
@@ -483,9 +485,61 @@ describe('currentStatement', () => {
         is_closed: true,
       },
     ] as never
-    const stmt = currentStatement(fixture(), 'semilla', saved, TODAY)
+    const stmt = currentStatement(fixture(), 'semilla', null, saved, TODAY)
     expect(stmt.id).toBe('srv-1')
     expect(stmt.is_closed).toBe(true)
+  })
+
+  it('with a facility it is that facility alone, the same figures as its summary', () => {
+    const all = currentStatement(fixture(), 'profesional', null, [], TODAY)
+    const f1 = currentStatement(fixture(), 'profesional', 'f1', [], TODAY)
+    const summary = financeSummary(fixture(), 'profesional', 'f1', TODAY)
+
+    expect(f1.facility).toBe('f1')
+    expect(Number(f1.revenue_total)).toBe(summary.ingresos_mes)
+    expect(Number(f1.expenses_total)).toBe(summary.gastos?.total)
+    expect(Number(f1.net_profit)).toBe(summary.utilidad_estimada)
+    expect(Number(f1.estimated_equity)).toBe(summary.patrimonio_estimado)
+    // b3 (cost 5) and the vaccine of a3 (3) have no facility: consolidated only.
+    expect(all.production_costs).toBe('13.00')
+    expect(f1.production_costs).toBe('8.00')
+    expect(all.health_expenses).toBe('16.00')
+    expect(f1.health_expenses).toBe('13.00')
+  })
+
+  it('the facilities do not have to add up to the consolidated statement', () => {
+    const cost = (facility: string | null) =>
+      Number(currentStatement(fixture(), 'profesional', facility, [], TODAY).production_costs)
+    expect(cost('f1') + cost('f2')).toBeLessThan(cost(null))
+    // a facility with nothing in the period is all zeros, not the consolidated figures
+    expect(cost('f-none')).toBe(0)
+  })
+})
+
+describe('rangeStatement', () => {
+  const range = ['2026-09-01', '2026-09-30'] as const
+
+  it('is consolidated with no facility and scoped with one', () => {
+    const all = rangeStatement(fixture(), 'profesional', ...range, null)
+    const f1 = rangeStatement(fixture(), 'profesional', ...range, 'f1')
+    const f2 = rangeStatement(fixture(), 'profesional', ...range, 'f2')
+
+    expect(all).toMatchObject({ facility: null, period_type: 'personalizado', generated_at: null })
+    expect(f1).toMatchObject({ facility: 'f1', equity_as_of: 'today' })
+    expect(all.production_costs).toBe('13.00')
+    expect(f1.production_costs).toBe('8.00')
+    expect(f2.production_costs).toBe('0.00')
+    // the equity is cut the same way: only the supplies of that facility
+    expect(f1.inventory_value).toBe('100.00')
+    expect(f2.inventory_value).toBe('75.00')
+    expect(all.inventory_value).toBe('175.00')
+  })
+
+  it('scoped to the month it matches the month statement of that facility', () => {
+    const month = currentStatement(fixture(), 'enterprise', 'f1', [], TODAY)
+    const ranged = rangeStatement(fixture(), 'enterprise', ...range, 'f1')
+    for (const field of ['revenue_total', 'expenses_total', 'net_profit', 'loss_total'] as const)
+      expect(ranged[field]).toBe(month[field])
   })
 })
 

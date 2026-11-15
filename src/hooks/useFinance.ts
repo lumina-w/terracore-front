@@ -149,20 +149,59 @@ export function useFinanceSummary(range?: { start: string; end: string }) {
   return { summary: data, source, ...rest }
 }
 
+/**
+ * What a hook of the history loaded, with the facility it was asked for
+ * (`null` is the consolidated history). The tag is what keeps the two apart on
+ * screen: while the load for the facility now active has not answered, what was
+ * loaded for another scope is not shown under it.
+ */
+interface ScopedHistory<T> {
+  scope: string | null
+  value: T
+  /** The backend only has the consolidated history: `value` is that one. */
+  consolidatedOnly: boolean
+}
+
+/** The part of `data` that belongs to the facility on screen, and whether it is still to come. */
+function forScope<T>(
+  data: ScopedHistory<T> | null,
+  facilityId: string | null,
+  failed: boolean,
+): { loaded: ScopedHistory<T> | null; pending: boolean } {
+  const loaded = data && data.scope === facilityId ? data : null
+  return { loaded, pending: data !== null && loaded === null && !failed }
+}
+
+/**
+ * The saved monthly history: the consolidated one, or the one of the facility
+ * picked in the header (`?facility=`). It loads again when the facility changes.
+ * `consolidatedOnly` says the backend could not scope it (one from before the
+ * per-facility history), so the rows are the consolidated ones.
+ */
 export function useFinanceStatements() {
+  const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
   const load = useCallback(async () => {
-    const r = await loadStatements()
-    return { data: r.rows.map(statementFromBackend) as Statement[], source: r.source }
-  }, [])
-  const { data, source, ...rest } = useComputed<Statement[]>(load)
-  const level = knownLevel(data?.[0]?.planLevel)
+    const r = await loadStatements(facilityId)
+    const data: ScopedHistory<Statement[]> = {
+      scope: facilityId,
+      value: r.rows.map(statementFromBackend),
+      consolidatedOnly: r.consolidatedOnly,
+    }
+    return { data, source: r.source }
+  }, [facilityId])
+  const { data, source, ...rest } = useComputed<ScopedHistory<Statement[]>>(load)
+  const { loaded, pending } = forScope(data, facilityId, rest.error !== null)
+  const consolidatedOnly = loaded?.consolidatedOnly ?? false
+  const level = knownLevel(loaded?.value[0]?.planLevel)
   if (offline && level) {
     // The closed periods are the ones last loaded; this month is recomputed.
-    const current = statementFromBackend(currentStatement(offline, level, []))
+    const current = statementFromBackend(
+      currentStatement(offline, level, consolidatedOnly ? null : facilityId, []),
+    )
     const rows = [
       current,
-      ...(data ?? []).filter((s) => s.periodStart !== current.periodStart),
+      ...(loaded?.value ?? []).filter((s) => s.periodStart !== current.periodStart),
     ].sort((a, b) => b.periodStart.localeCompare(a.periodStart))
     return {
       statements: rows,
@@ -171,37 +210,58 @@ export function useFinanceStatements() {
       loading: false,
       error: null,
       errorStatus: null,
+      consolidatedOnly,
     }
   }
-  return { statements: data ?? [], source, ...rest }
+  return {
+    statements: loaded?.value ?? [],
+    source,
+    ...rest,
+    loading: rest.loading || pending,
+    consolidatedOnly,
+  }
 }
 
 /**
- * The statement of a date range (Histórico's Semana, 3 meses, 6 meses and Rango).
+ * The statement of a date range (Histórico's Semana, 3 meses, 6 meses and Rango),
+ * consolidated or of the facility picked in the header, like the monthly list.
  * `null` start/end loads nothing. Online the server computes it; offline it is
- * recomputed from Dexie every time a row changes.
+ * recomputed from Dexie every time a row changes, with the same scope.
  */
 export function useRangeStatement(start: string | null, end: string | null) {
+  const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
   const [fieldErrors, setFieldErrors] = useState<{ start?: string; end?: string } | null>(null)
   const load = useCallback(async () => {
     setFieldErrors(null)
-    if (!start || !end) return { data: null as Statement | null, source: 'server' as FinanceSource }
+    const nothing: ScopedHistory<Statement | null> = {
+      scope: facilityId,
+      value: null,
+      consolidatedOnly: false,
+    }
+    if (!start || !end) return { data: nothing, source: 'server' as FinanceSource }
     try {
-      const r = await loadRangeStatement(start, end)
-      return { data: statementFromBackend(r.row) as Statement | null, source: r.source }
+      const r = await loadRangeStatement(start, end, facilityId)
+      const data: ScopedHistory<Statement | null> = {
+        scope: facilityId,
+        value: statementFromBackend(r.row),
+        consolidatedOnly: r.consolidatedOnly,
+      }
+      return { data, source: r.source }
     } catch (e) {
       // 400 with `errors.start` / `errors.end`: shown under the date pickers.
       if (e instanceof ApiError && e.status === 400) setFieldErrors(rangeFieldErrors(e.body))
       throw e
     }
-  }, [start, end])
-  const { data, source, ...rest } = useComputed<Statement | null>(load)
-  const level = knownLevel(data?.planLevel)
+  }, [start, end, facilityId])
+  const { data, source, ...rest } = useComputed<ScopedHistory<Statement | null>>(load)
+  const { loaded, pending } = forScope(data, facilityId, rest.error !== null)
+  const consolidatedOnly = loaded?.consolidatedOnly ?? false
+  const level = knownLevel(loaded?.value?.planLevel)
   if (offline && level && start && end) {
     return {
       statement: statementFromBackend(
-        rangeStatement(offline, level, start, end),
+        rangeStatement(offline, level, start, end, consolidatedOnly ? null : facilityId),
       ) as Statement | null,
       source: 'local' as FinanceSource,
       ...rest,
@@ -209,9 +269,17 @@ export function useRangeStatement(start: string | null, end: string | null) {
       error: null,
       errorStatus: null,
       fieldErrors: null,
+      consolidatedOnly,
     }
   }
-  return { statement: data, source, ...rest, fieldErrors }
+  return {
+    statement: loaded?.value ?? null,
+    source,
+    ...rest,
+    loading: rest.loading || pending,
+    fieldErrors,
+    consolidatedOnly,
+  }
 }
 
 /** `errors.start` / `errors.end` of a 400 from `statements/range/`, the first message of each. */

@@ -245,6 +245,7 @@ describe('test_buttons_disabled_post_trial', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: true,
       isReadOnly: false,
+      isExportBlocked: true,
       needsCard: false,
       status: null,
     })
@@ -257,6 +258,7 @@ describe('test_buttons_disabled_post_trial', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: true,
       isReadOnly: false,
+      isExportBlocked: true,
       needsCard: false,
       status: null,
     })
@@ -269,6 +271,7 @@ describe('test_buttons_disabled_post_trial', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: true,
       isReadOnly: false,
+      isExportBlocked: true,
       needsCard: false,
       status: null,
     })
@@ -281,6 +284,7 @@ describe('test_buttons_disabled_post_trial', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
       isReadOnly: false,
+      isExportBlocked: false,
       needsCard: false,
       status: null,
     })
@@ -297,6 +301,7 @@ describe('test_import_export_disabled', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: true,
       isReadOnly: false,
+      isExportBlocked: true,
       needsCard: false,
       status: null,
     })
@@ -309,6 +314,7 @@ describe('test_import_export_disabled', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: true,
       isReadOnly: false,
+      isExportBlocked: true,
       needsCard: false,
       status: null,
     })
@@ -321,6 +327,7 @@ describe('test_import_export_disabled', () => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
       isReadOnly: false,
+      isExportBlocked: false,
       needsCard: false,
       status: null,
     })

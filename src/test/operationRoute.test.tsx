@@ -88,6 +88,8 @@ beforeEach(() => {
     authReady: true,
     mustChangePassword: false,
     clearMustChangePassword: vi.fn(),
+    termsRequired: false,
+    clearTermsRequired: vi.fn(),
   })
 })
 
@@ -127,6 +129,8 @@ describe('OperationRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     renderAt('/cultivos', 'crops', { ...ALL_ACCESS, crops: false })
     expect(screen.getByText('login')).toBeInTheDocument()

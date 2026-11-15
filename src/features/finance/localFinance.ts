@@ -157,21 +157,66 @@ export async function loadCropProfitability(
 }
 
 /**
- * `GET /finance/statements/range/?start=&end=`: the statement of any range up to
- * 366 days ending today. Consolidated: it never takes a facility (the endpoint
- * answers 400). Without a connection it is computed from Dexie with the same
- * rules (`rangeStatement`), exact for the flows and approximate for Semilla's
- * supply expense and the equity.
+ * True for the 400 a backend from before the per-facility history answers to
+ * `?facility=` on `statements/` and `statements/range/` ("El histórico de
+ * statements es consolidado..."): it only has the consolidated history. Told
+ * apart from the 400s of the current backend, which mean something else: an
+ * unknown facility ("Sede no encontrada.") and the range's field errors
+ * (`errors.start` / `errors.end`).
  */
-export async function loadRangeStatement(
+function isConsolidatedOnlyRefusal(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 400) return false
+  const body = e.body as { detail?: unknown; errors?: unknown } | null
+  return !body?.errors && typeof body?.detail === 'string' && /consolidado/i.test(body.detail)
+}
+
+/**
+ * Runs a load of the history for the facility on screen. When the backend only
+ * has the consolidated history (see `isConsolidatedOnlyRefusal`) it loads that
+ * one instead and says so with `consolidatedOnly`, so the screen labels what it
+ * shows as every facility instead of breaking the tab. With no facility there is
+ * nothing to fall back from.
+ */
+async function withConsolidatedFallback<T>(
+  facilityId: string | null,
+  load: (facilityId: string | null) => Promise<T>,
+): Promise<T & { consolidatedOnly: boolean }> {
+  try {
+    return { ...(await load(facilityId)), consolidatedOnly: false }
+  } catch (e) {
+    if (facilityId === null || !isConsolidatedOnlyRefusal(e)) throw e
+    return { ...(await load(null)), consolidatedOnly: true }
+  }
+}
+
+/**
+ * `GET /finance/statements/range/?start=&end=`: the statement of any range up to
+ * 366 days ending today, consolidated or of the facility on screen
+ * (`?facility=`). Without a connection it is computed from Dexie with the same
+ * rules and the same scope (`rangeStatement`), exact for the flows and
+ * approximate for Semilla's supply expense and the equity.
+ */
+export function loadRangeStatement(
   start: string,
   end: string,
+  facilityId: string | null,
+): Promise<{ row: BackendStatement; source: FinanceSource; consolidatedOnly: boolean }> {
+  return withConsolidatedFallback(facilityId, (scope) => rangeStatementOf(start, end, scope))
+}
+
+async function rangeStatementOf(
+  start: string,
+  end: string,
+  facilityId: string | null,
 ): Promise<{ row: BackendStatement; source: FinanceSource }> {
-  const url = `/api/v1/finance/statements/range/?start=${start}&end=${end}`
+  const url = withFacility(
+    `/api/v1/finance/statements/range/?start=${start}&end=${end}`,
+    facilityId,
+  )
   const local = async (level: FinancePlanLevel | null) => {
     if (!level) throw new TypeError('Failed to fetch')
     return {
-      row: rangeStatement(await readSnapshot(), level, start, end),
+      row: rangeStatement(await readSnapshot(), level, start, end, facilityId),
       source: 'local' as const,
     }
   }
@@ -187,19 +232,35 @@ export async function loadRangeStatement(
   return local(knownLevel())
 }
 
-export async function loadStatements(): Promise<{
+/**
+ * `GET /finance/statements/`: the saved monthly history, consolidated or of the
+ * facility on screen (`?facility=`). They are two lists the server never mixes,
+ * and neither does this: the saved read is keyed by the url, facility included
+ * (`lib/apiCache.ts`), so a facility never shows the saved consolidated history
+ * nor the other way round, and this month is recomputed with that same scope.
+ */
+export function loadStatements(
+  facilityId: string | null,
+): Promise<{ rows: BackendStatement[]; source: FinanceSource; consolidatedOnly: boolean }> {
+  return withConsolidatedFallback(facilityId, statementsOf)
+}
+
+async function statementsOf(facilityId: string | null): Promise<{
   rows: BackendStatement[]
   source: FinanceSource
 }> {
-  const url = '/api/v1/finance/statements/'
+  const url = withFacility('/api/v1/finance/statements/', facilityId)
   let res: Response
   try {
     res = await fetchWithAuth(url)
   } catch (e) {
-    // Nothing saved for the history yet: this month is computed here.
+    // Nothing saved for this history yet: this month is computed here.
     const level = e instanceof TypeError ? knownLevel() : null
     if (!level) throw e
-    return { rows: [currentStatement(await readSnapshot(), level, [])], source: 'local' }
+    return {
+      rows: [currentStatement(await readSnapshot(), level, facilityId, [])],
+      source: 'local',
+    }
   }
   if (!res.ok) await throwApiError(res)
   if (!isStale(res)) return { rows: await allPages<BackendStatement>(res), source: 'server' }
@@ -208,7 +269,7 @@ export async function loadStatements(): Promise<{
   if (!level) return { rows: saved, source: 'saved' }
   // The history of closed periods is the saved one; this month is recomputed
   // from the local data, so what was done offline is in it.
-  const current = currentStatement(await readSnapshot(), level, saved)
+  const current = currentStatement(await readSnapshot(), level, facilityId, saved)
   const rows = [current, ...saved.filter((s) => s.id !== current.id)]
   rows.sort((a, b) => b.period_start.localeCompare(a.period_start))
   return { rows, source: 'local' }
