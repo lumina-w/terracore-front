@@ -53,7 +53,12 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
   }
 
   return (
-    <ModalLayer className="z-[500] bg-black/50 backdrop-blur-sm p-4" onBackdropClick={() => { if (!busy) onClose() }}>
+    <ModalLayer
+      className="z-[500] bg-black/50 backdrop-blur-sm p-4"
+      onBackdropClick={() => {
+        if (!busy) onClose()
+      }}
+    >
       <div className="flex w-full max-w-[400px] flex-col gap-3.5 rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-600">

@@ -6,9 +6,7 @@ import React from 'react'
 
 // Salud Animal end to end with the real hooks (useSaludAnimal, useInsumos,
 // useSync), the outbox and the sync against a fake backend: registering a
-// vaccination with and without connection, and deleting one. The server moves
-// the stock of a vaccination (its `supply_used` and its dose); this client
-// never sends a stock request for one, it only shows the effect meanwhile.
+// vaccination without connection, and deleting one online.
 //
 // Only Date is faked, so every "today" of the page is the same day wherever
 // the suite runs, and the timers of the page and of the sync keep running.
@@ -61,13 +59,7 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({ csvImport: true, csvExport: true }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({
-    isBlocked: false,
-    isReadOnly: false,
-    isExportBlocked: false,
-    needsCard: false,
-    status: null,
-  }),
+  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
 }))
 vi.mock('@/hooks/useRole', () => ({
   useRole: () => ({
@@ -109,7 +101,6 @@ vi.mock('@/services/exportRequest', () => ({
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { pullFromServer } from '@/lib/sync'
-import { readLiveSupplies } from '@/lib/localEffects'
 import { useSync } from '@/hooks/useSync'
 import { SaludAnimalPage } from '@/features/salud-animal/salud-animal-page'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
@@ -122,83 +113,19 @@ type Row = Record<string, unknown>
 const VET = { id: 'vet-1', code: 'USR-1', full_name: 'Ana Ruiz', position: 'Veterinario' }
 
 /**
- * The endpoints Salud Animal reaches, following the backend: the supply rules
- * come from `FakeSupplyServer`. Creating a vaccine record (POST or `/sync/`)
- * discounts its applied dose from the `vacuna` supply named like the vaccine
- * (`discount_vaccine_dose`): it keeps on the record what it took, says so in
- * `dose_decreased` and, without enough stock, saves the record and takes
- * nothing. Deleting one (DELETE or `/sync/`) gives back `quantity_used` to
- * `supply_used` and `dose_quantity_used` to `dose_supply`, and the DELETE
- * answers 204 with no body.
+ * The endpoints Salud Animal reaches, following the backend as of #220: the
+ * supply rules come from `FakeSupplyServer`; the vaccine create keeps the
+ * record, and the vaccine DELETE gives `supply_used` back its `quantity_used`
+ * (`return_vaccine_supply`), moving the stock and the version of the supply,
+ * and answers 204 with no body.
  */
 class FakeHealthServer {
   readonly supplies = new FakeSupplyServer()
   readonly vaccines = new Map<string, Row>()
   /** Every request that reached the server, as `METHOD path`. */
   readonly requests: string[] = []
-
-  /** What a record took at creation: stock and `updated_at` move, `version` does not. */
-  private consume(id: string, quantity: number) {
-    const row = this.supplies.rows.get(id)!
-    this.supplies.decreaseStock(id, quantity)
-    row.version = Number(row.version) - 1
-  }
-
-  /** `discount_vaccine_dose`: the `dose_decreased` block, or null when no supply matches. */
-  private discountDose(record: Row): Row | null {
-    const dose = Number(record.dose ?? 0)
-    if (!(dose > 0) || record.skip_dose_discount === true) return null
-    const supply = [...this.supplies.rows.values()].find(
-      (row) => !row.deleted_at && row.category === 'vacuna' && row.name === record.vaccine_name,
-    )
-    if (!supply) return null
-    const info = { supply_id: String(supply.id), supply_name: String(supply.name) }
-    if (supply.id === record.supply_used) {
-      return { ...info, discounted: false, reason: 'same_supply' }
-    }
-    const available = Number(supply.quantity)
-    if (available < dose) {
-      return {
-        ...info,
-        discounted: false,
-        reason: 'insufficient_stock',
-        available,
-        requested: dose,
-        unit: supply.unit,
-      }
-    }
-    this.consume(String(supply.id), dose)
-    record.dose_supply = supply.id
-    record.dose_quantity_used = dose.toFixed(3)
-    return {
-      ...info,
-      discounted: true,
-      quantity_decreased: dose,
-      remaining: Number(supply.quantity),
-      unit: supply.unit,
-    }
-  }
-
-  private create(body: Row, id: string): { row: Row; dose: Row | null } {
-    const row: Row = { ...body, id, dose_supply: null, dose_quantity_used: null }
-    delete row.skip_dose_discount
-    const dose = this.discountDose(row)
-    this.vaccines.set(id, row)
-    return { row, dose }
-  }
-
-  /** `return_vaccine_stock`: an ENTRADA to each supply, which moves its `version` too. */
-  private remove(id: string) {
-    const row = this.vaccines.get(id)
-    if (!row) return
-    this.vaccines.delete(id)
-    if (row.supply_used && row.quantity_used) {
-      this.supplies.decreaseStock(String(row.supply_used), -Number(row.quantity_used))
-    }
-    if (row.dose_supply && row.dose_quantity_used) {
-      this.supplies.decreaseStock(String(row.dose_supply), -Number(row.dose_quantity_used))
-    }
-  }
+  /** When set, decrease-stock answers 400 with this detail. */
+  refuseStock: string | null = null
 
   readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
     if (!net.reachable) throw new TypeError('Failed to fetch')
@@ -209,37 +136,29 @@ class FakeHealthServer {
 
     if (pathname === '/api/v1/auth/users/') return jsonResponse(200, { results: [VET] })
     if (pathname === '/api/v1/health/vaccines/' && method === 'POST') {
-      const { row, dose } = this.create(body, `srv-${this.vaccines.size + 1}`)
-      return jsonResponse(201, dose ? { ...row, dose_decreased: dose } : row)
+      const row = { ...body, id: `srv-${this.vaccines.size + 1}` }
+      this.vaccines.set(row.id, row)
+      return jsonResponse(201, row)
     }
     const vaccine = pathname.match(/^\/api\/v1\/health\/vaccines\/([^/]+)\/$/)
     if (vaccine && method === 'DELETE') {
-      this.remove(vaccine[1])
+      const row = this.vaccines.get(vaccine[1])!
+      this.vaccines.delete(vaccine[1])
+      // A negative decrease is the ENTRADA of `return_vaccine_supply`: it moves
+      // the stock, `version` and `updated_at` of the supply the same way.
+      this.supplies.decreaseStock(String(row.supply_used), -Number(row.quantity_used))
       return jsonResponse(204, null)
     }
     if (pathname === '/api/v1/sync/' && method === 'POST') {
-      const answer: ReturnType<FakeSupplyServer['push']> & { warnings: Row[] } = {
-        ...this.supplies.push(body),
-        warnings: [],
-      }
+      const answer = this.supplies.push(body)
       for (const record of (body.vaccine_records ?? []) as Row[]) {
-        const id = String(record.id)
-        if (record.deleted_at) {
-          this.remove(id)
-        } else if (!this.vaccines.has(id)) {
-          const { dose } = this.create(record, id)
-          if (dose?.reason === 'insufficient_stock') {
-            answer.warnings.push({
-              model: 'vaccine_records',
-              id,
-              code: 'dose_not_discounted',
-              detail: `La vacunación se registró, pero la dosis no se descontó de '${dose.supply_name}': tienes ${dose.available} ${dose.unit} y la dosis usa ${dose.requested} ${dose.unit}. Ajusta el stock en Insumos.`,
-            })
-          }
-        }
-        answer.accepted.push(id)
+        this.vaccines.set(String(record.id), record)
+        answer.accepted.push(String(record.id))
       }
       return jsonResponse(200, answer)
+    }
+    if (pathname.endsWith('/decrease-stock/') && this.refuseStock) {
+      return jsonResponse(400, { detail: this.refuseStock })
     }
     return this.supplies.fetch(url, init)
   }
@@ -298,23 +217,8 @@ async function pick(trigger: string, option: string) {
   fireEvent.mouseDown(within(drop).getByText(option))
 }
 
-/**
- * Picks a day of the month on screen in the calendar a date trigger opens. The
- * form is the last thing on the page (a portal), so its trigger is the last
- * match when the list behind shows the same date.
- */
-async function pickDay(trigger: string, day: string) {
-  await userEvent.click(screen.getAllByText(trigger).at(-1)!)
-  const calendar = document.querySelector('[data-dp-drop]') as HTMLElement
-  fireEvent.mouseDown(within(calendar).getByText(day))
-}
-
-/**
- * Fills the form to register a vaccination of Lucera with Aftosa, 2 ml,
- * applied today (15/09/2026), as a user would. The next dose is a day of
- * this month.
- */
-async function fillVaccination(doseText = '2', nextDoseDay = '28') {
+/** Registers a vaccination of Lucera with Aftosa, 2 ml, as a user would. */
+async function registerVaccination(doseText = '2') {
   renderPage()
   // Nueva vacuna lives in the page header of the Por animal tab, like Insumos.
   await userEvent.click(await screen.findByText('Por animal'))
@@ -327,30 +231,21 @@ async function fillVaccination(doseText = '2', nextDoseDay = '28') {
   const dose = screen.getByDisplayValue('5')
   await userEvent.clear(dose)
   await userEvent.type(dose, doseText)
-  await pickDay('DD/MM/AAAA', nextDoseDay)
+  await userEvent.click(screen.getByText('DD/MM/AAAA'))
+  const calendar = document.querySelector('[data-dp-drop]') as HTMLElement
+  fireEvent.mouseDown(within(calendar).getByText('28'))
 
   // What the dose takes from the vaccine's stock shows read-only, in its unit.
   expect(screen.getByTestId('dose-discount')).toHaveTextContent(/de Aftosa/)
 
   // The extra cost is required on create; 0 is a valid cost.
   await userEvent.type(screen.getByPlaceholderText('0'), '0')
-}
 
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 }
 
 function outboxOf(model: string) {
   return fake.outbox.rows().filter((e) => e.model === model)
-}
-
-/** The stock of a supply as Insumos shows it: the row plus what still waits to sync. */
-async function shownStock(id: string): Promise<number> {
-  const row = (await readLiveSupplies()).find((r) => r.id === id)
-  return Number(row?.quantity)
-}
-
-function stockRequests() {
-  return server.requests.filter((r) => /stock/.test(r))
 }
 
 describe('registering a vaccination without connection', () => {

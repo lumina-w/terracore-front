@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from '@/components/dashboard/productionSeries'
+import {
+  PRODUCTION_PERIODS,
+  lastMonths,
+  type ProductionPeriod,
+} from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -17,10 +21,19 @@ const PURCHASE_SERIES = [
 type SupplierTotal = { total: number; count: number }
 
 /** Purchase figures, composed from the shared chart cards and chart primitives. */
-export function PurchasesCharts({ purchases, payments }: { purchases: Purchase[]; payments: Payment[] }) {
+export function PurchasesCharts({
+  purchases,
+  payments,
+}: {
+  purchases: Purchase[]
+  payments: Payment[]
+}) {
   const [period, setPeriod] = useState<ProductionPeriod>('6')
   const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
-  const periodMonths = useMemo(() => new Set(lastMonths(todayISO(), months).map((month) => month.key)), [months])
+  const periodMonths = useMemo(
+    () => new Set(lastMonths(todayISO(), months).map((month) => month.key)),
+    [months],
+  )
   const visiblePurchases = useMemo(
     () => purchases.filter((purchase) => periodMonths.has(purchase.date.slice(0, 7))),
     [periodMonths, purchases],
@@ -29,7 +42,10 @@ export function PurchasesCharts({ purchases, payments }: { purchases: Purchase[]
 
   const monthlyData = useMemo<SeriesChartPoint[]>(() => {
     const rows = new Map(
-      lastMonths(todayISO(), months).map(({ key, label }) => [key, { label, compras: 0, pagos: 0 }]),
+      lastMonths(todayISO(), months).map(({ key, label }) => [
+        key,
+        { label, compras: 0, pagos: 0 },
+      ]),
     )
     for (const purchase of visiblePurchases) {
       const row = rows.get(purchase.date.slice(0, 7))

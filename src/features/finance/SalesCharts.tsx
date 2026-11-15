@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from '@/components/dashboard/productionSeries'
+import {
+  PRODUCTION_PERIODS,
+  lastMonths,
+  type ProductionPeriod,
+} from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -31,7 +35,10 @@ export function SalesCharts({ sales, payments }: { sales: Sale[]; payments: Paym
   const [period, setPeriod] = useState<ProductionPeriod>('6')
   const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
   const salesIds = useMemo(() => new Set(sales.map((sale) => sale.id)), [sales])
-  const periodMonths = useMemo(() => new Set(lastMonths(todayISO(), months).map((month) => month.key)), [months])
+  const periodMonths = useMemo(
+    () => new Set(lastMonths(todayISO(), months).map((month) => month.key)),
+    [months],
+  )
   const visibleSales = useMemo(
     () => sales.filter((sale) => periodMonths.has(sale.date.slice(0, 7))),
     [periodMonths, sales],

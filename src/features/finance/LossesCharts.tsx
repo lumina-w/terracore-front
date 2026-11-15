@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from '@/components/dashboard/productionSeries'
+import {
+  PRODUCTION_PERIODS,
+  lastMonths,
+  type ProductionPeriod,
+} from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -21,7 +25,10 @@ const CAUSE_LABELS: Record<LossCause, string> = {
 export function LossesCharts({ losses }: { losses: LossRecord[] }) {
   const [period, setPeriod] = useState<ProductionPeriod>('6')
   const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
-  const periodMonths = useMemo(() => new Set(lastMonths(todayISO(), months).map((month) => month.key)), [months])
+  const periodMonths = useMemo(
+    () => new Set(lastMonths(todayISO(), months).map((month) => month.key)),
+    [months],
+  )
   const visibleLosses = useMemo(
     () => losses.filter((loss) => periodMonths.has(loss.occurredAt.slice(0, 7))),
     [losses, periodMonths],

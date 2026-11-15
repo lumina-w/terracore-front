@@ -369,7 +369,12 @@ function MonthlyHistory({
   }, [statements, selectedId])
   const columns = useMemo(
     () => [
-      col<Statement>({ key: 'period', label: 'Período', filter: 'date', value: (s) => s.periodEnd }),
+      col<Statement>({
+        key: 'period',
+        label: 'Período',
+        filter: 'date',
+        value: (s) => s.periodEnd,
+      }),
       col<Statement>({
         key: 'income',
         label: 'Ingresos',
@@ -470,9 +475,16 @@ function MonthlyHistory({
             {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
             {table.rows.map((statement) => (
               <DataRow key={statement.id} selected={statement.id === selected.id}>
-                <NameCell name={periodLabel(statement)} onOpen={() => setSelectedId(statement.id)} />
-                <td className={`${TD} text-right tabular-nums`}>{fmtMoney(statement.revenueTotal)}</td>
-                <td className={`${TD} text-right tabular-nums`}>{fmtMoney(statement.expensesTotal)}</td>
+                <NameCell
+                  name={periodLabel(statement)}
+                  onOpen={() => setSelectedId(statement.id)}
+                />
+                <td className={`${TD} text-right tabular-nums`}>
+                  {fmtMoney(statement.revenueTotal)}
+                </td>
+                <td className={`${TD} text-right tabular-nums`}>
+                  {fmtMoney(statement.expensesTotal)}
+                </td>
                 <td className={`${TD} text-right tabular-nums`}>
                   <Badge tone={statement.netProfit < 0 ? 'error' : 'success'} dot={false}>
                     {fmtMoney(statement.netProfit)}

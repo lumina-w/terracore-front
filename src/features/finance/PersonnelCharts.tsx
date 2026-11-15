@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from '@/components/dashboard/productionSeries'
+import {
+  PRODUCTION_PERIODS,
+  lastMonths,
+  type ProductionPeriod,
+} from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { EmptyState } from '@/components/molecules/empty-state'
@@ -23,7 +27,10 @@ export function PersonnelCharts({
 }) {
   const [period, setPeriod] = useState<ProductionPeriod>('6')
   const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
-  const workerName = useMemo(() => new Map(workers.map((worker) => [worker.id, worker.name])), [workers])
+  const workerName = useMemo(
+    () => new Map(workers.map((worker) => [worker.id, worker.name])),
+    [workers],
+  )
 
   const range = useMemo(() => lastMonths(todayISO(), months), [months])
   const monthKeys = useMemo(() => new Set(range.map((month) => month.key)), [range])
@@ -35,7 +42,8 @@ export function PersonnelCharts({
     () =>
       expenses.filter(
         (expense) =>
-          PERSONNEL_CATEGORIES.includes(expense.category) && monthKeys.has(expense.date.slice(0, 7)),
+          PERSONNEL_CATEGORIES.includes(expense.category) &&
+          monthKeys.has(expense.date.slice(0, 7)),
       ),
     [expenses, monthKeys],
   )
@@ -49,12 +57,20 @@ export function PersonnelCharts({
     () =>
       [...hours.entries()]
         .sort(([, a], [, b]) => b - a)
-        .map(([id], index) => ({ key: `worker${index}`, id, label: workerName.get(id) ?? 'Sin trabajador', color: chartColor(index) })),
+        .map(([id], index) => ({
+          key: `worker${index}`,
+          id,
+          label: workerName.get(id) ?? 'Sin trabajador',
+          color: chartColor(index),
+        })),
     [hours, workerName],
   )
   const hoursData = useMemo<SeriesChartPoint[]>(() => {
     const rows = new Map(
-      range.map(({ key, label }) => [key, { label, ...Object.fromEntries(hourWorkers.map((worker) => [worker.key, 0])) }]),
+      range.map(({ key, label }) => [
+        key,
+        { label, ...Object.fromEntries(hourWorkers.map((worker) => [worker.key, 0])) },
+      ]),
     )
     const keys = new Map(hourWorkers.map((worker) => [worker.id, worker.key]))
     for (const log of visibleLogs) {
@@ -125,7 +141,10 @@ export function PersonnelCharts({
             slices={costs.map(([worker, item], index) => {
               const worked = worker === 'unassigned' ? 0 : (hours.get(worker) ?? 0)
               return {
-                name: worker === 'unassigned' ? 'Sin trabajador' : (workerName.get(worker) ?? 'Sin trabajador'),
+                name:
+                  worker === 'unassigned'
+                    ? 'Sin trabajador'
+                    : (workerName.get(worker) ?? 'Sin trabajador'),
                 value: item.total,
                 color: chartColor(index),
                 detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}${worked ? ` · ${fmtNumber(worked)} h` : ''}`,

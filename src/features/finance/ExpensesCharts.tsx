@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from '@/components/dashboard/productionSeries'
+import {
+  PRODUCTION_PERIODS,
+  lastMonths,
+  type ProductionPeriod,
+} from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -16,11 +20,20 @@ const EXPENSE_SERIES = [
 type CategoryTotal = { total: number; count: number }
 
 /** Expense-only figures, composed from the shared chart cards and chart primitives. */
-export function ExpensesCharts({ expenses, payments }: { expenses: Expense[]; payments: Payment[] }) {
+export function ExpensesCharts({
+  expenses,
+  payments,
+}: {
+  expenses: Expense[]
+  payments: Payment[]
+}) {
   const [period, setPeriod] = useState<ProductionPeriod>('6')
   const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
   const expenseIds = useMemo(() => new Set(expenses.map((expense) => expense.id)), [expenses])
-  const periodMonths = useMemo(() => new Set(lastMonths(todayISO(), months).map((month) => month.key)), [months])
+  const periodMonths = useMemo(
+    () => new Set(lastMonths(todayISO(), months).map((month) => month.key)),
+    [months],
+  )
   const visibleExpenses = useMemo(
     () => expenses.filter((expense) => periodMonths.has(expense.date.slice(0, 7))),
     [expenses, periodMonths],
@@ -28,10 +41,7 @@ export function ExpensesCharts({ expenses, payments }: { expenses: Expense[]; pa
 
   const monthlyData = useMemo<SeriesChartPoint[]>(() => {
     const rows = new Map(
-      lastMonths(todayISO(), months).map(({ key, label }) => [
-        key,
-        { label, gastos: 0, pagos: 0 },
-      ]),
+      lastMonths(todayISO(), months).map(({ key, label }) => [key, { label, gastos: 0, pagos: 0 }]),
     )
     for (const expense of visibleExpenses) {
       const row = rows.get(expense.date.slice(0, 7))
@@ -92,7 +102,8 @@ export function ExpensesCharts({ expenses, payments }: { expenses: Expense[]; pa
           totalLabel="registrado"
           formatValue={fmtMoney}
           slices={categories.map(([category, item], index) => ({
-            name: EXPENSE_CATEGORY_LABEL[category as keyof typeof EXPENSE_CATEGORY_LABEL] ?? category,
+            name:
+              EXPENSE_CATEGORY_LABEL[category as keyof typeof EXPENSE_CATEGORY_LABEL] ?? category,
             value: item.total,
             color: chartColor(index),
             detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}`,

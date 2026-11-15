@@ -103,9 +103,7 @@ export function LocationDetailModal({
       meta={`Ubicación · ${facility.name}`}
       onClose={onClose}
       moreActions={
-        canManage
-          ? [{ label: 'Cambiar sede', icon: 'map-pinned', onClick: onManage }]
-          : undefined
+        canManage ? [{ label: 'Cambiar sede', icon: 'map-pinned', onClick: onManage }] : undefined
       }
       onEdit={canManage ? onEdit : undefined}
       onDelete={canManage ? onDelete : undefined}

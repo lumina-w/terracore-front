@@ -530,7 +530,8 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         quedan registradas y no suman otra vez.
       </Notice>
 
-      {(logsApi.workLogs.length > 0 || expenses.some((expense) => PERSONNEL_CATEGORIES.includes(expense.category))) && (
+      {(logsApi.workLogs.length > 0 ||
+        expenses.some((expense) => PERSONNEL_CATEGORIES.includes(expense.category))) && (
         <PersonnelCharts workers={workers} workLogs={logsApi.workLogs} expenses={expenses} />
       )}
 
