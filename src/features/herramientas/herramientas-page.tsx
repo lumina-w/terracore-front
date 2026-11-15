@@ -584,7 +584,7 @@ function HerramientasContent() {
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={filtered.length === 0 || exportBusy}
-            createLabel="Nueva herramienta"
+            createLabel="Agregar herramienta"
             createIcon="wrench"
             onCreate={canWrite ? newTool : undefined}
           />

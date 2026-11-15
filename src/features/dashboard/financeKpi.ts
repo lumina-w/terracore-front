@@ -10,7 +10,7 @@ export function resultVariation(now: number | null, prev: number | null): number
 
 /** "+12%", "-8%", "0%" or "-" when there is nothing to compare. */
 export function fmtVariation(pct: number | null): string {
-  if (pct == null) return '-'
+  if (pct == null) return '0%'
   const r = Math.round(pct)
   return `${r > 0 ? '+' : ''}${r}%`
 }

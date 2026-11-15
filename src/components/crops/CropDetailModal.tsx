@@ -106,7 +106,7 @@ export function CropDetailModal({
   return createPortal(
     <ModalLayer className="z-50 p-4 md:p-6 bg-primary-900/40" onBackdropClick={onClose}>
       <aside
-        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
+        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[620px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

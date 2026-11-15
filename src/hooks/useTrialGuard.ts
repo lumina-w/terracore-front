@@ -37,6 +37,7 @@ export function useTrialGuard() {
     status?.billing_status === 'cancelled'
   )
   const isReadOnly = status?.billing_status === 'past_due'
+  const isExportBlocked = !!(status?.trial_expired && status?.is_trial)
   const needsCard = trialNeedsCard(status)
   return { isBlocked, isReadOnly, isExportBlocked, needsCard, status }
 }

@@ -25,7 +25,7 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
   return (
     <div
       className={cn(
-        '-m-1 box-content overflow-hidden p-1 transition-[height] duration-300 ease-[cubic-bezier(0.2,0,0.1,1)] motion-reduce:transition-none',
+        '-m-1 box-content overflow-visible p-1 transition-[height] duration-300 ease-[cubic-bezier(0.2,0,0.1,1)] motion-reduce:transition-none',
         className,
       )}
       style={height === null ? undefined : { height }}

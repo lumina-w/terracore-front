@@ -9,19 +9,19 @@ const SOURCES = import.meta.glob('/src/features/**/*.{ts,tsx}', {
 }) as Record<string, string>
 
 const CASES: [file: string, label: string, icon: string][] = [
-  ['animales/animales-page.tsx', 'Nuevo animal', 'beef'],
-  ['cultivos/cultivos-page.tsx', 'Nuevo cultivo', 'sprout'],
-  ['insumos/insumos-page.tsx', 'Nuevo insumo', 'package'],
-  ['herramientas/herramientas-page.tsx', 'Nueva herramienta', 'wrench'],
-  ['produccion/produccion-page.tsx', 'Nuevo lote', 'trending-up'],
-  ['salud-animal/salud-animal-page.tsx', 'Nueva vacuna', 'syringe'],
-  ['facilities/facilities-page.tsx', 'Nueva sede', 'map-pin'],
-  ['finance/tabs.ts', 'Nueva venta', 'hand-coins'],
-  ['finance/tabs.ts', 'Nuevo gasto', 'receipt'],
-  ['finance/tabs.ts', 'Nueva compra', 'shopping-cart'],
-  ['finance/tabs.ts', 'Nuevo proveedor', 'truck'],
-  ['finance/tabs.ts', 'Nuevo trabajador', 'hard-hat'],
-  ['finance/tabs.ts', 'Nueva pérdida', 'trending-down'],
+  ['animales/animales-page.tsx', 'Agregar animal', 'beef'],
+  ['cultivos/cultivos-page.tsx', 'Agregar cultivo', 'sprout'],
+  ['insumos/insumos-page.tsx', 'Agregar insumo', 'package'],
+  ['herramientas/herramientas-page.tsx', 'Agregar herramienta', 'wrench'],
+  ['produccion/produccion-page.tsx', 'Agregar lote', 'trending-up'],
+  ['salud-animal/salud-animal-page.tsx', 'Agregar vacuna', 'syringe'],
+  ['facilities/facilities-page.tsx', 'Agregar sede', 'map-pin'],
+  ['finance/tabs.ts', 'Agregar venta', 'hand-coins'],
+  ['finance/tabs.ts', 'Agregar gasto', 'receipt'],
+  ['finance/tabs.ts', 'Agregar compra', 'shopping-cart'],
+  ['finance/tabs.ts', 'Agregar proveedor', 'truck'],
+  ['finance/tabs.ts', 'Agregar trabajador', 'hard-hat'],
+  ['finance/tabs.ts', 'Agregar pérdida', 'trending-down'],
 ]
 
 /**

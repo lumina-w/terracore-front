@@ -72,9 +72,13 @@ const cropMoney = (key: string, label: string, v: (r: CropProfitabilityRow) => u
 const CROP_COLUMNS = [
   col<CropProfitabilityRow>({
     key: 'cultivo',
-    label: 'Cultivo',
+    label: 'Nombre / ID',
     filter: 'list',
     value: (r) => `${r.code} ${cropName(r)}${r.variety ? ` · ${r.variety}` : ''}`,
+    tabs: [
+      { key: 'nombre', label: 'Nombre', value: (r) => cropName(r) },
+      { key: 'id', label: 'ID', value: (r) => r.code },
+    ],
   }),
   col<CropProfitabilityRow>({ key: 'ciclo', label: 'Ciclo', filter: 'list', value: cycleLabel }),
   cropMoney('ingresos', 'Ingresos', (r) => r.ingresos),
@@ -104,10 +108,14 @@ const animalMoney = (key: string, label: string, v: (r: AnimalProfitabilityRow) 
 const ANIMAL_COLUMNS = [
   col<AnimalProfitabilityRow>({
     key: 'animal',
-    label: 'Animal',
+    label: 'Nombre / ID',
     filter: 'list',
     value: (r) =>
       `${r.code} ${r.name && r.name !== r.code ? `${r.name} · ` : ''}${animalType(r)}${r.breed ? ` · ${r.breed}` : ''}`,
+    tabs: [
+      { key: 'nombre', label: 'Nombre', value: (r) => r.name || '' },
+      { key: 'id', label: 'ID', value: (r) => r.code },
+    ],
   }),
   col<AnimalProfitabilityRow>({
     key: 'vendido',

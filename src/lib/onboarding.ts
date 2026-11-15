@@ -1,12 +1,10 @@
 /**
- * First-login guide of a new administrator: complete the profile, add users,
- * create the facility. The facility is the one that is mandatory (nothing can be
- * saved without it), so it is flagged as such, but the three are shown in the
- * order a person would do them.
+ * First-login guide of a new administrator: complete the profile, create a
+ * facility, then optionally add users.
  *
  * The guide is derived, not stored: a step is done when its data exists, so it
- * disappears by itself once the account is set up. Only "hide the guide" is
- * remembered, per user, in localStorage.
+ * disappears by itself after the required profile and facility setup. Optional
+ * user setup is shown separately until the team has another member.
  */
 
 export type OnboardingStepKey = 'profile' | 'users' | 'facility'
@@ -20,6 +18,7 @@ export interface OnboardingStep {
   href: string | null
   /** The step the app cannot work without. */
   required?: boolean
+  icon: string
 }
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
@@ -29,13 +28,8 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     description: 'Tu nombre, teléfono y la empresa o finca que administras.',
     action: 'Completar perfil',
     href: null,
-  },
-  {
-    key: 'users',
-    title: 'Agrega a tu equipo',
-    description: 'Invita a quienes registran o consultan datos contigo.',
-    action: 'Agregar usuarios',
-    href: '/usuarios?invitar=1',
+    required: true,
+    icon: 'user',
   },
   {
     key: 'facility',
@@ -44,6 +38,15 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     action: 'Crear sede',
     href: '/sedes?nueva=1',
     required: true,
+    icon: 'map-pin',
+  },
+  {
+    key: 'users',
+    title: 'Agrega a tu equipo',
+    description: 'Opcional: invita a quienes registran o consultan datos contigo.',
+    action: 'Agregar usuarios',
+    href: '/usuarios?invitar=1',
+    icon: 'user-plus',
   },
 ]
 
@@ -64,22 +67,4 @@ export function profileComplete(me: OnboardingMe | null): boolean {
 /** Steps still to do, in order. */
 export function pendingSteps(progress: OnboardingProgress): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((s) => !progress[s.key])
-}
-
-const DISMISS_PREFIX = 'tc_onboarding_hidden'
-
-export function isGuideHidden(userId: string | null): boolean {
-  try {
-    return localStorage.getItem(`${DISMISS_PREFIX}:${userId ?? ''}`) === 'true'
-  } catch {
-    return false
-  }
-}
-
-export function hideGuide(userId: string | null): void {
-  try {
-    localStorage.setItem(`${DISMISS_PREFIX}:${userId ?? ''}`, 'true')
-  } catch {
-    // Not remembered: the guide comes back next visit, which is harmless.
-  }
 }

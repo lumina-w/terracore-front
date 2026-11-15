@@ -349,7 +349,7 @@ function FacilitiesContent() {
                   )
                 }
               >
-                Nueva sede
+                Agregar sede
               </Button>
             )}
           </>

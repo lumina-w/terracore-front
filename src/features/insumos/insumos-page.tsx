@@ -951,9 +951,13 @@ function MovimientosTab() {
     () => [
       col<GlobalMovement>({
         key: 'insumo',
-        label: 'Insumo',
+        label: 'Nombre / ID',
         filter: 'list',
         value: (r) => r.supplyName,
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (r) => r.supplyName },
+          { key: 'id', label: 'ID', value: (r) => r.supplyCode ?? '' },
+        ],
       }),
       col<GlobalMovement>({
         key: 'tipo',
@@ -1204,7 +1208,7 @@ function InsumosContent() {
   // Movimientos is a log: the header actions belong to the inventory.
   const tabActions = useTabActions(activeTab, {
     inventario: {
-      label: 'Nuevo insumo',
+      label: 'Agregar insumo',
       icon: 'package',
       onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
     },

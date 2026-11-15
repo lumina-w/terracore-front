@@ -93,7 +93,7 @@ describe('Herramientas form: the ID is HER-NNN', () => {
         <HerramientasPage />
       </MemoryRouter>,
     )
-    await userEvent.click((await screen.findAllByRole('button', { name: /Nueva herramienta/ }))[0])
+    await userEvent.click((await screen.findAllByRole('button', { name: /Agregar herramienta/ }))[0])
     const id = screen.getByPlaceholderText('HER-016')
     await userEvent.type(id, 'pala-1')
     expect(screen.getByText('Usa el formato HER-NNN (ej: HER-016)')).toBeInTheDocument()

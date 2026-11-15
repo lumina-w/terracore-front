@@ -58,7 +58,8 @@ export function DetailFooter({
 
 /**
  * The info modal of a record (animal, crop, supply, batch, facility, location): the type
- * chip, name and a meta line on top, the module's content in the middle and `DetailFooter`
+ * chip, name and a meta line on top, strictly read-only info in the middle (no editable
+ * fields; editing is only via `onEdit` opening the record's edit modal) and `DetailFooter`
  * at the bottom. Backdrop and Escape close it.
  */
 export function DetailModal({
@@ -94,7 +95,7 @@ export function DetailModal({
       <aside
         role="dialog"
         aria-modal="true"
-        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
+        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[620px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">

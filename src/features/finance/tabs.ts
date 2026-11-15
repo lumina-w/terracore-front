@@ -84,7 +84,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     label: 'Histórico',
     icon: 'history',
     minLevel: 'semilla',
-    facilityScoped: false,
+    facilityScoped: true,
   },
   {
     key: 'rentabilidad',
@@ -116,12 +116,12 @@ export const FINANCE_TABS: FinanceTab[] = [
  * left out (Resumen, Histórico...) has none, and the header actions fold away.
  */
 export const FINANCE_CREATE: Partial<Record<FinanceTabKey, { label: string; icon: string }>> = {
-  ventas: { label: 'Nueva venta', icon: 'hand-coins' },
-  gastos: { label: 'Nuevo gasto', icon: 'receipt' },
-  compras: { label: 'Nueva compra', icon: 'shopping-cart' },
-  proveedores: { label: 'Nuevo proveedor', icon: 'truck' },
-  personal: { label: 'Nuevo trabajador', icon: 'hard-hat' },
-  perdidas: { label: 'Nueva pérdida', icon: 'trending-down' },
+  ventas: { label: 'Agregar venta', icon: 'hand-coins' },
+  gastos: { label: 'Agregar gasto', icon: 'receipt' },
+  compras: { label: 'Agregar compra', icon: 'shopping-cart' },
+  proveedores: { label: 'Agregar proveedor', icon: 'truck' },
+  personal: { label: 'Agregar trabajador', icon: 'hard-hat' },
+  perdidas: { label: 'Agregar pérdida', icon: 'trending-down' },
 }
 
 /** A tab whose create form is opened from the page header. */

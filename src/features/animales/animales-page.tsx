@@ -46,7 +46,7 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
-import { Chip } from '@/components/ui/chip'
+import { Chip, ChipSeparator } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
@@ -1035,7 +1035,7 @@ function AnimalesContent() {
   const { facilityId, facilities } = useActiveFacility()
   const stampFacility = useStampImportFacility()
   const addImportLocations = useImportLocations()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -1497,7 +1497,7 @@ function AnimalesContent() {
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={total === 0 || exportBusy}
-            createLabel="Nuevo animal"
+            createLabel="Agregar animal"
             createIcon="beef"
             onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
           />
@@ -1585,6 +1585,7 @@ function AnimalesContent() {
                   {sal}
                 </Chip>
               ))}
+              <ChipSeparator />
               <Chip
                 active={showExited}
                 count={metaAnimals.filter(isExited).length}

@@ -66,12 +66,10 @@ export function PersonnelCharts({
     [hours, workerName],
   )
   const hoursData = useMemo<SeriesChartPoint[]>(() => {
-    const rows = new Map(
-      range.map(({ key, label }) => [
-        key,
-        { label, ...Object.fromEntries(hourWorkers.map((worker) => [worker.key, 0])) },
-      ]),
-    )
+    const rows = new Map<string, SeriesChartPoint>()
+    for (const { key, label } of range) {
+      rows.set(key, { label, ...Object.fromEntries(hourWorkers.map((worker) => [worker.key, 0])) })
+    }
     const keys = new Map(hourWorkers.map((worker) => [worker.id, worker.key]))
     for (const log of visibleLogs) {
       const row = rows.get(log.date.slice(0, 7))

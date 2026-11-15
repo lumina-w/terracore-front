@@ -6,6 +6,7 @@ import { doseToStock } from '@/lib/doseToStock'
 import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
+import type { Insumo } from '@/features/insumos/types'
 import { TIPO_EVENTO_LABEL } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -13,6 +14,20 @@ import type { Usuario } from '@/features/usuarios/types'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
+
+export const NEXT_DOSE_BEFORE_APPLIED_MSG =
+  'La fecha de la próxima dosis no puede ser anterior a la fecha de aplicación.'
+
+export function isNextDoseBeforeApplied(appliedAt: string, nextDoseAt: string): boolean {
+  const applied = /^\d{4}-\d{2}-\d{2}/.exec(appliedAt)?.[0]
+  const nextDose = /^\d{4}-\d{2}-\d{2}/.exec(nextDoseAt)?.[0]
+  if (!applied || !nextDose) return false
+  const validDate = (value: string) => {
+    const date = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  }
+  return validDate(applied) && validDate(nextDose) && nextDose < applied
+}
 
 const STATUS_LABEL: Record<string, string> = {
   sano: 'Saludable',
@@ -330,7 +345,7 @@ async function importVacunasOffline(records: VacunaImportRow[]): Promise<ImportR
       errors.push({ row: i + 1, fields: { facility: ['No existe una sede con este nombre.'] } })
       return
     }
-    payloads.push({ ...rest, animal, ...(facility && { facility }) })
+    payloads.push({ ...rest, animal, skip_dose_discount: true, ...(facility && { facility }) })
   })
   if (errors.length > 0) {
     return {

@@ -23,7 +23,7 @@ export function AuthLayout({
   overlay?: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] lg:grid lg:grid-cols-[1.1fr_1fr] lg:bg-none">
+    <div className="min-h-screen flex flex-col bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] lg:grid lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:bg-none">
       <LoginMosaic />
 
       {/* Brand header: mobile only, the mosaic replaces it on desktop */}
@@ -48,8 +48,22 @@ export function AuthLayout({
       {/* Form panel: floating glass card over the animated green backdrop */}
       <section className="relative isolate flex flex-1 flex-col overflow-hidden px-4 py-7 sm:px-6 lg:px-8 lg:py-12">
         <LoginBackdrop />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 grid grid-cols-2 grid-rows-2 gap-1.5 bg-[#252724] lg:hidden"
+        >
+          {['tile-1', 'tile-2', 'tile-3', 'tile-4'].map((tile) => (
+            <img
+              key={tile}
+              src={`/login/${tile}.webp`}
+              alt=""
+              className="size-full object-cover opacity-50 [filter:grayscale(1)_contrast(1.05)_brightness(.88)]"
+            />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/40 to-black/55" />
+        </div>
         {overlay}
-        <div className="relative flex flex-1 items-center justify-center">
+        <div className="relative z-10 flex flex-1 items-center justify-center">
           <div className="relative w-full max-w-[468px]">
             <div
               aria-hidden="true"
@@ -71,7 +85,7 @@ export function AuthLayout({
           </div>
         </div>
 
-        <footer className="relative mt-8 flex flex-col items-center gap-3 text-xs text-white/70 sm:flex-row sm:justify-between">
+        <footer className="relative z-10 mt-8 flex flex-col items-center gap-3 text-xs text-white/70 sm:flex-row sm:justify-between">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
             <TextAction

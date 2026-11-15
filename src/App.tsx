@@ -53,6 +53,9 @@ const AcceptInvitationPage = React.lazy(() =>
 const ChangePasswordPage = React.lazy(() =>
   import('./features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
 )
+const AcceptTermsPage = React.lazy(() =>
+  import('./features/auth/AcceptTermsPage').then((m) => ({ default: m.AcceptTermsPage })),
+)
 const NotificationsPage = React.lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,

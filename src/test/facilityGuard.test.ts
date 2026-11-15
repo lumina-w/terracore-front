@@ -8,8 +8,6 @@ import {
 import type { Facility } from '@/features/facilities/types'
 import {
   ONBOARDING_STEPS,
-  hideGuide,
-  isGuideHidden,
   pendingSteps,
   profileComplete,
 } from '@/lib/onboarding'
@@ -82,16 +80,19 @@ describe('assertRowsHaveFacility', () => {
 })
 
 describe('onboarding guide', () => {
-  it('lists profile, users and facility, the facility being the required one', () => {
-    expect(ONBOARDING_STEPS.map((s) => s.key)).toEqual(['profile', 'users', 'facility'])
-    expect(ONBOARDING_STEPS.filter((s) => s.required).map((s) => s.key)).toEqual(['facility'])
+  it('lists profile, facility and users, with the first two required', () => {
+    expect(ONBOARDING_STEPS.map((s) => s.key)).toEqual(['profile', 'facility', 'users'])
+    expect(ONBOARDING_STEPS.filter((s) => s.required).map((s) => s.key)).toEqual([
+      'profile',
+      'facility',
+    ])
   })
 
   it('leads each step to a Spanish route', () => {
     expect(ONBOARDING_STEPS.map((s) => s.href)).toEqual([
       null,
-      '/usuarios?invitar=1',
       '/sedes?nueva=1',
+      '/usuarios?invitar=1',
     ])
   })
 
@@ -108,15 +109,8 @@ describe('onboarding guide', () => {
   it('keeps only the steps still to do', () => {
     expect(
       pendingSteps({ profile: true, users: false, facility: false }).map((s) => s.key),
-    ).toEqual(['users', 'facility'])
+    ).toEqual(['facility', 'users'])
     expect(pendingSteps({ profile: true, users: true, facility: true })).toEqual([])
   })
 
-  it('remembers a hidden guide per user', () => {
-    localStorage.clear()
-    expect(isGuideHidden('u1')).toBe(false)
-    hideGuide('u1')
-    expect(isGuideHidden('u1')).toBe(true)
-    expect(isGuideHidden('u2')).toBe(false)
-  })
 })

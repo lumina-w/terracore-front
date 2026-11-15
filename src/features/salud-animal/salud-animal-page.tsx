@@ -527,12 +527,16 @@ function HistorialTab({
       col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
       col<VacunaRecord>({
         key: 'animal',
-        label: 'Animal',
+        label: 'Nombre / ID',
         filter: 'list',
         value: (r) => {
           const a = animalMap.get(r.animalId)
           return a ? `${a.nombre} ${a.id}` : ''
         },
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (r) => animalMap.get(r.animalId)?.nombre ?? '' },
+          { key: 'id', label: 'ID', value: (r) => animalMap.get(r.animalId)?.id ?? '' },
+        ],
       }),
       col<VacunaRecord>({ key: 'tipo', label: 'Tipo', filter: 'list', value: tipoOf }),
       col<VacunaRecord>({
@@ -1272,8 +1276,8 @@ function PorAnimalTab({
                   <ActionsCell>
                     <RowAction
                       icon="syringe"
-                      label="Nueva vacuna"
-                      title="Nueva vacuna"
+                      label="Agregar vacuna"
+                      title="Agregar vacuna"
                       onClick={() => onNew(a._uuid)}
                     />
                   </ActionsCell>
@@ -2229,7 +2233,7 @@ function SaludContent() {
                 ? () => guard(() => setModal({ kind: 'import' }))
                 : undefined
             }
-            createLabel="Nueva vacuna"
+            createLabel="Agregar vacuna"
             createIcon="syringe"
             onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
           />
@@ -2380,7 +2384,7 @@ function SaludContent() {
                       // `supply_used` and the product dose (`dose_supply`, converted
                       // to the stock's unit) and leaves the movements: the client
                       // never calls decrease-stock for them.
-                      const data = result.success ? result.data : null
+                      const data = result?.success ? result.data : null
                       const decreased = supplyDecreasedOf(data)
                       const doseDecreased = supplyDecreasedOf(
                         data && typeof data === 'object'
@@ -2393,7 +2397,7 @@ function SaludContent() {
                       finishModal()
                       const animalName = animalById(r.animalId, animales).nombre
                       const label = TIPO_EVENTO_LABEL[r.tipo ?? 'vacunacion']
-                      if (result.offline) {
+                      if (result?.offline) {
                         showToast(
                           `${label} de ${animalName} ${eventParticiple(label, 'guardad')} sin conexión. Se enviará al reconectar.`,
                         )
@@ -2443,7 +2447,7 @@ function SaludContent() {
                 canWrite
                   ? [
                       {
-                        label: 'Nueva vacuna',
+                        label: 'Agregar vacuna',
                         icon: 'syringe',
                         onClick: () =>
                           guard(() => setModal({ kind: 'new', animalId: detailAnimal._uuid })),
@@ -2463,7 +2467,7 @@ function SaludContent() {
           className="fixed bottom-[102px] right-4 z-20 md:hidden"
           onClick={() => guard(() => setModal({ kind: 'new' }))}
         >
-          Nueva vacuna
+          Agregar vacuna
         </Button>
       )}
     </div>

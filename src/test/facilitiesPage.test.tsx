@@ -131,7 +131,7 @@ describe('FacilitiesPage', () => {
   it('hides every write action from non-admins, the backend rejects them', () => {
     mockRole(false)
     renderFacilities()
-    expect(screen.queryByText('Nueva sede')).toBeNull()
+    expect(screen.queryByText('Agregar sede')).toBeNull()
     expect(screen.queryByTitle('Editar')).toBeNull()
     expect(screen.queryByTitle('Eliminar')).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestionar/ })).toBeNull()
@@ -141,7 +141,7 @@ describe('FacilitiesPage', () => {
   it('shows the write actions to admins', () => {
     mockRole(true)
     renderFacilities()
-    expect(screen.getByText('Nueva sede')).toBeInTheDocument()
+    expect(screen.getByText('Agregar sede')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Gestionar' })).toBeInTheDocument()
     expect(screen.getByText('Accesos por sede')).toBeInTheDocument()
     // Editar, Accesos and the trash icon of each card live inside Gestionar now.
@@ -150,7 +150,7 @@ describe('FacilitiesPage', () => {
   })
 })
 
-// ── "Nueva sede" gated by FACILITY_LIMIT, not only by the backend 400 ──────
+// ── "Agregar sede" gated by FACILITY_LIMIT, not only by the backend 400 ────
 describe('FacilitiesPage facility limit', () => {
   beforeEach(() => {
     vi.mocked(useTrialGuard).mockReturnValue({
@@ -167,7 +167,7 @@ describe('FacilitiesPage facility limit', () => {
     vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
     mockFacilitiesList([FACILITY])
     renderFacilities()
-    const button = screen.getByText('Nueva sede').closest('button')
+    const button = screen.getByText('Agregar sede').closest('button')
     expect(button).not.toBeDisabled()
     await userEvent.click(button!)
     expect(screen.getByText('Límite de sedes alcanzado')).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('FacilitiesPage facility limit', () => {
     vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
     mockFacilitiesList([])
     renderFacilities()
-    const button = screen.getByText('Nueva sede').closest('button')
+    const button = screen.getByText('Agregar sede').closest('button')
     expect(button).not.toBeDisabled()
   })
 
@@ -190,7 +190,7 @@ describe('FacilitiesPage facility limit', () => {
       Array.from({ length: 5 }, (_, i) => ({ ...FACILITY, id: `f-${i}`, name: `Sede ${i}` })),
     )
     renderFacilities()
-    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    await userEvent.click(screen.getByText('Agregar sede').closest('button')!)
     expect(
       screen.getByText('Mejorar a Enterprise para poder añadir más sedes.'),
     ).toBeInTheDocument()
@@ -202,7 +202,7 @@ describe('FacilitiesPage facility limit', () => {
     vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
     mockFacilitiesList([{ ...FACILITY, is_active: false }])
     renderFacilities()
-    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    await userEvent.click(screen.getByText('Agregar sede').closest('button')!)
     expect(
       screen.getByText('Mejorar a Profesional para poder añadir más sedes.'),
     ).toBeInTheDocument()
@@ -220,7 +220,7 @@ describe('FacilitiesPage facility limit', () => {
     })
     mockFacilitiesList([FACILITY])
     renderFacilities()
-    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    await userEvent.click(screen.getByText('Agregar sede').closest('button')!)
     expect(
       screen.getByText('Mejorar a Enterprise para poder añadir más sedes.'),
     ).toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('FacilitiesPage facility limit', () => {
     })
     mockFacilitiesList([FACILITY])
     renderFacilities()
-    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    await userEvent.click(screen.getByText('Agregar sede').closest('button')!)
     expect(screen.queryByText('Límite de sedes alcanzado')).toBeNull()
     expect(screen.getByText('Guardar cambios')).toBeInTheDocument()
   })
@@ -251,7 +251,7 @@ describe('FacilitiesPage facility limit', () => {
     })
     mockFacilitiesList([FACILITY])
     renderFacilities()
-    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    await userEvent.click(screen.getByText('Agregar sede').closest('button')!)
     const save = screen.getByText('Guardar cambios').closest('button')!
     await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), 'Finca Sur')
     expect(save).toBeDisabled()
@@ -265,7 +265,7 @@ describe('FacilitiesPage facility limit', () => {
       Array.from({ length: 9 }, (_, i) => ({ ...FACILITY, id: `f-${i}`, name: `Sede ${i}` })),
     )
     renderFacilities()
-    const button = screen.getByText('Nueva sede').closest('button')
+    const button = screen.getByText('Agregar sede').closest('button')
     expect(button).not.toBeDisabled()
   })
 })
@@ -322,7 +322,8 @@ describe('Datos tab of Gestionar', () => {
   beforeEach(() => {
     mockNoAccessData()
     vi.mocked(useTrialGuard).mockReturnValue({
-      isBlocked: false,
+    isBlocked: false,
+    isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,
@@ -391,7 +392,8 @@ describe('FacilityAccessModal', () => {
     grant.mockReset().mockResolvedValue(undefined)
     revoke.mockReset().mockResolvedValue(undefined)
     vi.mocked(useTrialGuard).mockReturnValue({
-      isBlocked: false,
+    isBlocked: false,
+    isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,
@@ -540,6 +542,7 @@ describe('info modal of a facility', () => {
   beforeEach(() => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
+      isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,
@@ -567,6 +570,7 @@ describe('deleting a facility', () => {
   beforeEach(() => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
+      isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,

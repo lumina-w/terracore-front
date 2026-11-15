@@ -1,11 +1,13 @@
 import React, { type ReactNode } from 'react'
 import { CustomSelect } from '@/components/shared/form-fields'
+import type { SelectOption } from '@/components/shared/form-fields'
+import { ChipSeparator } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 
 export interface ChartFilterSelect {
   ariaLabel: string
   value: string
-  options: string[]
+  options: readonly (string | SelectOption)[]
   onChange: (value: string) => void
   searchPlaceholder: string
 }
@@ -45,15 +47,7 @@ export function ChartFilterBar({
       >
         {groups.map((group, idx) => (
           <React.Fragment key={idx}>
-            {idx > 0 && (
-              <span
-                aria-hidden="true"
-                data-chart-group-sep
-                className="mx-0.5 select-none text-border-strong"
-              >
-                |
-              </span>
-            )}
+            {idx > 0 && <ChipSeparator data-chart-group-sep="" />}
             {group}
           </React.Fragment>
         ))}

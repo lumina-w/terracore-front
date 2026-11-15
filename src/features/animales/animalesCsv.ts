@@ -6,10 +6,9 @@ import {
   checkNotesCell,
   commaDecimal,
   headerIndex,
-  parseCommaDecimal,
-  parseMoneyCell,
   type ImportFacility as SharedImportFacility,
 } from '@/components/shared/importCommon'
+import { parseDecimalInput } from '@/features/produccion/numbers'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { ANIMAL_SEXOS, type Animal } from './types'
@@ -190,7 +189,15 @@ export function parseAnimalesCsv(
     const salud = normalize(cell(r, cSal)) as Animal['salud']
     const ubicacion = normalize(cell(r, cUbi))
     const priceRaw = cell(r, cPriceAdq)
-    const price = parseMoneyCell(priceRaw, 'Precio adq.', ANIMAL_PRICE_ZERO_HINT)
+    const priceValue = parseDecimalInput(priceRaw)
+    const price =
+      priceValue === null
+        ? {
+            error: priceRaw.trim()
+              ? `Columna Precio_adq: "${priceRaw}" no es un número válido.`
+              : `Columna Precio_adq: vacío, requerido. ${ANIMAL_PRICE_ZERO_HINT}`,
+          }
+        : { value: priceValue }
     const acquired_at = cell(r, cAdq)
     const rawRaza = cell(r, cRaz)
     const breedList = ANIMAL_RAZAS_BY_TIPO[tipo] ?? []
@@ -270,7 +277,7 @@ export function parseAnimalesCsv(
     const note = cell(r, cNotas)
     const sede = checkFacilityCell(sedeRaw, facilities, 'la del animal')
     // A comma is the decimal separator ("445,5"), as everywhere in the import.
-    const parsedPeso = rawPeso !== '' ? parseCommaDecimal(rawPeso) : null
+    const parsedPeso = rawPeso !== '' ? parseDecimalInput(rawPeso) : null
     const peso = parsedPeso ?? 0
 
     const rowErrors: string[] = [...extraErrors]
@@ -297,12 +304,10 @@ export function parseAnimalesCsv(
     else if (nacimiento > today) rowErrors.push('Columna Nacimiento: no puede ser una fecha futura')
     if (!rawPeso) rowErrors.push('Columna Peso: vacío, requerido')
     else if (parsedPeso === null)
-      rowErrors.push(
-        `Columna Peso: "${rawPeso}" no es válido. Número con coma para hasta 2 decimales, como 445,50`,
-      )
+      rowErrors.push(`Columna Peso: "${rawPeso}" debe ser un número con máximo 2 decimales.`)
     else if (parsedPeso > 99999.99)
       rowErrors.push(`Columna Peso: "${rawPeso}" debe estar entre 0 y 99999,99`)
-    if ('error' in price) rowErrors.push(price.error)
+    if ('error' in price && price.error) rowErrors.push(price.error)
     if (!acquired_at) rowErrors.push('Columna Fecha adq.: vacío, requerido')
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(acquired_at))
       rowErrors.push(`Columna Fecha adq.: "${acquired_at}" debe ser YYYY-MM-DD`)

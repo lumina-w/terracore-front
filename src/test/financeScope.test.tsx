@@ -89,6 +89,7 @@ describe('which finance tabs the backend can scope', () => {
       'gastos',
       'compras',
       'personal',
+      'historico',
       'rentabilidad',
       'perdidas',
     ])

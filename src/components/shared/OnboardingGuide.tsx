@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { TextAction } from '@/components/ui/text-action'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { SectionCard } from '@/components/molecules/section-card'
+import { ModalFrame } from '@/components/molecules/modal-frame'
+import { StatusBanner } from '@/components/ui/status-banner'
 import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { fetchWithAuth } from '@/services/auth'
@@ -12,27 +12,21 @@ import { getUsuarios } from '@/features/usuarios/usuariosService'
 import { writableFacilities } from '@/lib/facilityGuard'
 import {
   ONBOARDING_STEPS,
-  hideGuide,
-  isGuideHidden,
-  pendingSteps,
   profileComplete,
   type OnboardingMe,
   type OnboardingProgress,
 } from '@/lib/onboarding'
 
 /**
- * Checklist for a new administrator on the Panel: complete the profile, add
- * users, create the facility. Each step leads straight to its screen (the profile
- * dialog, `/usuarios?invitar=1`, `/sedes?nueva=1`). It reads what already exists,
- * so it works offline and disappears once the account is set up, or when hidden.
+ * Blocks first use until profile and facility are complete. Optional team setup
+ * remains as an account banner until another user exists.
  */
 export function OnboardingGuide() {
   const navigate = useNavigate()
-  const { isAdmin, currentUserId } = useRole()
+  const { isAdmin } = useRole()
   const { facilities, loading: facilitiesLoading } = useActiveFacility()
   const [me, setMe] = useState<OnboardingMe | null | undefined>(undefined)
   const [teamSize, setTeamSize] = useState<number | undefined>(undefined)
-  const [hidden, setHidden] = useState(() => isGuideHidden(currentUserId))
 
   const load = useCallback(() => {
     fetchWithAuth('/api/v1/auth/users/me/')
@@ -61,29 +55,28 @@ export function OnboardingGuide() {
     }
   }, [me, teamSize, facilities, facilitiesLoading])
 
-  if (!isAdmin || hidden || !progress) return null
-  const pending = pendingSteps(progress)
-  if (pending.length === 0) return null
-
-  const done = ONBOARDING_STEPS.length - pending.length
+  if (!isAdmin || !progress) return null
+  const requiredPending = ONBOARDING_STEPS.filter((s) => s.required && !progress[s.key])
+  const usersPending = !progress.users
+  if (requiredPending.length === 0) {
+    return usersPending ? (
+      <StatusBanner tone="brand" icon="users" actions={[{ label: 'Agregar usuarios', to: '/usuarios?invitar=1', icon: 'user-plus' }]}>
+        Agrega al menos una persona a tu equipo.
+      </StatusBanner>
+    ) : null
+  }
+  const done = ONBOARDING_STEPS.filter((step) => step.required && progress[step.key]).length
 
   return (
-    <SectionCard
-      className="border-primary-200"
+    <ModalFrame
+      icon={<Icon name="list-checks" size={20} />}
       title="Deja lista tu cuenta"
-      subtitle={`${done} de ${ONBOARDING_STEPS.length} pasos completados`}
-      action={
-        <TextAction
-          onClick={() => {
-            hideGuide(currentUserId)
-            setHidden(true)
-          }}
-          icon={<Icon name="eye-off" size={13} />}
-          className="text-xs"
-        >
-          Ocultar guía
-        </TextAction>
-      }
+      subtitle={`${done} de 2 pasos obligatorios completados`}
+      onClose={() => {}}
+      dismissible={false}
+      mobile="dialog"
+      size="md"
+      className="md:max-w-[680px]"
     >
       <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" data-tour="onboarding">
         {ONBOARDING_STEPS.map((step) => {
@@ -108,8 +101,9 @@ export function OnboardingGuide() {
               </div>
               {!isDone && (
                 <Button
-                  variant={step.required ? 'primary' : 'secondary'}
+                  variant="primary"
                   size="sm"
+                  iconLeft={<Icon name={step.icon} size={14} />}
                   onClick={() =>
                     step.href
                       ? navigate(step.href)
@@ -123,6 +117,6 @@ export function OnboardingGuide() {
           )
         })}
       </ul>
-    </SectionCard>
+    </ModalFrame>
   )
 }

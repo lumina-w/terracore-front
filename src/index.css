@@ -494,6 +494,12 @@ select {
      the content is the one scroll box, both ways, so the toolbar above it and the
      pagination below it stay put. Scroll boxes a module draws inside the content open
      up, so the sticky table header sticks to the content box. */
+  html[data-list-fullscreen] [data-fs-keep='panel'] {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
   html[data-list-fullscreen] [data-list-panel] {
     flex: 1 1 auto;
     min-height: 0;

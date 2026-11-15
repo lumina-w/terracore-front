@@ -355,7 +355,7 @@ describe('creating a batch', () => {
     renderPage()
     await waitFor(() => expect(getUsuarios).toHaveBeenCalled())
 
-    fireEvent.click(screen.getByText('Nuevo lote'))
+    fireEvent.click(screen.getByText('Agregar lote'))
     // Bee products need no animals of the herd.
     pick('Leche', 'Productos apícolas')
     await userEvent.type(screen.getByLabelText(/^Nombre/, { selector: '#lote-nombre' }), 'Cosecha')
@@ -402,7 +402,7 @@ describe('creating a batch', () => {
   it('asks for the animals of a livestock batch before it can be saved', async () => {
     mockRole(true)
     renderPage()
-    fireEvent.click(screen.getByText('Nuevo lote'))
+    fireEvent.click(screen.getByText('Agregar lote'))
     pick('Seleccionar ubicación', 'Sala')
     expect(screen.getByText(/No hay animales compatibles en esta ubicación/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
@@ -412,7 +412,7 @@ describe('creating a batch', () => {
     mockRole(true)
     renderPage()
 
-    fireEvent.click(screen.getByText('Nuevo lote'))
+    fireEvent.click(screen.getByText('Agregar lote'))
     await userEvent.type(
       screen.getByLabelText(/^Cantidad producida/, { selector: '#lote-cantidad' }),
       '1.500',
@@ -428,7 +428,7 @@ describe('quantity decimals', () => {
   it('takes up to three decimals in the batch quantity and rejects a fourth', async () => {
     mockRole(true)
     renderPage()
-    fireEvent.click(screen.getByText('Nuevo lote'))
+    fireEvent.click(screen.getByText('Agregar lote'))
     const cantidad = screen.getByLabelText(/^Cantidad producida/, { selector: '#lote-cantidad' })
     await userEvent.type(cantidad, '0,1259')
     expect(cantidad).toHaveValue('0,125')

@@ -12,6 +12,7 @@ import {
   Sprout,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
 import React, { useEffect, useRef, useState } from 'react'
@@ -19,6 +20,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
 import { AuthLayout } from '@/features/auth/auth-layout'
+import { TermsLabel } from '@/features/auth/terms-label'
 import { Notice } from '@/components/molecules/notice'
 import { Button } from '@/components/ui/button'
 import { CancelButton } from '@/components/ui/action-buttons'
@@ -51,6 +53,7 @@ import { apiErrorMessage } from '@/lib/apiError'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
+import { requestLoginLocation, saveLoginLocation, type LoginLocation } from '@/lib/loginLocation'
 import { createVault, dropVault, unlockSession } from '@/lib/offlineVault'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import type { DocumentType } from '@/lib/document'
@@ -190,6 +193,11 @@ export function LoginPage() {
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [googleTermsToken, setGoogleTermsToken] = useState<string | null>(null)
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false)
+  const [googleTermsError, setGoogleTermsError] = useState<string | null>(null)
+  const [shareLoginLocation, setShareLoginLocation] = useState(false)
+  const pendingLoginLocation = useRef<Promise<LoginLocation | null> | null>(null)
 
   // Signing in as a different account than the one this device last synced for wipes the
   // local database, unsynced changes included: ask first. Cancelling leaves the tokens unsaved.
@@ -204,12 +212,18 @@ export function LoginPage() {
     refresh: string,
     mustChangePw?: boolean,
     afterSignIn?: () => Promise<void>,
+    loginLocation?: Promise<LoginLocation | null> | null,
   ) => {
     const go = () => {
       if (afterSignIn) void afterSignIn().catch(() => {})
       else dropVault()
       if (mustChangePw === undefined) login(access, refresh)
       else login(access, refresh, mustChangePw)
+      if (loginLocation) {
+        void loginLocation
+          .then((location) => location && saveLoginLocation(access, location))
+          .catch(() => {})
+      }
       navigate(mustChangePw ? '/cambiar-clave' : '/panel')
     }
     const count = await foreignPendingCount(ownerFromToken(access)).catch(() => 0)
@@ -251,6 +265,9 @@ export function LoginPage() {
     setLoginSuccess(null)
     setSessionEnded(false)
     if (!email.trim() || !isValidEmail(email) || !password.trim()) return
+    const loginLocation =
+      pendingLoginLocation.current ?? (shareLoginLocation ? requestLoginLocation() : null)
+    pendingLoginLocation.current = null
     setLoginLoading(true)
     try {
       if (navigator.onLine === false) {
@@ -258,7 +275,7 @@ export function LoginPage() {
         return
       }
       const { access, refresh, must_change_password } = await loginUser(email, password)
-      await signIn(access, refresh, must_change_password, () => createVault(email, password))
+      await signIn(access, refresh, must_change_password, () => createVault(email, password), loginLocation)
     } catch (err) {
       // No server reached: the account this device last opened can still come back in.
       if (err instanceof AuthError && err.status === 0) await signInOffline()
@@ -292,6 +309,7 @@ export function LoginPage() {
         setSignupError('Debes aceptar los Términos y la Política de privacidad.')
       return
     }
+    pendingLoginLocation.current = shareLoginLocation ? requestLoginLocation() : null
     setSignupLoading(true)
     try {
       await registerUser(
@@ -377,50 +395,81 @@ export function LoginPage() {
     }
   }
 
-  const handleGoogleLogin = useGoogleLogin({
-    scope: GOOGLE_SCOPE,
-    onSuccess: async (tokenResponse) => {
-      setGoogleLoading(true)
-      try {
-        const res = await fetch('/api/v1/auth/google/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ access_token: tokenResponse.access_token }),
-        })
+  const completeGoogleLogin = async (accessToken: string, acceptTerms = false) => {
+    setGoogleLoading(true)
+    if (acceptTerms) setGoogleTermsError(null)
+    try {
+      const res = await fetch('/api/v1/auth/google/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ access_token: accessToken, ...(acceptTerms && { accept_terms: true }) }),
+      })
         // A 5xx from the proxy has no JSON body: that is a server error, not a
         // connection one, so it must not fall into the catch below.
         const data = await res.json().catch(() => null)
-        if (!res.ok) {
-          // Every Google failure comes back as a field error under access_token,
-          // whose detail is only the generic "check the fields" summary.
-          setLoginError(
-            apiErrorMessage(data) ??
-              (res.status >= 500
-                ? 'Error del servidor. Intenta más tarde.'
-                : 'Error al autenticar con Google.'),
-          )
+      if (!res.ok) {
+        if (!acceptTerms && data?.code === 'terms_required') {
+          setGoogleTermsToken(accessToken)
+          setGoogleTermsAccepted(false)
+          setGoogleTermsError(null)
           return
         }
-        if (data.is_new_user) {
-          setPendingAccess(data.access)
-          setPendingRefresh(data.refresh)
-          // What Google knows about the person fills the form; all of it stays editable. The
-          // phone is null when Google has none or the person did not share it.
-          const profile: GoogleProfile = data.profile ?? {}
-          const fromGoogle =
-            profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
-          setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
-          setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
-          setOnboardingStep(1)
-          setGoogleOnboarding(true)
-        } else {
-          await signIn(data.access, data.refresh)
+        if (acceptTerms) {
+          setGoogleTermsToken(null)
+          setGoogleTermsAccepted(false)
+          setGoogleTermsError(null)
+          if (res.status === 400 && data?.errors?.access_token) {
+            setLoginError('Tu sesión de Google venció y no creamos la cuenta. Vuelve a entrar con Google.')
+          } else {
+            setLoginError(
+              apiErrorMessage(data) ??
+                (res.status >= 500
+                  ? 'Error del servidor. Intenta más tarde.'
+                  : 'Error al autenticar con Google.'),
+            )
+          }
+          return
         }
-      } catch {
-        setLoginError('Error de conexión con Google.')
-      } finally {
-        setGoogleLoading(false)
+        const message =
+          apiErrorMessage(data) ??
+          (res.status >= 500
+            ? 'Error del servidor. Intenta más tarde.'
+            : 'Error al autenticar con Google.')
+        setLoginError(message)
+        return
       }
+      setGoogleTermsToken(null)
+      if (data.is_new_user) {
+        setPendingAccess(data.access)
+        setPendingRefresh(data.refresh)
+        // What Google knows about the person fills the form; all of it stays editable. The
+        // phone is null when Google has none or the person did not share it.
+        const profile: GoogleProfile = data.profile ?? {}
+        const fromGoogle =
+          profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
+        setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
+        setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
+        setOnboardingStep(1)
+        setGoogleOnboarding(true)
+      } else {
+        await signIn(data.access, data.refresh, undefined, undefined, pendingLoginLocation.current)
+      }
+    } catch {
+      if (acceptTerms) {
+        setGoogleTermsToken(null)
+        setGoogleTermsAccepted(false)
+        setGoogleTermsError(null)
+      }
+      setLoginError('Error de conexión con Google.')
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
+
+  const handleGoogleLogin = useGoogleLogin({
+    scope: GOOGLE_SCOPE,
+    onSuccess: async (tokenResponse) => {
+      await completeGoogleLogin(tokenResponse.access_token)
     },
     // Closing the window or refusing everything. Refusing only the phone is not an error: Google
     // still hands over the token with the scopes that were granted, and the backend leaves the
@@ -496,7 +545,7 @@ export function LoginPage() {
           return
         }
       }
-      await signIn(pendingAccess, pendingRefresh)
+      await signIn(pendingAccess, pendingRefresh, undefined, undefined, pendingLoginLocation.current)
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
@@ -573,7 +622,10 @@ export function LoginPage() {
       size="lg"
       fullWidth
       iconLeft={<GoogleIcon />}
-      onClick={() => handleGoogleLogin()}
+      onClick={() => {
+        pendingLoginLocation.current = shareLoginLocation ? requestLoginLocation() : null
+        handleGoogleLogin()
+      }}
       disabled={googleLoading}
     >
       Google
@@ -583,25 +635,27 @@ export function LoginPage() {
   return (
     <AuthLayout
       overlay={
-        foreignPending && (
-          <DialogCard
-            icon="triangle-alert"
-            tone="warning"
-            title="Hay cambios sin sincronizar de otra cuenta"
-            description={`Este dispositivo guarda ${foreignPending.count} ${
-              foreignPending.count === 1 ? 'cambio' : 'cambios'
-            } de otra cuenta que aún no llegaron al servidor. Si entras con esta cuenta se descartarán. Para conservarlos, cancela y entra con la cuenta anterior para que se sincronicen.`}
-            ariaLabel="Cambios sin sincronizar de otra cuenta"
-            footer={
-              <>
-                <CancelButton onClick={() => setForeignPending(null)} />
-                <Button variant="danger" onClick={foreignPending.proceed}>
-                  Descartar y entrar
-                </Button>
-              </>
-            }
-          />
-        )
+        <>
+          {foreignPending && (
+            <DialogCard
+              icon="triangle-alert"
+              tone="warning"
+              title="Hay cambios sin sincronizar de otra cuenta"
+              description={`Este dispositivo guarda ${foreignPending.count} ${
+                foreignPending.count === 1 ? 'cambio' : 'cambios'
+              } de otra cuenta que aún no llegaron al servidor. Si entras con esta cuenta se descartarán. Para conservarlos, cancela y entra con la cuenta anterior para que se sincronicen.`}
+              ariaLabel="Cambios sin sincronizar de otra cuenta"
+              footer={
+                <>
+                  <CancelButton onClick={() => setForeignPending(null)} />
+                  <Button variant="danger" onClick={foreignPending.proceed}>
+                    Descartar y entrar
+                  </Button>
+                </>
+              }
+            />
+          )}
+        </>
       }
     >
       {awaitingConfirmation ? (
@@ -903,9 +957,17 @@ export function LoginPage() {
         <>
           <ScreenHeader
             as="h1"
-            title={tab === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta'}
+            title={
+              googleTermsToken
+                ? 'Aceptar los Términos para crear la cuenta'
+                : tab === 'login'
+                  ? 'Bienvenid@ de vuelta'
+                  : 'Crea tu cuenta'
+            }
             subtitle={
-              tab === 'login'
+              googleTermsToken
+                ? 'Google confirmó tu identidad. Para crear la cuenta necesitamos tu aceptación.'
+                : tab === 'login'
                 ? 'Ingresa tus credenciales para continuar.'
                 : 'Completa tus datos para comenzar con TerraCore.'
             }
@@ -914,6 +976,46 @@ export function LoginPage() {
           {/* Tab content */}
           <div key={tab} className="animate-tc-fade-up">
             {tab === 'login' ? (
+              googleTermsToken ? (
+                <section
+                  className="w-full space-y-4"
+                  role="region"
+                  aria-label="Aceptar los Términos para crear la cuenta"
+                >
+                  {googleTermsError && <Notice tone="error">{googleTermsError}</Notice>}
+                  <Checkbox
+                    checked={googleTermsAccepted}
+                    onCheckedChange={setGoogleTermsAccepted}
+                    label={<TermsLabel />}
+                  />
+                  <div className="flex gap-3">
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      fullWidth
+                      iconLeft={<X size={16} />}
+                      onClick={() => {
+                        setGoogleTermsToken(null)
+                        setGoogleTermsAccepted(false)
+                        setGoogleTermsError(null)
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      iconLeft={<Check size={16} />}
+                      loading={googleLoading}
+                      disabled={!googleTermsAccepted || googleLoading}
+                      onClick={() => void completeGoogleLogin(googleTermsToken, true)}
+                    >
+                      Continuar
+                    </Button>
+                  </div>
+                </section>
+              ) : (
               <>
                 <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
                   {loginSuccess && <Notice tone="success">{loginSuccess}</Notice>}
@@ -986,6 +1088,20 @@ export function LoginPage() {
                     )}
                   </div>
 
+                  <Checkbox
+                    checked={shareLoginLocation}
+                    onCheckedChange={setShareLoginLocation}
+                    label={
+                      <>
+                        Compartir mi ubicación aproximada en este inicio de sesión{' '}
+                        <span className="text-xs text-muted-foreground">
+                          (Es opcional y se usa para conocer dónde se consume TerraCore.)
+                        </span>
+                      </>
+                    }
+                    size="sm"
+                  />
+
                   <RequiredNote />
 
                   <Button
@@ -1015,6 +1131,7 @@ export function LoginPage() {
                   onClick={() => setTab('signup')}
                 />
               </>
+              )
             ) : (
               <>
                 <div
@@ -1333,6 +1450,20 @@ export function LoginPage() {
                             </TextAction>
                           </>
                         }
+                      />
+
+                      <Checkbox
+                        checked={shareLoginLocation}
+                        onCheckedChange={setShareLoginLocation}
+                        label={
+                          <>
+                            Compartir mi ubicación aproximada al crear esta cuenta{' '}
+                            <span className="text-xs text-muted-foreground">
+                              (Es opcional y se usa para conocer dónde se consume TerraCore.)
+                            </span>
+                          </>
+                        }
+                        size="sm"
                       />
 
                       <RequiredNote />

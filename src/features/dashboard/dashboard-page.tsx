@@ -684,7 +684,7 @@ export function DashboardPage() {
     {
       key: 'finanzas',
       label: 'Resultado del mes',
-      value: thisMonth ? fmtMoney(thisMonth.utilidad_estimada) : '-',
+      value: thisMonth ? fmtMoney(thisMonth.utilidad_estimada) : fmtMoney(0),
       ...kpiSub(
         thisMonth ? 1 : 0,
         'Sin datos de finanzas',

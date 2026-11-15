@@ -214,7 +214,7 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
     // One button, in the header next to Importar on every width (no mobile FAB).
-    const nuevo = screen.getAllByRole('button', { name: 'Nuevo cultivo' })
+    const nuevo = screen.getAllByRole('button', { name: 'Agregar cultivo' })
     expect(nuevo).toHaveLength(1)
     expect(nuevo[0]).not.toHaveClass('max-md:hidden')
   })
@@ -242,7 +242,7 @@ describe('Cultivos layout matches Animales', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
     // The empty table offers no second create button: it lives in the header only.
-    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Agregar cultivo' })).toHaveLength(1)
   })
 
   it('shows the summary cards with the totals and a collapsible toggle', async () => {
@@ -297,9 +297,9 @@ describe('Cultivos layout matches Animales', () => {
     renderPage()
     await user.type(screen.getByPlaceholderText('Buscar ID, nombre, variedad o ubicación…'), 'zzz')
     expect(screen.getAllByText('Sin resultados').length).toBeGreaterThan(0)
-    // One Limpiar filtros only, next to Importar and Nuevo cultivo in the header.
+    // One Limpiar filtros only, next to Importar and Agregar cultivo in the header.
     expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Agregar cultivo' })).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
     expect(within(screen.getByRole('table')).getByText('FRU-001')).toBeInTheDocument()
   })
@@ -314,7 +314,7 @@ describe('Cultivos layout matches Animales', () => {
     mockRole('readonly')
     renderPage()
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
-    expect(screen.queryByRole('button', { name: 'Nuevo cultivo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar cultivo' })).not.toBeInTheDocument()
     expect(screen.queryAllByRole('button', { name: /Editar FRU-001/ })).toHaveLength(0)
     expect(screen.queryByRole('button', { name: /Importar CSV/ })).not.toBeInTheDocument()
   })
@@ -472,7 +472,7 @@ describe('Cultivos new crop form', () => {
     taken.codes = ['FRU-001', 'FRU-007', 'BEB-003']
     try {
       renderPage()
-      await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+      await user.click(screen.getAllByRole('button', { name: 'Agregar cultivo' })[0])
       const code = await screen.findByLabelText(/^ID/, { selector: 'input' })
       await user.click(document.getElementById('crop-type')!)
       const typeMenu = within(document.querySelector('[data-cs-drop]') as HTMLElement)
@@ -486,7 +486,7 @@ describe('Cultivos new crop form', () => {
   it('lays the form in two columns, widening only the last field of an odd count', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Agregar cultivo' })[0])
     await screen.findByRole('heading', { name: 'Nuevo cultivo' })
     const notes = (document.getElementById('crop-nota') as HTMLElement).closest(
       '.min-w-0',
@@ -502,7 +502,7 @@ describe('Cultivos new crop form', () => {
     const user = userEvent.setup()
     create.mockResolvedValue(undefined)
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Agregar cultivo' })[0])
     expect(await screen.findByRole('heading', { name: 'Nuevo cultivo' })).toBeInTheDocument()
 
     const code = screen.getByLabelText(/^ID/, { selector: 'input' })

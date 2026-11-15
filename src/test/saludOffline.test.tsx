@@ -222,7 +222,7 @@ async function registerVaccination(doseText = '2') {
   renderPage()
   // Nueva vacuna lives in the page header of the Por animal tab, like Insumos.
   await userEvent.click(await screen.findByText('Por animal'))
-  await userEvent.click(screen.getAllByRole('button', { name: /Nueva vacuna/ })[0])
+  await userEvent.click(screen.getAllByRole('button', { name: /Agregar vacuna/ })[0])
   await screen.findByRole('heading', { name: 'Nuevo evento de salud' })
 
   await pick('Seleccionar', 'Ana Ruiz')
@@ -409,7 +409,7 @@ describe('an animal that left the herd', () => {
     lucera.exitedAt = '2026-09-10'
     renderPage()
     await userEvent.click(await screen.findByText('Por animal'))
-    await userEvent.click(screen.getAllByRole('button', { name: /Nueva vacuna/ })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: /Agregar vacuna/ })[0])
     await screen.findByRole('heading', { name: 'Nuevo evento de salud' })
 
     // The form opens on today, five days after the exit.

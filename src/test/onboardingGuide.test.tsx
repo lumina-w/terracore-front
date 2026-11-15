@@ -51,14 +51,14 @@ beforeEach(() => {
 })
 
 describe('OnboardingGuide', () => {
-  it('guides a new admin through profile, users and the mandatory facility', async () => {
+  it('guides a new admin through the two required steps before optional users', async () => {
     renderGuide()
     expect(await screen.findByText('Deja lista tu cuenta')).toBeTruthy()
-    expect(screen.getByText('0 de 3 pasos completados')).toBeTruthy()
+    expect(screen.getByText(/0 de 2 pasos obligatorios completados/)).toBeTruthy()
     expect(screen.getByText('Completa tu perfil')).toBeTruthy()
     expect(screen.getByText('Agrega a tu equipo')).toBeTruthy()
     expect(screen.getByText('Crea tu sede')).toBeTruthy()
-    expect(screen.getByText('Obligatoria')).toBeTruthy()
+    expect(screen.getAllByText('Obligatoria')).toHaveLength(2)
   })
 
   it('opens the profile dialog from the first step', async () => {
@@ -82,14 +82,12 @@ describe('OnboardingGuide', () => {
     expect(screen.getByTestId('where').textContent).toBe('/sedes?nueva=1')
   })
 
-  it('marks done steps and drops the rest of the buttons', async () => {
+  it('replaces the modal with the optional team banner when required steps are done', async () => {
     state.me = { full_name: 'Ana', phone: '+57 3001234567', farm_name: 'La Aurora' }
     state.facilities = [activeFacility]
     renderGuide()
-    expect(await screen.findByText('2 de 3 pasos completados')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Completar perfil' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Crear sede' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Agregar usuarios' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Deja lista tu cuenta')).toBeNull())
+    expect(screen.getByRole('link', { name: 'Agregar usuarios' })).toBeTruthy()
   })
 
   it('disappears once the account is set up', async () => {
@@ -100,13 +98,11 @@ describe('OnboardingGuide', () => {
     await waitFor(() => expect(screen.queryByText('Deja lista tu cuenta')).toBeNull())
   })
 
-  it('can be hidden, and stays hidden', async () => {
-    const { unmount } = renderGuide()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ocultar guía' }))
-    expect(screen.queryByText('Deja lista tu cuenta')).toBeNull()
-    unmount()
+  it('cannot be dismissed before the profile and facility are complete', async () => {
     renderGuide()
-    await waitFor(() => expect(screen.queryByText('Deja lista tu cuenta')).toBeNull())
+    expect(await screen.findByText('Deja lista tu cuenta')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.getByText('Deja lista tu cuenta')).toBeTruthy()
   })
 
   it('is for administrators only', async () => {

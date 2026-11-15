@@ -37,3 +37,36 @@ export function Chip({ active, count, children, className, type = 'button', ...p
     </button>
   )
 }
+
+/** A group of filter `Chip`s, optionally labelled for assistive technology. */
+export function ChipGroup({
+  label,
+  className,
+  children,
+}: {
+  label?: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      role={label ? 'group' : undefined}
+      aria-label={label}
+      className={cn('flex flex-wrap items-center gap-1.5', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Visual vertical separator between two groups of filter `Chip`s. */
+export function ChipSeparator({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span
+      aria-hidden="true"
+      data-chip-sep=""
+      className={cn('mx-1 h-5 w-px shrink-0 self-center bg-border-strong select-none', className)}
+      {...props}
+    />
+  )
+}

@@ -43,6 +43,7 @@ import {
 import { fmtDateTime } from '@/features/salud-animal/dates'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
+import type { Insumo } from '@/features/insumos/types'
 import type { Animal } from '@/features/animales/types'
 
 function jsonResponse(status: number, body: unknown): Response {

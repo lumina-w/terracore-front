@@ -55,7 +55,7 @@ import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
-import { Chip } from '@/components/ui/chip'
+import { Chip, ChipSeparator } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -842,7 +842,7 @@ function CultivosContent() {
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={total === 0 || exportBusy}
-            createLabel="Nuevo cultivo"
+            createLabel="Agregar cultivo"
             createIcon="sprout"
             onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
           />
@@ -933,6 +933,7 @@ function CultivosContent() {
               >
                 Ciclos cerrados
               </Chip>
+              {showClosed && <ChipSeparator />}
               {showClosed &&
                 CLOSED_CYCLE_OPTIONS.map((label) => (
                   <Chip
@@ -1054,7 +1055,7 @@ function CultivosContent() {
                   </td>
                   <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
                     {fmtHa(Number(r.area_hectares))} ha
-                    {r.partial_losses.length > 0 && (
+                    {(r.partial_losses ?? []).length > 0 && (
                       <span className="block text-2xs font-normal text-destructive-700">
                         {fmtHa(lostArea(r))} ha perdidas
                       </span>

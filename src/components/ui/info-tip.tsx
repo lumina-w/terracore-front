@@ -5,6 +5,8 @@ import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 const TIP_WIDTH = 264
+const TOOLTIP_CLASS =
+  'rounded-2xl border border-border bg-card px-3.5 py-2.5 text-xs leading-relaxed text-foreground shadow-xl'
 
 /**
  * Help icon with a short explanation. It opens on hover and on keyboard focus, and toggles on a
@@ -109,7 +111,7 @@ export function InfoTip({
         side="auto-top"
         align="center"
         width={TIP_WIDTH}
-        className="rounded-lg border-0 bg-sidebar px-3 py-2.5 text-xs leading-relaxed text-white"
+        className={TOOLTIP_CLASS}
       >
         {children}
       </Popover>
@@ -173,7 +175,7 @@ export function Tooltip({
         id={id}
         side="auto-top"
         align="center"
-        className="max-w-[264px] rounded-lg border-0 bg-sidebar px-3 py-2 text-xs leading-relaxed text-white"
+        className={cn('max-w-[264px]', TOOLTIP_CLASS)}
       >
         {tip}
       </Popover>

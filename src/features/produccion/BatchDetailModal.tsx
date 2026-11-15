@@ -1,4 +1,3 @@
-import { Layers } from 'lucide-react'
 import {
   DetailModal,
   DetailNote,
@@ -6,9 +5,7 @@ import {
   InfoGrid,
   InfoTile,
 } from '@/components/molecules/detail-modal'
-import { TypeIconChip } from '@/components/ui/type-icon-chip'
-import { Icon } from '@/components/ui/icon'
-import { TextAction } from '@/components/ui/text-action'
+import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
 import { fmtQty } from '@/lib/quantity'
 import type { BatchMovement } from '@/hooks/useBatchMovements'
 import { batchBranch, batchProductionCost } from './batchFields'
@@ -73,7 +70,7 @@ export function BatchDetailModal({
   onExit,
   onAdjust,
   onVoid,
-  onDeleteMovement,
+  onDeleteMovement: _onDeleteMovement,
   resolveUser,
   resolveFacility,
   origin,
@@ -87,17 +84,21 @@ export function BatchDetailModal({
   const cost = batchProductionCost(batch, unitCostOf)
   const sede = batch.facility ? (resolveFacility?.(batch.facility) ?? '-') : 'Sin sede'
 
+  const footerActions = [
+    ...(onExit && !voided && available > 0
+      ? [{ label: 'Registrar salida', icon: 'package-minus', onClick: () => onExit(batch) }]
+      : []),
+    ...(onAdjust && !voided
+      ? [{ label: 'Ajustar existencias', icon: 'arrow-up-down', onClick: () => onAdjust(batch) }]
+      : []),
+    ...(onVoid && !voided
+      ? [{ label: 'Anular lote', icon: 'ban', danger: true, onClick: () => onVoid(batch) }]
+      : []),
+  ]
+
   return (
     <DetailModal
-      icon={
-        <TypeIconChip
-          glyph={Layers}
-          tone="bg-success-100 text-success-foreground"
-          label={batch.producto}
-          size={48}
-          className="rounded-[14px]"
-        />
-      }
+      icon={<ProductionTypeIcon tipo={batch.producto} size={48} className="rounded-[14px]" />}
       title={batch.nombre || batch.productoNombre || batch.producto}
       meta={`${batch.id || 'Sin ID aún'} · ${batch.producto}`}
       badge={
@@ -110,11 +111,7 @@ export function BatchDetailModal({
       onClose={onClose}
       onDelete={onDelete ? () => onDelete(batch._uuid) : undefined}
       onEdit={onEdit && !voided ? () => onEdit(batch) : undefined}
-      moreActions={
-        onExit && !voided && available > 0
-          ? [{ label: 'Registrar salida', icon: 'package-minus', onClick: () => onExit(batch) }]
-          : undefined
-      }
+      moreActions={footerActions.length > 0 ? footerActions : undefined}
     >
       <div className="flex items-end justify-between rounded-xl bg-background px-4 py-3.5">
         <div className="flex flex-col gap-0.5">
@@ -230,35 +227,8 @@ export function BatchDetailModal({
                   {l.quantity > 0 ? '+' : ''}
                   {fmtQty(l.quantity)} {batch.unidad}
                 </span>
-                {l.movement && onDeleteMovement && !voided && (
-                  <button
-                    type="button"
-                    aria-label="Eliminar salida"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => onDeleteMovement(l.movement!)}
-                  >
-                    <Icon name="trash-2" size={14} />
-                  </button>
-                )}
               </div>
             ))}
-          </div>
-        )}
-        {!voided && (onAdjust || onVoid) && (
-          <div className="flex flex-wrap gap-3">
-            {onAdjust && (
-              <TextAction
-                icon={<Icon name="arrow-up-down" size={14} />}
-                onClick={() => onAdjust(batch)}
-              >
-                Ajustar existencias
-              </TextAction>
-            )}
-            {onVoid && (
-              <TextAction icon={<Icon name="ban" size={14} />} onClick={() => onVoid(batch)}>
-                Anular lote
-              </TextAction>
-            )}
           </div>
         )}
       </DetailSection>

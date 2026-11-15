@@ -90,7 +90,7 @@ async function openForm() {
       <AnimalesPage />
     </MemoryRouter>,
   )
-  await user.click(screen.getAllByRole('button', { name: 'Nuevo animal' })[0])
+  await user.click(screen.getAllByRole('button', { name: 'Agregar animal' })[0])
   await screen.findByRole('heading', { name: 'Nuevo animal' })
   const form = within(
     screen.getByRole('heading', { name: 'Nuevo animal' }).closest('.bg-card') as HTMLElement,

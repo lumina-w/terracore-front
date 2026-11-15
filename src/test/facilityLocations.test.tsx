@@ -88,6 +88,7 @@ function setup(isAdmin: boolean) {
   })
   vi.mocked(useTrialGuard).mockReturnValue({
     isBlocked: false,
+    isExportBlocked: false,
     isReadOnly: false,
     needsCard: false,
     status: null,

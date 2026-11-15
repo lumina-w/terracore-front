@@ -99,7 +99,8 @@ import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
-import { Chip } from '@/components/ui/chip'
+import { Chip, ChipSeparator } from '@/components/ui/chip'
+import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
@@ -395,7 +396,7 @@ function ProduccionContent() {
   // Historial is a log: the header actions belong to the active batches, as in Insumos.
   const tabActions = useTabActions(showHistory ? 'historial' : 'activos', {
     activos: {
-      label: 'Nuevo lote',
+      label: 'Agregar lote',
       icon: 'trending-up',
       onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
     },
@@ -753,9 +754,13 @@ function ProduccionContent() {
       }),
       col<BatchHistoryRow>({
         key: 'lote',
-        label: 'Lote',
+        label: 'Nombre / ID',
         filter: 'list',
         value: (h) => [h.batchName, h.batchCode].filter(Boolean).join(' '),
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (h) => h.batchName || '' },
+          { key: 'id', label: 'ID', value: (h) => h.batchCode || '' },
+        ],
       }),
       col<BatchHistoryRow>({
         key: 'producto',
@@ -1297,27 +1302,30 @@ function ProduccionContent() {
                   <Icon name="history" size={15} /> Historial
                 </Segment>
               </Segmented>
-              <div className="flex flex-wrap items-center justify-end gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 {!showHistory && (
-                  <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
-                    {(['open', 'closed'] as const).map((v) => (
-                      <Chip
-                        key={v}
-                        active={stockView === v}
-                        count={
-                          data.filter((r) => (stateOf(r) === 'disponible') === (v === 'open'))
-                            .length
-                        }
-                        className="shrink-0 max-md:h-9"
-                        onClick={() => {
-                          setStockView(v)
-                          setPage(1)
-                        }}
-                      >
-                        {v === 'open' ? 'Disponibles' : 'Agotados y anulados'}
-                      </Chip>
-                    ))}
-                  </div>
+                  <>
+                    <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
+                      {(['open', 'closed'] as const).map((v) => (
+                        <Chip
+                          key={v}
+                          active={stockView === v}
+                          count={
+                            data.filter((r) => (stateOf(r) === 'disponible') === (v === 'open'))
+                              .length
+                          }
+                          className="shrink-0 max-md:h-9"
+                          onClick={() => {
+                            setStockView(v)
+                            setPage(1)
+                          }}
+                        >
+                          {v === 'open' ? 'Disponibles' : 'Agotados y anulados'}
+                        </Chip>
+                      ))}
+                    </div>
+                    <ChipSeparator />
+                  </>
                 )}
                 <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
                   {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
@@ -1489,13 +1497,14 @@ function ProduccionContent() {
                           <DirtyIndicator isDirty={r._dirty} />
                         </p>
                       </div>
-                      <div className="mt-1.5">
-                        <KpiChip
-                          label={r.producto}
-                          count={null}
-                          icon={productChip(r.producto, null).icon}
-                          className={productChip(r.producto, null).chipClass}
-                        />
+                      <div className="mt-1.5 flex items-center gap-2.5">
+                        <ProductionTypeIcon tipo={r.producto} size={36} />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {r.nombre || r.productoNombre || r.producto}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">{r.producto}</p>
+                        </div>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
@@ -1585,16 +1594,13 @@ function ProduccionContent() {
                             <DirtyIndicator isDirty={r._dirty} />
                           </span>
                         </td>
-                        <NameCell name={r.nombre || '-'} onOpen={() => setSelectedBatch(r)} />
+                        <NameCell
+                          icon={<ProductionTypeIcon tipo={r.producto} />}
+                          name={r.nombre || '-'}
+                          onOpen={() => setSelectedBatch(r)}
+                        />
                         <td className={TD}>{batchBranch(r)}</td>
-                        <td className={TD}>
-                          <KpiChip
-                            label={r.producto}
-                            count={null}
-                            icon={productChip(r.producto, null).icon}
-                            className={productChip(r.producto, null).chipClass}
-                          />
-                        </td>
+                        <td className={TD}>{r.producto}</td>
                         <td className={TD}>{r.productoNombre || '-'}</td>
                         <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
                         <td className={cn(TD, 'max-w-[220px] break-words')}>

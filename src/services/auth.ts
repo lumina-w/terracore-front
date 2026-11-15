@@ -1,7 +1,7 @@
 import { apiErrorMessage } from '@/lib/apiError'
 import { clearWeatherCache } from '@/lib/weather'
 import { normalizeEmail } from '@/lib/email'
-import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
+import { cacheMerge, isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { ACCEPT_TERMS_PATH } from '@/lib/terms'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
@@ -670,6 +670,7 @@ export async function changePassword(
     if (typeof body.access === 'string' && typeof body.refresh === 'string') {
       saveTokens(body.access, body.refresh)
     }
+    await rewrapVault(newPassword).catch(() => {})
     return { detail: typeof body.detail === 'string' ? body.detail : '' }
   } finally {
     passwordChangesInFlight -= 1
@@ -692,9 +693,7 @@ export async function acceptTerms(): Promise<void> {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
-  // The offline sign-in opens with the password the user will type from now on.
-  await rewrapVault(newPassword).catch(() => {})
-  return body
+  await cacheMerge('/api/v1/auth/users/me/', { terms_acceptance_required: false })
 }
 
 /**

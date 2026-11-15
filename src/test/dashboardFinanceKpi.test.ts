@@ -12,8 +12,8 @@ describe('Panel finance variation', () => {
     expect(fmtVariation(resultVariation(-50, -100))).toBe('+50%')
   })
 
-  it('has nothing to compare without a last result', () => {
-    expect(fmtVariation(resultVariation(100, 0))).toBe('-')
-    expect(fmtVariation(resultVariation(null, 100))).toBe('-')
+  it('shows zero variation without a last result', () => {
+    expect(fmtVariation(resultVariation(100, 0))).toBe('0%')
+    expect(fmtVariation(resultVariation(null, 100))).toBe('0%')
   })
 })
