@@ -442,6 +442,8 @@ function HistorialTab({
   canDelete,
   canExportCsv,
   canExport,
+  isBlocked,
+  isReadOnly,
   onBlocked,
   onPastDue,
   rowLock = () => null,
@@ -457,6 +459,8 @@ function HistorialTab({
   canDelete?: boolean
   canExportCsv?: boolean
   canExport?: boolean
+  isBlocked?: boolean
+  isReadOnly?: boolean
   /** The export guard of `useTrialGuard`, not the write one. */
   onBlocked?: () => void
   onPastDue?: () => void
@@ -2250,6 +2254,8 @@ function SaludContent() {
               canDelete={canDelete}
               canExportCsv={canExportCsv}
               canExport={canExport}
+              isBlocked={isBlocked}
+              isReadOnly={isReadOnly}
               onBlocked={() => setBlockModal(true)}
               onToast={showToast}
             />
