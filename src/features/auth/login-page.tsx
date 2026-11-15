@@ -275,7 +275,13 @@ export function LoginPage() {
         return
       }
       const { access, refresh, must_change_password } = await loginUser(email, password)
-      await signIn(access, refresh, must_change_password, () => createVault(email, password), loginLocation)
+      await signIn(
+        access,
+        refresh,
+        must_change_password,
+        () => createVault(email, password),
+        loginLocation,
+      )
     } catch (err) {
       // No server reached: the account this device last opened can still come back in.
       if (err instanceof AuthError && err.status === 0) await signInOffline()
@@ -402,11 +408,14 @@ export function LoginPage() {
       const res = await fetch('/api/v1/auth/google/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ access_token: accessToken, ...(acceptTerms && { accept_terms: true }) }),
+        body: JSON.stringify({
+          access_token: accessToken,
+          ...(acceptTerms && { accept_terms: true }),
+        }),
       })
-        // A 5xx from the proxy has no JSON body: that is a server error, not a
-        // connection one, so it must not fall into the catch below.
-        const data = await res.json().catch(() => null)
+      // A 5xx from the proxy has no JSON body: that is a server error, not a
+      // connection one, so it must not fall into the catch below.
+      const data = await res.json().catch(() => null)
       if (!res.ok) {
         if (!acceptTerms && data?.code === 'terms_required') {
           setGoogleTermsToken(accessToken)
@@ -419,7 +428,9 @@ export function LoginPage() {
           setGoogleTermsAccepted(false)
           setGoogleTermsError(null)
           if (res.status === 400 && data?.errors?.access_token) {
-            setLoginError('Tu sesión de Google venció y no creamos la cuenta. Vuelve a entrar con Google.')
+            setLoginError(
+              'Tu sesión de Google venció y no creamos la cuenta. Vuelve a entrar con Google.',
+            )
           } else {
             setLoginError(
               apiErrorMessage(data) ??
@@ -545,7 +556,13 @@ export function LoginPage() {
           return
         }
       }
-      await signIn(pendingAccess, pendingRefresh, undefined, undefined, pendingLoginLocation.current)
+      await signIn(
+        pendingAccess,
+        pendingRefresh,
+        undefined,
+        undefined,
+        pendingLoginLocation.current,
+      )
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
@@ -968,8 +985,8 @@ export function LoginPage() {
               googleTermsToken
                 ? 'Google confirmó tu identidad. Para crear la cuenta necesitamos tu aceptación.'
                 : tab === 'login'
-                ? 'Ingresa tus credenciales para continuar.'
-                : 'Completa tus datos para comenzar con TerraCore.'
+                  ? 'Ingresa tus credenciales para continuar.'
+                  : 'Completa tus datos para comenzar con TerraCore.'
             }
           />
 
@@ -1016,121 +1033,121 @@ export function LoginPage() {
                   </div>
                 </section>
               ) : (
-              <>
-                <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
-                  {loginSuccess && <Notice tone="success">{loginSuccess}</Notice>}
-                  {sessionEnded && (
-                    <Notice tone="warning">
-                      Tu sesión terminó y debes iniciar sesión de nuevo. Si no puedes entrar, pide a
-                      la persona administradora de tu cuenta que revise tu usuario.
-                    </Notice>
-                  )}
-                  {loginError === 'ACCOUNT_INACTIVE' ? (
-                    <Notice tone="warning">
-                      Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de
-                      tu organización para que lo reactive.
-                    </Notice>
-                  ) : (
-                    loginError && <Notice tone="error">{loginError}</Notice>
-                  )}
-
-                  <InputGroup
-                    label="Correo electrónico"
-                    required
-                    size="lg"
-                    error={loginTouched.email ? loginErrors.email : undefined}
-                  >
-                    <Input
-                      type="email"
-                      placeholder="tu@finca.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
-                      autoComplete="email"
-                      iconLeft={<Mail size={16} />}
-                    />
-                  </InputGroup>
-
-                  <InputGroup
-                    label="Contraseña"
-                    required
-                    size="lg"
-                    error={loginTouched.password ? loginErrors.password : undefined}
-                  >
-                    <Input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Mínimo 10 caracteres"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
-                      autoComplete="current-password"
-                      iconLeft={<Lock size={16} />}
-                      iconRight={
-                        <PasswordToggle
-                          shown={showPassword}
-                          onToggle={() => setShowPassword((v) => !v)}
-                        />
-                      }
-                    />
-                  </InputGroup>
-
-                  <div className="flex flex-col items-end gap-2">
-                    <TextAction
-                      onClick={() => setForgotPassword(true)}
-                      icon={<KeyRound size={14} />}
-                    >
-                      ¿Olvidaste tu contraseña?
-                    </TextAction>
-                    {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
-                      <TextAction onClick={openConfirmFromLogin} icon={<MailCheck size={14} />}>
-                        ¿No confirmaste tu correo? Ingresa tu código
-                      </TextAction>
+                <>
+                  <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
+                    {loginSuccess && <Notice tone="success">{loginSuccess}</Notice>}
+                    {sessionEnded && (
+                      <Notice tone="warning">
+                        Tu sesión terminó y debes iniciar sesión de nuevo. Si no puedes entrar, pide
+                        a la persona administradora de tu cuenta que revise tu usuario.
+                      </Notice>
                     )}
-                  </div>
+                    {loginError === 'ACCOUNT_INACTIVE' ? (
+                      <Notice tone="warning">
+                        Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador
+                        de tu organización para que lo reactive.
+                      </Notice>
+                    ) : (
+                      loginError && <Notice tone="error">{loginError}</Notice>
+                    )}
 
-                  <Checkbox
-                    checked={shareLoginLocation}
-                    onCheckedChange={setShareLoginLocation}
-                    label={
-                      <>
-                        Compartir mi ubicación aproximada en este inicio de sesión{' '}
-                        <span className="text-xs text-muted-foreground">
-                          (Es opcional y se usa para conocer dónde se consume TerraCore.)
-                        </span>
-                      </>
-                    }
-                    size="sm"
+                    <InputGroup
+                      label="Correo electrónico"
+                      required
+                      size="lg"
+                      error={loginTouched.email ? loginErrors.email : undefined}
+                    >
+                      <Input
+                        type="email"
+                        placeholder="tu@finca.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
+                        autoComplete="email"
+                        iconLeft={<Mail size={16} />}
+                      />
+                    </InputGroup>
+
+                    <InputGroup
+                      label="Contraseña"
+                      required
+                      size="lg"
+                      error={loginTouched.password ? loginErrors.password : undefined}
+                    >
+                      <Input
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Mínimo 10 caracteres"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
+                        autoComplete="current-password"
+                        iconLeft={<Lock size={16} />}
+                        iconRight={
+                          <PasswordToggle
+                            shown={showPassword}
+                            onToggle={() => setShowPassword((v) => !v)}
+                          />
+                        }
+                      />
+                    </InputGroup>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <TextAction
+                        onClick={() => setForgotPassword(true)}
+                        icon={<KeyRound size={14} />}
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </TextAction>
+                      {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
+                        <TextAction onClick={openConfirmFromLogin} icon={<MailCheck size={14} />}>
+                          ¿No confirmaste tu correo? Ingresa tu código
+                        </TextAction>
+                      )}
+                    </div>
+
+                    <Checkbox
+                      checked={shareLoginLocation}
+                      onCheckedChange={setShareLoginLocation}
+                      label={
+                        <>
+                          Compartir mi ubicación aproximada en este inicio de sesión{' '}
+                          <span className="text-xs text-muted-foreground">
+                            (Es opcional y se usa para conocer dónde se consume TerraCore.)
+                          </span>
+                        </>
+                      }
+                      size="sm"
+                    />
+
+                    <RequiredNote />
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      loading={loginLoading}
+                      disabled={loginLoading}
+                      iconLeft={<LogIn size={16} />}
+                    >
+                      Entrar a TerraCore
+                    </Button>
+
+                    <Divider label="o continúa con" />
+                    {googleButton}
+                  </form>
+
+                  <Notice tone="brand" icon={<Cloud size={16} />} className="mt-5 max-md:hidden">
+                    Tus datos quedan disponibles sin conexión en este dispositivo.
+                  </Notice>
+
+                  <InlinePrompt
+                    text="¿Primera vez en TerraCore?"
+                    action="Crea tu cuenta"
+                    icon={<UserPlus size={14} />}
+                    onClick={() => setTab('signup')}
                   />
-
-                  <RequiredNote />
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    fullWidth
-                    loading={loginLoading}
-                    disabled={loginLoading}
-                    iconLeft={<LogIn size={16} />}
-                  >
-                    Entrar a TerraCore
-                  </Button>
-
-                  <Divider label="o continúa con" />
-                  {googleButton}
-                </form>
-
-                <Notice tone="brand" icon={<Cloud size={16} />} className="mt-5 max-md:hidden">
-                  Tus datos quedan disponibles sin conexión en este dispositivo.
-                </Notice>
-
-                <InlinePrompt
-                  text="¿Primera vez en TerraCore?"
-                  action="Crea tu cuenta"
-                  icon={<UserPlus size={14} />}
-                  onClick={() => setTab('signup')}
-                />
-              </>
+                </>
               )
             ) : (
               <>

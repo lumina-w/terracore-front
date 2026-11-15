@@ -322,8 +322,8 @@ describe('Datos tab of Gestionar', () => {
   beforeEach(() => {
     mockNoAccessData()
     vi.mocked(useTrialGuard).mockReturnValue({
-    isBlocked: false,
-    isExportBlocked: false,
+      isBlocked: false,
+      isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,
@@ -392,8 +392,8 @@ describe('FacilityAccessModal', () => {
     grant.mockReset().mockResolvedValue(undefined)
     revoke.mockReset().mockResolvedValue(undefined)
     vi.mocked(useTrialGuard).mockReturnValue({
-    isBlocked: false,
-    isExportBlocked: false,
+      isBlocked: false,
+      isExportBlocked: false,
       isReadOnly: false,
       needsCard: false,
       status: null,

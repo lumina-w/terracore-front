@@ -6,11 +6,7 @@ import {
   writableFacilities,
 } from '@/lib/facilityGuard'
 import type { Facility } from '@/features/facilities/types'
-import {
-  ONBOARDING_STEPS,
-  pendingSteps,
-  profileComplete,
-} from '@/lib/onboarding'
+import { ONBOARDING_STEPS, pendingSteps, profileComplete } from '@/lib/onboarding'
 
 const north: Facility = {
   id: 'f-north',
@@ -112,5 +108,4 @@ describe('onboarding guide', () => {
     ).toEqual(['facility', 'users'])
     expect(pendingSteps({ profile: true, users: true, facility: true })).toEqual([])
   })
-
 })

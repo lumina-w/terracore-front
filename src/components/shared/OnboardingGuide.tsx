@@ -60,7 +60,11 @@ export function OnboardingGuide() {
   const usersPending = !progress.users
   if (requiredPending.length === 0) {
     return usersPending ? (
-      <StatusBanner tone="brand" icon="users" actions={[{ label: 'Agregar usuarios', to: '/usuarios?invitar=1', icon: 'user-plus' }]}>
+      <StatusBanner
+        tone="brand"
+        icon="users"
+        actions={[{ label: 'Agregar usuarios', to: '/usuarios?invitar=1', icon: 'user-plus' }]}
+      >
         Agrega al menos una persona a tu equipo.
       </StatusBanner>
     ) : null
