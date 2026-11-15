@@ -162,6 +162,11 @@ pide el historial cuando el usuario es administrador (`useSync` le pasa `isAdmin
 
 Dos precisiones que ya no son función suelta:
 
+- **Ubicación al iniciar sesión.** La casilla opcional de `login-page.tsx` solicita permiso al
+  navegador al iniciar con correo o Google. `requestLoginLocation()` redondea la posición a dos
+  decimales y `saveLoginLocation()` la envía con el access a `POST /auth/login-locations/`; si la
+  persona no autoriza, no hay geolocalización o el envío falla, el inicio de sesión continúa igual.
+
 - **Invitaciones.** No existe `acceptInvitation()` ni un endpoint `/auth/accept-invitation/`.
   El correo de invitación enlaza a `/reset-password?token=...` y la persona crea su clave con
   el mismo `resetPassword()`; `/aceptar-invitacion` solo reenvía ahí cualquier enlace viejo.

@@ -51,6 +51,7 @@ import { apiErrorMessage } from '@/lib/apiError'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
+import { requestLoginLocation, saveLoginLocation, type LoginLocation } from '@/lib/loginLocation'
 import { createVault, dropVault, unlockSession } from '@/lib/offlineVault'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import type { DocumentType } from '@/lib/document'
@@ -190,6 +191,8 @@ export function LoginPage() {
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [shareLoginLocation, setShareLoginLocation] = useState(false)
+  const pendingLoginLocation = useRef<Promise<LoginLocation | null> | null>(null)
 
   // Signing in as a different account than the one this device last synced for wipes the
   // local database, unsynced changes included: ask first. Cancelling leaves the tokens unsaved.
@@ -204,12 +207,18 @@ export function LoginPage() {
     refresh: string,
     mustChangePw?: boolean,
     afterSignIn?: () => Promise<void>,
+    loginLocation?: Promise<LoginLocation | null> | null,
   ) => {
     const go = () => {
       if (afterSignIn) void afterSignIn().catch(() => {})
       else dropVault()
       if (mustChangePw === undefined) login(access, refresh)
       else login(access, refresh, mustChangePw)
+      if (loginLocation) {
+        void loginLocation
+          .then((location) => location && saveLoginLocation(access, location))
+          .catch(() => {})
+      }
       navigate(mustChangePw ? '/cambiar-clave' : '/panel')
     }
     const count = await foreignPendingCount(ownerFromToken(access)).catch(() => 0)
@@ -251,6 +260,7 @@ export function LoginPage() {
     setLoginSuccess(null)
     setSessionEnded(false)
     if (!email.trim() || !isValidEmail(email) || !password.trim()) return
+    const loginLocation = shareLoginLocation ? requestLoginLocation() : null
     setLoginLoading(true)
     try {
       if (navigator.onLine === false) {
@@ -258,7 +268,7 @@ export function LoginPage() {
         return
       }
       const { access, refresh, must_change_password } = await loginUser(email, password)
-      await signIn(access, refresh, must_change_password, () => createVault(email, password))
+      await signIn(access, refresh, must_change_password, () => createVault(email, password), loginLocation)
     } catch (err) {
       // No server reached: the account this device last opened can still come back in.
       if (err instanceof AuthError && err.status === 0) await signInOffline()
@@ -414,7 +424,7 @@ export function LoginPage() {
           setOnboardingStep(1)
           setGoogleOnboarding(true)
         } else {
-          await signIn(data.access, data.refresh)
+          await signIn(data.access, data.refresh, undefined, undefined, pendingLoginLocation.current)
         }
       } catch {
         setLoginError('Error de conexión con Google.')
@@ -496,7 +506,7 @@ export function LoginPage() {
           return
         }
       }
-      await signIn(pendingAccess, pendingRefresh)
+      await signIn(pendingAccess, pendingRefresh, undefined, undefined, pendingLoginLocation.current)
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
@@ -573,7 +583,10 @@ export function LoginPage() {
       size="lg"
       fullWidth
       iconLeft={<GoogleIcon />}
-      onClick={() => handleGoogleLogin()}
+      onClick={() => {
+        pendingLoginLocation.current = shareLoginLocation ? requestLoginLocation() : null
+        handleGoogleLogin()
+      }}
       disabled={googleLoading}
     >
       Google
@@ -948,6 +961,14 @@ export function LoginPage() {
                       iconLeft={<Mail size={16} />}
                     />
                   </InputGroup>
+
+                  <Checkbox
+                    checked={shareLoginLocation}
+                    onCheckedChange={setShareLoginLocation}
+                    label="Compartir mi ubicación aproximada en este inicio de sesión"
+                    description="Es opcional y se usa para conocer dónde se consume TerraCore."
+                    size="sm"
+                  />
 
                   <InputGroup
                     label="Contraseña"
