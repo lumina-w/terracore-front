@@ -219,5 +219,6 @@ export function prodImportSpecs(
   return buildImportSpecs(
     IMPORT_HEADERS,
     specs.map((s) => ({ ...s, required: isRequiredImportColumn(s.col) })),
+    prodSharedColumns(_facilityNames),
   )
 }

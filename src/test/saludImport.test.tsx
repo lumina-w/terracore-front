@@ -261,15 +261,49 @@ describe('parseVacunasCsv', () => {
     ])
   })
 
-  it('resolves Veterinario by name to the user id, and refuses an unknown one', () => {
-    const vets = [{ id: 'user-1', name: 'Dra. Ana Pérez' }]
-    const parse = (name: string) =>
-      parseVacunasCsv(`${HEADER}\n${withCell('Veterinario', name).join(',')}`, { ...ctx, vets })
-        .rows[0]
+  it('resolves Veterinario by name or email to the user id, and refuses an unknown or ambiguous one', () => {
+    const vets = [
+      { id: 'user-1', name: 'Dra. Ana Pérez', email: 'ana@finca.co' },
+      { id: 'user-2', name: 'Luis Gómez', email: 'luis@finca.co' },
+    ]
+    const parse = (name: string, extraVets = vets) =>
+      parseVacunasCsv(`${HEADER}\n${withCell('Veterinario', name).join(',')}`, {
+        ...ctx,
+        vets: extraVets,
+      }).rows[0]
     expect(parse('dra. ana perez').data?.responsible).toBe('user-1')
+    expect(parse('ana@finca.co').data?.responsible).toBe('user-1')
     expect(parse('').data).not.toHaveProperty('responsible')
     const bad = parse('Juan')
     expect(bad.ok).toBe(false)
     expect(bad.error).toContain('Columna Veterinario: "Juan" no es un usuario de tu finca')
+    const dup = parse('Dra. Ana Pérez', [
+      ...vets,
+      { id: 'user-3', name: 'Dra. Ana Pérez', email: 'ana2@finca.co' },
+    ])
+    expect(dup.ok).toBe(false)
+    expect(dup.error).toContain('hay 2 usuarios llamados "Dra. Ana Pérez"')
+  })
+
+  it('links Animal by name to its code and refuses a duplicate name', () => {
+    const namedCtx = {
+      ...ctx,
+      animals: [
+        { code: 'BOV-001', name: 'Lola', facility: 'f1' },
+        { code: 'BOV-002', name: 'Rosa', facility: 'f1' },
+      ],
+    }
+    const row = parseVacunasCsv(`${HEADER}\n${withCell('Animal', 'lola').join(',')}`, namedCtx)
+      .rows[0]
+    expect(row.ok).toBe(true)
+    expect(row.data?.animal_code).toBe('BOV-001')
+    expect(row.hints?.[VAC_COLUMNS.indexOf('Animal')]).toBe('BOV-001')
+    expect(row.hints?.[VAC_COLUMNS.indexOf('Vacuna')]).toBe('INS-001')
+    const dup = parseVacunasCsv(`${HEADER}\n${withCell('Animal', 'Lola').join(',')}`, {
+      ...namedCtx,
+      animals: [...namedCtx.animals, { code: 'BOV-003', name: 'Lola', facility: 'f1' }],
+    }).rows[0]
+    expect(dup.ok).toBe(false)
+    expect(dup.error).toContain('hay 2 animales llamados "Lola" (BOV-001, BOV-003)')
   })
 })

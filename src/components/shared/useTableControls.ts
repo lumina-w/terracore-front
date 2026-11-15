@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type {
   ColFilterVal,
   FilterKind,
+  FilterTab,
   NumberFormat,
   RangeFilter,
 } from '@/components/shared/SortableTh'
@@ -10,6 +11,14 @@ import type {
 export type ColumnFilter = FilterKind | 'none'
 
 type CellValue = string | number | null | undefined
+
+export interface ColumnFilterTabDef<T> {
+  key: string
+  label: string
+  options?: string[]
+  optionLabels?: Record<string, string>
+  value: (row: T) => CellValue
+}
 
 /**
  * One column of a shared table. The value drives both the sort and the filter, so a
@@ -27,6 +36,8 @@ export interface ColumnDef<T> {
   options?: string[]
   /** Text of each `list` option, keyed by its value. */
   optionLabels?: Record<string, string>
+  /** Optional internal tabs for a `list` filter (e.g. Tipo / ID). */
+  tabs?: ColumnFilterTabDef<T>[]
   /** Right-aligned header (figures). `number` columns are numeric by default. */
   numeric?: boolean
   rangeDecimals?: number
@@ -102,9 +113,15 @@ export function searchRows<T>(rows: T[], query: string, text: (row: T) => CellVa
 /** The searchable text of a row: what its text, digits and list columns show. */
 export function columnSearchText<T>(columns: ColumnDef<T>[]): (row: T) => CellValue[] {
   const searchable = columns.filter(
-    (c) => c.value && (c.filter === 'text' || c.filter === 'digits' || c.filter === 'list'),
+    (c) =>
+      (c.value || c.tabs?.length) &&
+      (c.filter === 'text' || c.filter === 'digits' || c.filter === 'list'),
   )
-  return (row) => searchable.map((c) => c.value!(row))
+  return (row) =>
+    searchable.flatMap((c) => [
+      ...(c.value ? [c.value(row)] : []),
+      ...(c.tabs ? c.tabs.map((t) => t.value(row)) : []),
+    ])
 }
 
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
@@ -132,8 +149,13 @@ export function applyTableControls<T>(
   let out = rows
   for (const c of columns) {
     const f = filters[c.key]
-    if (c.filter === 'none' || !c.value || !isFilterActive(f)) continue
-    const get = c.value
+    if (c.filter === 'none' || (!c.value && !c.tabs?.length) || !isFilterActive(f)) continue
+    if (c.filter === 'list' && c.tabs && c.tabs.length > 0) {
+      const sel = f as string[]
+      out = out.filter((r) => c.tabs!.some((t) => sel.includes(String(t.value(r) ?? ''))))
+      continue
+    }
+    const get = c.value!
     out = out.filter((r) => matches(c.filter as FilterKind, get(r), f))
   }
   const sortCol = columns.find((c) => c.key === sortKey && c.value)
@@ -209,6 +231,24 @@ export function useTableControls<T>(
     return out
   }, [columns, rows])
 
+  const tabOptions = useMemo(() => {
+    const out: Record<string, FilterTab[]> = {}
+    for (const c of columns) {
+      if (c.filter !== 'list' || !c.tabs?.length) continue
+      out[c.key] = c.tabs.map((t) => ({
+        key: t.key,
+        label: t.label,
+        optionLabels: t.optionLabels,
+        options:
+          t.options ??
+          [...new Set(rows.map((r) => String(t.value(r) ?? '')).filter(Boolean))].sort(
+            collator.compare,
+          ),
+      }))
+    }
+    return out
+  }, [columns, rows])
+
   const shown = useMemo(
     () => applyTableControls(rows, columns, filters, sortKey, sortDir),
     [rows, columns, filters, sortKey, sortDir],
@@ -228,6 +268,7 @@ export function useTableControls<T>(
     openFilter,
     setOpenFilter,
     options,
+    tabOptions,
     hasFilter,
     /** A filter or a sort is on: the page shows "Limpiar filtros". */
     isDirty: hasFilter || sortKey !== defaultKey || (sortKey !== null && sortDir !== defaultDir),
@@ -248,4 +289,6 @@ export interface HeadControls {
   setOpenFilter: (key: string | null) => void
   /** Options of the `list` columns that do not list their own. */
   options?: Record<string, string[]>
+  /** Tab options for `list` columns with internal tabs. */
+  tabOptions?: Record<string, FilterTab[]>
 }

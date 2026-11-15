@@ -86,7 +86,9 @@ export function ReferralCodeSection({ status, onChange }: Props) {
                   invalid={Boolean(error)}
                 />
               </div>
-              <SaveButton type="submit" loading={saving} disabled={saving || !code.trim()} />
+              <SaveButton type="submit" loading={saving} disabled={saving || !code.trim()}>
+                Guardar código
+              </SaveButton>
             </div>
             <p className="text-xs text-muted-foreground">
               Solo puedes guardarlo una vez y antes de tu primer pago.

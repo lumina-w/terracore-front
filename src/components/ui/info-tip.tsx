@@ -33,6 +33,20 @@ export function InfoTip({
   const open = hovered || focused || pinned
 
   useEffect(() => {
+    if (!open) return
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation()
+        setPinned(false)
+        setHovered(false)
+        setFocused(false)
+      }
+    }
+    document.addEventListener('keydown', onEscape, true)
+    return () => document.removeEventListener('keydown', onEscape, true)
+  }, [open])
+
+  useEffect(() => {
     if (!pinned) return
     const away = (e: Event) => {
       const t = e.target as Element | null
@@ -98,6 +112,70 @@ export function InfoTip({
         className="rounded-lg border-0 bg-sidebar px-3 py-2.5 text-xs leading-relaxed text-white"
       >
         {children}
+      </Popover>
+    </>
+  )
+}
+
+/**
+ * Shared inline tooltip wrapper for arbitrary triggers (e.g. disabled action buttons).
+ * Uses the shared Popover primitive in tooltip mode with hover, keyboard focus, and touch tap.
+ */
+export function Tooltip({
+  tip,
+  children,
+  className,
+}: {
+  tip: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}) {
+  const id = useId()
+  const ref = useRef<HTMLSpanElement>(null)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const open = Boolean(tip) && (hovered || focused || pinned)
+
+  useEffect(() => {
+    if (!pinned) return
+    const away = (e: Event) => {
+      const t = e.target as Element | null
+      if (!ref.current?.contains(t)) {
+        setPinned(false)
+        setFocused(false)
+      }
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [pinned])
+
+  return (
+    <>
+      <span
+        ref={ref}
+        aria-describedby={open ? id : undefined}
+        onClick={() => setPinned((p) => !p)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') setHovered(true)
+        }}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        className={cn('inline-flex', className)}
+      >
+        {children}
+      </span>
+      <Popover
+        open={open}
+        anchor={ref}
+        tooltip
+        id={id}
+        side="auto-top"
+        align="center"
+        className="max-w-[264px] rounded-lg border-0 bg-sidebar px-3 py-2 text-xs leading-relaxed text-white"
+      >
+        {tip}
       </Popover>
     </>
   )

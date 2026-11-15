@@ -49,6 +49,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
           </>
         }
         ariaLabel="Cancelar suscripción"
+        onBackdropClick={() => onClose(true)}
         footer={
           <Button
             variant="primary"
@@ -69,6 +70,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
       title="Cancelar suscripción"
       description="La cancelación respeta un aviso de 30 días: tu servicio sigue activo y sin cobros hasta la fecha de efecto, que te mostramos al confirmar."
       ariaLabel="Cancelar suscripción"
+      onBackdropClick={() => !loading && onClose(false)}
       footerEnd
       footer={
         <>

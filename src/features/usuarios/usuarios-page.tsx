@@ -932,6 +932,7 @@ function AccessForm({
       if (roleChanged) await onSaveRole({ ...row, rol })
       for (const id of toGrant) await grant(row._uuid, id)
       for (const p of toRevoke) await revoke(p.id)
+      setSelected(null)
       onDone(`Accesos de ${row.nombre} actualizados`)
     } catch (e) {
       onDone(e instanceof Error ? e.message : String(e), 'error')
@@ -984,8 +985,10 @@ function AccessForm({
               {facilities.map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-semibold text-foreground">{f.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="break-words text-sm font-semibold text-foreground">
+                      {f.name}
+                    </span>
+                    <span className="break-words text-xs text-muted-foreground">
                       {FACILITY_TYPE_LABEL[f.type]}
                       {f.is_active ? '' : ' · Inactiva'}
                     </span>
@@ -1177,15 +1180,23 @@ function UsuariosContent() {
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return
       if (col === 'id' || col === 'nombre' || col === 'correo') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) =>
-          String(r[col as keyof Usuario] ?? '')
-            .toLowerCase()
-            .includes(v),
-        )
+        if (Array.isArray(val)) {
+          rows = rows.filter((r) => val.includes(String(r[col as keyof Usuario] ?? '')))
+        } else {
+          const v = String(val).toLowerCase()
+          rows = rows.filter((r) =>
+            String(r[col as keyof Usuario] ?? '')
+              .toLowerCase()
+              .includes(v),
+          )
+        }
       } else if (col === 'telefono') {
-        const v = String(val).replace(/\D/g, '')
-        if (v) rows = rows.filter((r) => r.telefono.replace(/\D/g, '').includes(v))
+        if (Array.isArray(val)) {
+          rows = rows.filter((r) => val.includes(r.telefono))
+        } else {
+          const v = String(val).replace(/\D/g, '')
+          if (v) rows = rows.filter((r) => r.telefono.replace(/\D/g, '').includes(v))
+        }
       } else if (col === 'position') {
         if (Array.isArray(val)) rows = rows.filter((r) => val.includes(r.position || SIN_CARGO))
       } else if (col === 'rol') {
@@ -1245,6 +1256,35 @@ function UsuariosContent() {
     )
   }, [data])
 
+  const idOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.id).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true }),
+      ),
+    [data],
+  )
+  const nombreOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.nombre).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [data],
+  )
+  const correoOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.correo).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [data],
+  )
+  const telefonoOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.telefono).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true }),
+      ),
+    [data],
+  )
+
   const kpis = useMemo(
     () => ({
       total: data.length,
@@ -1276,6 +1316,7 @@ function UsuariosContent() {
     query ||
     rolFilter !== 'all' ||
     estadoFilter !== 'all' ||
+    sortKey !== null ||
     Object.values(colFilters).some(
       (v) =>
         v &&
@@ -1290,6 +1331,8 @@ function UsuariosContent() {
     setQuery('')
     setRolFilter('all')
     setEstado('all')
+    setSortKey(null)
+    setSortDir('asc')
     setColFilters({})
   }
 
@@ -1366,8 +1409,9 @@ function UsuariosContent() {
         className="max-md:flex-col max-md:items-stretch"
         actions={
           <>
+            <ClearFiltersButton onClick={clearAll} disabled={!hasFilter} />
             <Button
-              variant="outline"
+              variant="secondary"
               size="md"
               iconLeft={<Icon name="user" size={15} />}
               onClick={() => window.dispatchEvent(new CustomEvent('tc:open-profile'))}
@@ -1557,13 +1601,15 @@ function UsuariosContent() {
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
             <FilterButton
               label="ID"
-              kind="text"
+              kind="list"
+              options={idOptions}
               value={colFilters['id'] ?? null}
               onChange={(v) => setColFilter('id', v)}
             />
             <FilterButton
               label="Nombre"
-              kind="text"
+              kind="list"
+              options={nombreOptions}
               value={colFilters['nombre'] ?? null}
               onChange={(v) => setColFilter('nombre', v)}
             />
@@ -1576,13 +1622,15 @@ function UsuariosContent() {
             />
             <FilterButton
               label="Correo"
-              kind="text"
+              kind="list"
+              options={correoOptions}
               value={colFilters['correo'] ?? null}
               onChange={(v) => setColFilter('correo', v)}
             />
             <FilterButton
               label="Teléfono"
-              kind="digits"
+              kind="list"
+              options={telefonoOptions}
               value={colFilters['telefono'] ?? null}
               onChange={(v) => setColFilter('telefono', v)}
             />
@@ -1657,14 +1705,14 @@ function UsuariosContent() {
           />
         </div>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 md:gap-5 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
           {filtered.map((r) => {
             const ua = formatLastAccess(r.ultimoAcceso, now)
             return (
               <li
                 key={r._uuid}
                 className={cn(
-                  'flex flex-col rounded-xl border bg-white p-5 transition-shadow duration-[120ms] hover:shadow-md',
+                  'flex flex-col rounded-xl border bg-white p-6 transition-shadow duration-[120ms] hover:shadow-md',
                   // An administrator stands out from the rest of the team.
                   r.rol === 'Administrador'
                     ? 'border-primary-100 bg-primary-50 ring-1 ring-primary-100'
@@ -1677,8 +1725,8 @@ function UsuariosContent() {
                   <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-col">
-                        <p className="m-0 flex items-center gap-1.5 text-base leading-tight font-semibold text-foreground">
-                          <span className="truncate">{r.nombre}</span>
+                        <p className="m-0 flex flex-wrap items-center gap-1.5 text-lg leading-snug font-semibold text-foreground">
+                          <span className="break-words">{r.nombre}</span>
                           <DirtyIndicator isDirty={r.pending} />
                           {r._uuid === currentUuid && (
                             <span className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
@@ -1688,12 +1736,12 @@ function UsuariosContent() {
                         </p>
                         <p
                           className={cn(
-                            'm-0 mt-0.5 flex items-center gap-1.5 truncate text-sm font-semibold',
+                            'm-0 mt-0.5 flex items-start gap-1.5 text-sm font-semibold',
                             r.position ? 'text-primary' : 'text-muted-foreground italic',
                           )}
                         >
-                          <Icon name="briefcase" size={14} className="shrink-0" />
-                          <span className="truncate">{r.position || SIN_CARGO}</span>
+                          <Icon name="briefcase" size={14} className="mt-0.5 shrink-0" />
+                          <span className="break-words">{r.position || SIN_CARGO}</span>
                         </p>
                       </div>
                       {isAdmin && (
@@ -1708,39 +1756,49 @@ function UsuariosContent() {
                     </div>
                   </div>
                 </div>
-                <dl className="m-0 mt-5 grid gap-2.5 border-t border-muted pt-4 text-xs">
+                <dl className="m-0 mt-5 grid gap-3 border-t border-muted pt-4 text-sm">
                   {(r.correo || r.telefono) && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="flex min-w-0 items-center gap-2 text-foreground">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex min-w-0 items-start gap-2 text-foreground">
                         <dt className="sr-only">Correo</dt>
-                        <Icon name="mail" size={14} className="shrink-0 text-muted-foreground" />
-                        <dd className="m-0 truncate" title={r.correo}>
+                        <Icon
+                          name="mail"
+                          size={15}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                        <dd className="m-0 min-w-0 break-all" title={r.correo}>
                           {r.correo || '-'}
                         </dd>
                       </div>
-                      <div className="flex min-w-0 items-center gap-2 text-foreground">
+                      <div className="flex min-w-0 items-start gap-2 text-foreground">
                         <dt className="sr-only">Teléfono</dt>
-                        <Icon name="phone" size={14} className="shrink-0 text-muted-foreground" />
-                        <dd className="m-0 truncate tabular-nums">{r.telefono || '-'}</dd>
+                        <Icon
+                          name="phone"
+                          size={15}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                        <dd className="m-0 min-w-0 break-words tabular-nums">
+                          {r.telefono || '-'}
+                        </dd>
                       </div>
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
                     <dt>ID</dt>
-                    <dd className="m-0 font-mono">{r.id}</dd>
+                    <dd className="m-0 font-mono text-foreground">{r.id}</dd>
                   </div>
                   {r.ingreso && (
-                    <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
                       <dt>Ingreso</dt>
-                      <dd className="m-0 tabular-nums">{fmtDate(r.ingreso)}</dd>
+                      <dd className="m-0 tabular-nums text-foreground">{fmtDate(r.ingreso)}</dd>
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
                     <dt>Último acceso</dt>
-                    <dd className="m-0 text-right tabular-nums">
+                    <dd className="m-0 text-right tabular-nums text-foreground">
                       {ua ? (
                         <>
-                          {ua.abs} <span className="opacity-70">({ua.rel})</span>
+                          {ua.abs} <span className="text-muted-foreground">({ua.rel})</span>
                         </>
                       ) : (
                         noAccessText(r.ultimoAccesoVisible !== false)

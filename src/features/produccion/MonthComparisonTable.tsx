@@ -32,11 +32,12 @@ export function MonthComparisonTable({
         <StaticTh label="Producto" />
         <StaticTh label={previous} align="right" />
         <StaticTh label={current} align="right" />
-        <StaticTh label="Cambio" align="right" />
+        <StaticTh label="Variación vs. mes anterior" align="right" />
       </DataHead>
       <tbody>
         {rows.map((r) => {
           const none = r.anterior === 0 && r.actual === 0
+          const rounded = none ? 0 : Math.round(r.delta)
           return (
             <DataRow key={`${r.producto}-${r.unidad}`}>
               <td className={cn(TD, 'font-medium')}>
@@ -51,18 +52,12 @@ export function MonthComparisonTable({
               <td className={cn(TD, 'text-right tabular-nums')}>
                 {fmtQty(r.actual)} {r.unidad}
               </td>
-              <td className={cn(TD, 'text-right')}>
+              <td className={cn(TD, 'text-right tabular-nums')}>
                 <Badge
                   dot={false}
-                  tone={
-                    none || Math.abs(r.delta) <= 0.5 ? 'neutral' : r.delta > 0 ? 'success' : 'error'
-                  }
+                  tone={rounded === 0 ? 'neutral' : rounded > 0 ? 'success' : 'error'}
                 >
-                  {none
-                    ? '-'
-                    : r.anterior === 0
-                      ? 'Nuevo'
-                      : `${r.delta > 0 ? '+' : ''}${r.delta.toFixed(0)}%`}
+                  {`${rounded > 0 ? '+' : ''}${rounded}%`}
                 </Badge>
               </td>
             </DataRow>

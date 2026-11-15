@@ -44,7 +44,7 @@ export function SidebarNav({
         aria-label="Navegación principal"
         className={cn(
           // Hidden below `lg`: the bottom menu is the menu there.
-          'hidden lg:flex shrink-0 flex-col bg-sidebar text-white overflow-hidden',
+          'hidden lg:flex shrink-0 flex-col bg-sidebar text-white overflow-hidden rounded-2xl lg:m-2',
           'transition-[width] duration-[180ms] ease-standard',
           expanded ? 'w-64' : 'w-[76px] min-w-[76px]',
         )}

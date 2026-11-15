@@ -85,6 +85,32 @@ describe('column filter kinds', () => {
     )
     expect(screen.getAllByText('$')).toHaveLength(2)
   })
+
+  it('switches between configurable internal tabs in a list filter and filters table rows by either tab', () => {
+    const onChange = vi.fn()
+    render(
+      <FilterPanel
+        colLabel="Tipo / ID"
+        kind="list"
+        options={['Bovino', 'Porcino']}
+        tabs={[
+          { key: 'tipo', label: 'Tipo', options: ['Bovino', 'Porcino'] },
+          { key: 'id', label: 'ID', options: ['BOV-001', 'POR-002'] },
+        ]}
+        value={[]}
+        onChange={onChange}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByRole('tab', { name: 'Tipo' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Bovino')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'ID' }))
+    expect(screen.getByRole('tab', { name: 'ID' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('BOV-001')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('BOV-001'))
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(onChange).toHaveBeenCalledWith(['BOV-001'])
+  })
 })
 
 type Row = { name: string; day: string }

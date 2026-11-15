@@ -278,6 +278,8 @@ function buildQueryString(
 
   if (typeof colFilters.madre === 'string' && colFilters.madre.trim())
     p.set('mother', colFilters.madre.trim())
+  else if (Array.isArray(colFilters.madre) && colFilters.madre.length === 1)
+    p.set('mother', colFilters.madre[0])
 
   const range = (key: string, min: string, max: string) => {
     const r = colFilters[key] as RangeFilter | undefined
@@ -1287,6 +1289,11 @@ function AnimalesContent() {
   )
   // The export names the mother, the way the import links her.
   const motherName = new Map(metaAnimals.map((a) => [a._uuid, a.nombre]))
+  const madres = [
+    ...new Set(
+      metaAnimals.map((a) => (a.madre ? (motherName.get(a.madre) ?? '') : '')).filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'es'))
   const columns: ColumnDef<Animal>[] = [
     col({ key: 'id', label: 'ID', filter: 'text' }),
     col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
@@ -1306,8 +1313,8 @@ function AnimalesContent() {
     col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
     col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
     col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
-    col({ key: 'madre', label: 'Madre', filter: 'text' }),
-    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number' }),
+    col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
+    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number', format: 'money' }),
     col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
     // The exit of an animal only exists in the "Dados de baja" view.
     ...(showExited
@@ -1324,7 +1331,12 @@ function AnimalesContent() {
             filter: 'date',
             maxDate: todayInBogota(),
           }),
-          col<Animal>({ key: 'sale_value', label: 'Valor venta', filter: 'number' }),
+          col<Animal>({
+            key: 'sale_value',
+            label: 'Valor venta',
+            filter: 'number',
+            format: 'money',
+          }),
           plainCol<Animal>('exit_note', 'Nota baja'),
         ]
       : []),
@@ -1335,11 +1347,17 @@ function AnimalesContent() {
   // Sede sorts by the facility name, which only the page knows: the query sorts
   // the rest.
   const sortedData = useMemo(() => {
-    if (sortKey !== 'sede') return data
+    let rows = data
+    if (Array.isArray(colFilters.madre) && colFilters.madre.length > 1) {
+      const sel = colFilters.madre
+      rows = rows.filter((r) => sel.includes(r.madre ? (motherName.get(r.madre) ?? '') : ''))
+    }
+    if (sortKey !== 'sede') return rows
     const name = (r: Animal) => (r.facility ? (facilityNameById.get(r.facility) ?? '') : '')
     const dir = sortDir === 'asc' ? 1 : -1
-    return [...data].sort((a, b) => name(a).localeCompare(name(b), 'es') * dir)
-  }, [data, sortKey, sortDir, facilityNameById])
+    return [...rows].sort((a, b) => name(a).localeCompare(name(b), 'es') * dir)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, sortKey, sortDir, facilityNameById, colFilters.madre])
   const displayData = sortedData.slice((page - 1) * pageSize, page * pageSize)
 
   const allPageUuids = displayData.map((r) => r._uuid)

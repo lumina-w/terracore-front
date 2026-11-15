@@ -27,8 +27,8 @@ export const CATEGORY_GROUPS = ['ganaderia', 'cultivos'] as const
 export type CategoryGroup = (typeof CATEGORY_GROUPS)[number]
 
 export const CATEGORY_GROUP_LABEL: Record<CategoryGroup, string> = {
-  ganaderia: 'Ganadería',
-  cultivos: 'Cultivos',
+  ganaderia: 'Pecuaria',
+  cultivos: 'Agrícola',
 }
 
 /** The branch each half of the business names (`?category_group=` on the backend). */

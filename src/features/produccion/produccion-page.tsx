@@ -11,6 +11,7 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  NameCell,
   RowAction,
   SelectAllTh,
   SelectCell,
@@ -483,8 +484,11 @@ function ProduccionContent() {
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const clearAll = () => {
-    table.setFilters({})
+    table.reset()
+    historyTable.reset()
     setQuery('')
+    setCategoryGroup('all')
+    setStockView('open')
   }
 
   // "Today" = most recent record date
@@ -600,7 +604,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'productoNombre',
         label: 'Producto',
-        filter: 'text',
+        filter: 'list',
         value: (r) => r.productoNombre,
       }),
       col<LoteProd>({
@@ -614,7 +618,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'origen',
         label: 'Origen',
-        filter: 'text',
+        filter: 'list',
         value: originOf,
       }),
       col<LoteProd>({
@@ -671,14 +675,14 @@ function ProduccionContent() {
         key: 'costoTotal',
         label: 'Costo total',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (r) => cost(r).total,
       }),
       col<LoteProd>({
         key: 'costoUnidad',
         label: 'Costo/u',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (r) => cost(r).perUnit,
       }),
       col<LoteProd>({
@@ -691,13 +695,13 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'responsable',
         label: 'Responsable',
-        filter: 'text',
+        filter: 'list',
         value: responsableName,
       }),
       col<LoteProd>({
         key: 'insumos',
         label: 'Insumos',
-        filter: 'text',
+        filter: 'list',
         value: (r) => formatSupplies(r.suppliesUsed),
       }),
       col<LoteProd>({
@@ -750,8 +754,8 @@ function ProduccionContent() {
       col<BatchHistoryRow>({
         key: 'lote',
         label: 'Lote',
-        filter: 'text',
-        value: (h) => h.batchCode,
+        filter: 'list',
+        value: (h) => [h.batchName, h.batchCode].filter(Boolean).join(' '),
       }),
       col<BatchHistoryRow>({
         key: 'producto',
@@ -792,12 +796,12 @@ function ProduccionContent() {
       col<BatchHistoryRow>({
         key: 'motivo',
         label: 'Motivo',
-        filter: 'text',
+        filter: 'list',
         value: (h) => h.reason,
       }),
       col<BatchHistoryRow>({
         key: 'usuario',
-        label: 'Usuario',
+        label: 'Responsable',
         filter: 'list',
         value: (h) => userNameOf(h.user) ?? '',
       }),
@@ -966,7 +970,12 @@ function ProduccionContent() {
       .sort((a, b) => b.actual - a.actual)
   }, [data, monthCurrent, prevMonthDate])
 
-  const hasFilter = !!(query || table.hasFilter)
+  const hasFilter = !!(
+    query ||
+    categoryGroup !== 'all' ||
+    (!showHistory && stockView !== 'open') ||
+    (showHistory ? historyTable.isDirty : table.isDirty)
+  )
   const emptyFiltered = data.some(inView)
   const emptyProps = {
     icon: 'layers',
@@ -1162,7 +1171,7 @@ function ProduccionContent() {
         <SectionCard
           divided={false}
           className="min-w-0"
-          title={`Producción por ${granularity === 'week' ? 'semana' : 'mes'}`}
+          title="Producción por semana"
           subtitle={`${fmtFecha(range.from)} a ${fmtFecha(range.to)} · ${productosEnRango.length} ${
             productosEnRango.length === 1 ? 'producto' : 'productos'
           }`}
@@ -1174,14 +1183,6 @@ function ProduccionContent() {
               </Chip>
               <Chip active={chartMode === 'lines'} onClick={() => setChartMode('lines')}>
                 Líneas
-              </Chip>
-            </ChartChipGroup>
-            <ChartChipGroup label="Agrupar por">
-              <Chip active={granularity === 'week'} onClick={() => setGranularity('week')}>
-                Semana
-              </Chip>
-              <Chip active={granularity === 'month'} onClick={() => setGranularity('month')}>
-                Mes
               </Chip>
             </ChartChipGroup>
             {productosEnRango.length > 1 && (
@@ -1358,16 +1359,13 @@ function ProduccionContent() {
         >
           {showHistory && (
             <>
-              <div className="lg:px-4 lg:pt-4">
+              <div className="lg:px-4 lg:pt-4 lg:pb-3">
                 <HistoryNotice
                   shown={historyRows.length}
                   total={historySearched.length}
                   noun={['movimiento', 'movimientos']}
-                  hasFilter={!!(query || historyTable.hasFilter)}
-                  onClearFilters={() => {
-                    historyTable.setFilters({})
-                    setQuery('')
-                  }}
+                  hasFilter={!!(query || categoryGroup !== 'all' || historyTable.isDirty)}
+                  onClearFilters={clearAll}
                 >
                   Cada entrada, venta, salida, ajuste y anulación de tus lotes, con su motivo.
                 </HistoryNotice>
@@ -1392,8 +1390,15 @@ function ProduccionContent() {
                     {historyPage.map((h) => (
                       <DataRow key={h.id}>
                         <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(h.date)}</td>
-                        <td className={cn(TD, 'font-mono text-xs whitespace-nowrap')}>
-                          {h.batchCode || 'Sin ID aún'}
+                        <td className={TD}>
+                          {h.batchName && (
+                            <span className="mr-1.5 font-medium text-foreground">
+                              {h.batchName}
+                            </span>
+                          )}
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {h.batchCode || 'Sin ID aún'}
+                          </span>
                         </td>
                         <td className={TD}>
                           <KpiChip
@@ -1580,7 +1585,7 @@ function ProduccionContent() {
                             <DirtyIndicator isDirty={r._dirty} />
                           </span>
                         </td>
-                        <td className={cn(TD, 'font-medium text-foreground')}>{r.nombre || '-'}</td>
+                        <NameCell name={r.nombre || '-'} onOpen={() => setSelectedBatch(r)} />
                         <td className={TD}>{batchBranch(r)}</td>
                         <td className={TD}>
                           <KpiChip
@@ -1592,7 +1597,9 @@ function ProduccionContent() {
                         </td>
                         <td className={TD}>{r.productoNombre || '-'}</td>
                         <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
-                        <td className={cn(TD, 'max-w-[220px] truncate')}>{originOf(r) || '-'}</td>
+                        <td className={cn(TD, 'max-w-[220px] break-words')}>
+                          {originOf(r) || '-'}
+                        </td>
                         <td className={TD}>{r.ubicacion || '-'}</td>
                         <td className={TD}>{facilityName(r.facility) ?? '-'}</td>
                         <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>

@@ -1,5 +1,6 @@
 import React from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 
@@ -37,6 +38,7 @@ export function DialogCard({
   onBackdropClick,
   ariaLabel,
 }: DialogCardProps) {
+  useEscapeToClose(onBackdropClick, Boolean(onBackdropClick))
   return (
     <ModalLayer
       className="z-[400] bg-black/50 backdrop-blur-sm p-4"

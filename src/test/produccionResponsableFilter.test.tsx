@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -154,10 +154,11 @@ describe('Responsable filter compares by name, not UUID (ronda 3)', () => {
     await waitFor(() => expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0))
     expect(screen.getAllByText('HUE-2026-05-04-001').length).toBeGreaterThan(0)
 
-    // The mobile filters are built from the table columns: Responsable is a text filter.
+    // The mobile filters are built from the table columns: Responsable is a list filter.
     await userEvent.click(screen.getAllByRole('button', { name: 'Filtrar Responsable' })[0])
-    await userEvent.type(screen.getByRole('textbox', { name: 'Filtrar Responsable' }), 'Ana Pérez')
-    await userEvent.click(screen.getByRole('button', { name: /Listo/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Filtrar Responsable' })
+    await userEvent.click(within(dialog).getByText('Ana Pérez'))
+    await userEvent.click(within(dialog).getByRole('button', { name: /Listo/ }))
 
     await waitFor(() => expect(screen.queryAllByText('HUE-2026-05-04-001')).toHaveLength(0))
     expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0)

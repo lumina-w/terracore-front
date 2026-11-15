@@ -66,12 +66,12 @@ describe('production CSV quantities', () => {
         ...['Unidad', 'Horas', 'Costo extra', 'Precio venta', 'Insumos'],
       ],
       [
-        ...['Ordeño', 'Leche', 'Leche entera', 'Sala', 'BOV-001', '2026-10-01', '0,5'],
+        ...['Ordeño', 'Leche', 'Leche entera', 'Sala', 'Lola', '2026-10-01', '0,5'],
         ...['L', '2', '0', '0', 'Concentrado 1,25 kg'],
       ],
     ]
     const out = parseImportRows(rows, [], [], {
-      animals: [{ id: 'a-1', code: 'BOV-001' }],
+      animals: [{ id: 'a-1', code: 'BOV-001', name: 'Lola' }],
       crops: [],
     })
     expect(out.errors).toEqual([])

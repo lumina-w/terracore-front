@@ -105,7 +105,7 @@ export function FacilityAccessPanel({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="flex min-w-0 items-center gap-1">
                   <Icon name="map-pin" size={13} className="shrink-0" />
-                  <span className="truncate">{facility.address || 'Sin dirección'}</span>
+                  <span className="break-words">{facility.address || 'Sin dirección'}</span>
                   {!facility.is_active && ' · Inactiva'}
                 </span>
                 <Badge tone="info" dot={false}>
@@ -202,7 +202,7 @@ export function FacilityAccessPanel({
                         />
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-                            <span className="truncate">{u.nombre}</span>
+                            <span className="break-words">{u.nombre}</span>
                             {pending && (
                               <span
                                 className="size-1.5 shrink-0 rounded-pill bg-accent"
@@ -210,7 +210,7 @@ export function FacilityAccessPanel({
                               />
                             )}
                           </span>
-                          <span className="truncate text-xs text-muted-foreground">
+                          <span className="break-words text-xs text-muted-foreground">
                             {u.rol}
                             {u.correo ? ` · ${u.correo}` : ''}
                             {u.activo ? '' : ' · Inactivo'}

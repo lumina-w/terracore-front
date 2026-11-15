@@ -463,7 +463,7 @@ function CropCard({
               aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
               onClick={r.close_reason ? onReopen : onClose}
             >
-              {r.close_reason ? 'Reabrir' : 'Cerrar ciclo'}
+              {r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
             </Button>
           )}
           {canDelete && (
@@ -562,7 +562,7 @@ function CultivosContent() {
   const columns = useMemo(
     () => [
       col<Crop>({ key: 'code', label: 'ID', filter: 'text', value: (c) => c.code }),
-      col<Crop>({ key: 'name', label: 'Nombre', filter: 'text', value: cropDisplayName }),
+      col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
       col<Crop>({
         key: 'type',
         label: 'Tipo',
@@ -570,7 +570,7 @@ function CultivosContent() {
         options: TYPE_OPTIONS,
         value: (c) => CROP_TYPE_LABEL[c.type],
       }),
-      col<Crop>({ key: 'variety', label: 'Variedad', filter: 'text', value: (c) => c.variety }),
+      col<Crop>({ key: 'variety', label: 'Variedad', filter: 'list', value: (c) => c.variety }),
       col<Crop>({
         key: 'planting_date',
         label: 'Siembra',
@@ -688,10 +688,12 @@ function CultivosContent() {
       if (col === 'type') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
       else if (col === 'status') parts.push(`Motivo: ${(val as string[]).join(', ')}`)
       else if (col === 'code') parts.push(`ID: "${val as string}"`)
-      else if (col === 'name') parts.push(`Nombre: "${val as string}"`)
+      else if (col === 'name')
+        parts.push(`Nombre: ${Array.isArray(val) ? val.join(', ') : `"${val as string}"`}`)
       else if (col === 'location') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
       else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
-      else if (col === 'variety') parts.push(`Variedad: "${val as string}"`)
+      else if (col === 'variety')
+        parts.push(`Variedad: ${Array.isArray(val) ? val.join(', ') : `"${val as string}"`}`)
       else if (col === 'area') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Área: ${fmtRange(rf, ' ha')}`)

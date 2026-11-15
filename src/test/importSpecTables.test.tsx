@@ -40,12 +40,14 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
-    // Rama, Animales, Ciclo and Ubicación depend on the branch of the row, so the
-    // parser checks them per row and the file may leave the column out.
+    // ID is system-assigned; Rama, Animales, Cultivo and Ubicación depend on the
+    // branch of the row, so the parser checks them per row and the file may leave
+    // the column out.
     optional: [
+      'ID',
       'Rama',
       'Animales',
-      'Ciclo',
+      'Cultivo',
       'Ubicación',
       'Área cosechada',
       'Insumos',
@@ -192,8 +194,8 @@ describe('import spec on a phone', () => {
   })
 })
 
-// The modules already on the shared base; the rest join as they move to it.
-describe.each(['Animales', 'Cultivos'])('%s examples', (name) => {
+// Every module is on the shared base.
+describe.each(Object.keys(MODULES))('%s examples', (name) => {
   it('never leave an Ejemplo cell blank: a value, or why the example has none', () => {
     for (const spec of MODULES[name].specs) {
       expect(spec.ex.trim() || spec.exEmpty, spec.col).toBeTruthy()

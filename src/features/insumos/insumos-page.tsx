@@ -952,7 +952,7 @@ function MovimientosTab() {
       col<GlobalMovement>({
         key: 'insumo',
         label: 'Insumo',
-        filter: 'text',
+        filter: 'list',
         value: (r) => r.supplyName,
       }),
       col<GlobalMovement>({
@@ -994,7 +994,7 @@ function MovimientosTab() {
       }),
       col<GlobalMovement>({
         key: 'usuario',
-        label: 'Usuario',
+        label: 'Responsable',
         filter: 'list',
         options: userOptions,
         value: (r) => r.userFullName ?? r.userName ?? '',
@@ -1020,7 +1020,7 @@ function MovimientosTab() {
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
-  const hasFilter = table.hasFilter
+  const hasFilter = table.isDirty
 
   function fmtDateTime(iso: string) {
     if (!iso) return '-'
@@ -1034,17 +1034,19 @@ function MovimientosTab() {
   if (error) return <p className="py-6 text-md text-destructive">{error}</p>
 
   return (
-    <div className="flex flex-col gap-3">
-      <HistoryNotice
-        shown={filtered.length}
-        total={movements.length}
-        noun={['movimiento', 'movimientos']}
-        hasFilter={hasFilter}
-        onClearFilters={() => table.setFilters({})}
-      >
-        Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por producción
-        y aplicación de vacunas.
-      </HistoryNotice>
+    <div className="flex flex-col max-lg:gap-3">
+      <div className="lg:px-4 lg:pt-4 lg:pb-3">
+        <HistoryNotice
+          shown={filtered.length}
+          total={movements.length}
+          noun={['movimiento', 'movimientos']}
+          hasFilter={hasFilter}
+          onClearFilters={() => table.reset()}
+        >
+          Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por
+          producción y aplicación de vacunas.
+        </HistoryNotice>
+      </div>
 
       {movements.length === 0 ? (
         <EmptyState
@@ -1290,7 +1292,7 @@ function InsumosContent() {
       col<InsumoRow>({
         key: 'proveedor',
         label: 'Proveedor',
-        filter: 'text',
+        filter: 'list',
         value: (r) => r.proveedor,
       }),
       col<InsumoRow>({
@@ -1346,7 +1348,7 @@ function InsumosContent() {
         key: 'unit_cost',
         label: 'Costo unit.',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (r) => r.unit_cost ?? null,
       }),
       plainCol<InsumoRow>('nota', 'Notas'),
@@ -1602,7 +1604,7 @@ function InsumosContent() {
         )}
 
         {activeTab === 'movimientos' && (
-          <div key="movimientos" className="animate-tc-fade-up flex flex-col lg:p-4">
+          <div key="movimientos" className="animate-tc-fade-up flex flex-col">
             <MovimientosTab />
           </div>
         )}

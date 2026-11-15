@@ -10,26 +10,31 @@ import { toQtyString } from '@/lib/quantity'
 import { localToday } from './doseStatus'
 import {
   VAC_COLUMNS,
+  VAC_NOTES_MAX,
   VAC_REQUIRED_COLS,
   VAC_STATUS_OPTIONS,
   VAC_TYPE_OPTIONS,
   vacImportSpecs,
+  vacSharedColumns,
 } from './importSpecs'
 import type { VacunaImportRow } from './saludService'
 import { DOSE_UNITS } from './types'
 
-/** An animal the file may name, by its code; its facility picks the right vaccine supply. */
+/** An animal the file may name (or identify by code); its facility picks the right vaccine supply. */
 export interface VacImportAnimal {
   code: string
+  name?: string
   facility?: string | null
   /** Day it left the herd: no event can be dated after it. */
   exitedAt?: string | null
 }
 
-/** A user the Veterinario column may name. */
+/** A user the Veterinario column may name or identify by email. */
 export interface VacImportVet {
   id: string
   name: string
+  email?: string
+  position?: string
 }
 
 export interface VacImportContext {
@@ -90,7 +95,7 @@ const STATUS_TO_API: Record<string, string> = {
 
 const YES = ['si', 'true', '1', 'yes']
 const NO = ['', 'no', 'false', '0']
-const NOTES_MAX = 500
+const NOTES_MAX = VAC_NOTES_MAX
 
 /** Case, accents and surrounding spaces do not tell two names apart. */
 const norm = (s: string) =>
@@ -156,7 +161,11 @@ export function parseVacunasCsv(
   if (errors.length > 0) return { rows: [], errors }
 
   const animalByCode = new Map(animals.map((a) => [a.code.trim().toLowerCase(), a]))
-  const vetByName = new Map(vets.map((v) => [norm(v.name), v]))
+  const animalsByName = new Map<string, VacImportAnimal[]>()
+  for (const a of animals) {
+    const k = norm(a.name ?? '')
+    if (k) animalsByName.set(k, [...(animalsByName.get(k) ?? []), a])
+  }
   const allowedUnits = new Set(DOSE_UNITS.map(unitKey))
   const seen = new Map<string, number>()
   const rows: CsvPreviewRow<VacunaImportRow>[] = []
@@ -183,6 +192,7 @@ export function parseVacunasCsv(
     const vetRaw = cell('Veterinario')
 
     const problems: string[] = []
+    const hints: string[] = VAC_COLUMNS.map(() => '')
 
     const eventType = TYPE_TO_API[norm(typeRaw)]
     if (!eventType)
@@ -192,9 +202,21 @@ export function parseVacunasCsv(
     const isVac = eventType === 'vacunacion'
     const withProduct = isVac || eventType === 'tratamiento'
 
-    const animal = animalByCode.get(animalRaw.toLowerCase())
+    const namedAnimals = animalRaw ? (animalsByName.get(norm(animalRaw)) ?? []) : []
+    const animal =
+      namedAnimals.length === 1
+        ? namedAnimals[0]
+        : namedAnimals.length === 0
+          ? animalByCode.get(animalRaw.toLowerCase())
+          : undefined
     if (!animalRaw) problems.push('Columna Animal: vacío (requerido)')
+    else if (namedAnimals.length > 1)
+      problems.push(
+        `Columna Animal: hay ${namedAnimals.length} animales llamados "${animalRaw}" (${namedAnimals.map((a) => a.code).join(', ')}). Cambia el nombre de uno para poder enlazarlo`,
+      )
     else if (!animal) problems.push(`Columna Animal: "${animalRaw}" no existe en tu finca`)
+    else if (animal.code.toLowerCase() !== animalRaw.toLowerCase())
+      hints[VAC_COLUMNS.indexOf('Animal')] = animal.code
 
     // A vaccination names a vaccine registered in Insumos; a treatment, any medication.
     const supply =
@@ -204,6 +226,7 @@ export function parseVacunasCsv(
       problems.push(
         `Columna Vacuna: "${vaccineRaw}" no existe en Insumos con categoría Vacuna. Regístrala primero en Insumos`,
       )
+    else if (supply?.id) hints[VAC_COLUMNS.indexOf('Vacuna')] = supply.id
 
     if (!applied) problems.push('Columna Aplicada: vacío (requerido)')
     else if (!isRealDate(applied))
@@ -261,14 +284,31 @@ export function parseVacunasCsv(
         `Columna Próxima dosis aplicada: "${nextAppliedRaw}" no reconocido: esperado: Sí o No`,
       )
 
-    const vet = vetRaw ? vetByName.get(norm(vetRaw)) : undefined
-    if (vetRaw && !vet)
+    const vetKey = norm(vetRaw)
+    const vetByEmail = vetRaw
+      ? vets.find((v) => v.id === vetRaw.trim() || (v.email && norm(v.email) === vetKey))
+      : undefined
+    const vetsNamed =
+      vetRaw && !vetByEmail
+        ? vets.filter(
+            (v) =>
+              norm(v.name) === vetKey ||
+              (v.position && norm(`${v.name} - ${v.position}`) === vetKey),
+          )
+        : []
+    const vet = vetByEmail ?? (vetsNamed.length === 1 ? vetsNamed[0] : undefined)
+    if (vetRaw && vetsNamed.length > 1)
+      problems.push(
+        `Columna Veterinario: hay ${vetsNamed.length} usuarios llamados "${vetRaw}". Escribe su correo para distinguirlos`,
+      )
+    else if (vetRaw && !vet)
       problems.push(`Columna Veterinario: "${vetRaw}" no es un usuario de tu finca`)
 
     if (notes.length > NOTES_MAX) problems.push(`Columna Notas: máximo ${NOTES_MAX} caracteres`)
 
     if (animalRaw && applied) {
-      const key = `${animalRaw.toLowerCase()}|${eventType}|${norm(vaccineRaw)}|${norm(findings)}|${applied}`
+      const animalKey = (animal?.code ?? animalRaw).toLowerCase()
+      const key = `${animalKey}|${eventType}|${norm(vaccineRaw)}|${norm(findings)}|${applied}`
       const first = seen.get(key)
       if (first) problems.push(`Fila duplicada de la línea ${first} en el mismo archivo`)
       else seen.set(key, line)
@@ -321,6 +361,7 @@ export function parseVacunasCsv(
         findings,
         statusRaw,
       ],
+      hints,
       data,
     })
   })
@@ -330,13 +371,13 @@ export function parseVacunasCsv(
 
 /** Template rows: one per example, with a real animal and vaccine when there are any. */
 function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): string[][] {
-  const code = animals[0]?.code ?? 'BOV-001'
+  const animal = animals[0]?.name || animals[0]?.code || 'Lola'
   const vaccine = vaccineNames[0] ?? 'Aftosa'
   // Sede and Ubicación are left empty: TerraCore takes them from the animal's history.
   const ex = (v: Partial<Record<Column, string>>) => VAC_COLUMNS.map((c) => v[c] ?? '')
   return [
     ex({
-      Animal: code,
+      Animal: animal,
       'Tipo de evento': 'Vacunación',
       Vacuna: vaccine,
       Aplicada: '2025-03-14',
@@ -349,7 +390,7 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       Lote: 'L-2025-03',
     }),
     ex({
-      Animal: code,
+      Animal: animal,
       'Tipo de evento': 'Tratamiento',
       Vacuna: 'Ivermectina',
       Aplicada: '2025-06-02',
@@ -360,14 +401,14 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       Notas: 'Desparasitación',
     }),
     ex({
-      Animal: code,
+      Animal: animal,
       'Tipo de evento': 'Revisión',
       Aplicada: '2025-07-10',
       Costo: '0',
       Hallazgos: 'Cojera leve',
     }),
     ex({
-      Animal: code,
+      Animal: animal,
       'Tipo de evento': 'Cambio de estado',
       Aplicada: '2025-07-10',
       Costo: '0',
@@ -397,11 +438,13 @@ export function VacunasImportModal({
     [vets],
   )
   const specs = useMemo(() => vacImportSpecs(vaccineNames, vetNames), [vaccineNames, vetNames])
+  const shared = useMemo(() => vacSharedColumns(), [])
   const required = VAC_REQUIRED_COLS
   return (
     <CsvImportModal
       title="Importar historiales sanitarios desde CSV o Excel"
       subtitle={`Columnas requeridas: ${required.join(', ')}; las demás dependen del tipo de evento (ver instrucciones). La vacuna debe existir en Insumos. No descuenta insumos: es historial, no un evento nuevo.`}
+      shared={shared}
       headers={VAC_COLUMNS}
       specs={specs}
       errorsFilename="salud-animal-errores"

@@ -14,6 +14,11 @@ function refreshLimits() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
 }
 
+export const USUARIOS_UPDATED = 'tc:usuarios-updated'
+
+type UsuariosChangeDetail =
+  { type: 'update'; user: Usuario } | { type: 'remove'; uuid: string } | { type: 'reload' }
+
 export function useUsuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
@@ -44,10 +49,33 @@ export function useUsuarios() {
     window.addEventListener('tc:profile-updated', reload)
     return () => window.removeEventListener('tc:profile-updated', reload)
   }, [fetchData])
+  useEffect(() => {
+    const onUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<UsuariosChangeDetail>).detail
+      if (!detail || detail.type === 'reload') {
+        void fetchData()
+        return
+      }
+      if (detail.type === 'update') {
+        setUsuarios((prev) => prev.map((r) => (r._uuid === detail.user._uuid ? detail.user : r)))
+      } else if (detail.type === 'remove') {
+        setUsuarios((prev) => prev.filter((r) => r._uuid !== detail.uuid))
+      }
+    }
+    window.addEventListener(USUARIOS_UPDATED, onUpdated)
+    return () => window.removeEventListener(USUARIOS_UPDATED, onUpdated)
+  }, [fetchData])
 
   const invite = async (u: Usuario) => {
     const result = await inviteUsuario(u)
     await fetchData()
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<UsuariosChangeDetail>(USUARIOS_UPDATED, {
+          detail: { type: 'reload' },
+        }),
+      )
+    }
     refreshLimits()
     return result
   }
@@ -55,11 +83,25 @@ export function useUsuarios() {
   const update = async (u: Usuario) => {
     const updated = await updateUsuario(u)
     setUsuarios((prev) => prev.map((r) => (r._uuid === updated._uuid ? updated : r)))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<UsuariosChangeDetail>(USUARIOS_UPDATED, {
+          detail: { type: 'update', user: updated },
+        }),
+      )
+    }
   }
 
   const remove = async (uuid: string) => {
     await deleteUsuario(uuid)
     setUsuarios((prev) => prev.filter((r) => r._uuid !== uuid))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<UsuariosChangeDetail>(USUARIOS_UPDATED, {
+          detail: { type: 'remove', uuid },
+        }),
+      )
+    }
     refreshLimits()
   }
 

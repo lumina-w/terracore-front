@@ -72,7 +72,7 @@ function RuleView({ spec }: { spec: ImportColumnSpec }) {
       )}
       {rule.rules && rule.rules.length > 0 && (
         <span className="text-foreground">
-          <RuleList lead={<span className="font-semibold">Reglas:</span>} items={rule.rules} />
+          <RuleList lead={<span className="font-semibold">Anotaciones:</span>} items={rule.rules} />
         </span>
       )}
     </span>

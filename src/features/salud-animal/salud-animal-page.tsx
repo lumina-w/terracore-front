@@ -528,7 +528,7 @@ function HistorialTab({
       col<VacunaRecord>({
         key: 'animal',
         label: 'Animal',
-        filter: 'text',
+        filter: 'list',
         value: (r) => {
           const a = animalMap.get(r.animalId)
           return a ? `${a.nombre} ${a.id}` : ''
@@ -537,7 +537,7 @@ function HistorialTab({
       col<VacunaRecord>({ key: 'tipo', label: 'Tipo', filter: 'list', value: tipoOf }),
       col<VacunaRecord>({
         key: 'detalle',
-        label: 'Vacuna / detalle',
+        label: 'Detalle de vacuna',
         filter: 'text',
         value: detalleOf,
       }),
@@ -552,7 +552,7 @@ function HistorialTab({
       col<VacunaRecord>({
         key: 'ubicacion',
         label: 'Ubicación',
-        filter: 'text',
+        filter: 'list',
         value: (r) => r.ubicacion ?? '',
       }),
       col<VacunaRecord>({
@@ -571,10 +571,10 @@ function HistorialTab({
       col<VacunaRecord>({
         key: 'insumo',
         label: 'Insumo descontado',
-        filter: 'text',
+        filter: 'list',
         value: suppliedOf,
       }),
-      col<VacunaRecord>({ key: 'lote', label: 'Lote', filter: 'text', value: (r) => r.lote ?? '' }),
+      col<VacunaRecord>({ key: 'lote', label: 'Lote', filter: 'list', value: (r) => r.lote ?? '' }),
       col<VacunaRecord>({
         key: 'resultado',
         label: 'Resultado',
@@ -613,6 +613,7 @@ function HistorialTab({
         key: 'costo',
         label: 'Costo total',
         filter: 'number',
+        format: 'money',
         value: (r) => r.total_cost ?? r.treatment_cost ?? null,
       }),
       plainCol<VacunaRecord>('notas', 'Notas'),
@@ -623,6 +624,7 @@ function HistorialTab({
   )
   const table = useTableControls(searched, columns)
   const filtered = table.rows
+  const hasFilter = !!q || table.isDirty
 
   useEffect(() => {
     setPage(1)
@@ -703,7 +705,12 @@ function HistorialTab({
               onChange={(e) => setQ(e.target.value)}
             />
           }
-          right={exportButton}
+          right={
+            <div className="flex items-center gap-2">
+              <ClearFiltersButton size="sm" disabled={!hasFilter} onClick={clearAll} />
+              {exportButton}
+            </div>
+          }
         />
       }
       footer={
@@ -1026,12 +1033,16 @@ function PorAnimalTab({
   const columns = useMemo(() => {
     const sum = (a: AnimalSimple) => summaries.get(a._uuid)!
     return [
-      col<AnimalSimple>({ key: 'nombre', label: 'Animal', filter: 'text', value: (a) => a.nombre }),
+      col<AnimalSimple>({ key: 'nombre', label: 'Animal', filter: 'list', value: (a) => a.nombre }),
       col<AnimalSimple>({
         key: 'especie',
         label: 'Tipo / ID',
         filter: 'list',
         value: (a) => a.especie,
+        tabs: [
+          { key: 'tipo', label: 'Tipo', value: (a) => a.especie },
+          { key: 'id', label: 'ID', value: (a) => a.id },
+        ],
       }),
       col<AnimalSimple>({ key: 'raza', label: 'Raza', filter: 'list', value: (a) => a.raza ?? '' }),
       col<AnimalSimple>({ key: 'estado', label: 'Estado', filter: 'list', value: (a) => a.estado }),
@@ -1074,7 +1085,7 @@ function PorAnimalTab({
   const searched = useMemo(() => searchRows(base, q, (a) => [a.nombre, a.id, a.especie]), [base, q])
   const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
   const pager = usePagination(table.rows, [q, table.filters])
-  const hasFilter = !!q || table.hasFilter
+  const hasFilter = !!q || table.isDirty
   const resetTable = table.reset
 
   const clearFilters = useCallback(() => {
@@ -1186,7 +1197,7 @@ function PorAnimalTab({
                       className="flex-1 max-md:min-h-12"
                       onClick={() => onNew(a._uuid)}
                     >
-                      Vacuna
+                      Registrar vacuna
                     </Button>
                   </div>
                 )}
@@ -2283,11 +2294,17 @@ function SaludContent() {
           <VacunasImportModal
             animals={animalesRaw.map((a) => ({
               code: a.id,
+              name: a.nombre,
               facility: a.facility,
               exitedAt: a.exited_at ?? null,
             }))}
             insumos={insumos}
-            vets={vets.map((v) => ({ id: v._uuid, name: v.nombre }))}
+            vets={vets.map((v) => ({
+              id: v._uuid,
+              name: v.nombre,
+              email: v.correo,
+              position: v.position,
+            }))}
             onCancel={() => setModal(null)}
             onImport={importRows}
           />

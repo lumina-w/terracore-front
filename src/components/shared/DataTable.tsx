@@ -102,6 +102,7 @@ export function ColumnHeads<T>({
               filterKind={c.filter}
               filterOpts={c.options ?? controls.options?.[c.key]}
               filterOptionLabels={c.optionLabels}
+              filterTabs={controls.tabOptions?.[c.key]}
               filterValue={controls.filters[c.key] ?? null}
               onFilterChange={controls.setFilter}
               openFilter={controls.openFilter}
@@ -208,7 +209,7 @@ export function NameCell({
   dirty,
   onOpen,
 }: {
-  icon: React.ReactNode
+  icon?: React.ReactNode
   name: string
   dirty?: boolean
   /** Opens the record's detail; without it the name is plain text. */

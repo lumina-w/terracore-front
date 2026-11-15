@@ -458,14 +458,14 @@ function HerramientasContent() {
         key: 'purchase_cost',
         label: 'Costo compra',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (r) => r.purchase_cost ?? null,
       }),
       col<Herramienta>({
         key: 'maintenance_cost',
         label: 'Costo mant.',
         filter: 'number',
-        rangeDecimals: 2,
+        format: 'money',
         value: (r) => r.maintenance_cost ?? null,
       }),
       col<Herramienta>({
@@ -490,7 +490,7 @@ function HerramientasContent() {
 
   // Mobile sort chips cycle asc, desc, then back to the default order by name.
 
-  const hasFilter = !!(query || costoMin !== '' || costoMax !== '' || table.hasFilter)
+  const hasFilter = !!(query || costoMin !== '' || costoMax !== '' || table.isDirty)
 
   if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -706,7 +706,7 @@ function HerramientasContent() {
               <FilterButton
                 label="Costo adq."
                 kind="number"
-                rangeDecimals={2}
+                numberFormat="money"
                 value={{ min: costoMin, max: costoMax }}
                 onChange={(v) => {
                   const r = (v as RangeFilter | null) ?? { min: '', max: '' }

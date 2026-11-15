@@ -18,6 +18,7 @@ export interface BatchHistoryRow {
   id: string
   batchId: string
   batchCode: string
+  batchName?: string
   producto: string
   unidad: string
   date: string
@@ -126,6 +127,7 @@ export function buildBatchHistory(
         id: e.id,
         batchId: b._uuid,
         batchCode: b.id,
+        batchName: b.nombre ?? '',
         producto: b.producto,
         unidad: b.unidad,
         date: e.date,

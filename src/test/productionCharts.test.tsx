@@ -11,13 +11,16 @@ describe('production charts', () => {
     expect(productionTypeColor('unknown')).toBe('var(--color-crop-otro-foreground)')
   })
 
-  it('renders a filter bar without a dropdown', () => {
+  it('renders a filter bar without a dropdown and separates multiple groups with |', () => {
     render(
       <ChartFilterBar>
-        <ChartChipGroup label="Agrupar por">Semana</ChartChipGroup>
+        <ChartChipGroup label="Tipo de gráfico">Barras</ChartChipGroup>
+        <ChartChipGroup label="Producto">Leche</ChartChipGroup>
       </ChartFilterBar>,
     )
-    expect(screen.getByRole('group', { name: 'Agrupar por' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tipo de gráfico' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Producto' })).toBeInTheDocument()
+    expect(screen.getByText('|')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
@@ -32,7 +35,7 @@ describe('production charts', () => {
     expect(screen.getByText('240 L')).toBeInTheDocument()
   })
 
-  it('marks a product with no previous month as new', () => {
+  it('formats month variation strictly with numbers and percentage symbol', () => {
     render(
       <MonthComparisonTable
         rows={[{ producto: 'Leche', unidad: 'L', actual: 10, anterior: 0, delta: 100 }]}
@@ -40,6 +43,9 @@ describe('production charts', () => {
         previous="octubre"
       />,
     )
-    expect(screen.getByText('Nuevo')).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Variación vs. mes anterior' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('+100%')).toBeInTheDocument()
   })
 })

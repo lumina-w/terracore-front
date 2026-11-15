@@ -443,7 +443,7 @@ describe('import modal', () => {
     renderPage()
     await user.click(screen.getAllByRole('button', { name: /Importar CSV/ })[0])
     expect(await screen.findByText('Importar lotes desde CSV o Excel')).toBeInTheDocument()
-    expect(screen.getByText(/Cada lote necesita su origen/)).toBeInTheDocument()
+    expect(screen.getByText(/Columnas requeridas: todas excepto/)).toBeInTheDocument()
     expect(screen.getByText('Ver especificaciones de columnas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
     expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()

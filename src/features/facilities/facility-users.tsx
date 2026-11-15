@@ -20,10 +20,10 @@ export function FacilityUsers({ users, bare = false }: { users: Usuario[]; bare?
             <li
               key={u._uuid}
               title={`${u.nombre} · ${u.rol}`}
-              className="flex min-w-0 max-w-[180px] items-center gap-1.5 rounded-pill bg-background py-1 pr-2.5 pl-1"
+              className="flex min-w-0 items-center gap-1.5 rounded-pill bg-background py-1 pr-2.5 pl-1"
             >
               <UserPhoto src={u.avatar} name={u.nombre} size={22} tone="brand" />
-              <span className="truncate text-xs font-semibold text-foreground">{u.nombre}</span>
+              <span className="break-words text-xs font-semibold text-foreground">{u.nombre}</span>
             </li>
           ))}
           {rest > 0 && (

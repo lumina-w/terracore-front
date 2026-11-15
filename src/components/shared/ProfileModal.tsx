@@ -5,7 +5,7 @@ import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
-import { PLAN_HIGHLIGHTS } from '@/lib/plan'
+import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS } from '@/lib/plan'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -282,12 +282,20 @@ export function ProfileModal({
     </div>
   )
 
+  const planKey = planStatus ? planStatus.plan.toLowerCase() : ''
   const planLabel = planStatus
-    ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
+    ? (PLAN_DISPLAY_NAME[planStatus.plan.toUpperCase()] ??
+      planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1).toLowerCase())
     : ''
 
   return (
-    <ModalLayer className="z-[300] bg-primary-900/40 md:p-6" onBackdropClick={onClose}>
+    <ModalLayer
+      role="dialog"
+      aria-modal="true"
+      aria-label="Editar perfil"
+      className="z-[300] bg-primary-900/40 md:p-6"
+      onBackdropClick={onClose}
+    >
       <div
         className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl max-md:pt-12 md:h-auto md:max-h-full md:max-w-[620px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -384,25 +392,25 @@ export function ProfileModal({
                           'inline-flex items-center rounded-pill border px-2 py-0.5 font-semibold',
                           planStatus.is_trial && 'border-info-300 bg-info-100 text-info-foreground',
                           !planStatus.is_trial &&
-                            planStatus.plan === 'semilla' &&
+                            planKey === 'semilla' &&
                             'border-success-300 bg-success-100 text-success-foreground',
                           !planStatus.is_trial &&
-                            planStatus.plan === 'profesional' &&
+                            planKey === 'profesional' &&
                             'border-primary-200 bg-primary-50 text-primary',
                           !planStatus.is_trial &&
-                            planStatus.plan === 'enterprise' &&
+                            planKey === 'enterprise' &&
                             'border-orange-300 bg-orange-100 text-orange-700',
                         )}
                       >
                         Plan {planLabel}
                       </span>
-                      {isAdmin && PLAN_HIGHLIGHTS[planStatus.plan] && (
+                      {isAdmin && PLAN_HIGHLIGHTS[planKey] && (
                         <InfoTip label={`Qué trae el plan ${planLabel}`}>
                           <span className="mb-1 block font-semibold">
                             Plan {planLabel} incluye:
                           </span>
                           <ul className="m-0 list-disc space-y-0.5 pl-4">
-                            {PLAN_HIGHLIGHTS[planStatus.plan].map((item) => (
+                            {PLAN_HIGHLIGHTS[planKey].map((item) => (
                               <li key={item}>{item}</li>
                             ))}
                           </ul>
@@ -429,7 +437,7 @@ export function ProfileModal({
                             ` (${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''})`}
                         </span>
                       )}
-                      {isAdmin && (planStatus.is_trial || planStatus.plan === 'semilla') && (
+                      {isAdmin && (planStatus.is_trial || planKey === 'semilla') && (
                         <a
                           href="https://terracoreapp.co/#precios"
                           target="_blank"

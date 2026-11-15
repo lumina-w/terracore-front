@@ -30,6 +30,13 @@ export type FilterKind = 'text' | 'digits' | 'number' | 'date' | 'list'
 /** How a `number` filter reads its inputs: plain figures or money (2 decimals, `$`). */
 export type NumberFormat = 'plain' | 'money'
 
+export interface FilterTab {
+  key: string
+  label: string
+  options: string[]
+  optionLabels?: Record<string, string>
+}
+
 // ── FilterPanel ────────────────────────────────────────────────────────────
 export interface FilterPanelProps {
   colLabel: string
@@ -37,6 +44,8 @@ export interface FilterPanelProps {
   options?: string[]
   /** Text shown for each option of a `list` filter, keyed by the value it filters on. */
   optionLabels?: Record<string, string>
+  /** Optional internal tabs for a `list` filter, each with its own options. */
+  tabs?: FilterTab[]
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   onClose: () => void
@@ -53,6 +62,7 @@ export function FilterPanel({
   kind,
   options = [],
   optionLabels,
+  tabs,
   value,
   onChange,
   onClose,
@@ -62,6 +72,7 @@ export function FilterPanel({
 }: FilterPanelProps) {
   const [pending, setPending] = React.useState<ColFilterVal>(() => value ?? emptyFilterValue(kind))
   const [query, setQuery] = React.useState('')
+  const [activeTab, setActiveTab] = React.useState<string>(() => tabs?.[0]?.key ?? '')
 
   const commit = () => {
     onChange(pending)
@@ -162,13 +173,50 @@ export function FilterPanel({
     const sel = Array.isArray(pending) ? pending : []
     const toggle = (opt: string) =>
       setPending(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-    const labelOf = (opt: string) => optionLabels?.[opt] ?? opt
+    const currentTab = tabs?.find((t) => t.key === activeTab) ?? tabs?.[0]
+    const rawOptions = currentTab ? currentTab.options : options
+    const activeOptions = [...new Set(rawOptions)]
+    const activeLabels = currentTab?.optionLabels ?? optionLabels
+    const labelOf = (opt: string) => activeLabels?.[opt] ?? opt
     const q = query.trim().toLowerCase()
-    const shown = q ? options.filter((o) => labelOf(o).toLowerCase().includes(q)) : options
+    const shown = q
+      ? activeOptions.filter((o) => labelOf(o).toLowerCase().includes(q))
+      : activeOptions
     content = (
       <>
         <p className={titleCls}>{colLabel}</p>
-        {options.length >= LIST_SEARCH_FROM && (
+        {tabs && tabs.length > 0 && (
+          <div
+            role="tablist"
+            aria-label={`Categorías de ${colLabel}`}
+            className="flex gap-1 rounded-lg bg-muted p-1"
+          >
+            {tabs.map((t) => {
+              const isCurrent = t.key === currentTab?.key
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  onClick={() => {
+                    setActiveTab(t.key)
+                    setQuery('')
+                  }}
+                  className={cn(
+                    'flex-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                    isCurrent
+                      ? 'bg-white text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {activeOptions.length >= LIST_SEARCH_FROM && (
           <SearchField
             autoFocus
             className="h-8"
@@ -255,6 +303,7 @@ export interface ThSortableProps {
   filterKind?: FilterKind
   filterOpts?: string[]
   filterOptionLabels?: Record<string, string>
+  filterTabs?: FilterTab[]
   filterValue: ColFilterVal
   onFilterChange: (col: string, v: ColFilterVal) => void
   openFilter: string | null
@@ -276,6 +325,7 @@ export function ThSortable({
   filterKind,
   filterOpts,
   filterOptionLabels,
+  filterTabs,
   filterValue,
   onFilterChange,
   openFilter,
@@ -347,6 +397,7 @@ export function ThSortable({
                 kind={filterKind}
                 options={filterOpts}
                 optionLabels={filterOptionLabels}
+                tabs={filterTabs}
                 value={filterValue}
                 rangeDecimals={rangeDecimals}
                 format={numberFormat}
@@ -371,6 +422,7 @@ export function FilterButton({
   kind,
   options,
   optionLabels,
+  tabs,
   value,
   onChange,
   maxDate,
@@ -382,6 +434,7 @@ export function FilterButton({
   kind: FilterKind
   options?: string[]
   optionLabels?: Record<string, string>
+  tabs?: FilterTab[]
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   maxDate?: string
@@ -421,6 +474,7 @@ export function FilterButton({
           kind={kind}
           options={options}
           optionLabels={optionLabels}
+          tabs={tabs}
           value={value}
           maxDate={maxDate}
           rangeDecimals={rangeDecimals}

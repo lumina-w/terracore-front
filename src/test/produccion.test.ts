@@ -215,10 +215,10 @@ describe('CSV export', () => {
 describe('CSV import', () => {
   // The columns these cases are about, after the required ones they all share.
   // `Fecha`, `Costo` and `PrecioVenta` are the older headers, still read.
-  // Every livestock row names the animals it came from (BOV-001 is in the herd).
+  // Every livestock row names the animals it came from (Lola is in the herd).
   const FIXED = 'Nombre,Producto,Ubicación,Animales'
-  const FIXED_ROW = 'Ordeño,Leche entera,Sala,BOV-001'
-  const ORIGINS = { animals: [{ id: 'a-1', code: 'BOV-001' }], crops: [] }
+  const FIXED_ROW = 'Ordeño,Leche entera,Sala,Lola'
+  const ORIGINS = { animals: [{ id: 'a-1', code: 'BOV-001', name: 'Lola' }], crops: [] }
   const HEADER = `${FIXED},Fecha,Tipo,Cantidad,Unidad,Insumos,Responsable,Horas,Costo,PrecioVenta,Notas`
   const line = (l: string) => `${FIXED_ROW},${l}`
 
@@ -279,7 +279,7 @@ describe('CSV import', () => {
     // The Origen column is read past; Animales names the origin on import.
     const withOrigin = exported
       .split('\n')
-      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},BOV-001`))
+      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},Lola`))
       .join('\n')
     const out = parseImportRows(parseCSV(withOrigin), USERS, [], ORIGINS)
     expect(out.errors).toEqual([])
@@ -396,7 +396,7 @@ describe('CSV import', () => {
     expect(csv.split('\n')[1]).toContain(',1500,1500,"8,33","3,25",')
     const withOrigin = csv
       .split('\n')
-      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},BOV-001`))
+      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},Lola`))
       .join('\n')
     const out = parseImportRows(parseCSV(withOrigin), USERS, [], ORIGINS)
     expect(out.invalid).toEqual([])

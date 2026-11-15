@@ -82,6 +82,7 @@ export default defineConfig({
         // webp: the login photos (public/login/) are served from here, not a CDN, so the
         // login page looks the same offline.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2,pdf}'],
+        importScripts: ['/sw-push.js'],
       },
     }),
   ],

@@ -99,7 +99,7 @@ describe('the Regla of a column', () => {
     const row = container.querySelector('tbody tr') as HTMLElement
     const [, , desc, rule] = row.querySelectorAll('td')
     expect(rule.textContent).toMatch(
-      /^Formato exacto: Una opción de la listaBovinoPorcinoReglas:Se acepta sin tilde$/,
+      /^Formato exacto: Una opción de la listaBovinoPorcinoAnotaciones:Se acepta sin tilde$/,
     )
     expect(within(desc as HTMLElement).getByText('Decide el prefijo del ID')).toBeInTheDocument()
     expect(screen.getAllByText('Bovino').length).toBeGreaterThan(0)

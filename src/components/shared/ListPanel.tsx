@@ -65,9 +65,10 @@ export function ListPanelFooter({ children }: { children: React.ReactNode }) {
 
 /**
  * The search and filter bar on top of a `ListPanel`. By default its groups are
- * pushed to both ends; `centered` lays three groups as left, centre (the tabs)
- * and right. From `lg` the full screen toggle closes the bar on the right, next to
- * the last group (the chips), on every list: modules never add it themselves.
+ * pushed to both ends; `centered` places the tabs centered in an independent top row
+ * above the search/actions and filter chips row. From `lg` the full screen toggle
+ * closes the bar on the right, next to the last group (the chips), on every list:
+ * modules never add it themselves.
  */
 export function ListPanelHeader({
   centered = false,
@@ -77,14 +78,29 @@ export function ListPanelHeader({
   children: React.ReactNode
 }) {
   const groups = React.Children.toArray(children)
+  if (centered && groups.length >= 2) {
+    const [left, tabs, ...rest] = groups
+    const last = rest.pop()
+    return (
+      <div className="flex flex-col gap-3 lg:p-4 lg:border-b lg:border-border">
+        <div className="flex justify-center">{tabs}</div>
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          {left}
+          {rest}
+          <div className="max-lg:contents lg:flex lg:items-center lg:justify-end lg:ml-auto lg:gap-2">
+            {last}
+            <ListFullscreenButton />
+          </div>
+        </div>
+      </div>
+    )
+  }
   const last = groups.pop()
   return (
     <div
       className={cn(
         'flex flex-col gap-3 lg:p-4 lg:border-b lg:border-border',
-        centered
-          ? 'lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4'
-          : 'lg:flex-row lg:flex-wrap lg:items-center lg:justify-between',
+        'lg:flex-row lg:flex-wrap lg:items-center lg:justify-between',
       )}
     >
       {groups}

@@ -12,6 +12,11 @@ import { csvEscape } from './csv'
  * formulas are never evaluated: the library reads the value Excel saved.
  */
 
+/**
+ * Shared spreadsheet limits - exact mirror of `backend/core/spreadsheet.py` in
+ * `terracore-back` (`MAX_XLSX_BYTES`, `MAX_XLSX_UNPACKED_BYTES`, `MAX_IMPORT_ROWS`,
+ * `MAX_IMPORT_COLUMNS`). Keep both files in sync whenever any of these numbers changes.
+ */
 /** Largest workbook accepted (compressed, as uploaded). */
 export const MAX_XLSX_BYTES = 5 * 1024 * 1024
 /** Largest size the workbook may have once unzipped: stops zip bombs. */

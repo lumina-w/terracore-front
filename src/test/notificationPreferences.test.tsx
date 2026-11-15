@@ -71,4 +71,98 @@ describe('NotificationPreferencesModal', () => {
     await userEvent.click(await screen.findByRole('switch'))
     expect(await screen.findByText(/cuando vuelva la conexión/)).toBeInTheDocument()
   })
+
+  it('subscribes and unsubscribes Web Push when the browser supports PushManager', async () => {
+    const fakeSub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/dev-1',
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/dev-1',
+        keys: { p256dh: 'cDI1NmRoLWtleQ', auth: 'YXV0aC1zZWNyZXQtMTY' },
+      }),
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    }
+    const subscribeMock = vi.fn().mockResolvedValue(fakeSub)
+    const getSubscriptionMock = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(fakeSub)
+
+    Object.defineProperty(window, 'PushManager', {
+      value: class {},
+      configurable: true,
+    })
+    Object.defineProperty(window, 'Notification', {
+      value: { requestPermission: vi.fn().mockResolvedValue('granted') },
+      configurable: true,
+    })
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        ready: Promise.resolve({
+          pushManager: {
+            getSubscription: getSubscriptionMock,
+            subscribe: subscribeMock,
+          },
+        }),
+      },
+      configurable: true,
+    })
+
+    try {
+      fetchWithAuth
+        .mockResolvedValueOnce(
+          ok(
+            prefs({
+              webpush_available: true,
+              webpush_vapid_public_key:
+                'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+              webpush_enabled: false,
+              webpush_categories: ['stock', 'vaccines'],
+            }),
+          ),
+        )
+        .mockResolvedValueOnce(
+          ok(
+            prefs({
+              webpush_available: true,
+              webpush_vapid_public_key:
+                'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+              webpush_enabled: true,
+              webpush_active: true,
+              webpush_subscriptions_count: 1,
+              webpush_categories: ['stock', 'vaccines'],
+            }),
+          ),
+        )
+        .mockResolvedValueOnce(
+          ok(
+            prefs({
+              webpush_available: true,
+              webpush_enabled: false,
+              webpush_active: false,
+              webpush_subscriptions_count: 0,
+            }),
+          ),
+        )
+
+      render(<NotificationPreferencesModal onClose={() => {}} />)
+      const pushSwitch = await screen.findByRole('switch', {
+        name: 'Recibir avisos en este dispositivo',
+      })
+      await userEvent.click(pushSwitch)
+
+      await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
+      expect(fetchWithAuth.mock.calls[1][0]).toBe('/api/v1/notifications/webpush/subscribe/')
+      expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body)).toEqual({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/dev-1',
+        keys: { p256dh: 'cDI1NmRoLWtleQ', auth: 'YXV0aC1zZWNyZXQtMTY' },
+      })
+      expect(await screen.findByText(/Activo en 1 dispositivo/)).toBeInTheDocument()
+
+      await userEvent.click(
+        screen.getByRole('switch', { name: 'Recibir avisos en este dispositivo' }),
+      )
+      await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(3))
+      expect(fetchWithAuth.mock.calls[2][0]).toBe('/api/v1/notifications/webpush/unsubscribe/')
+      expect(fakeSub.unsubscribe).toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(window, 'PushManager')
+    }
+  })
 })
