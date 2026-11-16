@@ -11,7 +11,7 @@ import {
 import { parseDecimalInput } from '@/features/produccion/numbers'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
-import { ANIMAL_SEXOS, type Animal } from './types'
+import { ANIMAL_SEXOS, EXIT_REASON_LABEL, type Animal, type ExitReason } from './types'
 
 export const ANIMAL_TIPOS: Animal['tipo'][] = [
   'Bovino',
@@ -153,6 +153,11 @@ export function parseAnimalesCsv(
   const cSal = headerIndex(hdr, 'Salud')
   const cUbi = headerIndex(hdr, 'Ubicación')
   const cSede = headerIndex(hdr, 'Sede')
+  const cExitReason = headerIndex(hdr, 'Motivo baja')
+  const cExitedAt = headerIndex(hdr, 'Fecha baja')
+  const cSaleValue = headerIndex(hdr, 'Valor venta')
+  const cExitNote = headerIndex(hdr, 'Nota baja')
+  const cHealthBefore = headerIndex(hdr, 'Salud previa')
   const cNotas = headerIndex(hdr, 'Notas')
 
   const errors: string[] = []
@@ -161,6 +166,7 @@ export function parseAnimalesCsv(
   if (cTip < 0) errors.push("Falta columna 'Tipo'.")
   if (cRaz < 0) errors.push("Falta columna 'Raza'.")
   if (cSex < 0) errors.push("Falta columna 'Sexo'.")
+  if (cFin < 0) errors.push("Falta columna 'Finalidad'.")
   if (cNac < 0) errors.push("Falta columna 'Nacimiento'.")
   if (cPes < 0) errors.push("Falta columna 'Peso'.")
   if (cPriceAdq < 0) errors.push("Falta columna 'Precio adq.'.")
@@ -211,11 +217,13 @@ export function parseAnimalesCsv(
         ? (AVIAN_SPECIES.find((x) => x.toLowerCase() === rawEspecie.toLowerCase()) ?? rawEspecie)
         : ''
     const rawFin = cell(r, cFin)
-    const finalidades: string[] = []
-    for (const label of rawFin
+    const finLabels = rawFin
       .split(',')
       .map((x) => x.trim())
-      .filter(Boolean)) {
+      .filter(Boolean)
+    const finalidades: string[] = []
+    if (finLabels.length === 0) extraErrors.push('Columna Finalidad: vacío, requerido')
+    for (const label of finLabels) {
       const key = (Object.keys(PURPOSE_LABEL) as (keyof typeof PURPOSE_LABEL)[]).find(
         (k) => k === label.toLowerCase() || PURPOSE_LABEL[k].toLowerCase() === label.toLowerCase(),
       )
@@ -274,8 +282,25 @@ export function parseAnimalesCsv(
     const nacimiento = cell(r, cNac)
     const rawPeso = cell(r, cPes)
     const sedeRaw = cell(r, cSede)
+    const rawExitReason = cell(r, cExitReason)
+    const rawExitedAt = cell(r, cExitedAt)
+    const rawSaleValue = cell(r, cSaleValue)
+    const rawExitNote = cell(r, cExitNote)
+    const rawHealthBefore = normalize(cell(r, cHealthBefore))
     const note = cell(r, cNotas)
     const sede = checkFacilityCell(sedeRaw, facilities, 'la del animal')
+
+    const exitReason = rawExitReason
+      ? (Object.keys(EXIT_REASON_LABEL) as ExitReason[]).find(
+          (k) =>
+            k === rawExitReason.toLowerCase() ||
+            EXIT_REASON_LABEL[k].toLowerCase() === rawExitReason.toLowerCase(),
+        )
+      : undefined
+    const saleValueParsed = rawSaleValue !== '' ? parseDecimalInput(rawSaleValue) : null
+    const healthBefore = rawHealthBefore
+      ? ANIMAL_SALUDES_VIVO.find((s) => s.toLowerCase() === rawHealthBefore.toLowerCase())
+      : undefined
     // A comma is the decimal separator ("445,5"), as everywhere in the import.
     const parsedPeso = rawPeso !== '' ? parseDecimalInput(rawPeso) : null
     const peso = parsedPeso ?? 0
@@ -324,6 +349,38 @@ export function parseAnimalesCsv(
       rowErrors.push(
         `Columna Salud: "${salud}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')} (o con guiones: En_tratamiento)`,
       )
+    if (rawExitReason && !exitReason) {
+      rowErrors.push(
+        `Columna Motivo baja: "${rawExitReason}" no reconocido. Esperado: ${Object.values(EXIT_REASON_LABEL).join(', ')}`,
+      )
+    }
+    if (exitReason) {
+      if (!rawExitedAt) rowErrors.push('Columna Fecha baja: vacío, requerido con Motivo baja')
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(rawExitedAt))
+        rowErrors.push(`Columna Fecha baja: "${rawExitedAt}" debe ser YYYY-MM-DD`)
+      else if (rawExitedAt > today)
+        rowErrors.push('Columna Fecha baja: no puede ser una fecha futura')
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(acquired_at) && rawExitedAt < acquired_at)
+        rowErrors.push('Columna Fecha baja: no puede ser anterior a Fecha adq.')
+
+      if (!rawSaleValue) rowErrors.push('Columna Valor venta: vacío, requerido con Motivo baja')
+      else if (saleValueParsed === null)
+        rowErrors.push(`Columna Valor venta: "${rawSaleValue}" no es un número válido`)
+      else if (exitReason !== 'venta' && saleValueParsed !== 0)
+        rowErrors.push('Columna Valor venta: debe ser 0 cuando el motivo no es Venta')
+
+      if (!rawExitNote) rowErrors.push('Columna Nota baja: vacío, requerido con Motivo baja')
+      else if (rawExitNote.length > NOTES_MAX)
+        rowErrors.push(`Columna Nota baja: máximo ${NOTES_MAX} caracteres`)
+
+      if (rawHealthBefore && !healthBefore) {
+        rowErrors.push(
+          `Columna Salud previa: "${rawHealthBefore}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')}`,
+        )
+      }
+    } else if (rawExitedAt || rawSaleValue || rawExitNote || rawHealthBefore) {
+      rowErrors.push('Columna Motivo baja: requerida si indicas datos de baja')
+    }
     for (const error of [
       checkIdCell(id, {
         prefixes: ID_PREFIXES,
@@ -363,6 +420,11 @@ export function parseAnimalesCsv(
         madreName,
         'value' in price ? String(price.value) : priceRaw || '-',
         acquired_at || '-',
+        exitReason ? EXIT_REASON_LABEL[exitReason] : rawExitReason,
+        rawExitedAt,
+        saleValueParsed !== null ? commaDecimal(saleValueParsed) : rawSaleValue,
+        rawExitNote,
+        healthBefore || rawHealthBefore,
         note,
       ],
       data: ok
@@ -386,6 +448,15 @@ export function parseAnimalesCsv(
             facility,
             purchase_price: 'value' in price ? price.value : null,
             acquired_at,
+            ...(exitReason
+              ? {
+                  exit_reason: exitReason,
+                  exited_at: rawExitedAt,
+                  sale_value: saleValueParsed ?? 0,
+                  exit_note: rawExitNote,
+                  health_before_exit: healthBefore ?? '',
+                }
+              : {}),
             note: note || null,
           }
         : undefined,
@@ -415,6 +486,11 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       '',
       '2500000',
       '2024-04-01',
+      '',
+      '',
+      '',
+      '',
+      '',
       'Buena producción de leche',
     ],
     [
@@ -433,6 +509,11 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       '',
       '800000',
       '2023-09-01',
+      '',
+      '',
+      '',
+      '',
+      '',
       '',
     ],
   ]

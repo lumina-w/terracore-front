@@ -12,7 +12,16 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { InsumosImportModal } from './insumosImport'
-import { INSUMO_CONTENT_UNITS, INSUMO_CSV_COLS, nextInsumoCode } from './importSpecs'
+import {
+  INSUMO_CONTENT_UNITS,
+  INSUMO_CSV_COLS,
+  INSUMO_FIELD_ORDER,
+  nextInsumoCode,
+  type InsumoFieldKey,
+} from './importSpecs'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { facilityFieldState } from '@/lib/facilityField'
+import { FormFacility } from '@/components/molecules/form-modal'
 import { ComboInput } from '@/components/molecules/combo-input'
 import {
   ActionsCell,
@@ -46,7 +55,7 @@ import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
-import { Chip } from '@/components/ui/chip'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
@@ -293,6 +302,7 @@ type InsumoDraft = {
   unidad: string
   proveedor: string
   ubicacion: string
+  facility: string
   ultimaCompra: string
   unit_cost: string
   nota: string
@@ -331,15 +341,13 @@ export function InsumoForm({
   onCancel: () => void
   onSave: (a: Insumo) => void
 }) {
-  const { facilities: allFacilities, facilityId: activeFacilityId } = useActiveFacility()
-  const liveFacilities = allFacilities.filter((f) => f.is_active !== false)
-  // Where a new supply is born: the facility on screen, or the only one.
-  const writeFacility =
-    activeFacilityId ?? (liveFacilities.length === 1 ? liveFacilities[0].id : null)
+  const { facilities: allFacilities } = useActiveFacility()
+  const facilityState = facilityFieldState(allFacilities, initial?.facility, !!initial)
   const [d, setD] = useState<InsumoDraft>(() =>
     initial
       ? {
           ...initial,
+          facility: initial.facility ?? facilityState.defaultId,
           cantidad: String(initial.cantidad),
           minimo: String(initial.minimo),
           unit_cost: String(initial.unit_cost ?? ''),
@@ -359,6 +367,7 @@ export function InsumoForm({
           unidad: 'kg',
           proveedor: '',
           ubicacion: '',
+          facility: facilityState.defaultId,
           ultimaCompra: '',
           unit_cost: '',
           nota: '',
@@ -373,7 +382,7 @@ export function InsumoForm({
   const setTipo = (tipo: string) =>
     setD((p) => ({ ...p, categoria: tipo, id: nextInsumoCode(tipo, takenCodes) }))
   // A name is unique within its facility: Producción and Salud animal link a supply by it.
-  const ownFacility = initial ? (initial.facility ?? null) : writeFacility
+  const ownFacility = d.facility || null
   const isDuplicateName =
     d.nombre.trim().length > 0 &&
     existingInsumos.some(
@@ -430,127 +439,168 @@ export function InsumoForm({
       />
       <div className="flex-1 overflow-y-auto px-6 py-5">
         <FormGrid>
-          <InputGroup label="ID" required>
-            <Input className={cn('font-mono', MOBILE_FIELD)} value={d.id} disabled readOnly />
-          </InputGroup>
-          <InputGroup
-            label="Nombre"
-            required
-            error={isDuplicateName ? 'Ya existe un insumo con ese nombre en esta sede.' : undefined}
-          >
-            <Input
-              className={MOBILE_FIELD}
-              placeholder="Ej. Concentrado 18%"
-              value={d.nombre}
-              onChange={(e) => set('nombre', e.target.value)}
-            />
-          </InputGroup>
-          {initial ? (
-            <InputGroup label="Tipo" required>
-              <Input className={MOBILE_FIELD} value={d.categoria} disabled readOnly />
-            </InputGroup>
-          ) : (
-            <Field label="Tipo" required>
-              <CustomSelect value={d.categoria} options={CATEGORIAS} onChange={setTipo} />
-            </Field>
-          )}
-          <InputGroup
-            label="Proveedor"
-            error={supplierUnknown ? 'Elige un proveedor registrado en Finanzas.' : undefined}
-          >
-            <ComboInput
-              id="insumo-proveedor"
-              value={d.proveedor}
-              options={supplierOptions}
-              onChange={(v) => set('proveedor', v)}
-              placeholder={supplierCatalog ? 'Elige un proveedor' : 'Ej. Solla'}
-            />
-          </InputGroup>
-          <InputGroup label="Cantidad" required>
-            <NumberInput
-              className={MOBILE_FIELD}
-              placeholder="100"
-              decimals={QTY_DECIMALS}
-              value={d.cantidad}
-              onValueChange={(nv) => !initial && set('cantidad', nv)}
-              readOnly={!!initial}
-              disabled={!!initial}
-            />
-          </InputGroup>
-          {initial ? (
-            <InputGroup label="Unidad" required>
-              <Input className={MOBILE_FIELD} value={d.unidad} disabled readOnly />
-            </InputGroup>
-          ) : (
-            <Field label="Unidad" required>
-              {sel('unidad', UNIDADES)}
-            </Field>
-          )}
-          <InputGroup label="Contenido por unidad" error={contentError ?? undefined}>
-            <NumberInput
-              className={MOBILE_FIELD}
-              placeholder="Ej. 200 (1 caja = 200 ml)"
-              decimals={QTY_DECIMALS}
-              value={d.contenidoPorUnidad}
-              onValueChange={(nv) => set('contenidoPorUnidad', nv)}
-            />
-          </InputGroup>
-          <Field label="Unidad del contenido" optional>
-            <CustomSelect
-              value={d.contenidoUnidad}
-              options={[
-                { value: '', label: 'Sin contenido' },
-                ...INSUMO_CONTENT_UNITS.map((u) => ({ value: u, label: u })),
-              ]}
-              onChange={(v) => set('contenidoUnidad', v)}
-            />
-          </Field>
-          <InputGroup label="Mínimo (alerta)" required>
-            <NumberInput
-              className={MOBILE_FIELD}
-              placeholder="20"
-              decimals={QTY_DECIMALS}
-              value={d.minimo}
-              onValueChange={(nv) => set('minimo', nv)}
-            />
-          </InputGroup>
-          <LocationField
-            id="insumo-ubicacion"
-            facility={initial?.facility ?? writeFacility}
-            value={d.ubicacion}
-            onChange={(v) => set('ubicacion', v)}
-            required={!initial || !!initial.ubicacion}
-            hint="Dónde se guarda dentro de la sede (Bodega, Cuarto frío)."
-          />
-          <Field label="Última compra">
-            <DatePickerInput
-              value={d.ultimaCompra}
-              onChange={(v) => set('ultimaCompra', v)}
-              max={TODAY}
-            />
-            {ultimaCompraFutura && (
-              <p className="text-xs text-destructive">La fecha no puede ser futura.</p>
-            )}
-          </Field>
-          <InputGroup label="Costo unitario (COP)" required>
-            <NumberInput
-              className={MOBILE_FIELD}
-              placeholder="Ej. 15000 o 15000,50"
-              value={d.unit_cost}
-              onValueChange={(nv) => set('unit_cost', nv)}
-            />
-          </InputGroup>
-          <Field label="Notas" optional>
-            <textarea
-              className={TEXTAREA_CLS}
-              rows={1}
-              maxLength={500}
-              placeholder="Observaciones sobre este insumo…"
-              value={d.nota}
-              onChange={(e) => set('nota', e.target.value)}
-            />
-            <span className="text-right text-xs text-muted-foreground">{d.nota.length}/500</span>
-          </Field>
+          {orderFormFields<InsumoFieldKey>(INSUMO_FIELD_ORDER, {
+            id: (
+              <InputGroup label="ID" required>
+                <Input className={cn('font-mono', MOBILE_FIELD)} value={d.id} disabled readOnly />
+              </InputGroup>
+            ),
+            nombre: (
+              <InputGroup
+                label="Nombre"
+                required
+                error={
+                  isDuplicateName ? 'Ya existe un insumo con ese nombre en esta sede.' : undefined
+                }
+              >
+                <Input
+                  className={MOBILE_FIELD}
+                  placeholder="Ej. Concentrado 18%"
+                  value={d.nombre}
+                  onChange={(e) => set('nombre', e.target.value)}
+                />
+              </InputGroup>
+            ),
+            categoria: initial ? (
+              <InputGroup label="Tipo" required>
+                <Input className={MOBILE_FIELD} value={d.categoria} disabled readOnly />
+              </InputGroup>
+            ) : (
+              <Field label="Tipo" required>
+                <CustomSelect value={d.categoria} options={CATEGORIAS} onChange={setTipo} />
+              </Field>
+            ),
+            proveedor: (
+              <InputGroup
+                label="Proveedor"
+                optional
+                error={supplierUnknown ? 'Elige un proveedor registrado en Finanzas.' : undefined}
+              >
+                <ComboInput
+                  id="insumo-proveedor"
+                  value={d.proveedor}
+                  options={supplierOptions}
+                  onChange={(v) => set('proveedor', v)}
+                  placeholder={supplierCatalog ? 'Elige un proveedor' : 'Ej. Solla'}
+                />
+              </InputGroup>
+            ),
+            cantidad: (
+              <>
+                <InputGroup label="Cantidad" required>
+                  <NumberInput
+                    className={MOBILE_FIELD}
+                    placeholder="100"
+                    decimals={QTY_DECIMALS}
+                    value={d.cantidad}
+                    onValueChange={(nv) => !initial && set('cantidad', nv)}
+                    readOnly={!!initial}
+                    disabled={!!initial}
+                  />
+                </InputGroup>
+                {initial ? (
+                  <InputGroup label="Unidad" required>
+                    <Input className={MOBILE_FIELD} value={d.unidad} disabled readOnly />
+                  </InputGroup>
+                ) : (
+                  <Field label="Unidad" required>
+                    {sel('unidad', UNIDADES)}
+                  </Field>
+                )}
+              </>
+            ),
+            contenido: (
+              <>
+                <InputGroup label="Contenido por unidad" optional error={contentError ?? undefined}>
+                  <NumberInput
+                    className={MOBILE_FIELD}
+                    placeholder="Ej. 200 (1 caja = 200 ml)"
+                    decimals={QTY_DECIMALS}
+                    value={d.contenidoPorUnidad}
+                    onValueChange={(nv) => set('contenidoPorUnidad', nv)}
+                  />
+                </InputGroup>
+                <Field label="Unidad del contenido" optional>
+                  <CustomSelect
+                    value={d.contenidoUnidad}
+                    options={[
+                      { value: '', label: 'Sin contenido' },
+                      ...INSUMO_CONTENT_UNITS.map((u) => ({ value: u, label: u })),
+                    ]}
+                    onChange={(v) => set('contenidoUnidad', v)}
+                  />
+                </Field>
+              </>
+            ),
+            minimo: (
+              <InputGroup label="Mínimo (alerta)" required>
+                <NumberInput
+                  className={MOBILE_FIELD}
+                  placeholder="20"
+                  decimals={QTY_DECIMALS}
+                  value={d.minimo}
+                  onValueChange={(nv) => set('minimo', nv)}
+                />
+              </InputGroup>
+            ),
+            ubicacion: (
+              <LocationField
+                id="insumo-ubicacion"
+                facility={d.facility || null}
+                value={d.ubicacion}
+                onChange={(v) => set('ubicacion', v)}
+                required={!initial || !!initial.ubicacion}
+                hint="Dónde se guarda dentro de la sede (Bodega, Cuarto frío)."
+              />
+            ),
+            sede: (
+              <FormFacility
+                id="insumo-sede"
+                facilities={allFacilities}
+                state={facilityState}
+                hadFacility={!!initial?.facility}
+                value={d.facility}
+                onChange={(v) => set('facility', v)}
+              />
+            ),
+            ultimaCompra: (
+              <Field label="Última compra" optional>
+                <DatePickerInput
+                  value={d.ultimaCompra}
+                  onChange={(v) => set('ultimaCompra', v)}
+                  max={TODAY}
+                />
+                {ultimaCompraFutura && (
+                  <p className="text-xs text-destructive">La fecha no puede ser futura.</p>
+                )}
+              </Field>
+            ),
+            unit_cost: (
+              <InputGroup label="Costo unitario (COP)" required>
+                <NumberInput
+                  className={MOBILE_FIELD}
+                  placeholder="Ej. 15000 o 15000,50"
+                  value={d.unit_cost}
+                  onValueChange={(nv) => set('unit_cost', nv)}
+                />
+              </InputGroup>
+            ),
+            nota: (
+              <Field label="Notas" optional>
+                <textarea
+                  className={TEXTAREA_CLS}
+                  rows={1}
+                  maxLength={500}
+                  placeholder="Observaciones sobre este insumo…"
+                  value={d.nota}
+                  onChange={(e) => set('nota', e.target.value)}
+                />
+                <span className="text-right text-xs text-muted-foreground">
+                  {d.nota.length}/500
+                </span>
+              </Field>
+            ),
+          })}
         </FormGrid>
         <RequiredNote />
       </div>
@@ -562,6 +612,7 @@ export function InsumoForm({
             valid &&
             onSave({
               ...d,
+              facility: d.facility || undefined,
               categoria: d.categoria as Insumo['categoria'],
               cantidad: quantityFromClean(d.cantidad) ?? 0,
               minimo: quantityFromClean(d.minimo) ?? 0,
@@ -1204,7 +1255,14 @@ function InsumosContent() {
     bulkDelete,
     patchNote,
   } = useInsumos()
-  const [activeTab, setActiveTab] = useState<'inventario' | 'movimientos'>('inventario')
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState<'inventario' | 'movimientos'>(
+    tabParam === 'movimientos' ? 'movimientos' : 'inventario',
+  )
+  useEffect(() => {
+    if (tabParam === 'inventario' || tabParam === 'movimientos') setActiveTab(tabParam)
+  }, [tabParam])
   // Movimientos is a log: the header actions belong to the inventory.
   const tabActions = useTabActions(activeTab, {
     inventario: {
@@ -1213,7 +1271,6 @@ function InsumosContent() {
       onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
     },
   })
-  const [searchParams] = useSearchParams()
   const [query, setQuery] = useInitialSearch()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -1283,81 +1340,91 @@ function InsumosContent() {
   }, [data, query, facilityNameById])
 
   const columns = useMemo(
-    () => [
-      col<InsumoRow>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
-      col<InsumoRow>({ key: 'nombre', label: 'Nombre', filter: 'text', value: (r) => r.nombre }),
-      col<InsumoRow>({
-        key: 'categoria',
-        label: 'Tipo',
-        filter: 'list',
-        options: CATEGORIAS,
-        value: (r) => r.categoria,
-      }),
-      col<InsumoRow>({
-        key: 'proveedor',
-        label: 'Proveedor',
-        filter: 'list',
-        value: (r) => r.proveedor,
-      }),
-      col<InsumoRow>({
-        key: 'cantidad',
-        label: 'Cantidad',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        value: (r) => r.cantidad,
-      }),
-      col<InsumoRow>({
-        key: 'contenido',
-        label: 'Contenido',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        value: (r) => r.contenidoPorUnidad ?? null,
-      }),
-      col<InsumoRow>({
-        key: 'minimo',
-        label: 'Mínimo',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        value: (r) => r.minimo,
-      }),
-      col<InsumoRow>({
-        key: 'ubicacion',
-        label: 'Ubicación',
-        filter: 'list',
-        options: ubicaciones,
-        value: (r) => r.ubicacion ?? '',
-      }),
-      col<InsumoRow>({
-        key: 'sede',
-        label: 'Sede',
-        filter: 'list',
-        options: sedeOptions,
-        value: (r) => facilityName(r.facility),
-      }),
-      col<InsumoRow>({
-        key: '_stock',
-        label: 'Stock',
-        filter: 'list',
-        options: STOCK_LEVELS,
-        value: (r) => r._stock,
-      }),
-      col<InsumoRow>({
-        key: 'ultimaCompra',
-        label: 'Última compra',
-        filter: 'date',
-        maxDate: TODAY,
-        value: (r) => r.ultimaCompra,
-      }),
-      col<InsumoRow>({
-        key: 'unit_cost',
-        label: 'Costo unit.',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.unit_cost ?? null,
-      }),
-      plainCol<InsumoRow>('nota', 'Notas'),
-      plainCol<InsumoRow>('acciones', 'Acciones', 'right'),
-    ],
+    () =>
+      orderByFieldKeys(
+        [
+          col<InsumoRow>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<InsumoRow>({
+            key: 'nombre',
+            label: 'Nombre',
+            filter: 'text',
+            value: (r) => r.nombre,
+          }),
+          col<InsumoRow>({
+            key: 'categoria',
+            label: 'Tipo',
+            filter: 'list',
+            options: CATEGORIAS,
+            value: (r) => r.categoria,
+          }),
+          col<InsumoRow>({
+            key: 'proveedor',
+            label: 'Proveedor',
+            filter: 'list',
+            value: (r) => r.proveedor,
+          }),
+          col<InsumoRow>({
+            key: 'cantidad',
+            label: 'Cantidad',
+            filter: 'number',
+            rangeDecimals: QTY_DECIMALS,
+            value: (r) => r.cantidad,
+          }),
+          col<InsumoRow>({
+            key: 'contenido',
+            label: 'Contenido',
+            filter: 'number',
+            rangeDecimals: QTY_DECIMALS,
+            value: (r) => r.contenidoPorUnidad ?? null,
+          }),
+          col<InsumoRow>({
+            key: 'minimo',
+            label: 'Mínimo',
+            filter: 'number',
+            rangeDecimals: QTY_DECIMALS,
+            value: (r) => r.minimo,
+          }),
+          col<InsumoRow>({
+            key: 'ubicacion',
+            label: 'Ubicación',
+            filter: 'list',
+            options: ubicaciones,
+            value: (r) => r.ubicacion ?? '',
+          }),
+          col<InsumoRow>({
+            key: 'sede',
+            label: 'Sede',
+            filter: 'list',
+            options: sedeOptions,
+            value: (r) => facilityName(r.facility),
+          }),
+          col<InsumoRow>({
+            key: '_stock',
+            label: 'Stock',
+            filter: 'list',
+            options: STOCK_LEVELS,
+            value: (r) => r._stock,
+          }),
+          col<InsumoRow>({
+            key: 'ultimaCompra',
+            label: 'Última compra',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (r) => r.ultimaCompra,
+          }),
+          col<InsumoRow>({
+            key: 'unit_cost',
+            label: 'Costo unit.',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.unit_cost ?? null,
+          }),
+          plainCol<InsumoRow>('nota', 'Notas'),
+          plainCol<InsumoRow>('acciones', 'Acciones', 'right'),
+        ],
+        INSUMO_FIELD_ORDER,
+        (c) => c.key,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ubicaciones, sedeOptions, facilityNameById],
   )
@@ -1571,15 +1638,13 @@ function InsumosContent() {
 
             <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
               {activeTab === 'inventario' && (
-                <>
-                  <Chip
-                    active={activeStock.length === 0}
-                    count={data.length}
-                    className="shrink-0 max-md:h-9"
-                    onClick={() => setColFilter('_stock', null)}
-                  >
-                    Todos
-                  </Chip>
+                <ChipGroup
+                  all={{
+                    active: activeStock.length === 0,
+                    count: data.length,
+                    onClick: () => setColFilter('_stock', null),
+                  }}
+                >
                   {STOCK_LEVELS.map((level) => (
                     <Chip
                       key={level}
@@ -1591,7 +1656,7 @@ function InsumosContent() {
                       {level}
                     </Chip>
                   ))}
-                </>
+                </ChipGroup>
               )}
             </div>
           </ListPanelHeader>

@@ -190,7 +190,7 @@ export function BillingPage() {
 
   return (
     <AppLayout activeNav="billing">
-      <div className="p-4 md:p-6 lg:p-8 space-y-5 max-w-[820px] mx-auto">
+      <div className="p-4 md:p-6 lg:p-8 space-y-5">
         <PageHeader
           title="Tu suscripción"
           subtitle="Consulta tu plan actual y lo que incluye, cámbialo cuando lo necesites, actualiza el método de pago y revisa el historial de facturación."

@@ -1,5 +1,6 @@
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { Icon } from '@/components/ui/icon'
+import { todayInBogota } from '@/lib/dates'
 import { DatePickerInput } from './form-fields'
 import { PRODUCTION_PERIODS, type PeriodOption } from './periods'
 
@@ -32,12 +33,22 @@ export function PeriodBar({
   /** What is wrong with the custom range, shown under it. */
   error?: string | null
 }) {
+  const handlePeriodChange = (next: string) => {
+    if (next === 'custom' && (!customFrom || !customTo)) {
+      const end = max ?? todayInBogota()
+      const [y, m] = end.split('-')
+      if (!customFrom) setCustomFrom(`${y}-${m}-01`)
+      if (!customTo) setCustomTo(end)
+    }
+    setPeriod(next)
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-3 flex-wrap">
         <Segmented
           value={period}
-          onValueChange={setPeriod}
+          onValueChange={handlePeriodChange}
           ariaLabel="Período"
           className="max-md:w-full md:w-fit"
         >

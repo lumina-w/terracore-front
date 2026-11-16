@@ -19,6 +19,10 @@ const cents = (n: number) => Math.round(n * 100) / 100
 /** Which summary figure each row of the Resumen opens. */
 export const FIGURE_LABEL: Record<DetailFigure, string> = {
   ventas: 'Ventas del período',
+  animales_vendidos: 'Ventas de animales',
+  compra_animales: 'Compra de animales',
+  cultivos: 'Gastos de cultivos',
+  insumos: 'Insumos consumidos',
   costo_ventas: 'Costo de lo vendido',
   personal: 'Gastos de personal',
   otros_gastos: 'Otros gastos',
@@ -90,6 +94,65 @@ export function localFigureDetail(
       })),
       ...animalRows(),
     ]
+  } else if (figure === 'animales_vendidos') {
+    rows = animalRows().filter((r) => r.amount > 0)
+  } else if (figure === 'compra_animales') {
+    rows = snap.animals
+      .filter((a) => inFacility(a) && within(day(a.acquired_at)) && num(a.purchase_price) > 0)
+      .map((a): DetailRow => ({
+        model: 'animal',
+        id: String(a.id),
+        date: day(a.acquired_at),
+        label: `Compra de animal ${String(a.code ?? '')}`.trim(),
+        amount: num(a.purchase_price),
+      }))
+  } else if (figure === 'cultivos') {
+    rows = (snap.crops ?? [])
+      .filter((c) => inFacility(c) && within(day(c.planting_date)))
+      .flatMap((c): DetailRow[] => {
+        const cost = cents(num(c.planting_cost) + num(c.maintenance_cost))
+        return cost > 0
+          ? [
+              {
+                model: 'crop',
+                id: String(c.id),
+                date: day(c.planting_date),
+                label: String(c.name ?? ''),
+                amount: cost,
+              },
+            ]
+          : []
+      })
+  } else if (figure === 'insumos') {
+    const suppliesById = new Map((snap.supplies ?? []).map((s) => [String(s.id), s]))
+    const excluded = new Set(['Producción registrada', 'Vacuna registrada'])
+    rows = (snap.movements ?? [])
+      .filter((m) => {
+        const supply = suppliesById.get(String(m.supply))
+        return (
+          supply &&
+          inFacility(supply) &&
+          m.tipo === 'salida' &&
+          m.unit_cost == null &&
+          !excluded.has(String(m.reason ?? '')) &&
+          within(m.day)
+        )
+      })
+      .flatMap((m): DetailRow[] => {
+        const supply = suppliesById.get(String(m.supply))!
+        const cost = cents(num(m.cantidad) * num(supply.unit_cost))
+        return cost > 0
+          ? [
+              {
+                model: 'supply',
+                id: String(supply.id),
+                date: m.day,
+                label: String(supply.name ?? ''),
+                amount: cost,
+              },
+            ]
+          : []
+      })
   } else if (figure === 'costo_ventas') {
     const unitCost = new Map(snap.supplies.map((x) => [String(x.id), x.unit_cost]))
     const batches = new Map(snap.batches.map((b) => [String(b.id), b]))

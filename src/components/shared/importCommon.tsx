@@ -346,7 +346,7 @@ export function locationSpec(
 export interface SharedImportColumns {
   /** ID: required unless `blankGenerates`. */
   id?: Parameters<typeof idSpec>[0] & { context?: ReactNode[] }
-  /** Sede: optional (blank = the active facility). */
+  /** Sede: required (when there is only one active facility, blank uses it). */
   facility?: { names: readonly string[]; desc: string; context?: ReactNode[] }
   /** Ubicación: required unless `optional`; `rules` and `context` add to the shared ones. */
   location?: {
@@ -375,7 +375,7 @@ export function buildImportSpecs(
   }
   if (shared.facility) {
     const { names, desc, context } = shared.facility
-    base.push({ ...facilitySpec([...names], desc), context, required: false })
+    base.push({ ...facilitySpec([...names], desc), context, required: true })
   }
   if (shared.location) {
     const { desc, ex, examples, max, optional, rules = [], context = [] } = shared.location

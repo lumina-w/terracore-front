@@ -50,6 +50,7 @@ describe('parseCropsCsv', () => {
       maintenance_cost: '0',
       location: 'Lote 3',
       facility: null,
+      status: 'cosechado',
       note: 'Lote norte',
     })
     // The preview shows the labels, in the order of the module's columns.
@@ -64,12 +65,13 @@ describe('parseCropsCsv', () => {
       '0',
       'Lote 3',
       '',
+      'Cosechado',
+      '',
+      '',
+      '',
+      '',
+      '',
       'Lote norte',
-      '',
-      '',
-      '',
-      '',
-      '',
     ])
   })
 
@@ -174,7 +176,7 @@ describe('parseCropsCsv', () => {
     expect(rows[1].error).toContain('Columna Tipo: "trigo" no reconocido')
     expect(rows[1].error).toContain('Columna Hectareas: "abc"')
     expect(rows[1].error).toContain('Columna Siembra: "15/01/2026" debe ser YYYY-MM-DD')
-    expect(rows[1].error).not.toContain('Estado')
+    expect(rows[1].error).toContain('Columna Estado: "raro" no reconocido')
   })
 
   it('rejects an area of zero, more than two decimals and a future or impossible date', () => {
@@ -325,12 +327,13 @@ describe('crop CSV documentation', () => {
       'CostoMantenimiento',
       'Ubicación',
       'Sede',
-      'Notas',
+      'Estado',
       'MotivoCierre',
       'FechaCierre',
       'CausaPerdida',
       'NotasCierre',
       'PerdidasParciales',
+      'Notas',
     ])
     expect(CROP_CSV_SPECS.map((s) => s.col)).toEqual([...CSV_HEADERS])
     expect(cropCsvTemplate().headers).toEqual(CSV_HEADERS)
@@ -345,6 +348,7 @@ describe('crop CSV documentation', () => {
       'CostoSiembra',
       'CostoMantenimiento',
       'Ubicación',
+      'Sede',
     ])
   })
 
@@ -354,7 +358,7 @@ describe('crop CSV documentation', () => {
       expect(specs.find((s) => s.col === col)?.rule?.format, col).toBe('0,00')
     }
     const sede = specs.find((s) => s.col === 'Sede')
-    expect(sede).toMatchObject({ type: 'option', required: false, ex: 'Finca Norte' })
+    expect(sede).toMatchObject({ type: 'option', required: true, ex: 'Finca Norte' })
   })
 })
 
@@ -383,7 +387,7 @@ describe('cropsToCsv', () => {
   it('writes the columns the import reads, so an export can be imported back', () => {
     const csv = cropsToCsv([{ ...crop, facility: 'f-1' }], new Map([['f-1', 'Finca Norte']]))
     expect(csv.split('\n')[0]).toBe(CSV_EXPORT_HEADERS.join(','))
-    expect(CSV_EXPORT_HEADERS.filter((h) => h !== 'Estado')).toEqual([...CSV_HEADERS])
+    expect([...CSV_EXPORT_HEADERS]).toEqual([...CSV_HEADERS])
     const { rows } = parseCropsCsv(csv, {
       facilities: [
         { id: 'f-1', name: 'Finca Norte' },

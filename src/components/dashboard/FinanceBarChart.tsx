@@ -17,10 +17,19 @@ import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { fmtMoney, fmtMoneyShort } from '@/features/finance/format'
+import { monthsInRange } from '@/features/finance/summaryPeriod'
 import type { ExpenseBreakdown, FinancePlanLevel } from '@/features/finance/types'
 import { chartColor } from '@/lib/chartColors'
 import { financeSummary, type LocalSnapshot } from '@/lib/localMetrics'
-import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from './productionSeries'
+import { PRODUCTION_PERIODS, lastMonths } from './productionSeries'
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const FINANCE_PERIODS = [
+  { value: '2', label: 'Este mes y el anterior', months: 2 },
+  ...PRODUCTION_PERIODS,
+] as const
+
+export type FinancePeriod = (typeof FINANCE_PERIODS)[number]['value']
 import { MONTHS_ES_FULL } from './productionUnits'
 import { EXPENSE_CATEGORIES } from './financeCategories'
 
@@ -48,44 +57,49 @@ export function FinanceBarChart({
   today,
   period: periodProp,
   onPeriodChange,
+  dateRange,
 }: {
   snapshot: LocalSnapshot
   level: FinancePlanLevel
   facilityId: string | null
   today: string
-  period?: ProductionPeriod
-  onPeriodChange?: (p: ProductionPeriod) => void
+  period?: FinancePeriod
+  onPeriodChange?: (p: FinancePeriod) => void
+  dateRange?: { start: string; end: string } | null
 }) {
-  const [ownPeriod, setOwnPeriod] = useState<ProductionPeriod>('6')
+  const [ownPeriod, setOwnPeriod] = useState<FinancePeriod>('6')
   const period = periodProp ?? ownPeriod
-  const setPeriod = (p: ProductionPeriod) => {
+  const setPeriod = (p: FinancePeriod) => {
     setOwnPeriod(p)
     onPeriodChange?.(p)
   }
   const [seriesFilter, setSeriesFilter] = useState<SeriesKey | 'all'>('all')
   const [category, setCategory] = useState<keyof ExpenseBreakdown>('total')
   const [active, setActive] = useState<string | null>(null)
-  const months = PRODUCTION_PERIODS.find((p) => p.value === period)?.months ?? 6
+  const months = FINANCE_PERIODS.find((p) => p.value === period)?.months ?? 6
+  const controlledByTab = dateRange !== undefined
 
-  const data = useMemo(
-    () =>
-      lastMonths(today, months).map(({ key, label }) => {
-        const [y, m] = key.split('-').map(Number)
-        const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
-        const s = financeSummary(snapshot, level, facilityId, today, {
-          start: `${key}-01`,
-          end: end > today ? today : end,
-        })
-        return {
-          key,
-          mes: label,
-          ingresos: s.ingresos_mes,
-          gastos: s.gastos?.[category] ?? 0,
-          resultado: s.utilidad_estimada,
-        }
-      }),
-    [snapshot, level, facilityId, today, months, category],
-  )
+  const data = useMemo(() => {
+    const buckets = controlledByTab
+      ? monthsInRange(dateRange ?? null, [], today)
+      : lastMonths(today, months)
+    return buckets.map(({ key, label }) => {
+      const [y, m] = key.split('-').map(Number)
+      const monthStart = `${key}-01`
+      const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+      const start = dateRange && dateRange.start > monthStart ? dateRange.start : monthStart
+      let end = monthEnd > today ? today : monthEnd
+      if (dateRange && dateRange.end < end) end = dateRange.end
+      const s = financeSummary(snapshot, level, facilityId, today, { start, end })
+      return {
+        key,
+        mes: label,
+        ingresos: s.ingresos_mes,
+        gastos: s.gastos?.[category] ?? 0,
+        resultado: s.utilidad_estimada,
+      }
+    })
+  }, [snapshot, level, facilityId, today, months, category, controlledByTab, dateRange])
   // A category the plan does not have (Herramientas on Semilla) is left out.
   const sample = useMemo(
     () => financeSummary(snapshot, level, facilityId, today).gastos,
@@ -110,18 +124,20 @@ export function FinanceBarChart({
         searchPlaceholder: 'Buscar categoría…',
       }}
     >
-      <div className="w-36">
-        <CustomSelect
-          ariaLabel="Periodo del gráfico"
-          value={period}
-          options={PRODUCTION_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
-          onChange={(value) => setPeriod(value as ProductionPeriod)}
-          searchable
-          searchPlaceholder="Buscar período…"
-          size="sm"
-        />
-      </div>
-      <div className="w-40">
+      {!controlledByTab && (
+        <div className="w-auto min-w-36">
+          <CustomSelect
+            ariaLabel="Periodo del gráfico"
+            value={period}
+            options={FINANCE_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
+            onChange={(value) => setPeriod(value as FinancePeriod)}
+            searchable
+            searchPlaceholder="Buscar período…"
+            size="sm"
+          />
+        </div>
+      )}
+      <div className="w-auto min-w-40">
         <CustomSelect
           ariaLabel="Serie del gráfico"
           value={seriesFilter}
@@ -143,7 +159,7 @@ export function FinanceBarChart({
       <div className="flex flex-1 flex-col">
         {filters}
         <EmptyState
-          icon="wallet"
+          icon="dollar-sign"
           title={empty ? 'Sin movimientos registrados' : 'Sin series elegidas'}
           description={
             empty

@@ -1,7 +1,9 @@
 import React from 'react'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { type FacilityOption, type facilityFieldState } from '@/lib/facilityField'
 import { FormGrid } from './form-grid'
@@ -45,31 +47,84 @@ export function FormModal({
   )
 }
 
-/** Label (with the required mark) over its control, plus an optional hint or error. */
+const DEFAULT_ID_DISABLED_TIP =
+  'Se calcula automáticamente con el prefijo del tipo o módulo y el siguiente consecutivo disponible.'
+
+/** Label (with the required mark) over its control, plus an optional hint, error or disabled tooltip. */
 export function FormField({
   id,
   label,
   required = false,
+  optional,
   hint,
   error,
+  disabledTip,
   children,
 }: {
   id: string
   label: string
   required?: boolean
+  optional?: boolean
   hint?: React.ReactNode
   error?: React.ReactNode
+  disabledTip?: React.ReactNode
   children: React.ReactNode
 }) {
+  const isId = label === 'ID'
+  const effectiveRequired = isId ? true : required
+  const effectiveOptional = isId ? false : (optional ?? !required)
+  const effectiveTip = disabledTip ?? (isId ? DEFAULT_ID_DISABLED_TIP : undefined)
+  const control = effectiveTip ? (
+    <Tooltip tip={effectiveTip} hoverOnly className="block w-full">
+      <div className="w-full">{children}</div>
+    </Tooltip>
+  ) : (
+    children
+  )
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} required={required} className="mb-0 max-md:text-sm">
+      <Label
+        htmlFor={id}
+        required={effectiveRequired}
+        optional={effectiveOptional}
+        className="mb-0 max-md:text-sm"
+      >
         {label}
       </Label>
-      {children}
+      {control}
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
+  )
+}
+
+/** Read-only ID field shared by FormModal forms: always required, monospace, `#` icon and auto-code tooltip. */
+export function IdField({
+  id,
+  value,
+  placeholder = 'Se asigna al guardar',
+  hint,
+  disabledTip,
+  className,
+}: {
+  id: string
+  value: string
+  placeholder?: string
+  hint?: React.ReactNode
+  disabledTip?: React.ReactNode
+  className?: string
+}) {
+  return (
+    <FormField id={id} label="ID" required hint={hint} disabledTip={disabledTip}>
+      <Input
+        id={id}
+        className={cn('font-mono', className)}
+        iconLeft={<Icon name="hash" size={16} />}
+        placeholder={placeholder}
+        value={value}
+        readOnly
+      />
+    </FormField>
   )
 }
 
@@ -115,8 +170,8 @@ export function FormLegend() {
   return (
     <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
       <span className="flex items-center gap-1">
-        <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
-        obligatorios.
+        <span className="font-semibold text-destructive">*</span> Los campos marcados con asterisco
+        son obligatorios.
       </span>
       <span className="flex items-center gap-1.5">
         <Icon name="cloud" size={14} />
@@ -150,7 +205,12 @@ export function FacilityField({
 }) {
   if (state.locked && state.only)
     return (
-      <FormField id={id} label="Sede">
+      <FormField
+        id={id}
+        label="Sede"
+        required
+        disabledTip="Se usa la sede activa (solo hay una sede activa disponible)."
+      >
         <Input id={id} value={state.only.name} disabled readOnly />
       </FormField>
     )
@@ -158,7 +218,7 @@ export function FacilityField({
   const nameToId = new Map(facilities.map((f) => [f.name, f.id]))
   const options = [...(hadFacility ? [] : [NO_FACILITY]), ...facilities.map((f) => f.name)]
   return (
-    <FormField id={id} label="Sede">
+    <FormField id={id} label="Sede" required>
       <CustomSelect
         id={id}
         value={value ? (idToName.get(value) ?? NO_FACILITY) : NO_FACILITY}
@@ -207,7 +267,12 @@ export function FormFacility({
     activeFacility?.name ??
     'La sede elegida en el encabezado'
   return (
-    <FormField id={id} label="Sede">
+    <FormField
+      id={id}
+      label="Sede"
+      required
+      disabledTip="Se usa la sede activa seleccionada en el encabezado."
+    >
       <Input id={id} value={name} disabled readOnly />
     </FormField>
   )

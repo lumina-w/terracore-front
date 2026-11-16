@@ -74,6 +74,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     sale_value: b.sale_value != null ? Number(b.sale_value) : null,
     exited_at: b.exited_at ?? null,
     exit_note: b.exit_note ?? '',
+    health_before_exit: b.health_before_exit ?? '',
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
@@ -104,6 +105,15 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     // An empty date is left out, never sent as null/'': the backend refuses to clear
     // a field that has a value, and a create without it is blocked by the form.
     acquired_at: a.acquired_at ? a.acquired_at : undefined,
+    ...(a.exit_reason !== undefined
+      ? {
+          exit_reason: a.exit_reason,
+          exited_at: a.exited_at ?? null,
+          sale_value: a.sale_value ?? null,
+          exit_note: a.exit_note ?? '',
+          health_before_exit: a.health_before_exit ?? '',
+        }
+      : {}),
     note: a.note ?? '',
   }
 }

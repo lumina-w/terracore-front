@@ -52,8 +52,13 @@ type KpiCardProps = {
   className?: string
 }
 
-/** True inside a tinted card: its chips and empty bars turn white to stand out. */
+/** True inside a tinted card: its chips, empty bars and info cards turn white to stand out. */
 const KpiTint = React.createContext(false)
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useKpiTint() {
+  return React.useContext(KpiTint)
+}
 
 const shell: Partial<Record<Tone, string>> = {
   success: 'bg-success-100 border-success-300',
@@ -120,7 +125,7 @@ export function KpiCard({
     <span
       className={cn(
         'flex size-10 shrink-0 items-center justify-center rounded-lg',
-        tinted ? cn('bg-white', valueColor[tone]) : toneChip[tone],
+        tinted ? cn('bg-white', valueColor[tone]) : toneChip.accent,
         hideIconOnMobile && 'max-md:hidden',
       )}
     >
@@ -182,7 +187,7 @@ export function KpiCard({
   )
   if (action) {
     return (
-      <div className={cn(base, className)}>
+      <div data-kpi-card="" className={cn(base, className)}>
         <span className="flex w-full flex-wrap items-start justify-between gap-x-2 gap-y-1">
           {labelText}
           {action}
@@ -206,6 +211,7 @@ export function KpiCard({
   }
   return (
     <Root
+      data-kpi-card=""
       {...(clickable ? { type: 'button' as const, onClick, 'aria-pressed': pressed } : {})}
       className={cn(
         base,

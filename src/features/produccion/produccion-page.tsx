@@ -51,7 +51,8 @@ import {
   MonthComparisonTable,
   type MonthComparisonRow,
 } from '@/features/produccion/MonthComparisonTable'
-import { formatSupplies, rowsToCSV } from '@/features/produccion/produccionCsv'
+import { formatSupplies, PROD_FIELD_ORDER, rowsToCSV } from '@/features/produccion/produccionCsv'
+import { orderByFieldKeys } from '@/lib/fieldOrder'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -99,7 +100,7 @@ import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
-import { Chip, ChipSeparator } from '@/components/ui/chip'
+import { Chip, ChipGroup, ChipSeparator } from '@/components/ui/chip'
 import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
@@ -392,7 +393,11 @@ function ProduccionContent() {
   const [categoryGroup, setCategoryGroup] = useState<'all' | CategoryGroup>('all')
   // Disponibles is the main list; a batch that runs out or is voided moves to
   // the history.
-  const [showHistory, setShowHistory] = useState(false)
+  const tabParam = searchParams.get('tab')
+  const [showHistory, setShowHistory] = useState(tabParam === 'historial')
+  useEffect(() => {
+    if (tabParam === 'historial' || tabParam === 'activos') setShowHistory(tabParam === 'historial')
+  }, [tabParam])
   // Historial is a log: the header actions belong to the active batches, as in Insumos.
   const tabActions = useTabActions(showHistory ? 'historial' : 'activos', {
     activos: {
@@ -451,8 +456,9 @@ function ProduccionContent() {
   }
   const stateOf = (r: LoteProd) => batchState(r, availableOf(r))
   // The list shows the batches with stock; the chip turns it to the closed ones.
-  const [stockView, setStockView] = useState<'open' | 'closed'>('open')
-  const inView = (r: LoteProd) => (stateOf(r) === 'disponible') === (stockView === 'open')
+  const [stockView, setStockView] = useState<'all' | 'open' | 'closed'>('all')
+  const inView = (r: LoteProd) =>
+    stockView === 'all' || (stateOf(r) === 'disponible') === (stockView === 'open')
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
@@ -584,137 +590,143 @@ function ProduccionContent() {
     const sedeName = (r: LoteProd) =>
       (r.facility ? facilities.find((f) => f.id === r.facility)?.name : null) ?? ''
     const cost = (r: LoteProd) => batchProductionCost(r, unitCostOf)
-    return [
-      col<LoteProd>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
-      col<LoteProd>({ key: 'nombre', label: 'Nombre', filter: 'text', value: (r) => r.nombre }),
-      col<LoteProd>({
-        key: 'rama',
-        label: 'Rama',
-        filter: 'list',
-        options: ['pecuaria', 'agricola'],
-        optionLabels: BRANCH_LABEL,
-        value: (r) => r.rama,
-      }),
-      col<LoteProd>({
-        key: 'producto',
-        label: 'Tipo',
-        filter: 'list',
-        options: productosDisponibles,
-        value: (r) => r.producto,
-      }),
-      col<LoteProd>({
-        key: 'productoNombre',
-        label: 'Producto',
-        filter: 'list',
-        value: (r) => r.productoNombre,
-      }),
-      col<LoteProd>({
-        key: 'fecha',
-        label: 'Fecha',
-        filter: 'date',
-        maxDate: TODAY,
-        sortFirst: 'desc',
-        value: (r) => r.fecha,
-      }),
-      col<LoteProd>({
-        key: 'origen',
-        label: 'Origen',
-        filter: 'list',
-        value: originOf,
-      }),
-      col<LoteProd>({
-        key: 'ubicacion',
-        label: 'Ubicación',
-        filter: 'list',
-        value: (r) => r.ubicacion,
-      }),
-      col<LoteProd>({
-        key: 'sede',
-        label: 'Sede',
-        filter: 'list',
-        value: sedeName,
-      }),
-      col<LoteProd>({
-        key: 'cantidad',
-        label: 'Cantidad',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        sortFirst: 'desc',
-        value: (r) => r.cantidad,
-      }),
-      col<LoteProd>({
-        key: 'area',
-        label: 'Área',
-        filter: 'number',
-        rangeDecimals: 2,
-        value: (r) => r.area ?? null,
-      }),
-      col<LoteProd>({
-        key: 'disponible',
-        label: 'Disponible',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        sortFirst: 'desc',
-        value: availableOf,
-      }),
-      col<LoteProd>({
-        key: 'estado',
-        label: 'Estado',
-        filter: 'list',
-        options: [...BATCH_STATUSES],
-        optionLabels: BATCH_STATUS_LABEL,
-        value: stateOf,
-      }),
-      col<LoteProd>({
-        key: 'costo',
-        label: 'Costo extra',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.costo ?? null,
-      }),
-      col<LoteProd>({
-        key: 'costoTotal',
-        label: 'Costo total',
-        filter: 'number',
-        format: 'money',
-        value: (r) => cost(r).total,
-      }),
-      col<LoteProd>({
-        key: 'costoUnidad',
-        label: 'Costo/u',
-        filter: 'number',
-        format: 'money',
-        value: (r) => cost(r).perUnit,
-      }),
-      col<LoteProd>({
-        key: 'sale_price',
-        label: 'Precio venta',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.sale_price ?? null,
-      }),
-      col<LoteProd>({
-        key: 'responsable',
-        label: 'Responsable',
-        filter: 'list',
-        value: responsableName,
-      }),
-      col<LoteProd>({
-        key: 'insumos',
-        label: 'Insumos',
-        filter: 'list',
-        value: (r) => formatSupplies(r.suppliesUsed),
-      }),
-      col<LoteProd>({
-        key: 'horas',
-        label: 'Horas',
-        filter: 'number',
-        rangeDecimals: 2,
-        value: (r) => r.horas,
-      }),
-      plainCol<LoteProd>('notas', 'Notas'),
-      plainCol<LoteProd>('acciones', 'Acciones', 'right'),
-    ]
+    return orderByFieldKeys(
+      [
+        col<LoteProd>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+        col<LoteProd>({ key: 'nombre', label: 'Nombre', filter: 'text', value: (r) => r.nombre }),
+        col<LoteProd>({
+          key: 'rama',
+          label: 'Rama',
+          filter: 'list',
+          options: ['pecuaria', 'agricola'],
+          optionLabels: BRANCH_LABEL,
+          value: (r) => r.rama,
+        }),
+        col<LoteProd>({
+          key: 'producto',
+          label: 'Tipo',
+          filter: 'list',
+          options: productosDisponibles,
+          value: (r) => r.producto,
+        }),
+        col<LoteProd>({
+          key: 'productoNombre',
+          label: 'Producto',
+          filter: 'list',
+          value: (r) => r.productoNombre,
+        }),
+        col<LoteProd>({
+          key: 'fecha',
+          label: 'Fecha',
+          filter: 'date',
+          maxDate: TODAY,
+          sortFirst: 'desc',
+          value: (r) => r.fecha,
+        }),
+        col<LoteProd>({
+          key: 'origen',
+          label: 'Origen',
+          filter: 'list',
+          value: originOf,
+        }),
+        col<LoteProd>({
+          key: 'ubicacion',
+          label: 'Ubicación',
+          filter: 'list',
+          value: (r) => r.ubicacion,
+        }),
+        col<LoteProd>({
+          key: 'sede',
+          label: 'Sede',
+          filter: 'list',
+          value: sedeName,
+        }),
+        col<LoteProd>({
+          key: 'cantidad',
+          label: 'Cantidad',
+          filter: 'number',
+          rangeDecimals: QTY_DECIMALS,
+          sortFirst: 'desc',
+          value: (r) => r.cantidad,
+        }),
+        col<LoteProd>({
+          key: 'area',
+          label: 'Área',
+          filter: 'number',
+          rangeDecimals: 2,
+          value: (r) => r.area ?? null,
+        }),
+        col<LoteProd>({
+          key: 'disponible',
+          label: 'Disponible',
+          filter: 'number',
+          rangeDecimals: QTY_DECIMALS,
+          sortFirst: 'desc',
+          value: availableOf,
+        }),
+        col<LoteProd>({
+          key: 'estado',
+          label: 'Estado',
+          filter: 'list',
+          options: [...BATCH_STATUSES],
+          optionLabels: BATCH_STATUS_LABEL,
+          value: stateOf,
+        }),
+        plainCol<LoteProd>('voidedAt', 'Fecha anulación'),
+        plainCol<LoteProd>('voidReason', 'Motivo anulación'),
+        col<LoteProd>({
+          key: 'costo',
+          label: 'Costo extra',
+          filter: 'number',
+          format: 'money',
+          value: (r) => r.costo ?? null,
+        }),
+        col<LoteProd>({
+          key: 'costoTotal',
+          label: 'Costo total',
+          filter: 'number',
+          format: 'money',
+          value: (r) => cost(r).total,
+        }),
+        col<LoteProd>({
+          key: 'costoUnidad',
+          label: 'Costo/u',
+          filter: 'number',
+          format: 'money',
+          value: (r) => cost(r).perUnit,
+        }),
+        col<LoteProd>({
+          key: 'sale_price',
+          label: 'Precio venta',
+          filter: 'number',
+          format: 'money',
+          value: (r) => r.sale_price ?? null,
+        }),
+        col<LoteProd>({
+          key: 'responsable',
+          label: 'Responsable',
+          filter: 'list',
+          value: responsableName,
+        }),
+        col<LoteProd>({
+          key: 'insumos',
+          label: 'Insumos',
+          filter: 'list',
+          value: (r) => formatSupplies(r.suppliesUsed),
+        }),
+        col<LoteProd>({
+          key: 'horas',
+          label: 'Horas',
+          filter: 'number',
+          rangeDecimals: 2,
+          value: (r) => r.horas,
+        }),
+        plainCol<LoteProd>('notas', 'Notas'),
+        plainCol<LoteProd>('acciones', 'Acciones', 'right'),
+      ],
+      PROD_FIELD_ORDER,
+      (c) => c.key,
+    )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productosDisponibles, teamUsers, facilities, sales, movements, insumos, crops, herdNames])
   const table = useTableControls(searched, columns)
@@ -978,7 +990,7 @@ function ProduccionContent() {
   const hasFilter = !!(
     query ||
     categoryGroup !== 'all' ||
-    (!showHistory && stockView !== 'open') ||
+    (!showHistory && stockView !== 'all') ||
     (showHistory ? historyTable.isDirty : table.isDirty)
   )
   const emptyFiltered = data.some(inView)
@@ -1305,7 +1317,17 @@ function ProduccionContent() {
               <div className="flex flex-wrap items-center justify-end gap-1.5">
                 {!showHistory && (
                   <>
-                    <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
+                    <ChipGroup
+                      label="Estado"
+                      all={{
+                        active: stockView === 'all',
+                        count: data.length,
+                        onClick: () => {
+                          setStockView('all')
+                          setPage(1)
+                        },
+                      }}
+                    >
                       {(['open', 'closed'] as const).map((v) => (
                         <Chip
                           key={v}
@@ -1323,30 +1345,36 @@ function ProduccionContent() {
                           {v === 'open' ? 'Disponibles' : 'Agotados y anulados'}
                         </Chip>
                       ))}
-                    </div>
+                    </ChipGroup>
                     <ChipSeparator />
                   </>
                 )}
-                <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
-                  {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
+                <ChipGroup
+                  label="Rama"
+                  all={{
+                    active: categoryGroup === 'all',
+                    count: data.length,
+                    onClick: () => {
+                      setCategoryGroup('all')
+                      setPage(1)
+                    },
+                  }}
+                >
+                  {CATEGORY_GROUPS.map((g) => (
                     <Chip
                       key={g}
                       active={categoryGroup === g}
-                      count={
-                        g === 'all'
-                          ? data.length
-                          : data.filter((r) => isInCategoryGroup(r.rama, g)).length
-                      }
+                      count={data.filter((r) => isInCategoryGroup(r.rama, g)).length}
                       className="shrink-0 max-md:h-9"
                       onClick={() => {
                         setCategoryGroup(g)
                         setPage(1)
                       }}
                     >
-                      {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
+                      {CATEGORY_GROUP_LABEL[g]}
                     </Chip>
                   ))}
-                </div>
+                </ChipGroup>
               </div>
             </ListPanelHeader>
           }
@@ -1627,6 +1655,15 @@ function ProduccionContent() {
                           {BATCH_STATUS_LABEL[stateOf(r)]}
                         </Badge>
                       </td>
+                      <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                        {r.voidedAt ? r.voidedAt.slice(0, 10) : '-'}
+                      </td>
+                      <td className={cn(TD, 'max-w-[200px] truncate text-muted-foreground')}>
+                        {r.voidReason || '-'}
+                      </td>
+                      <td className={cn(TD, 'max-w-[260px]')}>
+                        <ExpandableSupplies supplies={r.suppliesUsed} />
+                      </td>
                       <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
                         {r.costo == null ? '-' : fmtCOP(r.costo)}
                       </td>
@@ -1646,9 +1683,6 @@ function ProduccionContent() {
                         {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
                           r.responsable) ||
                           '-'}
-                      </td>
-                      <td className={cn(TD, 'max-w-[260px]')}>
-                        <ExpandableSupplies supplies={r.suppliesUsed} />
                       </td>
                       <td className={cn(TD, 'text-right tabular-nums')}>
                         {r.horas == null ? '-' : r.horas}

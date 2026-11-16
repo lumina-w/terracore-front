@@ -8,9 +8,10 @@ import {
   textRule,
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 import { AVIAN_SPECIES, PURPOSES_BY_TYPE, PURPOSE_LABEL } from '@/features/produccion/catalog'
 import { ANIMAL_NOTES_MAX, ANIMAL_PRICE_ZERO_HINT } from './animalesCsv'
-import { ANIMAL_SEXOS } from './types'
+import { ANIMAL_SEXOS, EXIT_REASON_LABEL } from './types'
 
 const ID_PREFIXES: [string, string][] = [
   ['BOV', 'Bovino'],
@@ -23,34 +24,86 @@ const ID_PREFIXES: [string, string][] = [
 ]
 
 /**
- * Animales import columns that may be left empty: the shared Sede and Notas, plus
- * Especie (only birds take one), Finalidad and Madre. Every other column is required.
+ * Animales import columns that may be left empty: the shared Notas, plus
+ * Especie (only birds take one), Madre, and the exit columns (only for animals
+ * that left the herd). Every other column (including Sede) is required.
  */
-export const ANIMAL_OPTIONAL_COLS = ['Sede', 'Notas', 'Especie', 'Finalidad', 'Madre']
+export const ANIMAL_OPTIONAL_COLS = [
+  'Notas',
+  'Especie',
+  'Madre',
+  'Motivo baja',
+  'Fecha baja',
+  'Valor venta',
+  'Nota baja',
+  'Salud previa',
+]
 
 /**
- * The template, spec and preview columns, in the order of the Animales table (Fecha adq.
- * sits next to Precio adq.: the table has no column for it). The parser reads these
- * names and also the older ones (Código, Ubicacion, Precio_adq, Fecha_adq).
+ * Canonical order of Animales fields: shared by the table, the Add/Edit
+ * modals and the CSV instructions/template/export.
  */
-export const ANIMAL_CSV_COLS = [
-  'ID',
-  'Nombre',
-  'Tipo',
-  'Especie',
-  'Raza',
-  'Sexo',
-  'Finalidad',
-  'Peso',
-  'Ubicación',
-  'Sede',
-  'Salud',
-  'Nacimiento',
-  'Madre',
-  'Precio adq.',
-  'Fecha adq.',
-  'Notas',
+export const ANIMAL_FIELD_ORDER = [
+  'id',
+  'nombre',
+  'tipo',
+  'especie',
+  'raza',
+  'sexo',
+  'finalidad',
+  'peso',
+  'ubicacion',
+  'sede',
+  'salud',
+  'nacimiento',
+  'edad',
+  'madre',
+  'purchase_price',
+  'acquired_at',
+  'exit_reason',
+  'exited_at',
+  'sale_value',
+  'exit_note',
+  'health_before_exit',
+  'notas',
+  'acciones',
 ] as const
+
+export type AnimalFieldKey = (typeof ANIMAL_FIELD_ORDER)[number]
+
+const ANIMAL_CSV_BY_KEY: Partial<Record<AnimalFieldKey, string>> = {
+  id: 'ID',
+  nombre: 'Nombre',
+  tipo: 'Tipo',
+  especie: 'Especie',
+  raza: 'Raza',
+  sexo: 'Sexo',
+  finalidad: 'Finalidad',
+  peso: 'Peso',
+  ubicacion: 'Ubicación',
+  sede: 'Sede',
+  salud: 'Salud',
+  nacimiento: 'Nacimiento',
+  madre: 'Madre',
+  purchase_price: 'Precio adq.',
+  acquired_at: 'Fecha adq.',
+  exit_reason: 'Motivo baja',
+  exited_at: 'Fecha baja',
+  sale_value: 'Valor venta',
+  exit_note: 'Nota baja',
+  health_before_exit: 'Salud previa',
+  notas: 'Notas',
+}
+
+/**
+ * The template, spec and preview columns, derived from `ANIMAL_FIELD_ORDER`.
+ * The parser reads these names and also the older ones (Código, Ubicacion,
+ * Precio_adq, Fecha_adq).
+ */
+export const ANIMAL_CSV_COLS: readonly string[] = deriveCsvOrder(
+  ANIMAL_FIELD_ORDER,
+  ANIMAL_CSV_BY_KEY,
+)
 
 /** The ID, Ubicación, Sede and Notas columns of Animales, described by the shared base. */
 export function animalSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {
@@ -182,7 +235,7 @@ export function animalOwnSpecs(
             </ul>
           </>
         )),
-        rules: ['Solo las de su tipo', 'Puede ir vacía'],
+        rules: ['Solo las de su tipo', 'Al menos una'],
       },
       context: [
         'Decide en qué lotes de Producción puede entrar el animal: leche, huevos, carne o fibra',
@@ -253,6 +306,73 @@ export function animalOwnSpecs(
       rule: optionsRule(SALUDES, [
         'Se acepta con guion bajo: En_tratamiento',
         'Fallecido no se importa: la muerte se registra con Dar de baja → Muerte',
+      ]),
+    },
+    {
+      col: 'Motivo baja',
+      type: 'option',
+      desc: 'Por qué el animal salió del hato',
+      ex: '',
+      exEmpty: 'Vacía: el animal sigue en el hato',
+      rule: optionsRule(Object.values(EXIT_REASON_LABEL), [
+        'Vacía si el animal sigue en el hato',
+        'Con un motivo, se importa dado de baja',
+      ]),
+      context: ['Si el motivo es Muerte, el estado de salud pasa a Fallecido'],
+    },
+    {
+      col: 'Fecha baja',
+      type: 'date',
+      desc: 'Fecha en que el animal salió del hato',
+      ex: '',
+      exEmpty: 'Vacía: solo con Motivo baja',
+      rule: dateRule([
+        'Obligatoria si hay Motivo baja',
+        'No puede ser futura ni anterior a Fecha adq.',
+        'Vacía si el animal sigue en el hato',
+      ]),
+    },
+    {
+      ...moneySpec(
+        'Valor venta',
+        'Valor de la venta en pesos COP',
+        '',
+        'Escribe 0 si no fue venta',
+      ),
+      exEmpty: 'Vacía: solo con Motivo baja',
+      rule: decimalRule(
+        2,
+        ['Rango: desde 0'],
+        [
+          'Obligatoria si hay Motivo baja',
+          'Debe ser 0 si el motivo no es Venta',
+          'Vacía si el animal sigue en el hato',
+        ],
+      ),
+      context: [
+        'Finanzas lo cuenta como ingreso en el mes de Fecha baja cuando el motivo es Venta',
+      ],
+    },
+    {
+      col: 'Nota baja',
+      type: 'text',
+      desc: 'Observación o motivo detallado de la baja',
+      ex: '',
+      exEmpty: 'Vacía: solo con Motivo baja',
+      rule: textRule(ANIMAL_NOTES_MAX, [
+        'Obligatoria si hay Motivo baja',
+        'Vacía si el animal sigue en el hato',
+      ]),
+    },
+    {
+      col: 'Salud previa',
+      type: 'option',
+      desc: 'Estado de salud que tenía antes de la baja',
+      ex: '',
+      exEmpty: 'Vacía: solo con Motivo baja',
+      rule: optionsRule(SALUDES, [
+        'Opcional si hay Motivo baja',
+        'Vacía si el animal sigue en el hato',
       ]),
     },
   ]

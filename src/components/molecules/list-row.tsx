@@ -19,7 +19,7 @@ type ListRowProps = {
 export function ListRow({
   leading,
   icon,
-  iconTone = 'primary',
+  iconTone = 'accent',
   title,
   meta,
   trailing,

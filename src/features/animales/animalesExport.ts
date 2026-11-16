@@ -1,7 +1,7 @@
 import { commaDecimal } from '@/components/shared/importCommon'
 import { PURPOSE_LABEL } from '@/features/produccion/catalog'
 import { ANIMAL_CSV_COLS } from './importSpecs'
-import type { Animal } from './types'
+import { EXIT_REASON_LABEL, type Animal } from './types'
 
 function csvEscape(v: unknown) {
   const s = v == null ? '' : String(v)
@@ -35,6 +35,11 @@ export function animalesToCsv(
         r.madre ? (motherNameById.get(r.madre) ?? '') : '',
         commaDecimal(r.purchase_price),
         r.acquired_at ?? '',
+        r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '',
+        r.exited_at ?? '',
+        r.exit_reason != null ? commaDecimal(r.sale_value) : '',
+        r.exit_note ?? '',
+        r.health_before_exit ?? '',
         r.note ?? '',
       ]
         .map(csvEscape)

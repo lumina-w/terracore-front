@@ -5,6 +5,9 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
@@ -20,7 +23,9 @@ import { NumberValueInput } from '@/components/ui/number-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
-import { useExpenses, usePayments, useWorkers } from '@/hooks/useMoneyRecords'
+import { useExpenses, usePayments, useWorkLogs, useWorkers } from '@/hooks/useMoneyRecords'
+import { useUsuarios } from '@/hooks/useUsuarios'
+import { mergeWorkEntries, useModuleWorkHours, validateWorkerEligibility } from './personnelHours'
 import { useSuppliers } from '@/hooks/useFinance'
 import { useExpenseLinks } from './useRecordLinks'
 import { useRole } from '@/hooks/useRole'
@@ -29,6 +34,8 @@ import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
 import { fmtDate, fmtMoney, todayISO } from './format'
 import { FinancePeriodBar } from './FinancePeriodBar'
+import { CalcExplainer } from './CalcExplainer'
+import { explain } from './calculationGuide'
 import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
 import { outstandingFor } from './moneyService'
@@ -89,6 +96,14 @@ export function ExpenseForm({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const links = useExpenseLinks()
+  const { usuarios } = useUsuarios()
+  const { workLogs } = useWorkLogs()
+  const moduleWorkEntries = useModuleWorkHours()
+  const workEntries = useMemo(
+    () => mergeWorkEntries(moduleWorkEntries, workLogs, workers),
+    [moduleWorkEntries, workLogs, workers],
+  )
+  const eligibleWorkers = useMemo(() => workers.filter((w) => Boolean(w.user)), [workers])
   const set = <K extends keyof ExpenseDraft>(key: K, value: ExpenseDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
   const personnel = PERSONNEL_CATEGORIES.includes(draft.category)
@@ -97,6 +112,13 @@ export function ExpenseForm({
     if (!draft.description.trim()) return setError('La descripción es obligatoria.')
     if (!draft.date) return setError('La fecha es obligatoria.')
     if (!(draft.amount > 0)) return setError('El valor debe ser mayor que 0.')
+    if (personnel && !draft.worker) {
+      return setError('Para un gasto de personal debes seleccionar el trabajador.')
+    }
+    if (draft.worker) {
+      const check = validateWorkerEligibility(draft.worker, workers, usuarios, workEntries)
+      if (!check.ok) return setError(check.reason)
+    }
     if (draft.periodStart && draft.periodEnd && draft.periodEnd < draft.periodStart) {
       return setError('El fin del período no puede ser anterior al inicio.')
     }
@@ -159,14 +181,14 @@ export function ExpenseForm({
             onValueChange={(n) => set('amount', n ?? 0)}
           />
         </Field>
-        <Field id="expense-worker" label="Trabajador" optional>
+        <Field id="expense-worker" label="Trabajador" required={personnel} optional={!personnel}>
           <CustomSelect
             id="expense-worker"
             value={draft.worker ?? ''}
             onChange={(v) => set('worker', v || null)}
             options={[
               { value: '', label: 'Ninguno' },
-              ...workers.map((w) => ({ value: w.id, label: w.name })),
+              ...eligibleWorkers.map((w) => ({ value: w.id, label: w.name })),
             ]}
           />
         </Field>
@@ -384,6 +406,28 @@ export function ExpensesTab({
   const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
   const total = filteredExpenses.reduce((sum, e) => sum + e.amount, 0)
   const owed = filteredExpenses.reduce((sum, e) => sum + owedOf(e), 0)
+  const paid = Math.max(0, total - owed)
+  const pendingCount = filteredExpenses.filter((e) => owedOf(e) > 0).length
+  const paidCount = filteredExpenses.length - pendingCount
+  const expensesByCategory = useMemo(() => {
+    const byCategory = new Map<string, number>()
+    for (const e of filteredExpenses) {
+      const label = EXPENSE_CATEGORY_LABEL[e.category] ?? e.category
+      byCategory.set(label, (byCategory.get(label) ?? 0) + e.amount)
+    }
+    return [...byCategory.entries()].sort(([, a], [, b]) => b - a)
+  }, [filteredExpenses])
+  const owedByCategory = useMemo(() => {
+    const byCategory = new Map<string, number>()
+    for (const e of filteredExpenses) {
+      const pending = owedOf(e)
+      if (pending <= 0) continue
+      const label = EXPENSE_CATEGORY_LABEL[e.category] ?? e.category
+      byCategory.set(label, (byCategory.get(label) ?? 0) + pending)
+    }
+    return [...byCategory.entries()].sort(([, a], [, b]) => b - a)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredExpenses, payments])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -402,24 +446,123 @@ export function ExpensesTab({
 
   if (loading) return <TableSkeleton rows={5} label="Cargando gastos…" />
 
+  const { suffix, inPeriod } = periodFilter
+
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período de gastos"
+      <FinancePeriodBar ariaLabel="Período de gastos" {...periodFilter.barProps} />
+      <SummaryCards columns={3}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label={`Total gastado ${suffix}`}
+              value={fmtMoney(total)}
+              sub={
+                filteredExpenses.length
+                  ? `${filteredExpenses.length} gasto(s) ${inPeriod}`
+                  : `Sin gastos ${inPeriod}`
+              }
+              icon={<Icon name="receipt" size={20} />}
+              status={{ kind: 'alert', count: total }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Por categoría"
+                max={4}
+                empty={<KpiEmpty>Sin gastos {inPeriod}</KpiEmpty>}
+                items={expensesByCategory.map(([category, amount]) => ({
+                  key: category,
+                  label: category,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="receipt" size={15} />,
+                  chipClass: 'bg-destructive-100 text-destructive-900',
+                  barClass: 'bg-destructive',
+                }))}
+              />
+              <CalcExplainer items={[explain('gastos-tab-total', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Pagado ${suffix}`}
+              value={fmtMoney(paid)}
+              sub={
+                total > 0
+                  ? `${Math.round((paid / total) * 100)}% del total gastado`
+                  : `Sin gastos ${inPeriod}`
+              }
+              icon={<Icon name="circle-check" size={20} />}
+              status={{ kind: 'info', count: paid }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Estado de pago"
+                empty={<KpiEmpty>Sin gastos {inPeriod}</KpiEmpty>}
+                items={[
+                  {
+                    key: 'paid',
+                    label: `Pagado (${paidCount})`,
+                    count: fmtMoney(paid),
+                    value: paid,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'owed',
+                    label: `Por pagar (${pendingCount})`,
+                    count: fmtMoney(owed),
+                    value: owed,
+                    icon: <Icon name="clock" size={15} />,
+                    chipClass: 'bg-warning-100 text-warning-foreground',
+                    barClass: 'bg-warning',
+                  },
+                ]}
+              />
+              <CalcExplainer items={[explain('gastos-tab-pagado', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Por pagar ${suffix}`}
+              value={fmtMoney(owed)}
+              sub={
+                pendingCount > 0 ? `${pendingCount} gasto(s) con saldo pendiente` : 'Todo al día'
+              }
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: owed }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Pendiente por categoría"
+                max={4}
+                empty={<KpiEmpty>Sin saldos pendientes</KpiEmpty>}
+                items={owedByCategory.map(([category, amount]) => ({
+                  key: category,
+                  label: category,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="clock" size={15} />,
+                  chipClass: 'bg-warning-100 text-warning-foreground',
+                  barClass: 'bg-warning',
+                }))}
+              />
+              <CalcExplainer items={[explain('gastos-tab-por-pagar', 'semilla')]} />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
+      <ExpensesCharts
+        expenses={filteredExpenses}
+        payments={payments}
         period={periodFilter.period}
-        onPeriodChange={periodFilter.setPeriod}
         custom={periodFilter.custom}
-        onCustomChange={periodFilter.setCustom}
-        today={periodFilter.today}
+        range={periodFilter.range}
       />
-      <ExpensesCharts expenses={filteredExpenses} payments={payments} />
       <div className="space-y-3">
         <ListPanelTitle
-          title="Gastos"
+          title={`Gastos ${suffix}`}
           subtitle={
             filteredExpenses.length
-              ? `${filteredExpenses.length} gasto(s) · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
-              : 'Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.'
+              ? `${filteredExpenses.length} gasto(s) ${inPeriod} · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
+              : `Sin gastos ${inPeriod}. Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.`
           }
         />
         <ListPanel
@@ -446,11 +589,15 @@ export function ExpensesTab({
           }
           footer={table.rows.length > 0 && <Pagination {...pager.props} />}
         >
-          {expenses.length === 0 ? (
+          {filteredExpenses.length === 0 ? (
             <EmptyState
               icon="receipt"
-              title="Sin gastos registrados"
-              description="Agrega tu primer gasto para comenzar."
+              title={`Sin gastos ${inPeriod}`}
+              description={
+                expenses.length === 0
+                  ? 'Agrega tu primer gasto para comenzar.'
+                  : 'No hay gastos registrados para el período seleccionado.'
+              }
             />
           ) : (
             <>

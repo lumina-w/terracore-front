@@ -21,5 +21,8 @@ describe('kpiStatusTone', () => {
     expect(kpiStatusTone({ kind: 'compare', value: 6, reference: 8 })).toBe('danger')
     expect(kpiStatusTone({ kind: 'compare', value: 8, reference: 8 })).toBe('neutral')
     expect(kpiStatusTone({ kind: 'info' })).toBe('info')
+    expect(kpiStatusTone({ kind: 'info', count: 0 })).toBe('neutral')
+    expect(kpiStatusTone({ kind: 'info', count: null })).toBe('neutral')
+    expect(kpiStatusTone({ kind: 'info', count: 5 })).toBe('info')
   })
 })

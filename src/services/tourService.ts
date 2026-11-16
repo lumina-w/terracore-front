@@ -297,6 +297,49 @@ const ALL_STEPS: TourStep[] = [
     order: 6,
   },
   {
+    element: '[data-tour="global-search"]',
+    title: 'Buscador rápido',
+    icon: 'search',
+    intro:
+      'Encuentra y salta directo a cualquier módulo, pestaña, sección o recurso. También puedes abrirlo en cualquier momento con <strong>Ctrl + K</strong> (o <strong>⌘ + K</strong> en Mac).',
+    position: 'bottom-right-aligned',
+    order: 6.1,
+  },
+  {
+    element: '[data-tour="docs"]',
+    title: 'Documentación oficial',
+    icon: 'book-open',
+    intro:
+      'Abre la documentación oficial de TerraCore para consultar guías paso a paso sobre cada módulo.',
+    position: 'bottom-right-aligned',
+    order: 6.2,
+  },
+  {
+    element: '[data-tour="notifications"]',
+    title: 'Notificaciones',
+    icon: 'bell',
+    intro:
+      'Revisa aquí tus alertas de stock mínimo, vacunas próximas y actividad reciente de la finca.',
+    position: 'bottom-right-aligned',
+    order: 6.3,
+  },
+  {
+    element: '[data-tour="whatsapp"]',
+    title: 'Soporte por WhatsApp',
+    icon: 'message-circle',
+    intro: 'Escríbenos directamente por WhatsApp si necesitas ayuda con tu cuenta o tus registros.',
+    position: 'top',
+    order: 6.4,
+  },
+  {
+    element: '[data-tour="tour"]',
+    title: 'Tour de la app',
+    icon: 'circle-help',
+    intro: 'Vuelve a ver este tour guiado en cualquier momento desde este botón.',
+    position: 'bottom-right-aligned',
+    order: 6.5,
+  },
+  {
     title: '¡Todo listo!',
     icon: 'circle-check',
     intro:

@@ -68,7 +68,7 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Dinero que ya se movió')).toBeInTheDocument()
+    expect(screen.getByText('Dinero que ya se movió de este mes')).toBeInTheDocument()
     expect(screen.getByText('Pagos pendientes')).toBeInTheDocument()
     expect(screen.getByText('Cobrado')).toBeInTheDocument()
     expect(screen.getByText('Debes')).toBeInTheDocument()

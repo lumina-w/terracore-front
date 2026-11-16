@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react'
-import {
-  PRODUCTION_PERIODS,
-  lastMonths,
-  type ProductionPeriod,
-} from '@/components/dashboard/productionSeries'
-import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
+import { useMemo } from 'react'
 import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
 import { fmtMoney, fmtNumber, todayISO } from './format'
 import { PERSONNEL_CATEGORIES, type Expense, type WorkLog, type Worker } from './moneyTypes'
+import {
+  filterByDateRange,
+  inPeriodPhrase,
+  monthsInRange,
+  periodTitleSuffix,
+  type ListPeriodKey,
+} from './summaryPeriod'
 
 type WorkerCost = { total: number; count: number }
 
@@ -19,32 +20,44 @@ export function PersonnelCharts({
   workers,
   workLogs,
   expenses,
+  period = 'month',
+  custom,
+  range = null,
 }: {
   workers: Worker[]
   workLogs: WorkLog[]
   expenses: Expense[]
+  period?: ListPeriodKey
+  custom?: { from: string; to: string }
+  range?: { start: string; end: string } | null
 }) {
-  const [period, setPeriod] = useState<ProductionPeriod>('6')
-  const months = PRODUCTION_PERIODS.find((item) => item.value === period)?.months ?? 6
+  const suffix = periodTitleSuffix(period, custom)
+  const inPeriod = inPeriodPhrase(period, custom)
   const workerName = useMemo(
     () => new Map(workers.map((worker) => [worker.id, worker.name])),
     [workers],
   )
 
-  const range = useMemo(() => lastMonths(todayISO(), months), [months])
-  const monthKeys = useMemo(() => new Set(range.map((month) => month.key)), [range])
   const visibleLogs = useMemo(
-    () => workLogs.filter((log) => monthKeys.has(log.date.slice(0, 7))),
-    [monthKeys, workLogs],
+    () => filterByDateRange(workLogs, (log) => log.date, range),
+    [range, workLogs],
   )
   const visibleExpenses = useMemo(
     () =>
-      expenses.filter(
-        (expense) =>
-          PERSONNEL_CATEGORIES.includes(expense.category) &&
-          monthKeys.has(expense.date.slice(0, 7)),
+      filterByDateRange(expenses, (expense) => expense.date, range).filter((expense) =>
+        PERSONNEL_CATEGORIES.includes(expense.category),
       ),
-    [expenses, monthKeys],
+    [expenses, range],
+  )
+
+  const monthBuckets = useMemo(
+    () =>
+      monthsInRange(
+        range,
+        [...visibleLogs.map((l) => l.date), ...visibleExpenses.map((e) => e.date)],
+        todayISO(),
+      ),
+    [range, visibleExpenses, visibleLogs],
   )
 
   const hours = useMemo(() => {
@@ -66,7 +79,7 @@ export function PersonnelCharts({
   )
   const hoursData = useMemo<SeriesChartPoint[]>(() => {
     const rows = new Map<string, SeriesChartPoint>()
-    for (const { key, label } of range) {
+    for (const { key, label } of monthBuckets) {
       rows.set(key, { label, ...Object.fromEntries(hourWorkers.map((worker) => [worker.key, 0])) })
     }
     const keys = new Map(hourWorkers.map((worker) => [worker.id, worker.key]))
@@ -76,7 +89,7 @@ export function PersonnelCharts({
       if (row && key) row[key] = Number(row[key]) + log.hours
     }
     return [...rows.values()]
-  }, [hourWorkers, range, visibleLogs])
+  }, [hourWorkers, monthBuckets, visibleLogs])
 
   const costs = useMemo(() => {
     const totals = new Map<string, WorkerCost>()
@@ -91,22 +104,13 @@ export function PersonnelCharts({
   }, [visibleExpenses])
   const totalHours = visibleLogs.reduce((total, log) => total + log.hours, 0)
   const totalCosts = visibleExpenses.reduce((total, expense) => total + expense.amount, 0)
-  const periodFilter = {
-    ariaLabel: 'Periodo del gráfico',
-    value: PRODUCTION_PERIODS.find((item) => item.value === period)?.label ?? '',
-    options: PRODUCTION_PERIODS.map((item) => item.label),
-    onChange: (label: string) =>
-      setPeriod(PRODUCTION_PERIODS.find((item) => item.label === label)?.value ?? '6'),
-    searchPlaceholder: 'Buscar período…',
-  }
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <SectionCard
-        title={`Horas trabajadas últimos ${period} meses`}
-        subtitle="Distribución mensual de las horas registradas por trabajador."
+        title={`Horas trabajadas ${suffix}`}
+        subtitle={`Distribución mensual de las horas registradas por trabajador ${inPeriod}.`}
       >
-        <ChartFilterBar select={periodFilter}>{null}</ChartFilterBar>
         <SeriesChart
           data={hoursData}
           series={hourWorkers}
@@ -114,22 +118,21 @@ export function PersonnelCharts({
           formatAxis={(value) => `${fmtNumber(value)} h`}
           totalLabel="Horas totales"
           emptyIcon="clock"
-          emptyTitle="Sin horas en el período"
+          emptyTitle={`Sin horas ${inPeriod}`}
           emptyDescription="Aquí verás las horas registradas por trabajador."
         />
       </SectionCard>
 
       <SectionCard
-        title={`Gastos de personal últimos ${period} meses`}
-        subtitle="Participación, valor y número de gastos por trabajador."
+        title={`Gastos de personal ${suffix}`}
+        subtitle={`Participación, valor y número de gastos por trabajador ${inPeriod}.`}
       >
-        <ChartFilterBar select={periodFilter}>{null}</ChartFilterBar>
         <DonutChart
           total={fmtMoney(totalCosts)}
           totalLabel="registrado"
           formatValue={fmtMoney}
           emptyIcon="hard-hat"
-          emptyTitle="Sin gastos de personal en el período"
+          emptyTitle={`Sin gastos de personal ${inPeriod}`}
           emptyDescription="Aquí verás los pagos de salarios, jornales y contratistas por trabajador."
           slices={costs.map(([worker, item], index) => {
             const worked = worker === 'unassigned' ? 0 : (hours.get(worker) ?? 0)

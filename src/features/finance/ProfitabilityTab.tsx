@@ -24,7 +24,11 @@ export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel })
         today={periodFilter.today}
       />
       {showLotes ? (
-        <LoteCostsTab periodRange={periodFilter.range} />
+        <LoteCostsTab
+          periodRange={periodFilter.range}
+          period={periodFilter.period}
+          custom={periodFilter.custom}
+        />
       ) : (
         <StateMessage>
           La rentabilidad por lote está disponible a partir del plan Profesional.

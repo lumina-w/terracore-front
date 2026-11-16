@@ -2,7 +2,8 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import React from 'react'
 import { cn } from '@/lib/utils'
 
-const iconButtonVariants = cva(
+// eslint-disable-next-line react-refresh/only-export-components
+export const iconButtonVariants = cva(
   [
     'inline-flex shrink-0 items-center justify-center cursor-pointer',
     'transition-colors duration-[120ms] ease-standard',

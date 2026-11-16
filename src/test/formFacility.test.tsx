@@ -29,7 +29,7 @@ describe('FormFacility', () => {
         onChange={() => {}}
       />,
     )
-    const box = screen.getByLabelText('Sede')
+    const box = screen.getByLabelText(/^Sede/)
     expect(box).toBeDisabled()
     expect(box).toHaveValue('Finca sur')
   })

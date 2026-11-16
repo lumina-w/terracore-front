@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { InfoCard } from '@/components/molecules/info-card'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -48,6 +49,30 @@ describe('KpiCard colours', () => {
       <KpiCard label="Variación" value="-8%" icon={null} tone="neutral" valueTone="negative" />,
     )
     expect(screen.getByText('-8%')).toHaveClass('text-destructive-900')
+  })
+
+  it('uses the UI accent chip when there is no data and switches to tone colour when tinted', () => {
+    const { rerender } = render(
+      <KpiCard
+        label="Stock crítico"
+        value="0"
+        icon={<span data-testid="kpi-icon" />}
+        status={{ kind: 'alert', count: 0 }}
+      />,
+    )
+    const chipEmpty = screen.getByTestId('kpi-icon').parentElement
+    expect(chipEmpty).toHaveClass('bg-accent-50', 'text-accent-700')
+
+    rerender(
+      <KpiCard
+        label="Stock crítico"
+        value="3"
+        icon={<span data-testid="kpi-icon" />}
+        status={{ kind: 'alert', count: 3 }}
+      />,
+    )
+    const chipAlert = screen.getByTestId('kpi-icon').parentElement
+    expect(chipAlert).toHaveClass('bg-white', 'text-destructive-900')
   })
 })
 
@@ -146,5 +171,23 @@ describe('KpiDistribution bar colours', () => {
     )
     expect(new Set(parts).size).toBe(3)
     expect(parts[0]).toBe('bg-info')
+  })
+})
+
+describe('InfoCard inside KpiCard', () => {
+  it('turns white inside a tinted KPI card and stays blue inside a white one', () => {
+    const { rerender } = render(
+      <KpiCard label="Ingresos" value="$100" icon={null} status={{ kind: 'good', count: 100 }}>
+        <InfoCard lead="Explicación" />
+      </KpiCard>,
+    )
+    expect(screen.getByText('Explicación').closest('div.rounded-lg')).toHaveClass('bg-white')
+
+    rerender(
+      <KpiCard label="Ingresos" value="$0" icon={null} status={{ kind: 'good', count: 0 }}>
+        <InfoCard lead="Explicación" />
+      </KpiCard>,
+    )
+    expect(screen.getByText('Explicación').closest('div.rounded-lg')).toHaveClass('bg-info-100')
   })
 })

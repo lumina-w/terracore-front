@@ -124,7 +124,7 @@ export function cropToPayload(draft: CropImportRow): Record<string, unknown> {
     location: draft.location,
     facility: draft.facility,
     note: draft.note,
-    // An imported cycle keeps how it stood: closed, and its partial losses.
+    // An imported or edited cycle keeps how it stood: closed, open, and its partial losses.
     ...(draft.close_reason
       ? {
           close_reason: draft.close_reason,
@@ -133,7 +133,17 @@ export function cropToPayload(draft: CropImportRow): Record<string, unknown> {
           close_note: draft.close_note ?? '',
           status: STATUS_BY_REASON[draft.close_reason],
         }
-      : {}),
+      : draft.close_reason === null
+        ? {
+            close_reason: null,
+            closed_at: null,
+            loss_cause: '',
+            close_note: '',
+            status: draft.status ?? 'activo',
+          }
+        : draft.status
+          ? { status: draft.status }
+          : {}),
     ...(draft.partial_losses?.length ? { partial_losses: draft.partial_losses } : {}),
   }
 }

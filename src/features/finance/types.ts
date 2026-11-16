@@ -41,7 +41,10 @@ export interface FinanceSummary {
   /** False on Semilla: the plan has no Herramientas, so the value is 0 and is not in the equity. */
   herramientas_aplica?: boolean
   valor_hato: number
+  valor_produccion?: number
   patrimonio_estimado: number
+  horas_trabajadas?: number
+  entradas_inventario?: number
   /** Every plan, since Semilla now has the five categories. */
   gastos?: ExpenseBreakdown
   costos_fijos?: number

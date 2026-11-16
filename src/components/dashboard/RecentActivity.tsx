@@ -7,7 +7,6 @@ import { ListRow } from '@/components/molecules/list-row'
 import { Notice } from '@/components/molecules/notice'
 import { ListSkeleton } from '@/components/ui/skeleton'
 import { relativeTime } from '@/lib/dates'
-import { ListPlaceholder } from '@/components/molecules/chart-placeholders'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { wasSeen, type ActivityEntry } from './activitySeen'
@@ -119,7 +118,6 @@ export function RecentActivity({
         icon="history"
         title="Sin actividad nueva"
         description="Aquí verás las últimas acciones que aún no has visto."
-        illustration={<ListPlaceholder />}
         className="flex-1 justify-center"
       />
     )

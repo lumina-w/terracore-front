@@ -45,6 +45,7 @@ export function NotificationBell() {
       <IconButton
         variant="ghost"
         onClick={handleOpen}
+        data-tour="notifications"
         className="relative"
         aria-label="Notificaciones"
       >

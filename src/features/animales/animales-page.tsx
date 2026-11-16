@@ -10,10 +10,13 @@ import {
   FormFacility,
   FormField,
   FormModal,
+  IdField,
   NotesField,
   TEXTAREA_CLS,
 } from '@/components/molecules/form-modal'
 import { facilityFieldState } from '@/lib/facilityField'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { ANIMAL_FIELD_ORDER, type AnimalFieldKey } from './importSpecs'
 import { animalesToCsv as toCSV } from './animalesExport'
 import { fmtCOP } from './format'
 import { AnimalesImportModal } from './animalesImport'
@@ -46,7 +49,7 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
-import { Chip, ChipSeparator } from '@/components/ui/chip'
+import { Chip, ChipGroup, ChipSeparator } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
@@ -363,6 +366,11 @@ type AnimalDraft = {
   especie: string
   finalidades: string[]
   madre: string
+  exit_reason: string
+  exited_at: string
+  sale_value: string
+  exit_note: string
+  health_before_exit: string
 }
 
 interface AnimalFormProps {
@@ -410,6 +418,11 @@ function AnimalForm({
           especie: initial.especie ?? '',
           finalidades: initial.finalidades ?? [],
           madre: initial.madre ?? '',
+          exit_reason: initial.exit_reason ?? '',
+          exited_at: initial.exited_at ?? '',
+          sale_value: initial.sale_value != null ? String(initial.sale_value) : '',
+          exit_note: initial.exit_note ?? '',
+          health_before_exit: initial.health_before_exit ?? '',
         }
       : bornTo
         ? {
@@ -431,6 +444,11 @@ function AnimalForm({
             especie: bornTo.especie ?? '',
             finalidades: [],
             madre: bornTo._uuid,
+            exit_reason: '',
+            exited_at: '',
+            sale_value: '',
+            exit_note: '',
+            health_before_exit: '',
           }
         : {
             id: nextAnimalId('Porcino', existingAnimals),
@@ -449,6 +467,11 @@ function AnimalForm({
             especie: '',
             finalidades: [],
             madre: '',
+            exit_reason: '',
+            exited_at: '',
+            sale_value: '',
+            exit_note: '',
+            health_before_exit: '',
           },
   )
   const initialRef = useRef(d)
@@ -456,13 +479,6 @@ function AnimalForm({
     setD((prev) => ({ ...prev, [k]: v }))
   const backendType = TYPE_MAP_INV[d.tipo as Animal['tipo']] ?? 'otro'
   const purposeOptions = PURPOSES_BY_TYPE[backendType] ?? []
-  const togglePurpose = (p: string) =>
-    setD((prev) => ({
-      ...prev,
-      finalidades: prev.finalidades.includes(p)
-        ? prev.finalidades.filter((x) => x !== p)
-        : [...prev.finalidades, p],
-    }))
   const motherOptions = mothers.filter(
     (m) =>
       m._uuid !== initial?._uuid &&
@@ -489,6 +505,8 @@ function AnimalForm({
     d.raza.trim() &&
     // Required on create; an old animal saved without it stays editable.
     !isMissing(d.sexo, initialRef.current.sexo, !!initial) &&
+    // Required on create; an old animal saved without it stays editable.
+    !isMissing(d.finalidades, initialRef.current.finalidades, !!initial) &&
     d.nacimiento &&
     d.peso !== '' &&
     d.salud &&
@@ -496,7 +514,12 @@ function AnimalForm({
     (d.tipo !== 'Avícola' || d.especie || (initial && !initialRef.current.especie)) &&
     d.purchase_price !== '' &&
     // Required on create; an old animal saved without it stays editable.
-    !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial)
+    !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial) &&
+    (!d.exit_reason ||
+      (!!d.exited_at &&
+        d.sale_value !== '' &&
+        (d.exit_reason === 'venta' || Number(d.sale_value) === 0) &&
+        !!d.exit_note.trim()))
   )
   const acquiredError =
     d.acquired_at && d.acquired_at > todayInBogota()
@@ -504,7 +527,13 @@ function AnimalForm({
       : d.acquired_at && d.nacimiento && d.acquired_at < d.nacimiento
         ? 'No puede ser anterior a la fecha de nacimiento.'
         : null
-  const valid = requiredFilled && !acquiredError && (initial ? isDirty : true)
+  const exitedError =
+    d.exit_reason && d.exited_at && d.exited_at > todayInBogota()
+      ? 'La fecha de salida no puede ser futura.'
+      : d.exit_reason && d.exited_at && d.acquired_at && d.exited_at < d.acquired_at
+        ? 'No puede ser anterior a la fecha de adquisición.'
+        : null
+  const valid = requiredFilled && !acquiredError && !exitedError && (initial ? isDirty : true)
 
   return (
     <FormModal
@@ -542,207 +571,355 @@ function AnimalForm({
                 especie: d.especie.trim(),
                 finalidades: d.finalidades,
                 madre: d.madre || null,
+                exit_reason: (d.exit_reason || null) as ExitReason | null,
+                exited_at: d.exit_reason ? d.exited_at || null : null,
+                sale_value: d.exit_reason
+                  ? d.sale_value === ''
+                    ? null
+                    : Number(d.sale_value)
+                  : null,
+                exit_note: d.exit_reason ? d.exit_note.trim() : '',
+                health_before_exit: d.health_before_exit,
               })
             }
           />
         </>
       }
     >
-      <FormField id="animal-id" label="ID" required>
-        <Input
-          id="animal-id"
-          className={cn('font-mono', INPUT_MOBILE)}
-          iconLeft={<Icon name="hash" size={16} />}
-          value={d.id}
-          readOnly
-        />
-      </FormField>
-      <FormField id="animal-nombre" label="Nombre" required>
-        <Input
-          id="animal-nombre"
-          className={INPUT_MOBILE}
-          placeholder="Ej. Gordo"
-          value={d.nombre}
-          onChange={(e) => set('nombre', e.target.value)}
-        />
-      </FormField>
-      <FormField id="animal-tipo" label="Tipo" required>
-        {/* The type sets the ID prefix, so an existing animal keeps its own:
-            on edit the dropdown shows it locked. */}
-        <CustomSelect
-          id="animal-tipo"
-          value={d.tipo}
-          options={TIPOS}
-          onChange={setTipo}
-          disabled={!!initial}
-          placeholder="Seleccionar tipo…"
-        />
-      </FormField>
-      <FormField id="animal-raza" label="Raza" required>
-        {(RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
-          // "Otro" has no list to pick from: the breed (or cross) is typed.
-          <Input
-            id="animal-raza"
+      {orderFormFields<AnimalFieldKey>(ANIMAL_FIELD_ORDER, {
+        id: (
+          <IdField
+            id="animal-id"
             className={INPUT_MOBILE}
-            placeholder="Ej. Cruce criollo"
-            maxLength={100}
-            value={d.raza}
-            onChange={(e) => set('raza', e.target.value)}
+            value={d.id}
+            disabledTip="Se calcula automáticamente con el prefijo del tipo de animal y el siguiente consecutivo disponible (ej. BOV-001)."
           />
-        ) : (
-          <CustomSelect
-            id="animal-raza"
-            value={d.raza}
-            options={RAZAS_BY_TIPO[d.tipo] ?? []}
-            onChange={(v) => set('raza', v)}
-            placeholder="Seleccionar raza…"
-          />
-        )}
-      </FormField>
-      <FormField id="animal-sexo" label="Sexo" required>
-        <CustomSelect
-          id="animal-sexo"
-          value={d.sexo}
-          options={[...ANIMAL_SEXOS]}
-          onChange={(v) => set('sexo', v)}
-          placeholder="Seleccionar sexo…"
-        />
-      </FormField>
-      {d.tipo === 'Avícola' && (
-        <FormField id="animal-especie" label="Especie" required>
-          <CustomSelect
-            id="animal-especie"
-            value={d.especie}
-            options={[...AVIAN_SPECIES]}
-            onChange={(v) => set('especie', v)}
-            placeholder="Seleccionar especie…"
-          />
-        </FormField>
-      )}
-      <div className="md:col-span-2">
-        <FormField
-          id="animal-finalidad"
-          label="Finalidad productiva"
-          hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
-        >
-          {purposeOptions.length > 2 ? (
-            <MultiSelect
-              id="animal-finalidad"
-              values={d.finalidades}
-              options={purposeOptions.map((p) => ({ value: p, label: PURPOSE_LABEL[p] }))}
-              onChange={(finalidades) => setD((prev) => ({ ...prev, finalidades }))}
+        ),
+        nombre: (
+          <FormField id="animal-nombre" label="Nombre" required>
+            <Input
+              id="animal-nombre"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Gordo"
+              value={d.nombre}
+              onChange={(e) => set('nombre', e.target.value)}
             />
-          ) : (
-            <div role="group" aria-label="Finalidad productiva" className="flex flex-wrap gap-1.5">
-              {purposeOptions.map((p) => (
-                <Chip key={p} active={d.finalidades.includes(p)} onClick={() => togglePurpose(p)}>
-                  {PURPOSE_LABEL[p]}
-                </Chip>
-              ))}
-            </div>
-          )}
-        </FormField>
-      </div>
-      <FormField id="animal-peso" label="Peso" required>
-        <NumberInput
-          id="animal-peso"
-          className={INPUT_MOBILE}
-          placeholder="120"
-          suffix="kg"
-          value={d.peso}
-          onValueChange={(v) => set('peso', v)}
-        />
-      </FormField>
-      <LocationField
-        id="animal-ubicacion"
-        facility={d.facility || null}
-        value={d.ubicacion}
-        onChange={(v) => set('ubicacion', v)}
-        required
-      />
-      <FormFacility
-        id="animal-sede"
-        facilities={facilities}
-        state={facilityState}
-        hadFacility={!!initial?.facility}
-        value={d.facility}
-        onChange={(v) => set('facility', v)}
-      />
-      <FormField
-        id="animal-salud"
-        label="Salud"
-        required
-        // A record from before the rule: it stays until someone gives it de baja.
-        hint={
-          d.salud === 'Fallecido'
-            ? 'Figura como fallecido. Si murió, usa Dar de baja → Muerte.'
-            : undefined
-        }
-      >
-        <CustomSelect
-          id="animal-salud"
-          value={d.salud}
-          options={SALUDES_VIVO}
-          onChange={(v) => set('salud', v)}
-        />
-      </FormField>
-      <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
-        <DatePickerInput
-          id="animal-nacimiento"
-          value={d.nacimiento}
-          onChange={(v) => set('nacimiento', v)}
-          max={todayInBogota()}
-        />
-      </FormField>
-      <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
-        <NumberInput
-          id="animal-precio"
-          className={INPUT_MOBILE}
-          prefix="$"
-          placeholder="Ej. 2.500.000"
-          value={d.purchase_price}
-          onValueChange={(v) => set('purchase_price', v)}
-        />
-      </FormField>
-      <FormField
-        id="animal-adquisicion"
-        label="Fecha de adquisición"
-        required
-        error={acquiredError}
-      >
-        <DatePickerInput
-          id="animal-adquisicion"
-          value={d.acquired_at}
-          onChange={(v) => set('acquired_at', v)}
-          max={todayInBogota()}
-          min={d.nacimiento || undefined}
-        />
-      </FormField>
-      <FormField
-        id="animal-madre"
-        label="Madre"
-        hint={bornTo ? 'Registro de nacimiento.' : 'Solo si nació en la finca.'}
-      >
-        <CustomSelect
-          id="animal-madre"
-          value={
-            motherOptions.find((m) => m._uuid === d.madre)
-              ? `${motherOptions.find((m) => m._uuid === d.madre)!.id} · ${motherOptions.find((m) => m._uuid === d.madre)!.nombre}`
-              : ''
-          }
-          options={['Sin madre registrada', ...motherOptions.map((m) => `${m.id} · ${m.nombre}`)]}
-          onChange={(v) =>
-            set('madre', motherOptions.find((m) => `${m.id} · ${m.nombre}` === v)?._uuid ?? '')
-          }
-          placeholder="Sin madre registrada"
-        />
-      </FormField>
-      <NotesField
-        id="animal-nota"
-        placeholder="Observaciones sobre este animal…"
-        value={d.note}
-        onChange={(v) => set('note', v)}
-      />
+          </FormField>
+        ),
+        tipo: (
+          <FormField
+            id="animal-tipo"
+            label="Tipo"
+            required
+            disabledTip={
+              initial
+                ? 'No se puede cambiar el tipo al editar porque define el prefijo del ID.'
+                : undefined
+            }
+          >
+            {/* The type sets the ID prefix, so an existing animal keeps its own:
+                on edit the dropdown shows it locked. */}
+            <CustomSelect
+              id="animal-tipo"
+              value={d.tipo}
+              options={TIPOS}
+              onChange={setTipo}
+              disabled={!!initial}
+              placeholder="Seleccionar tipo…"
+            />
+          </FormField>
+        ),
+        especie: (
+          <FormField
+            id="animal-especie"
+            label="Especie"
+            required={d.tipo === 'Avícola'}
+            disabledTip={
+              d.tipo !== 'Avícola' ? 'Solo aplica cuando el tipo de animal es Avícola.' : undefined
+            }
+          >
+            <CustomSelect
+              id="animal-especie"
+              value={d.especie}
+              options={[...AVIAN_SPECIES]}
+              onChange={(v) => set('especie', v)}
+              disabled={d.tipo !== 'Avícola'}
+              placeholder={d.tipo === 'Avícola' ? 'Seleccionar especie…' : 'No aplica'}
+            />
+          </FormField>
+        ),
+        raza: (
+          <FormField id="animal-raza" label="Raza" required>
+            {(RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
+              // "Otro" has no list to pick from: the breed (or cross) is typed.
+              <Input
+                id="animal-raza"
+                className={INPUT_MOBILE}
+                placeholder="Ej. Cruce criollo"
+                maxLength={100}
+                value={d.raza}
+                onChange={(e) => set('raza', e.target.value)}
+              />
+            ) : (
+              <CustomSelect
+                id="animal-raza"
+                value={d.raza}
+                options={RAZAS_BY_TIPO[d.tipo] ?? []}
+                onChange={(v) => set('raza', v)}
+                placeholder="Seleccionar raza…"
+              />
+            )}
+          </FormField>
+        ),
+        sexo: (
+          <FormField id="animal-sexo" label="Sexo" required>
+            <CustomSelect
+              id="animal-sexo"
+              value={d.sexo}
+              options={[...ANIMAL_SEXOS]}
+              onChange={(v) => set('sexo', v)}
+              placeholder="Seleccionar sexo…"
+            />
+          </FormField>
+        ),
+        finalidad: (
+          <div className="md:col-span-2">
+            <FormField
+              id="animal-finalidad"
+              label="Finalidad productiva"
+              required
+              hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
+            >
+              <MultiSelect
+                id="animal-finalidad"
+                values={d.finalidades}
+                options={purposeOptions.map((p) => ({ value: p, label: PURPOSE_LABEL[p] }))}
+                onChange={(finalidades) => setD((prev) => ({ ...prev, finalidades }))}
+              />
+            </FormField>
+          </div>
+        ),
+        peso: (
+          <FormField id="animal-peso" label="Peso" required>
+            <NumberInput
+              id="animal-peso"
+              className={INPUT_MOBILE}
+              placeholder="120"
+              suffix="kg"
+              value={d.peso}
+              onValueChange={(v) => set('peso', v)}
+            />
+          </FormField>
+        ),
+        ubicacion: (
+          <LocationField
+            id="animal-ubicacion"
+            facility={d.facility || null}
+            value={d.ubicacion}
+            onChange={(v) => set('ubicacion', v)}
+            required
+          />
+        ),
+        sede: (
+          <FormFacility
+            id="animal-sede"
+            facilities={facilities}
+            state={facilityState}
+            hadFacility={!!initial?.facility}
+            value={d.facility}
+            onChange={(v) => set('facility', v)}
+          />
+        ),
+        salud: (
+          <FormField
+            id="animal-salud"
+            label="Salud"
+            required
+            // A record from before the rule: it stays until someone gives it de baja.
+            hint={
+              d.salud === 'Fallecido'
+                ? 'Figura como fallecido. Si murió, usa Dar de baja → Muerte.'
+                : undefined
+            }
+          >
+            <CustomSelect
+              id="animal-salud"
+              value={d.salud}
+              options={SALUDES_VIVO}
+              onChange={(v) => set('salud', v)}
+            />
+          </FormField>
+        ),
+        nacimiento: (
+          <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
+            <DatePickerInput
+              id="animal-nacimiento"
+              value={d.nacimiento}
+              onChange={(v) => set('nacimiento', v)}
+              max={todayInBogota()}
+            />
+          </FormField>
+        ),
+        madre: (
+          <FormField
+            id="animal-madre"
+            label="Madre"
+            hint={bornTo ? 'Registro de nacimiento.' : 'Solo si nació en la finca.'}
+          >
+            <CustomSelect
+              id="animal-madre"
+              value={
+                motherOptions.find((m) => m._uuid === d.madre)
+                  ? `${motherOptions.find((m) => m._uuid === d.madre)!.id} · ${motherOptions.find((m) => m._uuid === d.madre)!.nombre}`
+                  : ''
+              }
+              options={[
+                'Sin madre registrada',
+                ...motherOptions.map((m) => `${m.id} · ${m.nombre}`),
+              ]}
+              onChange={(v) =>
+                set('madre', motherOptions.find((m) => `${m.id} · ${m.nombre}` === v)?._uuid ?? '')
+              }
+              placeholder="Sin madre registrada"
+            />
+          </FormField>
+        ),
+        purchase_price: (
+          <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
+            <NumberInput
+              id="animal-precio"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="Ej. 2.500.000"
+              value={d.purchase_price}
+              onValueChange={(v) => set('purchase_price', v)}
+            />
+          </FormField>
+        ),
+        acquired_at: (
+          <FormField
+            id="animal-adquisicion"
+            label="Fecha de adquisición"
+            required
+            error={acquiredError}
+          >
+            <DatePickerInput
+              id="animal-adquisicion"
+              value={d.acquired_at}
+              onChange={(v) => set('acquired_at', v)}
+              max={todayInBogota()}
+              min={d.nacimiento || undefined}
+            />
+          </FormField>
+        ),
+        exit_reason: (
+          <FormField id="animal-exit-reason" label="Motivo de baja">
+            <CustomSelect
+              id="animal-exit-reason"
+              value={d.exit_reason ? EXIT_REASON_LABEL[d.exit_reason as ExitReason] : ''}
+              options={['Sin baja', ...Object.values(EXIT_REASON_LABEL)]}
+              onChange={(label) => {
+                const reason =
+                  (Object.entries(EXIT_REASON_LABEL).find(([, l]) => l === label)?.[0] as
+                    ExitReason | undefined) ?? ''
+                setD((prev) => ({
+                  ...prev,
+                  exit_reason: reason,
+                  exited_at: reason ? prev.exited_at || todayInBogota() : '',
+                  sale_value: reason ? (reason === 'venta' ? prev.sale_value : '0') : '',
+                  exit_note: reason ? prev.exit_note : '',
+                  health_before_exit: reason ? prev.health_before_exit : '',
+                }))
+              }}
+              placeholder="Sin baja"
+            />
+          </FormField>
+        ),
+        exited_at: (
+          <FormField
+            id="animal-exited-at"
+            label="Fecha de baja"
+            required={!!d.exit_reason}
+            error={exitedError}
+            disabledTip={!d.exit_reason ? 'Se habilita al elegir un motivo de baja.' : undefined}
+          >
+            <DatePickerInput
+              id="animal-exited-at"
+              value={d.exited_at}
+              onChange={(v) => set('exited_at', v)}
+              max={todayInBogota()}
+              min={d.acquired_at || d.nacimiento || undefined}
+              disabled={!d.exit_reason}
+            />
+          </FormField>
+        ),
+        sale_value: (
+          <FormField
+            id="animal-sale-value"
+            label="Valor de venta (COP)"
+            required={!!d.exit_reason}
+            disabledTip={
+              !d.exit_reason
+                ? 'Se habilita al elegir un motivo de baja.'
+                : d.exit_reason !== 'venta'
+                  ? 'Solo se habilita cuando el motivo de baja es Venta; en otros motivos es 0.'
+                  : undefined
+            }
+          >
+            <NumberInput
+              id="animal-sale-value"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="0"
+              value={d.sale_value}
+              onValueChange={(v) => set('sale_value', v)}
+              disabled={!d.exit_reason || d.exit_reason !== 'venta'}
+            />
+          </FormField>
+        ),
+        exit_note: (
+          <FormField
+            id="animal-exit-note"
+            label="Nota de baja"
+            required={!!d.exit_reason}
+            disabledTip={!d.exit_reason ? 'Se habilita al elegir un motivo de baja.' : undefined}
+          >
+            <Input
+              id="animal-exit-note"
+              className={INPUT_MOBILE}
+              placeholder="Motivo o detalle de la baja…"
+              maxLength={500}
+              value={d.exit_note}
+              onChange={(e) => set('exit_note', e.target.value)}
+              disabled={!d.exit_reason}
+            />
+          </FormField>
+        ),
+        health_before_exit: (
+          <FormField
+            id="animal-health-before-exit"
+            label="Salud previa"
+            disabledTip={!d.exit_reason ? 'Se habilita al elegir un motivo de baja.' : undefined}
+          >
+            <CustomSelect
+              id="animal-health-before-exit"
+              value={d.health_before_exit}
+              options={['Sin registro', ...SALUDES]}
+              onChange={(v) => set('health_before_exit', v === 'Sin registro' ? '' : v)}
+              disabled={!d.exit_reason}
+              placeholder="Sin registro"
+            />
+          </FormField>
+        ),
+        notas: (
+          <NotesField
+            id="animal-nota"
+            placeholder="Observaciones sobre este animal…"
+            value={d.note}
+            onChange={(v) => set('note', v)}
+          />
+        ),
+      })}
     </FormModal>
   )
 }
@@ -1294,55 +1471,60 @@ function AnimalesContent() {
       metaAnimals.map((a) => (a.madre ? (motherName.get(a.madre) ?? '') : '')).filter(Boolean),
     ),
   ].sort((a, b) => a.localeCompare(b, 'es'))
-  const columns: ColumnDef<Animal>[] = [
-    col({ key: 'id', label: 'ID', filter: 'text' }),
-    col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
-    col({ key: 'tipo', label: 'Tipo', filter: 'list', options: TIPOS }),
-    col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
-    col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
-    col({ key: 'sexo', label: 'Sexo', filter: 'list', options: [...ANIMAL_SEXOS] }),
-    col({
-      key: 'finalidad',
-      label: 'Finalidad',
-      filter: 'list',
-      options: Object.values(PURPOSE_LABEL),
-    }),
-    col({ key: 'peso', label: 'Peso', filter: 'number' }),
-    col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
-    col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
-    col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
-    col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
-    col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
-    col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
-    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number', format: 'money' }),
-    col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
-    // The exit of an animal only exists in the "Dados de baja" view.
-    ...(showExited
-      ? [
-          col<Animal>({
-            key: 'exit_reason',
-            label: 'Motivo baja',
-            filter: 'list',
-            options: Object.values(EXIT_REASON_LABEL),
-          }),
-          col<Animal>({
-            key: 'exited_at',
-            label: 'Fecha baja',
-            filter: 'date',
-            maxDate: todayInBogota(),
-          }),
-          col<Animal>({
-            key: 'sale_value',
-            label: 'Valor venta',
-            filter: 'number',
-            format: 'money',
-          }),
-          plainCol<Animal>('exit_note', 'Nota baja'),
-        ]
-      : []),
-    plainCol('notas', 'Notas'),
-    plainCol('acciones', 'Acciones', 'right'),
-  ]
+  const columns: ColumnDef<Animal>[] = orderByFieldKeys(
+    [
+      col({ key: 'id', label: 'ID', filter: 'text' }),
+      col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
+      col({ key: 'tipo', label: 'Tipo', filter: 'list', options: TIPOS }),
+      col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
+      col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
+      col({ key: 'sexo', label: 'Sexo', filter: 'list', options: [...ANIMAL_SEXOS] }),
+      col({
+        key: 'finalidad',
+        label: 'Finalidad',
+        filter: 'list',
+        options: Object.values(PURPOSE_LABEL),
+      }),
+      col({ key: 'peso', label: 'Peso', filter: 'number' }),
+      col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
+      col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
+      col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
+      col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
+      col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
+      col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
+      col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number', format: 'money' }),
+      col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
+      col<Animal>({
+        key: 'exit_reason',
+        label: 'Motivo baja',
+        filter: 'list',
+        options: Object.values(EXIT_REASON_LABEL),
+      }),
+      col<Animal>({
+        key: 'exited_at',
+        label: 'Fecha baja',
+        filter: 'date',
+        maxDate: todayInBogota(),
+      }),
+      col<Animal>({
+        key: 'sale_value',
+        label: 'Valor venta',
+        filter: 'number',
+        format: 'money',
+      }),
+      plainCol<Animal>('exit_note', 'Nota baja'),
+      col<Animal>({
+        key: 'health_before_exit',
+        label: 'Salud previa',
+        filter: 'list',
+        options: SALUDES,
+      }),
+      plainCol('notas', 'Notas'),
+      plainCol('acciones', 'Acciones', 'right'),
+    ],
+    ANIMAL_FIELD_ORDER,
+    (c) => c.key,
+  )
 
   // Sede sorts by the facility name, which only the page knows: the query sorts
   // the rest.
@@ -1565,15 +1747,14 @@ function AnimalesContent() {
               )}
             </div>
 
-            <div className="hidden lg:flex flex-wrap gap-1.5">
-              <Chip
-                active={activeSalud.length === 0}
-                count={scopeMeta.length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => setColFilter('salud', [])}
-              >
-                Todos
-              </Chip>
+            <ChipGroup
+              className="hidden lg:flex"
+              all={{
+                active: activeSalud.length === 0,
+                count: scopeMeta.length,
+                onClick: () => setColFilter('salud', []),
+              }}
+            >
               {SALUDES.map((sal) => (
                 <Chip
                   key={sal}
@@ -1594,7 +1775,7 @@ function AnimalesContent() {
               >
                 Dados de baja
               </Chip>
-            </div>
+            </ChipGroup>
           </ListPanelHeader>
         }
         footer={
@@ -1751,27 +1932,26 @@ function AnimalesContent() {
                 <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                   {r.acquired_at ? fmtDate(r.acquired_at) : '-'}
                 </td>
-                {showExited && (
-                  <>
-                    <td className={cn(TD, 'text-muted-foreground')}>
-                      {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
-                    </td>
-                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                      {r.exited_at ? fmtDate(r.exited_at) : '-'}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                      )}
-                    >
-                      {fmtCOP(r.sale_value)}
-                    </td>
-                    <td className={cn(TD, 'max-w-[200px]')}>
-                      <ExpandableNote note={r.exit_note || null} />
-                    </td>
-                  </>
-                )}
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {r.exited_at ? fmtDate(r.exited_at) : '-'}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                  )}
+                >
+                  {fmtCOP(r.sale_value)}
+                </td>
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote note={r.exit_note || null} />
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {r.health_before_exit || '-'}
+                </td>
                 <td className={cn(TD, 'max-w-[200px]')}>
                   <ExpandableNote
                     note={r.note ?? null}

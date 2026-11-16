@@ -29,10 +29,10 @@ describe('shared import columns', () => {
       ['ID', true],
       ['Nombre', true],
       ['Ubicación', true],
-      ['Sede', false],
+      ['Sede', true],
       ['Notas', false],
     ])
-    expect(requiredSummary(specs)).toBe('Columnas requeridas: todas excepto Sede y Notas.')
+    expect(requiredSummary(specs)).toBe('Columnas requeridas: todas excepto Notas.')
   })
 
   it('checks a Sede cell the same way in every module', () => {

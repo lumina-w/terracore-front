@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
@@ -35,24 +36,31 @@ export function AmountRow({
 }) {
   return (
     <div className={cn(strong && 'bg-background')}>
-      <div className="flex items-center justify-between gap-3 px-5 py-3">
+      <div className="grid grid-cols-[1fr_auto_minmax(6rem,auto)] items-center gap-3 px-5 py-3">
         <span
-          className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
+          className={cn(
+            'min-w-0 text-sm',
+            strong ? 'font-bold text-foreground' : 'text-muted-foreground',
+          )}
         >
           {label}
+        </span>
+        <span className="justify-self-end">
           {onDetail && (
-            <button
-              type="button"
+            <Button
+              variant="tertiary"
+              size="sm"
+              iconLeft={<Icon name="eye" size={14} />}
               onClick={onDetail}
-              className="ml-2 text-xs font-medium text-primary underline-offset-2 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring rounded"
+              className="h-7 px-2 text-xs"
             >
               Ver detalle
-            </button>
+            </Button>
           )}
         </span>
         <span
           className={cn(
-            'text-sm tabular-nums',
+            'text-right text-sm tabular-nums',
             strong ? 'font-bold' : 'font-semibold',
             negative ? 'text-destructive-900' : 'text-foreground',
           )}
@@ -60,7 +68,7 @@ export function AmountRow({
           {value}
         </span>
       </div>
-      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3 -mt-2" />}
+      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3" />}
     </div>
   )
 }
@@ -85,7 +93,7 @@ export function NotComputedRow({
           <Badge dot={false}>En desarrollo</Badge>
         </span>
       </div>
-      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3 -mt-2" />}
+      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3" />}
     </div>
   )
 }
@@ -134,7 +142,7 @@ export function Field({
 }) {
   return (
     <div>
-      <Label htmlFor={id} required={required} optional={optional}>
+      <Label htmlFor={id} required={required} optional={optional ?? !required}>
         {label}
       </Label>
       {children}

@@ -34,6 +34,7 @@ export function CustomSelect({
   icons,
   searchable,
   searchPlaceholder = 'Buscar…',
+  headerAction,
   size = 'md',
 }: {
   value: string
@@ -51,6 +52,8 @@ export function CustomSelect({
   /** Adds a search box at the top of the menu, for long option lists. */
   searchable?: boolean
   searchPlaceholder?: string
+  /** Optional action rendered beside the search box above the options list. */
+  headerAction?: React.ReactNode | ((query: string, close: () => void) => React.ReactNode)
   /** `sm` is the short pill of a filter row (Panel charts), beside the filter chips. */
   size?: 'md' | 'sm'
 }) {
@@ -123,15 +126,19 @@ export function CustomSelect({
         className="overflow-hidden"
       >
         <div data-cs-drop="" className="flex min-h-0 flex-col">
-          {searchable && (
-            <div className="border-b border-border p-2">
-              <SearchField
-                autoFocus
-                value={query}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+          {(searchable || headerAction) && (
+            <div className="flex items-center gap-2 border-b border-border p-2">
+              {searchable && (
+                <SearchField
+                  autoFocus
+                  value={query}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="min-w-0 flex-1"
+                />
+              )}
+              {typeof headerAction === 'function' ? headerAction(query, close) : headerAction}
             </div>
           )}
           <div className="overflow-y-auto max-h-[220px] py-1">
@@ -186,6 +193,7 @@ export function DatePickerInput({
   max,
   id,
   ariaLabel,
+  disabled = false,
   className,
 }: {
   value: string
@@ -194,6 +202,7 @@ export function DatePickerInput({
   max?: string
   id?: string
   ariaLabel?: string
+  disabled?: boolean
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -207,6 +216,7 @@ export function DatePickerInput({
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
 
   const toggle = () => {
+    if (disabled) return
     if (!open && parsed) {
       setViewYear(parsed.getFullYear())
       setViewMonth(parsed.getMonth())
@@ -258,10 +268,12 @@ export function DatePickerInput({
         aria-haspopup="dialog"
         aria-expanded={open}
         data-dp-trigger=""
+        disabled={disabled}
         onClick={toggle}
         className={cn(
           'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
           FIELD_MOBILE,
           className,

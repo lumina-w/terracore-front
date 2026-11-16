@@ -306,6 +306,7 @@ export function DashboardPage() {
     vacunas: () => navigate('/salud-animal'),
     cultivos: () => navigate('/cultivos'),
     finanzas: () => navigate('/finanzas'),
+    variacion: () => navigate('/finanzas?tab=resumen&focus=variacion'),
   }
 
   // The herd: in the farm (not given de baja) and alive. The KPI and the donut
@@ -692,9 +693,9 @@ export function DashboardPage() {
         'Sin datos de finanzas',
         margin == null ? 'este mes' : `este mes · margen ${margin}%`,
       ),
-      icon: 'wallet',
+      icon: 'dollar-sign',
       status: { kind: 'sign', value: resultNow } satisfies KpiStatus,
-      link: { label: 'Ver finanzas', icon: 'wallet' },
+      link: { label: 'Ver finanzas', icon: 'dollar-sign' },
     },
     {
       key: 'variacion',
@@ -707,9 +708,9 @@ export function DashboardPage() {
           ? ''
           : `frente a ${lastMonthName} · ${resultDiff > 0 ? '+' : ''}${fmtMoney(resultDiff)}`,
       ),
-      icon: resultPct != null && resultPct < 0 ? 'trending-down' : 'trending-up',
+      icon: 'dollar-sign',
       status: { kind: 'sign', value: resultPct } satisfies KpiStatus,
-      link: { label: 'Ver finanzas', icon: 'wallet' },
+      link: { label: 'Ver finanzas', icon: 'dollar-sign' },
     },
   ]
   // Most important first: the money and what needs attention today, then what
@@ -734,7 +735,7 @@ export function DashboardPage() {
   const vacunas = vaccines
     .filter((v) => v.is_due_soon)
     .sort((a, b) => String(a.expires_at).localeCompare(String(b.expires_at)))
-    .slice(0, 6)
+    .slice(0, 5)
     .map((v) => ({
       vacuna: v.vaccine_name,
       animalId: v.animal,
@@ -810,7 +811,10 @@ export function DashboardPage() {
       period={financePeriod}
       onPeriodChange={setFinancePeriod}
       action={
-        <TextAction onClick={() => navigate('/finanzas')} icon={<Icon name="wallet" size={14} />}>
+        <TextAction
+          onClick={() => navigate('/finanzas')}
+          icon={<Icon name="dollar-sign" size={14} />}
+        >
           Ver finanzas
         </TextAction>
       }
@@ -1087,6 +1091,7 @@ export function DashboardPage() {
         >
           {access.animals && (
             <SectionCard
+              className="h-full"
               title="Próximos refuerzos"
               tone={vacunas.length > 0 ? 'info' : undefined}
               subtitle="Vacunas cuyo refuerzo vence en los próximos 30 días."
@@ -1128,6 +1133,7 @@ export function DashboardPage() {
           )}
 
           <SectionCard
+            className="h-full"
             // Yellow while something is near its minimum: a thing to watch.
             tone={stockBajo.length > 0 ? 'warning' : undefined}
             title="Stock bajo"
@@ -1170,6 +1176,7 @@ export function DashboardPage() {
           </SectionCard>
 
           <SectionCard
+            className="h-full"
             title="Actividad reciente"
             tone={activityHasData ? 'info' : undefined}
             subtitle="Últimas 5 acciones, primero las pendientes de sincronizar."

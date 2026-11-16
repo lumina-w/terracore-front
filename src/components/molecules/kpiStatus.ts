@@ -20,7 +20,7 @@ export type KpiStatus =
   | { kind: 'sign'; value: number | null | undefined }
   | { kind: 'alert' | 'warn' | 'good'; count: number | null | undefined }
   | { kind: 'compare'; value: number | null | undefined; reference: number | null | undefined }
-  | { kind: 'info' }
+  | { kind: 'info'; count?: number | null }
 
 const has = (n: number | null | undefined): n is number => n != null && Number.isFinite(n)
 
@@ -28,6 +28,9 @@ const has = (n: number | null | undefined): n is number => n != null && Number.i
 export function kpiStatusTone(status: KpiStatus): Tone {
   switch (status.kind) {
     case 'info':
+      if ('count' in status && status.count !== undefined) {
+        return !has(status.count) || status.count <= 0 ? 'neutral' : 'info'
+      }
       return 'info'
     case 'sign':
       if (!has(status.value) || status.value === 0) return 'neutral'

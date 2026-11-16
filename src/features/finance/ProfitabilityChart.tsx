@@ -18,10 +18,12 @@ export function ProfitabilityChart({
   title,
   subtitle,
   rows,
+  inPeriod = 'en este período',
 }: {
   title: string
   subtitle: string
   rows: { label: string; revenue: number; costs: number; profit: number }[]
+  inPeriod?: string
 }) {
   const [metric, setMetric] = useState<ProfitabilityMetric>('profit')
   const data = useMemo<SeriesChartPoint[]>(
@@ -57,7 +59,7 @@ export function ProfitabilityChart({
         formatValue={fmtMoney}
         formatAxis={(value) => fmtMoneyShort(value).replace('$ ', '')}
         emptyIcon="percent"
-        emptyTitle="Sin lotes en este período"
+        emptyTitle={`Sin lotes ${inPeriod}`}
         emptyDescription="Aquí verás la comparativa de ingresos, costos y utilidad por lote."
       />
     </SectionCard>

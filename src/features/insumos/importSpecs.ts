@@ -8,6 +8,7 @@ import {
   textRule,
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 import { DOSE_UNITS } from '@/features/salud-animal/types'
 
 /** Same lists the Insumos form offers. */
@@ -55,27 +56,53 @@ export function nextInsumoCode(tipo: string, taken: readonly string[]): string {
 }
 
 /**
- * The template, spec and preview columns, in the order of the Insumos table. Unidad has no
- * table column (it is shown with the quantity), so it sits next to Cantidad; Stock is
- * computed and is not imported. The parser also reads the older names (Código, Categoria,
- * Minimo, UltimaCompra, CostoUnitario, Nota).
+ * Canonical order of Insumos fields: shared by the table, the Add/Edit
+ * modals and the CSV instructions/template/export.
  */
-export const INSUMO_CSV_COLS = [
-  'ID',
-  'Nombre',
-  'Tipo',
-  'Proveedor',
-  'Cantidad',
-  'Unidad',
-  'Contenido por unidad',
-  'Unidad del contenido',
-  'Mínimo',
-  'Ubicación',
-  'Sede',
-  'Última compra',
-  'Costo unit.',
-  'Notas',
+export const INSUMO_FIELD_ORDER = [
+  'id',
+  'nombre',
+  'categoria',
+  'proveedor',
+  'cantidad',
+  'contenido',
+  'minimo',
+  'ubicacion',
+  'sede',
+  '_stock',
+  'ultimaCompra',
+  'unit_cost',
+  'nota',
+  'acciones',
 ] as const
+
+export type InsumoFieldKey = (typeof INSUMO_FIELD_ORDER)[number]
+
+const INSUMO_CSV_BY_KEY: Partial<Record<InsumoFieldKey, string | readonly string[]>> = {
+  id: 'ID',
+  nombre: 'Nombre',
+  categoria: 'Tipo',
+  proveedor: 'Proveedor',
+  cantidad: ['Cantidad', 'Unidad'],
+  contenido: ['Contenido por unidad', 'Unidad del contenido'],
+  minimo: 'Mínimo',
+  ubicacion: 'Ubicación',
+  sede: 'Sede',
+  ultimaCompra: 'Última compra',
+  unit_cost: 'Costo unit.',
+  nota: 'Notas',
+}
+
+/**
+ * The template, spec and preview columns, derived from `INSUMO_FIELD_ORDER`.
+ * Unidad has no table column (it is shown with the quantity), so it sits next
+ * to Cantidad; Stock is computed and is not imported. The parser also reads the
+ * older names (Código, Categoria, Minimo, UltimaCompra, CostoUnitario, Nota).
+ */
+export const INSUMO_CSV_COLS: readonly string[] = deriveCsvOrder(
+  INSUMO_FIELD_ORDER,
+  INSUMO_CSV_BY_KEY,
+)
 
 /** Insumos import columns that may be left empty; every other one is required. */
 export const INSUMO_OPTIONAL_COLS = [
@@ -84,7 +111,6 @@ export const INSUMO_OPTIONAL_COLS = [
   'Unidad del contenido',
   'Última compra',
   'Notas',
-  'Sede',
 ]
 
 /** The units a content per unit is written in: the ones a Salud animal dose takes. */

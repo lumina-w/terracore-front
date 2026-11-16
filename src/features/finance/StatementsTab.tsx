@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { useActiveFacility, useFacilityChoice } from '@/context/facility-context'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
@@ -16,10 +18,11 @@ import {
 } from '@/components/shared/DataTable'
 import { useEffect, useMemo, useState } from 'react'
 import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
-import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
+import { FinancePeriodBar } from './FinancePeriodBar'
 import { HISTORY_PERIODS } from '@/components/shared/periods'
 import { todayInBogota } from '@/lib/dates'
 import { addDaysISO, rangeErrorText, resolveHistoryRange, validateRange } from '@/lib/periodRange'
+import { historyPeriodTitleSuffix } from './summaryPeriod'
 import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
@@ -36,15 +39,135 @@ const PLAN_NAMES: Record<FinancePlanLevel, string> = {
   enterprise: 'Enterprise',
 }
 
-function StatementDetail({
+function StatementKpiCards({
   statement,
   currentLevel,
+  suffix = 'del período',
 }: {
   statement: Statement
   currentLevel?: FinancePlanLevel
+  suffix?: string
 }) {
-  // A ranged statement has the patrimonio of today, not of the end of the range.
-  const equityIsToday = statement.equityAsOf === 'today'
+  const plan: FinancePlanLevel =
+    currentLevel !== undefined && !hasLevel(currentLevel, statement.planLevel)
+      ? currentLevel
+      : statement.planLevel
+  const ingresos = Object.entries(statement.revenueByProduct)
+    .filter(([, value]) => value > 0)
+    .sort(([, a], [, b]) => b - a)
+  const gastos = [
+    ['Animales', statement.animalExpenses],
+    ['Insumos', statement.supplyExpenses ?? 0],
+    ['Salud animal', statement.healthExpenses],
+    ['Cultivos', statement.cropExpenses],
+    ['Producción', statement.productionCosts ?? 0],
+    ['Herramientas', statement.toolExpenses ?? 0],
+  ]
+    .filter(([, value]) => Number(value) > 0)
+    .sort(([, a], [, b]) => Number(b) - Number(a)) as Array<[string, number]>
+  const label = periodLabel(statement)
+
+  return (
+    <SummaryCards columns={3}>
+      {(openCards) => (
+        <>
+          <KpiCard
+            label={`Ingresos ${suffix}`}
+            value={fmtMoney(statement.revenueTotal)}
+            sub={label}
+            icon={<Icon name="dollar-sign" size={20} />}
+            status={{ kind: 'good', count: statement.revenueTotal }}
+          >
+            <KpiDistribution
+              open={openCards}
+              label="Por producto"
+              max={4}
+              empty={<KpiEmpty>Sin ingresos en el período</KpiEmpty>}
+              items={ingresos.map(([product, amount]) => ({
+                key: product,
+                label: productLabel(product),
+                count: fmtMoney(amount),
+                value: amount,
+                icon: <Icon name="hand-coins" size={15} />,
+                chipClass: 'bg-success-100 text-success-foreground',
+                barClass: 'bg-success',
+              }))}
+            />
+            <CalcExplainer items={[explain('ingresos', plan)]} />
+          </KpiCard>
+          <KpiCard
+            label={`Gastos ${suffix}`}
+            value={fmtMoney(statement.expensesTotal)}
+            sub={label}
+            icon={<Icon name="receipt" size={20} />}
+            status={{ kind: 'alert', count: statement.expensesTotal }}
+          >
+            <KpiDistribution
+              open={openCards}
+              label="En qué se fue el gasto"
+              max={4}
+              empty={<KpiEmpty>Sin gastos en el período</KpiEmpty>}
+              items={gastos.map(([category, amount]) => ({
+                key: category,
+                label: category,
+                count: fmtMoney(amount),
+                value: amount,
+                icon: <Icon name="receipt" size={15} />,
+                chipClass: 'bg-destructive-100 text-destructive-900',
+                barClass: 'bg-destructive',
+              }))}
+            />
+            <CalcExplainer items={[explain('gastos-total', plan)]} />
+          </KpiCard>
+          <KpiCard
+            label={`Utilidad neta ${suffix}`}
+            value={fmtMoney(statement.netProfit)}
+            sub={statement.isClosed ? 'Período cerrado' : 'Período abierto'}
+            icon={<Icon name="trending-up" size={20} />}
+            status={{ kind: 'sign', value: statement.netProfit }}
+          >
+            <KpiDistribution
+              open={openCards}
+              label="Ingresos contra gastos"
+              empty={<KpiEmpty>Sin movimientos en el período</KpiEmpty>}
+              items={[
+                {
+                  key: 'in',
+                  label: 'Ingresos',
+                  count: fmtMoney(statement.revenueTotal),
+                  value: statement.revenueTotal,
+                  icon: <Icon name="arrow-down-left" size={15} />,
+                  chipClass: 'bg-success-100 text-success-foreground',
+                  barClass: 'bg-success',
+                },
+                {
+                  key: 'out',
+                  label: 'Gastos',
+                  count: fmtMoney(statement.expensesTotal),
+                  value: statement.expensesTotal,
+                  icon: <Icon name="arrow-up-right" size={15} />,
+                  chipClass: 'bg-destructive-100 text-destructive-900',
+                  barClass: 'bg-destructive',
+                },
+              ]}
+            />
+            <CalcExplainer items={[explain('resultado-periodo', plan)]} />
+          </KpiCard>
+        </>
+      )}
+    </SummaryCards>
+  )
+}
+
+function StatementDetail({
+  statement,
+  currentLevel,
+  suffix = 'del período',
+}: {
+  statement: Statement
+  currentLevel?: FinancePlanLevel
+  suffix?: string
+}) {
   // Herramientas is not part of Semilla: a period read on that plan hides it.
   const showTools =
     statement.toolsApplicable &&
@@ -67,168 +190,170 @@ function StatementDetail({
 
   return (
     <div className="space-y-6">
-      <SectionCard
-        title="Resultado del período"
-        subtitle={
-          statement.generatedAt
-            ? `Generado el ${fmtDate(statement.generatedAt)}${statement.isClosed ? ' · Período cerrado' : ''}`
-            : fmtPeriod(statement.periodStart, statement.periodEnd)
-        }
-      >
-        <div className="divide-y divide-muted">
-          <AmountRow
-            label="Ingresos"
-            value={fmtMoney(statement.revenueTotal)}
-            explain={explain('ingresos', plan)}
-          />
-          <AmountRow
-            label="Gastos"
-            value={fmtMoney(statement.expensesTotal)}
-            explain={explain('gastos-total', plan)}
-          />
-          <AmountRow
-            label="Utilidad neta"
-            value={fmtMoney(statement.netProfit)}
-            strong
-            negative={statement.netProfit < 0}
-            explain={explain('resultado-periodo', plan)}
-          />
-        </div>
-      </SectionCard>
-
-      {statement.animalSales > 0 && (
-        <SectionCard title="Ingresos por origen">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 items-start">
+        <SectionCard
+          title={`Resultado ${suffix}`}
+          subtitle={
+            statement.generatedAt
+              ? `Generado el ${fmtDate(statement.generatedAt)}${statement.isClosed ? ' · Período cerrado' : ''}`
+              : fmtPeriod(statement.periodStart, statement.periodEnd)
+          }
+        >
           <div className="divide-y divide-muted">
             <AmountRow
-              label="Ventas de producción"
-              value={fmtMoney(statement.revenueTotal - statement.animalSales)}
-              explain={explain('ingresos-produccion', plan)}
+              label="Ingresos"
+              value={fmtMoney(statement.revenueTotal)}
+              explain={explain('ingresos', plan)}
             />
             <AmountRow
-              label="Ventas de animales"
-              value={fmtMoney(statement.animalSales)}
-              explain={explain('ingresos-animales', plan)}
+              label="Gastos"
+              value={fmtMoney(statement.expensesTotal)}
+              explain={explain('gastos-total', plan)}
+            />
+            <AmountRow
+              label="Utilidad neta"
+              value={fmtMoney(statement.netProfit)}
+              strong
+              negative={statement.netProfit < 0}
+              explain={explain('resultado-periodo', plan)}
             />
           </div>
         </SectionCard>
-      )}
 
-      {ingresos.length > 0 && (
-        <SectionCard title="Ingresos por tipo de producto">
-          <CalcExplainer
-            items={[explain('ingresos-tipo', plan)]}
-            className="border-b border-border px-5 py-2"
-          />
+        <SectionCard title={`Gastos ${suffix}`}>
+          {olderPlan && (
+            <CardNote>
+              {`Este período se generó con el plan ${PLAN_NAMES[statement.planLevel] ?? statement.planLevel}: solo incluye el detalle de gastos que ese plan calculaba.`}
+            </CardNote>
+          )}
           <div className="divide-y divide-muted">
-            {ingresos.map(([tipo, valor]) => (
-              <AmountRow key={tipo} label={productLabel(tipo)} value={fmtMoney(valor)} />
-            ))}
+            {/* The five categories show in every plan; a statement generated before a
+                category existed shows 0 in it. */}
+            <AmountRow
+              label="Animales"
+              value={fmtMoney(statement.animalExpenses)}
+              explain={explain('gastos-animales', plan)}
+            />
+            {statement.supplyExpenses !== null && (
+              <AmountRow
+                label="Insumos consumidos"
+                value={fmtMoney(statement.supplyExpenses)}
+                explain={explain('gastos-insumos', plan)}
+              />
+            )}
+            <AmountRow
+              label="Salud animal"
+              value={fmtMoney(statement.healthExpenses)}
+              explain={explain('gastos-salud', plan)}
+            />
+            <AmountRow
+              label="Cultivos"
+              value={fmtMoney(statement.cropExpenses)}
+              explain={explain('gastos-cultivos', plan)}
+            />
+            {statement.productionCosts !== null && (
+              <AmountRow
+                label="Producción"
+                value={fmtMoney(statement.productionCosts)}
+                explain={explain('gastos-produccion', plan)}
+              />
+            )}
+            {statement.toolExpenses !== null && (
+              <AmountRow
+                label="Mantenimiento de herramientas"
+                value={fmtMoney(statement.toolExpenses)}
+                explain={explain('gastos-herramientas', plan)}
+              />
+            )}
+            {/* Always 0 in the backend for now, so flagged rather than shown. */}
+            {statement.fixedCosts !== null && (
+              <NotComputedRow label="Costos fijos" explain={explain('costos-desarrollo', plan)} />
+            )}
+            {statement.variableCosts !== null && <NotComputedRow label="Costos variables" />}
+            {statement.lossTotal !== null && (
+              <AmountRow
+                label="Pérdidas"
+                value={fmtMoney(statement.lossTotal)}
+                negative={statement.lossTotal > 0}
+                explain={explain('perdidas', plan)}
+              />
+            )}
+            <AmountRow
+              label="Total gastos"
+              value={fmtMoney(statement.expensesTotal)}
+              strong
+              explain={explain('gastos-total', plan)}
+            />
           </div>
         </SectionCard>
-      )}
 
-      <SectionCard title="Gastos del período">
-        {olderPlan && (
-          <CardNote>
-            {`Este período se generó con el plan ${PLAN_NAMES[statement.planLevel] ?? statement.planLevel}: solo incluye el detalle de gastos que ese plan calculaba.`}
-          </CardNote>
-        )}
-        <div className="divide-y divide-muted">
-          {/* The five categories show in every plan; a statement generated before a
-              category existed shows 0 in it. */}
-          <AmountRow
-            label="Animales"
-            value={fmtMoney(statement.animalExpenses)}
-            explain={explain('gastos-animales', plan)}
-          />
-          {statement.supplyExpenses !== null && (
-            <AmountRow
-              label="Insumos consumidos"
-              value={fmtMoney(statement.supplyExpenses)}
-              explain={explain('gastos-insumos', plan)}
-            />
-          )}
-          <AmountRow
-            label="Salud animal"
-            value={fmtMoney(statement.healthExpenses)}
-            explain={explain('gastos-salud', plan)}
-          />
-          <AmountRow
-            label="Cultivos"
-            value={fmtMoney(statement.cropExpenses)}
-            explain={explain('gastos-cultivos', plan)}
-          />
-          {statement.productionCosts !== null && (
-            <AmountRow
-              label="Producción"
-              value={fmtMoney(statement.productionCosts)}
-              explain={explain('gastos-produccion', plan)}
-            />
-          )}
-          {statement.toolExpenses !== null && (
-            <AmountRow
-              label="Mantenimiento de herramientas"
-              value={fmtMoney(statement.toolExpenses)}
-              explain={explain('gastos-herramientas', plan)}
-            />
-          )}
-          {/* Always 0 in the backend for now, so flagged rather than shown. */}
-          {statement.fixedCosts !== null && (
-            <NotComputedRow label="Costos fijos" explain={explain('costos-desarrollo', plan)} />
-          )}
-          {statement.variableCosts !== null && <NotComputedRow label="Costos variables" />}
-          {statement.lossTotal !== null && (
-            <AmountRow
-              label="Pérdidas"
-              value={fmtMoney(statement.lossTotal)}
-              negative={statement.lossTotal > 0}
-              explain={explain('perdidas', plan)}
-            />
-          )}
-          <AmountRow
-            label="Total gastos"
-            value={fmtMoney(statement.expensesTotal)}
-            strong
-            explain={explain('gastos-total', plan)}
-          />
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        title={equityIsToday ? 'Patrimonio al día de hoy' : 'Patrimonio al cierre del período'}
-      >
-        {equityIsToday && (
+        <SectionCard title="Patrimonio al día de hoy">
           <CardNote>
             {statement.equityNote ??
-              'El patrimonio es el valor de hoy, no el del último día del rango: el sistema no guarda el patrimonio de cada día.'}
+              'El patrimonio es el valor actual de la finca al día de hoy y no se ve afectado por los filtros de período.'}
           </CardNote>
-        )}
-        <div className="divide-y divide-muted">
-          <AmountRow
-            label="Valor inventario insumos"
-            value={fmtMoney(statement.inventoryValue)}
-            explain={explain('inventario', plan)}
-          />
-          {showTools && (
+          <div className="divide-y divide-muted">
             <AmountRow
-              label="Valor herramientas"
-              value={fmtMoney(statement.toolsValue)}
-              explain={explain('herramientas', plan)}
+              label="Valor inventario insumos"
+              value={fmtMoney(statement.inventoryValue)}
+              explain={explain('inventario', plan)}
             />
+            {showTools && (
+              <AmountRow
+                label="Valor herramientas"
+                value={fmtMoney(statement.toolsValue)}
+                explain={explain('herramientas', plan)}
+              />
+            )}
+            <AmountRow
+              label="Valor del hato"
+              value={fmtMoney(statement.livestockValue)}
+              explain={explain('hato', plan)}
+            />
+            <AmountRow
+              label="Total patrimonio"
+              value={fmtMoney(equity)}
+              strong
+              explain={explain('patrimonio-cierre', plan)}
+            />
+          </div>
+        </SectionCard>
+      </div>
+
+      {(statement.animalSales > 0 || ingresos.length > 0) && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-start">
+          {statement.animalSales > 0 && (
+            <SectionCard title="Ingresos por origen">
+              <div className="divide-y divide-muted">
+                <AmountRow
+                  label="Ventas de producción"
+                  value={fmtMoney(statement.revenueTotal - statement.animalSales)}
+                  explain={explain('ingresos-produccion', plan)}
+                />
+                <AmountRow
+                  label="Ventas de animales"
+                  value={fmtMoney(statement.animalSales)}
+                  explain={explain('ingresos-animales', plan)}
+                />
+              </div>
+            </SectionCard>
           )}
-          <AmountRow
-            label="Valor del hato"
-            value={fmtMoney(statement.livestockValue)}
-            explain={explain('hato', plan)}
-          />
-          <AmountRow
-            label="Total patrimonio"
-            value={fmtMoney(equity)}
-            strong
-            explain={explain('patrimonio-cierre', plan)}
-          />
+
+          {ingresos.length > 0 && (
+            <SectionCard title="Ingresos por tipo de producto">
+              <CalcExplainer
+                items={[explain('ingresos-tipo', plan)]}
+                className="border-b border-border px-5 py-2"
+              />
+              <div className="divide-y divide-muted">
+                {ingresos.map(([tipo, valor]) => (
+                  <AmountRow key={tipo} label={productLabel(tipo)} value={fmtMoney(valor)} />
+                ))}
+              </div>
+            </SectionCard>
+          )}
         </div>
-      </SectionCard>
+      )}
     </div>
   )
 }
@@ -276,32 +401,19 @@ export function StatementsTab({
   const serverError = rangeErrorText(ranged.fieldErrors ?? null)
 
   const bar = restricted ? null : (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-full sm:max-w-56">
-          <CustomSelect
-            ariaLabel="Período"
-            value={period}
-            onChange={setPeriod}
-            options={HISTORY_PERIODS.map((item) => ({ value: item.id, label: item.label }))}
-            searchable
-            searchPlaceholder="Buscar período…"
-          />
-        </div>
-        {period === 'custom' && (
-          <div className="inline-flex flex-wrap items-center gap-2">
-            <DatePickerInput value={customFrom} onChange={setCustomFrom} max={today} />
-            <span className="text-sm text-muted-foreground">a</span>
-            <DatePickerInput value={customTo} onChange={setCustomTo} max={today} />
-          </div>
-        )}
-      </div>
-      {period === 'custom' && (rangeErrorText(customErrors) ?? serverError) && (
-        <p role="alert" className="m-0 text-xs text-destructive">
-          {rangeErrorText(customErrors) ?? serverError}
-        </p>
-      )}
-    </div>
+    <FinancePeriodBar
+      ariaLabel="Período"
+      period={period}
+      onPeriodChange={setPeriod}
+      custom={{ from: customFrom, to: customTo }}
+      onCustomChange={({ from, to }) => {
+        setCustomFrom(from)
+        setCustomTo(to)
+      }}
+      today={today}
+      options={HISTORY_PERIODS}
+      error={period === 'custom' ? (rangeErrorText(customErrors) ?? serverError) : null}
+    />
   )
 
   return (
@@ -314,7 +426,12 @@ export function StatementsTab({
         // The server's own words, no retry: the account is limited to some facilities.
         <StateMessage tone="error">{ranged.error}</StateMessage>
       ) : (
-        <RangeView range={range} planLevel={planLevel} data={ranged} />
+        <RangeView
+          range={range}
+          planLevel={planLevel}
+          data={ranged}
+          suffix={historyPeriodTitleSuffix(period, { from: customFrom, to: customTo })}
+        />
       )}
     </div>
   )
@@ -325,10 +442,12 @@ function RangeView({
   range,
   planLevel,
   data,
+  suffix = 'del período',
 }: {
   range: { start: string; end: string } | null
   planLevel?: FinancePlanLevel
   data: ReturnType<typeof useRangeStatement>
+  suffix?: string
 }) {
   const { statement, loading, error, fieldErrors } = data
   if (!range) {
@@ -341,7 +460,8 @@ function RangeView({
   if (!statement) return null
   return (
     <div className="space-y-6">
-      <StatementDetail statement={statement} currentLevel={planLevel} />
+      <StatementKpiCards statement={statement} currentLevel={planLevel} suffix={suffix} />
+      <StatementDetail statement={statement} currentLevel={planLevel} suffix={suffix} />
     </div>
   )
 }
@@ -458,6 +578,7 @@ function MonthlyHistory({
   const selected = statements.find((s) => s.id === selectedId) ?? statements[0]
   return (
     <div className="space-y-6">
+      <StatementKpiCards statement={selected} currentLevel={planLevel} />
       <ListPanel
         toolbar={
           <ListPanelHeader>

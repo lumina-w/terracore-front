@@ -101,6 +101,27 @@ function renderMenu(menu: 'sidebar' | 'bottom', access: ModuleAccess) {
 }
 
 describe('sidebar and bottom menu parity', () => {
+  it('organizes every enabled module by product area', () => {
+    signInAs('admin')
+    const access = computeModuleAccess({
+      plan: 'profesional',
+      operation_type: 'mixta',
+      tools_enabled: true,
+    })
+    const side = renderMenu('sidebar', access)
+    const groups = Array.from(side.container.querySelectorAll('aside nav > div')).map((group) => ({
+      label: group.querySelector('p')?.textContent,
+      items: Array.from(group.querySelectorAll('a')).map((link) => link.textContent?.trim()),
+    }))
+
+    expect(groups).toEqual([
+      { label: 'General', items: ['Panel Central'] },
+      { label: 'Operación', items: ['Animales', 'Cultivos', 'Producción', 'Salud Animal'] },
+      { label: 'Recursos', items: ['Insumos', 'Herramientas'] },
+      { label: 'Gestión', items: ['Finanzas', 'Sedes', 'Usuarios', 'Suscripción'] },
+    ])
+  })
+
   it.each(SCENARIOS)('offer the same modules: $name', ({ role, status }) => {
     signInAs(role)
     const access = computeModuleAccess(status)

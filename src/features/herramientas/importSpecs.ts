@@ -7,29 +7,53 @@ import {
   textRule,
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 
 /** Herramientas import columns that may be left empty; every other one is required. */
-export const TOOL_OPTIONAL_COLS = ['Notas', 'Sede']
+export const TOOL_OPTIONAL_COLS = ['Notas']
 
 /** Longest text the backend takes for a tool name; Notas is capped here. */
 export const TOOL_NAME_MAX = 255
 export const TOOL_NOTES_MAX = 500
 
 /**
- * Columns of the import, in the order of the Herramientas table on screen. The parser
- * still reads the older names (Condicion, UltimoMantenimiento, CostoCompra,
+ * Canonical order of Herramientas fields: shared by the table, the Add/Edit
+ * modals and the CSV instructions/template/export.
+ */
+export const TOOL_FIELD_ORDER = [
+  'id',
+  'nombre',
+  'condicion',
+  'ultimoMantenimiento',
+  'purchase_cost',
+  'maintenance_cost',
+  'sede',
+  'notas',
+  'acciones',
+] as const
+
+export type ToolFieldKey = (typeof TOOL_FIELD_ORDER)[number]
+
+const TOOL_CSV_BY_KEY: Partial<Record<ToolFieldKey, string>> = {
+  id: 'ID',
+  nombre: 'Nombre',
+  condicion: 'Condición',
+  ultimoMantenimiento: 'Último mantenimiento',
+  purchase_cost: 'Costo compra',
+  maintenance_cost: 'Costo mantenimiento',
+  sede: 'Sede',
+  notas: 'Notas',
+}
+
+/**
+ * Columns of the import, derived from `TOOL_FIELD_ORDER`. The parser still
+ * reads the older names (Condicion, UltimoMantenimiento, CostoCompra,
  * CostoMantenimiento): headers are compared without case, accents or spaces.
  */
-export const TOOL_IMPORT_HEADERS = [
-  'ID',
-  'Nombre',
-  'Condición',
-  'Último mantenimiento',
-  'Costo compra',
-  'Costo mantenimiento',
-  'Sede',
-  'Notas',
-] as const
+export const TOOL_IMPORT_HEADERS: readonly string[] = deriveCsvOrder(
+  TOOL_FIELD_ORDER,
+  TOOL_CSV_BY_KEY,
+)
 
 /** The ID, Sede and Notas columns of Herramientas, described by the shared base. */
 export function toolSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {

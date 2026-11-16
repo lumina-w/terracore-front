@@ -2,25 +2,26 @@ import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { FormField } from '@/components/molecules/form-modal'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/info-tip'
 import { TextAction } from '@/components/ui/text-action'
 import { Icon } from '@/components/ui/icon'
 import { useLocations } from '@/hooks/useLocations'
 import { useToast } from '@/hooks/useToast'
 
-const NEW_LOCATION = '+ Agregar ubicación'
-
 /**
  * The Ubicación of a form: the places registered in the record's facility
- * (shared by Animales, Cultivos, Insumos and Producción), and a way to add one
- * without leaving the form. A value that is not in the catalog yet (a record
- * saved before it existed) is still offered, so editing never loses it.
+ * (shared by Animales, Cultivos, Insumos and Producción), with a search box
+ * and a `+` button above the list to add a new location in the selected facility.
+ * A value that is not in the catalog yet (a record saved before it existed) is
+ * still offered, so editing never loses it.
  */
 export function LocationField({
   id,
   facility,
   value,
   onChange,
-  required = false,
+  required = true,
   disabled = false,
   hint,
   error,
@@ -82,19 +83,56 @@ export function LocationField({
               if (e.key === 'Escape') setAdding(false)
             }}
           />
-          <TextAction icon={<Icon name="map-pin-plus" size={14} />} onClick={() => void save()}>
-            Agregar
-          </TextAction>
+          <Tooltip tip="La ubicación se agrega en la sede seleccionada" hoverOnly>
+            <TextAction icon={<Icon name="map-pin-plus" size={14} />} onClick={() => void save()}>
+              Agregar
+            </TextAction>
+          </Tooltip>
+          <IconButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Cancelar"
+            onClick={() => {
+              setDraft('')
+              setAdding(false)
+            }}
+          >
+            <Icon name="x" size={14} />
+          </IconButton>
         </div>
       ) : (
         <CustomSelect
           id={id}
           value={value}
-          options={facility ? [...names, NEW_LOCATION] : names}
+          options={names}
           placeholder={names.length ? 'Seleccionar ubicación' : 'Sin ubicaciones en esta sede'}
           disabled={disabled || !facility}
           invalid={!!error}
-          onChange={(v) => (v === NEW_LOCATION ? setAdding(true) : onChange(v))}
+          searchable
+          searchPlaceholder="Buscar ubicación…"
+          headerAction={
+            facility
+              ? (query, close) => (
+                  <Tooltip tip="La ubicación se agrega en la sede seleccionada" hoverOnly>
+                    <IconButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Agregar ubicación"
+                      onClick={() => {
+                        if (query.trim()) setDraft(query.trim())
+                        close()
+                        setAdding(true)
+                      }}
+                    >
+                      <Icon name="plus" size={16} />
+                    </IconButton>
+                  </Tooltip>
+                )
+              : undefined
+          }
+          onChange={onChange}
         />
       )}
     </FormField>

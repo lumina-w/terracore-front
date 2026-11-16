@@ -175,7 +175,7 @@ export interface Crop {
   _dirty?: boolean
 }
 
-/** What the crop form and the import write. The status and the cycle have their own actions. */
+/** What the crop form and the import write. Cycle fields are optional. */
 export type CropDraft = Omit<
   Crop,
   | 'id'
@@ -187,7 +187,13 @@ export type CropDraft = Omit<
   | 'loss_cause'
   | 'close_note'
   | 'partial_losses'
->
+> &
+  Partial<
+    Pick<
+      Crop,
+      'status' | 'close_reason' | 'closed_at' | 'loss_cause' | 'close_note' | 'partial_losses'
+    >
+  >
 
 /** The closing of a cycle, as `useCultivos.closeCycle` sends it. */
 export interface CropClosure {

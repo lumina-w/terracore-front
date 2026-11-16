@@ -10,7 +10,7 @@ export interface CalculationEntry {
   field?: string
   label: string
   /** Where the number comes from, in plain words. */
-  how: string
+  how: PerPlan
   /** Modules that feed the number. */
   sources: PerPlan
   /** The calculation, written with words. */
@@ -74,7 +74,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'ingresos-tipo',
     label: 'Ingresos por producto',
     how: 'Es el mismo cálculo de los ingresos del período, separado por el producto de cada venta.',
-    sources: 'Finanzas > Ventas',
+    sources: 'Finanzas > Ventas y Animales',
     formula: 'cantidad x precio unitario, sumado por producto',
     minLevel: 'semilla',
   },
@@ -178,8 +178,21 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'gastos-total',
     field: 'gastos.total',
     label: 'Total gastos',
-    how: 'Todo lo que se descuenta de los ingresos del período: compra de animales, insumos consumidos, salud, cultivos, costo de lo vendido, personal y otros gastos (desde Profesional, también herramientas).',
-    sources: 'Según el plan',
+    how: {
+      semilla:
+        'Todo lo que se descuenta de los ingresos del período: compra de animales, insumos consumidos, salud, cultivos, costo de lo vendido, personal y otros gastos.',
+      profesional:
+        'Todo lo que se descuenta de los ingresos del período: compra de animales, insumos consumidos, salud, cultivos, costo de lo vendido, personal, otros gastos y mantenimiento de herramientas.',
+      enterprise:
+        'Todo lo que se descuenta de los ingresos del período: compra de animales, insumos consumidos, salud, cultivos, costo de lo vendido, personal, otros gastos, mantenimiento de herramientas y pérdidas.',
+    },
+    sources: {
+      semilla: 'Animales, Insumos, Salud animal, Cultivos, Producción y Finanzas > Gastos',
+      profesional:
+        'Animales, Insumos, Salud animal, Cultivos, Producción, Herramientas y Finanzas > Gastos',
+      enterprise:
+        'Animales, Insumos, Salud animal, Cultivos, Producción, Herramientas y Finanzas > Gastos y Pérdidas',
+    },
     formula: {
       semilla:
         'animales + insumos consumidos + salud + cultivos + costo de lo vendido + personal + otros gastos',
@@ -195,7 +208,8 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     field: 'utilidad_estimada',
     label: 'Resultado de la operación',
     how: 'Lo que te queda de lo que vendiste en el período después de descontar el costo de lo vendido y los gastos del período. No es la caja: una venta sin cobrar suma aquí y no en el movimiento de caja.',
-    sources: 'Ingresos y gastos del período',
+    sources:
+      'Finanzas > Ventas, Finanzas > Gastos, Animales, Cultivos, Insumos, Salud animal y Producción',
     formula: 'ingresos del período - total gastos del período',
     example: 'Ingresos de $1.000.000 y gastos de $400.000 dan un resultado de $600.000.',
     minLevel: 'semilla',
@@ -213,8 +227,18 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'caja-pagos',
     field: 'caja.pagos',
     label: 'Pagos',
-    how: 'El dinero que salió en el período: lo que pagaste de tus gastos y compras, parcial o total.',
-    sources: 'Finanzas > Gastos y Compras (pagos)',
+    how: {
+      semilla: 'El dinero que salió en el período: lo que pagaste de tus gastos, parcial o total.',
+      profesional:
+        'El dinero que salió en el período: lo que pagaste de tus gastos y compras, parcial o total.',
+      enterprise:
+        'El dinero que salió en el período: lo que pagaste de tus gastos y compras, parcial o total.',
+    },
+    sources: {
+      semilla: 'Finanzas > Gastos (pagos)',
+      profesional: 'Finanzas > Gastos y Compras (pagos)',
+      enterprise: 'Finanzas > Gastos y Compras (pagos)',
+    },
     formula: 'pagos con fecha en el período, sumados',
     minLevel: 'semilla',
   },
@@ -223,7 +247,11 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     field: 'caja.neto',
     label: 'Movimiento de caja',
     how: 'Cuánto dinero entró menos cuánto salió en el período. Si compras $300.000 de alimento y pagas hoy, salen de caja hoy, aunque el alimento se consuma después.',
-    sources: 'Cobros y pagos',
+    sources: {
+      semilla: 'Finanzas > Ventas (cobros), Finanzas > Gastos (pagos) y Animales',
+      profesional: 'Finanzas > Ventas (cobros), Finanzas > Gastos y Compras (pagos) y Animales',
+      enterprise: 'Finanzas > Ventas (cobros), Finanzas > Gastos y Compras (pagos) y Animales',
+    },
     formula: 'cobros - pagos del período',
     minLevel: 'semilla',
   },
@@ -240,9 +268,23 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'saldos-pagar',
     field: 'saldos.por_pagar',
     label: 'Por pagar',
-    how: 'Lo que debes de tus gastos y compras (sin las canceladas) hasta el último día del período.',
-    sources: 'Finanzas > Gastos y Compras',
-    formula: 'valor de cada gasto o compra - lo pagado, sumados',
+    how: {
+      semilla: 'Lo que debes de tus gastos registrados hasta el último día del período.',
+      profesional:
+        'Lo que debes de tus gastos y compras (sin las canceladas) hasta el último día del período.',
+      enterprise:
+        'Lo que debes de tus gastos y compras (sin las canceladas) hasta el último día del período.',
+    },
+    sources: {
+      semilla: 'Finanzas > Gastos',
+      profesional: 'Finanzas > Gastos y Compras',
+      enterprise: 'Finanzas > Gastos y Compras',
+    },
+    formula: {
+      semilla: 'valor de cada gasto - lo pagado, sumados',
+      profesional: 'valor de cada gasto o compra - lo pagado, sumados',
+      enterprise: 'valor de cada gasto o compra - lo pagado, sumados',
+    },
     minLevel: 'semilla',
   },
   {
@@ -274,29 +316,62 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     minLevel: 'semilla',
   },
   {
+    key: 'produccion-stock',
+    field: 'valor_produccion',
+    label: 'Producción en stock',
+    how: 'El costo de producción de las unidades que aún tienes disponibles hoy en tus lotes. Es una foto de hoy.',
+    sources: 'Producción',
+    formula: 'unidades disponibles de cada lote × costo por unidad del lote, sumados',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'horas-trabajadas',
+    field: 'horas_trabajadas',
+    label: 'Horas registradas',
+    how: 'Suma de las horas trabajadas registradas en lotes de producción del período. Es un dato informativo: no suma aparte en gastos.',
+    sources: 'Producción',
+    formula: 'suma de horas trabajadas de los lotes del período',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'entradas-inventario',
+    field: 'entradas_inventario',
+    label: 'Entradas de inventario',
+    how: 'Valor de las entradas de insumos al stock en el período. Es un dato informativo: solo cuenta como gasto cuando el insumo se consume.',
+    sources: 'Insumos',
+    formula: 'cantidad ingresada × costo unitario en cada entrada del período',
+    minLevel: 'semilla',
+  },
+  {
     key: 'patrimonio',
     field: 'patrimonio_estimado',
     label: 'Total patrimonio',
-    how: 'Es el valor de lo que tienes registrado hoy, según los módulos que incluye tu plan.',
+    how: {
+      semilla:
+        'Es el valor de lo que tienes registrado hoy en inventario de insumos, hato y producción en stock.',
+      profesional:
+        'Es el valor de lo que tienes registrado hoy en inventario de insumos, herramientas, hato y producción en stock.',
+      enterprise:
+        'Es el valor de lo que tienes registrado hoy en inventario de insumos, herramientas, hato y producción en stock.',
+    },
     sources: {
-      semilla: 'Insumos y Animales',
-      profesional: 'Insumos, Herramientas y Animales',
-      enterprise: 'Insumos, Herramientas y Animales',
+      semilla: 'Insumos, Animales y Producción',
+      profesional: 'Insumos, Herramientas, Animales y Producción',
+      enterprise: 'Insumos, Herramientas, Animales y Producción',
     },
     formula: {
-      semilla: 'valor inventario insumos + valor del hato',
-      profesional: 'valor inventario insumos + valor herramientas + valor del hato',
-      enterprise: 'valor inventario insumos + valor herramientas + valor del hato',
-    },
-    planNote: {
-      semilla: 'En Semilla suma inventario de insumos y hato.',
-      profesional: 'En Profesional suma también el valor de las herramientas.',
-      enterprise: 'En Enterprise suma también el valor de las herramientas.',
+      semilla: 'valor inventario insumos + valor del hato + producción en stock',
+      profesional:
+        'valor inventario insumos + valor herramientas + valor del hato + producción en stock',
+      enterprise:
+        'valor inventario insumos + valor herramientas + valor del hato + producción en stock',
     },
     example: {
-      semilla: 'Inventario $500.000 + hato $2.000.000 = $2.500.000.',
-      profesional: 'Inventario $500.000 + herramientas $300.000 + hato $2.000.000 = $2.800.000.',
-      enterprise: 'Inventario $500.000 + herramientas $300.000 + hato $2.000.000 = $2.800.000.',
+      semilla: 'Inventario $500.000 + hato $2.000.000 + producción $300.000 = $2.800.000.',
+      profesional:
+        'Inventario $500.000 + herramientas $300.000 + hato $2.000.000 + producción $300.000 = $3.100.000.',
+      enterprise:
+        'Inventario $500.000 + herramientas $300.000 + hato $2.000.000 + producción $300.000 = $3.100.000.',
     },
     minLevel: 'semilla',
   },
@@ -305,15 +380,21 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'resultado-periodo',
     label: 'Resultado del período',
     how: 'Los ingresos y gastos se calcularon con las mismas reglas del Resumen, pero sobre las fechas de este período. Es una foto guardada al generarlo.',
-    sources: 'Producción, Salud animal y los módulos que tu plan incluía al generarlo',
+    sources: {
+      semilla: 'Finanzas > Ventas y Gastos, Animales, Cultivos, Insumos, Salud animal y Producción',
+      profesional:
+        'Finanzas > Ventas y Gastos, Animales, Cultivos, Insumos, Salud animal, Producción y Herramientas',
+      enterprise:
+        'Finanzas > Ventas, Gastos y Pérdidas, Animales, Cultivos, Insumos, Salud animal, Producción y Herramientas',
+    },
     formula: 'utilidad neta = ingresos - gastos del período',
     example: 'Ingresos de $1.000.000 y gastos de $400.000 dan una utilidad neta de $600.000.',
     minLevel: 'semilla',
   },
   {
     key: 'patrimonio-cierre',
-    label: 'Patrimonio al cierre',
-    how: 'El valor de lo registrado en el momento en que se generó el período, con la misma regla del Resumen.',
+    label: 'Patrimonio al día de hoy',
+    how: 'Valor actual de insumos, hato y herramientas (según tu plan). No se ve afectado por los filtros de período.',
     sources: {
       semilla: 'Insumos y Animales',
       profesional: 'Insumos, Herramientas y Animales',
@@ -331,7 +412,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'lote-ingreso',
     label: 'Ingreso',
     how: 'Lo que vendiste del lote en Finanzas > Ventas. Mientras no tenga ventas, se muestra lo que valdría al precio de venta estimado del lote.',
-    sources: 'Ventas y Producción',
+    sources: 'Finanzas > Ventas y Producción',
     formula: 'total de las ventas del lote (o cantidad x precio estimado si no tiene ventas)',
     minLevel: 'semilla',
   },
@@ -339,7 +420,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'lote-costo',
     label: 'Costo de insumos, mano de obra, otros costos y costo total',
     how: 'Los insumos son lo que costaron los que usó el lote, a su costo unitario. Mano de obra son los salarios, jornales y contratistas ligados al lote en Gastos. Otros costos es el costo extra del lote más los demás gastos ligados a él. El costo total suma todo; dividido por la cantidad producida da el costo por unidad.',
-    sources: 'Producción, Insumos y Gastos',
+    sources: 'Producción, Insumos y Finanzas > Gastos',
     formula: 'insumos + mano de obra ligada + costo extra + otros gastos ligados',
     minLevel: 'semilla',
   },
@@ -347,7 +428,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'lote-margen',
     label: 'Margen y margen %',
     how: 'Lo que te queda del lote después de descontar el costo. El porcentaje te dice cuánto de cada peso vendido es ganancia.',
-    sources: 'Ingreso y costo del lote',
+    sources: 'Finanzas > Ventas, Producción, Insumos y Finanzas > Gastos',
     formula: 'margen = ingreso - costo total; margen % = margen / ingreso x 100',
     example: 'Ingreso $500.000 y costo $350.000: margen $150.000, que es el 30%.',
     minLevel: 'semilla',
@@ -356,7 +437,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'lote-sobrecosto',
     label: 'Alerta de sobrecosto',
     how: 'Se marca cuando el costo total del lote es mayor que su ingreso, es decir, cuando el lote dejó pérdida.',
-    sources: 'Ingreso y costo del lote',
+    sources: 'Finanzas > Ventas, Producción, Insumos y Finanzas > Gastos',
     formula: 'costo total mayor que ingreso',
     minLevel: 'semilla',
   },
@@ -365,7 +446,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'compra-total',
     label: 'Total de la compra',
     how: 'Es la suma de los ítems de la compra. Comprar no es un gasto: lo pagado sale de caja en la fecha de cada pago y lo que falta queda por pagar. Al recibirla, cada ítem con insumo entra al inventario a su costo.',
-    sources: 'Ítems de cada compra',
+    sources: 'Finanzas > Compras',
     formula: 'cantidad x costo unitario de cada ítem, sumados',
     example: '10 bultos a $40.000 y 2 bultos a $55.000 suman $510.000.',
     minLevel: 'semilla',
@@ -374,7 +455,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'compra-estado',
     label: 'Estado',
     how: 'Recibida o pagada, la compra deja su entrada en el inventario. Pagada registra el pago de lo que faltaba. Una compra cancelada sigue en la lista, pero no queda por pagar.',
-    sources: 'Compras',
+    sources: 'Finanzas > Compras',
     minLevel: 'semilla',
   },
   // Pérdidas.
@@ -393,6 +474,91 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     label: 'Proveedores',
     how: 'Esta lista no suma valores por sí sola. Los proveedores son los contactos a los que les registras compras y gastos. Aplican a toda la empresa, no a una sede.',
     sources: 'Finanzas > Compras',
+    minLevel: 'semilla',
+  },
+  // KPIs de Ventas.
+  {
+    key: 'ventas-total',
+    label: 'Total vendido',
+    how: 'Suma todas las ventas registradas en el período seleccionado, sin importar si ya fueron cobradas o tienen saldo pendiente.',
+    sources: 'Finanzas > Ventas',
+    formula: 'suma de (cantidad x precio unitario) de cada venta con fecha en el período',
+    example: 'Dos ventas en el mes de $200.000 y $150.000 dan $350.000 vendidos.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'ventas-cobrado',
+    label: 'Cobrado',
+    how: 'Es la parte del total vendido en el período que ya recibiste en pagos registrados sobre esas ventas.',
+    sources: 'Finanzas > Ventas y abonos registrados',
+    formula: 'total vendido en el período - saldo por cobrar de esas ventas',
+    example: 'Si vendiste $350.000 y te deben $100.000, lo cobrado es $250.000.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'ventas-por-cobrar',
+    label: 'Por cobrar',
+    how: 'Lo que todavía te deben los clientes por las ventas registradas en el período seleccionado.',
+    sources: 'Finanzas > Ventas y abonos registrados',
+    formula: 'suma de (total de la venta - abonos recibidos) de cada venta del período',
+    example: 'Una venta de $200.000 con un abono de $120.000 deja $80.000 por cobrar.',
+    minLevel: 'semilla',
+  },
+  // KPIs de Gastos.
+  {
+    key: 'gastos-tab-total',
+    label: 'Total gastado',
+    how: 'Suma todos los gastos generales, de personal, veterinarios o de transporte registrados con fecha en el período seleccionado.',
+    sources: 'Finanzas > Gastos',
+    formula: 'suma del valor de cada gasto con fecha en el período',
+    example: 'Un jornal de $80.000 y un flete de $120.000 suman $200.000.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'gastos-tab-pagado',
+    label: 'Pagado',
+    how: 'Es la parte del total gastado en el período que ya pagaste mediante abonos o pagos completos registrados.',
+    sources: 'Finanzas > Gastos y pagos registrados',
+    formula: 'total gastado en el período - saldo por pagar de esos gastos',
+    example: 'De $200.000 en gastos con $50.000 pendientes, lo pagado es $150.000.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'gastos-tab-por-pagar',
+    label: 'Por pagar',
+    how: 'El saldo que queda pendiente por pagar de los gastos registrados en el período seleccionado.',
+    sources: 'Finanzas > Gastos y pagos registrados',
+    formula: 'suma de (valor del gasto - pagos realizados) de cada gasto del período',
+    example: 'Un gasto de $120.000 con un abono de $70.000 deja $50.000 por pagar.',
+    minLevel: 'semilla',
+  },
+  // KPIs de Personal.
+  {
+    key: 'personal-activos',
+    label: 'Personal activo',
+    how: 'Cuenta los trabajadores marcados como activos sobre el total de trabajadores registrados.',
+    sources: 'Finanzas > Personal (Trabajadores)',
+    formula: 'cantidad de trabajadores con estado activo',
+    example: 'De 5 trabajadores registrados, si 1 está inactivo, muestra 4 activos.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'personal-horas',
+    label: 'Horas registradas',
+    how: 'Suma las horas de trabajo registradas en Producción, Salud animal y Finanzas > Personal dentro del período seleccionado. Sirven para seguimiento operativo y no se vuelven a sumar como gasto.',
+    sources: 'Producción, Salud animal y Finanzas > Personal',
+    formula:
+      'suma de horas de Producción, Salud animal y registros de Personal con fecha en el período',
+    example: 'Tres registros de 8, 6 y 4 horas suman 18 horas en el período.',
+    minLevel: 'semilla',
+  },
+  {
+    key: 'personal-costo',
+    label: 'Costo de personal',
+    how: 'Suma los pagos de salarios, jornales y contratistas registrados en Finanzas > Gastos dentro del período seleccionado.',
+    sources: 'Finanzas > Gastos (categorías de personal)',
+    formula: 'suma de gastos de salario, jornal y contratista con fecha en el período',
+    example: 'Dos pagos de salario de $600.000 y un jornal de $80.000 suman $1.280.000.',
     minLevel: 'semilla',
   },
 ]
@@ -417,7 +583,7 @@ export function explain(
   return {
     key: e.key,
     label: e.label,
-    how: e.how,
+    how: resolve(e.how, plan) ?? '',
     sources: resolve(e.sources, plan) ?? '',
     formula: served ?? resolve(e.formula, plan),
     planNote: resolve(e.planNote, plan),

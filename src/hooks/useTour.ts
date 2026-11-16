@@ -130,15 +130,19 @@ export function useTour() {
         })
       }
 
-      // intro.js draws each tooltip after its own callbacks run, so changing it from
-      // them missed the first step. An observer decorates it once it is actually in the
-      // DOM, on every step: the step's icon and the footer with the app's buttons.
-      const observer = new MutationObserver(() => {
+      const syncDecor = () => {
         const index = instance.getCurrentStep()
         const step = typeof index === 'number' ? index : 0
         decorateTourTooltip(steps[step]?.icon, step, steps.length)
-      })
+      }
+
+      // intro.js draws each tooltip after its own callbacks run, so changing it from
+      // them missed the first step. An observer decorates it once it is actually in the
+      // DOM, on every step: the step's icon and the footer with the app's buttons.
+      const observer = new MutationObserver(syncDecor)
       observer.observe(document.body, { childList: true, subtree: true })
+      instance.onchange(syncDecor)
+      instance.onafterchange(syncDecor)
 
       const finish = () => {
         observer.disconnect()

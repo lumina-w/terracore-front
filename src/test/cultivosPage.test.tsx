@@ -506,8 +506,8 @@ describe('Cultivos new crop form', () => {
     expect(await screen.findByRole('heading', { name: 'Nuevo cultivo' })).toBeInTheDocument()
 
     const code = screen.getByLabelText(/^ID/, { selector: 'input' })
-    // No ID until a type is picked: the prefix comes from the category.
-    expect(code).toHaveValue('')
+    // Default type is preselected so its ID prefix is assigned right away.
+    expect(code).toHaveValue('CER-001')
     expect(code).toHaveAttribute('readonly')
     const pickType = async (label: string) => {
       await user.click(document.getElementById('crop-type')!)
@@ -540,7 +540,7 @@ describe('Cultivos new crop form', () => {
     await user.type(screen.getByLabelText(/^Variedad/, { selector: 'input' }), 'Criollo')
     expect(save).toBeDisabled()
     // The date comes from the app's own picker, not the browser's.
-    await user.click(screen.getByText('DD/MM/AAAA'))
+    await user.click(screen.getAllByText('DD/MM/AAAA')[0])
     const calendar = within(document.querySelector('[data-dp-drop]') as HTMLElement)
     await user.click(calendar.getByRole('button', { name: '1' }))
     // Both costs are required, and 0 is a value.
@@ -672,7 +672,7 @@ describe('Cultivos CSV import', () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Notas,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales',
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Estado,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales,Notas',
     )
     // The example rows carry the tenant's facility in the Sede column.
     expect(parseCsvText(content)[1][9]).toBe('Finca Norte')

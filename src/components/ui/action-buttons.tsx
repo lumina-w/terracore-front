@@ -1,19 +1,34 @@
+import type { ReactNode } from 'react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 
 type ActionButtonProps = Omit<ButtonProps, 'variant' | 'iconLeft' | 'iconRight'>
 
 /**
  * The one save button of the app, creating or editing: primary, floppy icon,
  * "Guardar cambios". Children only replace the label while a multi-step save
- * says what it is doing (the card form).
+ * says what it is doing (the card form). When disabled, shows a tooltip
+ * explaining that required fields are still missing.
  */
-export function SaveButton({ children = 'Guardar cambios', ...props }: ActionButtonProps) {
-  return (
+export function SaveButton({
+  children = 'Guardar cambios',
+  disabledTip = 'Faltan datos por llenar.',
+  ...props
+}: ActionButtonProps & { disabledTip?: ReactNode }) {
+  const btn = (
     <Button variant="primary" iconLeft={<Icon name="save" size={16} />} {...props}>
       {children}
     </Button>
   )
+  if (props.disabled && disabledTip) {
+    return (
+      <Tooltip tip={disabledTip} hoverOnly>
+        {btn}
+      </Tooltip>
+    )
+  }
+  return btn
 }
 
 /**

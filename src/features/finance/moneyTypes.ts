@@ -217,6 +217,10 @@ export interface PaymentDraft {
 /** A figure of the summary whose records can be listed (`/finance/summary/detail/`). */
 export type DetailFigure =
   | 'ventas'
+  | 'animales_vendidos'
+  | 'compra_animales'
+  | 'cultivos'
+  | 'insumos'
   | 'costo_ventas'
   | 'personal'
   | 'otros_gastos'
@@ -227,7 +231,7 @@ export type DetailFigure =
   | 'por_pagar'
 
 export interface DetailRow {
-  model: 'sale' | 'expense' | 'purchase' | 'payment' | 'animal' | 'health_event'
+  model: 'sale' | 'expense' | 'purchase' | 'payment' | 'animal' | 'health_event' | 'crop' | 'supply'
   id: string
   date: string | null
   label: string

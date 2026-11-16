@@ -12,7 +12,7 @@ import {
 
 const HEADER = ANIMAL_CSV_COLS.join(',')
 const ROW = (price = '2500000', sede = '') =>
-  `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,445,Potrero 1,${sede},Saludable,2024-03-21,,${price},2024-04-01,Nota`
+  `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,445,Potrero 1,${sede},Saludable,2024-03-21,,${price},2024-04-01,,,,,,Nota`
 const ctx = {
   existingIds: [] as string[],
   facilities: [{ id: 'f1', name: 'Finca El Rancho' }],
@@ -30,8 +30,8 @@ describe('parseAnimalesCsv', () => {
 
   it('keeps reading the older underscore headers', () => {
     const text =
-      'ID,Nombre,Tipo,Raza,Sexo,Nacimiento,Peso,Precio_adq,Fecha_adq,Salud,Ubicacion\n' +
-      'BOV-001,Lola,Bovino,Holstein,hembra,2024-03-21,445,2500000,2024-04-01,Saludable,Potrero 1'
+      'ID,Nombre,Tipo,Raza,Sexo,Finalidad,Nacimiento,Peso,Precio_adq,Fecha_adq,Salud,Ubicacion\n' +
+      'BOV-001,Lola,Bovino,Holstein,hembra,Leche,2024-03-21,445,2500000,2024-04-01,Saludable,Potrero 1'
     const { rows, errors } = parseAnimalesCsv(text, ctx)
     expect(errors).toEqual([])
     expect(rows[0].ok).toBe(true)
@@ -87,6 +87,7 @@ describe('parseAnimalesCsv', () => {
     const { errors } = parseAnimalesCsv('ID,Nombre\nBOV-001,Lola', ctx)
     expect(errors).toContain("Falta columna 'Precio adq.'.")
     expect(errors).toContain("Falta columna 'Sexo'.")
+    expect(errors).toContain("Falta columna 'Finalidad'.")
   })
 
   it('reads Sexo without case and refuses any other value', () => {
@@ -152,6 +153,11 @@ describe('Animales import columns', () => {
       'Madre',
       'Precio adq.',
       'Fecha adq.',
+      'Motivo baja',
+      'Fecha baja',
+      'Valor venta',
+      'Nota baja',
+      'Salud previa',
       'Notas',
     ])
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
@@ -181,7 +187,7 @@ describe('Animales import columns', () => {
 
 describe('Especie, Finalidad and Madre', () => {
   const line = (especie: string, finalidad: string, madre: string) =>
-    `AVI-001,Pinta,Avícola,${especie},Leghorn,Hembra,${finalidad},2,Gallinero 2,,Saludable,2025-06-01,${madre},0,2025-06-01,`
+    `AVI-001,Pinta,Avícola,${especie},Leghorn,Hembra,${finalidad},2,Gallinero 2,,Saludable,2025-06-01,${madre},0,2025-06-01,,,,,,`
 
   it('reads the purposes by label and the mother by her name, never by a code', () => {
     const row = parseAnimalesCsv(
@@ -227,15 +233,22 @@ describe('Animales rules the form and the backend apply', () => {
   ) => parseAnimalesCsv(`${HEADER}\n${l}`, { ...ctx, mothers }).rows[0]
 
   it('asks birds for a known species and drops it in the other types', () => {
-    expect(parse(line('Avícola', '', 'Leghorn', '')).error).toContain('Columna Especie: vacía')
-    expect(parse(line('Avícola', 'Avestruz', 'Leghorn', '')).error).toContain('no reconocida')
-    expect(parse(line('Avícola', 'gallina', 'Leghorn', '')).ok).toBe(true)
-    const bovine = parse(line('Bovino', 'Bos taurus', 'Holstein', ''))
+    expect(parse(line('Avícola', '', 'Leghorn', 'Huevos para consumo')).error).toContain(
+      'Columna Especie: vacía',
+    )
+    expect(parse(line('Avícola', 'Avestruz', 'Leghorn', 'Huevos para consumo')).error).toContain(
+      'no reconocida',
+    )
+    expect(parse(line('Avícola', 'gallina', 'Leghorn', 'Huevos para consumo')).ok).toBe(true)
+    const bovine = parse(line('Bovino', 'Bos taurus', 'Holstein', 'Leche'))
     expect(bovine.ok).toBe(true)
     expect(bovine.data?.especie).toBe('')
   })
 
-  it('takes only the purposes of the type', () => {
+  it('requires at least one finalidad and takes only the purposes of the type', () => {
+    expect(parse(line('Bovino', '', 'Holstein', '')).error).toContain(
+      'Columna Finalidad: vacío, requerido',
+    )
     expect(parse(line('Bovino', '', 'Holstein', 'Huevos para consumo')).error).toContain(
       'no aplica a Bovino',
     )
@@ -244,20 +257,20 @@ describe('Animales rules the form and the backend apply', () => {
 
   it('refuses a mother that is not a female or was born after the calf', () => {
     expect(
-      parse(line('Bovino', '', 'Holstein', '', 'Toro'), [
+      parse(line('Bovino', '', 'Holstein', 'Leche', 'Toro'), [
         { id: 'm', code: 'BOV-000', nombre: 'Toro', sexo: 'Macho' },
       ]).error,
     ).toContain('no es hembra')
     expect(
-      parse(line('Bovino', '', 'Holstein', '', 'Rosa'), [
+      parse(line('Bovino', '', 'Holstein', 'Leche', 'Rosa'), [
         { id: 'm', code: 'BOV-000', nombre: 'Rosa', sexo: 'Hembra', nacimiento: '2025-07-01' },
       ]).error,
     ).toContain('no puede haber nacido después de su cría')
   })
 
   it('takes a mother from an earlier row of the file, not a later one', () => {
-    const mom = line('Bovino', '', 'Holstein', '').replace('BOV-001,Pinta', 'BOV-005,Rosa')
-    const calf = line('Bovino', '', 'Holstein', '', 'Rosa').replace('2025-06-01', '2025-08-01')
+    const mom = line('Bovino', '', 'Holstein', 'Leche').replace('BOV-001,Pinta', 'BOV-005,Rosa')
+    const calf = line('Bovino', '', 'Holstein', 'Leche', 'Rosa').replace('2025-06-01', '2025-08-01')
     const rows = parseAnimalesCsv(
       `${HEADER}\n${mom}\n${calf.replace(',2025-06-01,', ',2025-08-01,')}`,
       ctx,
@@ -269,7 +282,7 @@ describe('Animales rules the form and the backend apply', () => {
   })
 
   it('refuses a name two animals share: the link would be a guess', () => {
-    const error = parse(line('Bovino', '', 'Holstein', '', 'Rosa'), [
+    const error = parse(line('Bovino', '', 'Holstein', 'Leche', 'Rosa'), [
       { id: 'a', code: 'BOV-010', nombre: 'Rosa' },
       { id: 'b', code: 'BOV-011', nombre: 'rosa' },
     ]).error
@@ -278,14 +291,31 @@ describe('Animales rules the form and the backend apply', () => {
 
   it('takes a mother of the same type only', () => {
     expect(
-      parse(line('Bovino', '', 'Holstein', '', 'Oveja'), [
+      parse(line('Bovino', '', 'Holstein', 'Leche', 'Oveja'), [
         { id: 'm', code: 'OVI-000', nombre: 'Oveja', sexo: 'Hembra', tipo: 'ovino' },
       ]).error,
     ).toContain('"Oveja" es Ovino, no Bovino como la cría')
   })
 
   it('caps the weight at what the backend stores', () => {
-    expect(parse(line('Bovino', '', 'Holstein', '', '', '100000')).error).toContain('99999,99')
-    expect(parse(line('Bovino', '', 'Holstein', '', '', '"445,5"')).ok).toBe(true)
+    expect(parse(line('Bovino', '', 'Holstein', 'Leche', '', '100000')).error).toContain('99999,99')
+    expect(parse(line('Bovino', '', 'Holstein', 'Leche', '', '"445,5"')).ok).toBe(true)
+  })
+
+  it('exposes all 21 columns in canonical order across specs, template and parser', () => {
+    expect(ANIMAL_CSV_COLS).toHaveLength(21)
+    const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [
+      'Finca El Rancho',
+    ])
+    expect(specs.map((s) => s.col)).toEqual([...ANIMAL_CSV_COLS])
+    expect(specs.find((s) => s.col === 'Sede')?.required).toBe(true)
+
+    const templateRows = animalesTemplateRows('Finca El Rancho')
+    for (const r of templateRows) expect(r).toHaveLength(21)
+
+    const csv = [ANIMAL_CSV_COLS, ...templateRows].map((r) => r.map(csvEscape).join(',')).join('\n')
+    const parsed = parseAnimalesCsv(csv, ctx)
+    expect(parsed.errors).toEqual([])
+    expect(parsed.rows.every((r) => r.ok)).toBe(true)
   })
 })

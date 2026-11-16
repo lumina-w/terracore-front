@@ -7,6 +7,8 @@ import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ModalOverlay } from '@/components/molecules/modal-shell'
 import { VacunasImportModal } from './saludImport'
+import { VAC_FIELD_ORDER, type VacFieldKey } from './importSpecs'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { DOSE_UNITS as UNIDADES } from './types'
 import { todayInBogota } from '@/lib/dates'
 import { QTY_DECIMALS, fmtQty, quantityFromClean } from '@/lib/quantity'
@@ -24,6 +26,7 @@ import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { NumberInput } from '@/components/ui/number-input'
 import { createPortal } from 'react-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -523,106 +526,127 @@ function HistorialTab({
       .join(' · ')
   }
   const columns = useMemo(
-    () => [
-      col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
-      col<VacunaRecord>({
-        key: 'animal',
-        label: 'Nombre / ID',
-        filter: 'list',
-        value: (r) => {
-          const a = animalMap.get(r.animalId)
-          return a ? `${a.nombre} ${a.id}` : ''
-        },
-        tabs: [
-          { key: 'nombre', label: 'Nombre', value: (r) => animalMap.get(r.animalId)?.nombre ?? '' },
-          { key: 'id', label: 'ID', value: (r) => animalMap.get(r.animalId)?.id ?? '' },
+    () =>
+      orderByFieldKeys(
+        [
+          col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<VacunaRecord>({
+            key: 'animal',
+            label: 'Nombre / ID',
+            filter: 'list',
+            value: (r) => {
+              const a = animalMap.get(r.animalId)
+              return a ? `${a.nombre} ${a.id}` : ''
+            },
+            tabs: [
+              {
+                key: 'nombre',
+                label: 'Nombre',
+                value: (r) => animalMap.get(r.animalId)?.nombre ?? '',
+              },
+              { key: 'id', label: 'ID', value: (r) => animalMap.get(r.animalId)?.id ?? '' },
+            ],
+          }),
+          col<VacunaRecord>({ key: 'tipo', label: 'Tipo', filter: 'list', value: tipoOf }),
+          col<VacunaRecord>({
+            key: 'detalle',
+            label: 'Detalle de vacuna',
+            filter: 'text',
+            value: detalleOf,
+          }),
+          col<VacunaRecord>({
+            key: 'aplicada',
+            label: 'Fecha',
+            filter: 'date',
+            value: (r) => r.aplicada,
+            maxDate: localToday(),
+          }),
+          col<VacunaRecord>({ key: 'sede', label: 'Sede', filter: 'list', value: sedeOf }),
+          col<VacunaRecord>({
+            key: 'ubicacion',
+            label: 'Ubicación',
+            filter: 'list',
+            value: (r) => r.ubicacion ?? '',
+          }),
+          col<VacunaRecord>({
+            key: 'proxima',
+            label: 'Próxima dosis',
+            filter: 'date',
+            value: (r) => r.proxima || null,
+          }),
+          col<VacunaRecord>({
+            key: 'dosis',
+            label: 'Dosis',
+            filter: 'number',
+            rangeDecimals: QTY_DECIMALS,
+            value: (r) => (withDose(r) ? r.dosis : null),
+          }),
+          col<VacunaRecord>({
+            key: 'insumo',
+            label: 'Insumo descontado',
+            filter: 'list',
+            value: suppliedOf,
+          }),
+          col<VacunaRecord>({
+            key: 'lote',
+            label: 'Lote',
+            filter: 'list',
+            value: (r) => r.lote ?? '',
+          }),
+          col<VacunaRecord>({
+            key: 'resultado',
+            label: 'Resultado',
+            filter: 'list',
+            value: (r) => (withDose(r) ? (RESULT_LABEL[r.resultado] ?? r.resultado) : ''),
+          }),
+          col<VacunaRecord>({
+            key: 'estadoProxima',
+            label: 'Estado próxima dosis',
+            filter: 'list',
+            value: (r) => {
+              const st = nextDoseState(r)
+              return st === 'sin-fecha' ? '' : NEXT_DOSE_LABEL[st]
+            },
+          }),
+          col<VacunaRecord>({
+            key: 'veterinario',
+            label: 'Veterinario',
+            filter: 'list',
+            value: (r) => vetMap.get(r.veterinario) ?? '',
+          }),
+          col<VacunaRecord>({
+            key: 'horas',
+            label: 'Horas',
+            filter: 'number',
+            rangeDecimals: 2,
+            value: (r) => r.horas ?? null,
+          }),
+          col<VacunaRecord>({
+            key: 'aplicadaPor',
+            label: 'Aplicada por',
+            filter: 'list',
+            value: (r) => (r.aplicadaPor ? (vetMap.get(r.aplicadaPor) ?? '') : ''),
+          }),
+          col<VacunaRecord>({
+            key: 'treatment_cost',
+            label: 'Costo extra',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.treatment_cost ?? null,
+          }),
+          col<VacunaRecord>({
+            key: 'costo',
+            label: 'Costo total',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.total_cost ?? r.treatment_cost ?? null,
+          }),
+          plainCol<VacunaRecord>('notas', 'Notas'),
+          plainCol<VacunaRecord>('acciones', 'Acciones', 'right'),
         ],
-      }),
-      col<VacunaRecord>({ key: 'tipo', label: 'Tipo', filter: 'list', value: tipoOf }),
-      col<VacunaRecord>({
-        key: 'detalle',
-        label: 'Detalle de vacuna',
-        filter: 'text',
-        value: detalleOf,
-      }),
-      col<VacunaRecord>({
-        key: 'aplicada',
-        label: 'Fecha',
-        filter: 'date',
-        value: (r) => r.aplicada,
-        maxDate: localToday(),
-      }),
-      col<VacunaRecord>({ key: 'sede', label: 'Sede', filter: 'list', value: sedeOf }),
-      col<VacunaRecord>({
-        key: 'ubicacion',
-        label: 'Ubicación',
-        filter: 'list',
-        value: (r) => r.ubicacion ?? '',
-      }),
-      col<VacunaRecord>({
-        key: 'proxima',
-        label: 'Próxima dosis',
-        filter: 'date',
-        value: (r) => r.proxima || null,
-      }),
-      col<VacunaRecord>({
-        key: 'dosis',
-        label: 'Dosis',
-        filter: 'number',
-        rangeDecimals: QTY_DECIMALS,
-        value: (r) => (withDose(r) ? r.dosis : null),
-      }),
-      col<VacunaRecord>({
-        key: 'insumo',
-        label: 'Insumo descontado',
-        filter: 'list',
-        value: suppliedOf,
-      }),
-      col<VacunaRecord>({ key: 'lote', label: 'Lote', filter: 'list', value: (r) => r.lote ?? '' }),
-      col<VacunaRecord>({
-        key: 'resultado',
-        label: 'Resultado',
-        filter: 'list',
-        value: (r) => (withDose(r) ? (RESULT_LABEL[r.resultado] ?? r.resultado) : ''),
-      }),
-      col<VacunaRecord>({
-        key: 'estadoProxima',
-        label: 'Estado próxima dosis',
-        filter: 'list',
-        value: (r) => {
-          const st = nextDoseState(r)
-          return st === 'sin-fecha' ? '' : NEXT_DOSE_LABEL[st]
-        },
-      }),
-      col<VacunaRecord>({
-        key: 'veterinario',
-        label: 'Veterinario',
-        filter: 'list',
-        value: (r) => vetMap.get(r.veterinario) ?? '',
-      }),
-      col<VacunaRecord>({
-        key: 'aplicadaPor',
-        label: 'Aplicada por',
-        filter: 'list',
-        value: (r) => (r.aplicadaPor ? (vetMap.get(r.aplicadaPor) ?? '') : ''),
-      }),
-      col<VacunaRecord>({
-        key: 'treatment_cost',
-        label: 'Costo extra',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.treatment_cost ?? null,
-      }),
-      col<VacunaRecord>({
-        key: 'costo',
-        label: 'Costo total',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.total_cost ?? r.treatment_cost ?? null,
-      }),
-      plainCol<VacunaRecord>('notas', 'Notas'),
-      plainCol<VacunaRecord>('acciones', 'Acciones', 'right'),
-    ],
+        VAC_FIELD_ORDER,
+        (c) => c.key,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [animalMap, vetMap, sedeOf, supplyName],
   )
@@ -936,6 +960,9 @@ function HistorialTab({
                     <td className={TD}>{dose ? <NextDoseBadge r={r} /> : '-'}</td>
                     <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                       {vetMap.get(r.veterinario) ?? '-'}
+                    </td>
+                    <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                      {r.horas == null ? '-' : r.horas}
                     </td>
                     <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                       {(r.aplicadaPor && vetMap.get(r.aplicadaPor)) || '-'}
@@ -1348,6 +1375,7 @@ type VacunaDraft = {
   dosis: string
   unidad: string
   veterinario: string
+  horas: string
   proxima: string
   proximaAplicada: boolean
   resultado: Resultado
@@ -1401,6 +1429,7 @@ function VacunaForm({
           hallazgos: initial.hallazgos ?? '',
           estadoNuevo: initial.estadoNuevo ?? '',
           medSupply: initial.dose_supply ?? '',
+          horas: initial.horas != null ? String(initial.horas) : '',
         }
       : {
           _uuid: '',
@@ -1422,6 +1451,7 @@ function VacunaForm({
           dosis: '5',
           unidad: 'ml',
           veterinario: isAdmin ? '' : currentUserId,
+          horas: '',
           proxima: '',
           proximaAplicada: false,
           resultado: 'exitoso',
@@ -1503,6 +1533,10 @@ function VacunaForm({
     // it stays editable.
     !isMissing(d.treatment_cost, initialRef.current.treatment_cost, !!initial) &&
     d.veterinario &&
+    (d.horas.trim() === '' ||
+      (!Number.isNaN(Number(d.horas.replace(',', '.'))) &&
+        Number(d.horas.replace(',', '.')) >= 0 &&
+        Number(d.horas.replace(',', '.')) <= 999.99)) &&
     vaccineFromInsumos &&
     !stockExceeded &&
     // The supply and its quantity are only set when registering: an edit does
@@ -1519,7 +1553,11 @@ function VacunaForm({
     <div className="flex flex-col gap-1.5">
       <label className={lblCls}>
         {lbl}
-        {required && <span className="text-destructive ml-0.5">*</span>}
+        {required ? (
+          <span className="text-destructive ml-0.5">*</span>
+        ) : (
+          <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>
+        )}
       </label>
       {children}
     </div>
@@ -1695,26 +1733,33 @@ function VacunaForm({
 
           const fMedSupply = row(
             'Insumo del medicamento',
-            <CustomSelect
-              value={d.medSupply}
-              onChange={(v) => {
-                const sup = medInsumos.find((i) => i._uuid === v)
-                setD((p) => ({ ...p, medSupply: v, vacuna: p.vacuna || sup?.nombre || '' }))
-              }}
-              placeholder="Sin descuento de insumo"
-              disabled={!!initial}
-              searchable
-              options={[
-                { value: '', label: 'Sin descuento de insumo' },
-                ...sort(
-                  medInsumos.map((i) => ({
-                    value: i._uuid,
-                    label: i.nombre,
-                    sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
-                  })),
-                ),
-              ]}
-            />,
+            <>
+              <CustomSelect
+                value={d.medSupply}
+                onChange={(v) => {
+                  const sup = medInsumos.find((i) => i._uuid === v)
+                  setD((p) => ({ ...p, medSupply: v, vacuna: p.vacuna || sup?.nombre || '' }))
+                }}
+                placeholder="Sin descuento de insumo"
+                disabled={!!initial}
+                searchable
+                options={[
+                  { value: '', label: 'Sin descuento de insumo' },
+                  ...sort(
+                    medInsumos.map((i) => ({
+                      value: i._uuid,
+                      label: i.nombre,
+                      sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
+                    })),
+                  ),
+                ]}
+              />
+              {medInsumos.length === 0 && (
+                <span className="text-xs text-muted-foreground">
+                  No hay medicamentos registrados en Insumos.
+                </span>
+              )}
+            </>,
           )
 
           // Read-only: what the dose takes from the product's stock, converted
@@ -1891,7 +1936,7 @@ function VacunaForm({
           )
 
           const fProxima = row(
-            'Próxima dosis (opcional)',
+            'Próxima dosis',
             <div className="flex gap-2">
               <div className="flex-1">
                 <DatePickerInput
@@ -1943,23 +1988,30 @@ function VacunaForm({
           // so both fields are read-only when editing.
           const fInsumo = row(
             'Insumo usado',
-            <CustomSelect
-              value={d.supply_used}
-              onChange={(v) => set('supply_used', v)}
-              placeholder="Sin descuento de insumo"
-              disabled={!!initial}
-              searchable
-              options={[
-                { value: '', label: 'Sin descuento de insumo' },
-                ...sort(
-                  supplyInsumos.map((i) => ({
-                    value: i._uuid,
-                    label: i.nombre,
-                    sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
-                  })),
-                ),
-              ]}
-            />,
+            <>
+              <CustomSelect
+                value={d.supply_used}
+                onChange={(v) => set('supply_used', v)}
+                placeholder="Sin descuento de insumo"
+                disabled={!!initial}
+                searchable
+                options={[
+                  { value: '', label: 'Sin descuento de insumo' },
+                  ...sort(
+                    supplyInsumos.map((i) => ({
+                      value: i._uuid,
+                      label: i.nombre,
+                      sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
+                    })),
+                  ),
+                ]}
+              />
+              {supplyInsumos.length === 0 && (
+                <span className="text-xs text-muted-foreground">
+                  No hay medicamentos registrados en Insumos.
+                </span>
+              )}
+            </>,
           )
 
           const fCantidad = row(
@@ -1977,6 +2029,18 @@ function VacunaForm({
               disabled={!d.supply_used || !!initial}
               value={d.quantity_used}
               onValueChange={(nv) => set('quantity_used', nv)}
+            />,
+          )
+
+          const fHoras = row(
+            'Horas de trabajo',
+            <NumberInput
+              bare
+              className={fldCls}
+              placeholder="Ej. 2,5"
+              decimals={2}
+              value={d.horas}
+              onValueChange={(nv) => set('horas', nv)}
             />,
           )
 
@@ -2015,25 +2079,41 @@ function VacunaForm({
             true,
           )
 
-          const byType: React.ReactNode[] = isVac
-            ? [fVacuna, fDosis, fDescuento, fResultado, fLote, fProxima, fProximaAplicada]
-            : isTrat
-              ? [fMedicamento, fMedSupply, fDosis, fDescuento, fResultado, fProxima]
-              : d.tipo === 'revision'
-                ? [fHallazgos]
-                : [fEstado]
-          const fields = [
-            fTipo,
-            fAnimal,
-            fFecha,
-            fVet,
-            fAplicadaPor,
-            ...byType,
-            fCosto,
-            ...(withProduct ? [fInsumo, fCantidad] : []),
-            fLugar,
-            fNotas,
-          ].filter(Boolean)
+          const fields = orderFormFields<VacFieldKey>(VAC_FIELD_ORDER, {
+            animal: fAnimal,
+            tipo: fTipo,
+            detalle: isVac
+              ? fVacuna
+              : isTrat
+                ? fMedicamento
+                : d.tipo === 'revision'
+                  ? fHallazgos
+                  : fEstado,
+            aplicada: fFecha,
+            sede: fLugar,
+            proxima: withProduct ? fProxima : null,
+            dosis: withProduct ? (
+              <>
+                {fDosis}
+                {fDescuento}
+              </>
+            ) : null,
+            insumo: withProduct ? (
+              <>
+                {isTrat ? fMedSupply : null}
+                {fInsumo}
+                {fCantidad}
+              </>
+            ) : null,
+            lote: isVac ? fLote : null,
+            resultado: withProduct ? fResultado : null,
+            estadoProxima: isVac ? fProximaAplicada : null,
+            veterinario: fVet,
+            horas: fHoras,
+            aplicadaPor: fAplicadaPor,
+            treatment_cost: fCosto,
+            notas: fNotas,
+          })
 
           return (
             <>
@@ -2074,6 +2154,7 @@ function VacunaForm({
               proximaAplicada: withProduct && !!d.proxima && d.proximaAplicada,
               dose_supply: productSupply?._uuid ?? null,
               aplicadaPor: d.aplicadaPor || null,
+              horas: d.horas.trim() === '' ? null : Number(d.horas.replace(',', '.')),
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
               supply_used: d.supply_used || null,
               quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
@@ -2141,7 +2222,16 @@ function SaludContent() {
     salida: a.exited_at ?? null,
   }))
 
-  const [tab, setTab] = useState<Tab>('alertas')
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [tab, setTab] = useState<Tab>(
+    tabParam === 'por-animal' || tabParam === 'historial' ? tabParam : 'alertas',
+  )
+  useEffect(() => {
+    if (tabParam === 'alertas' || tabParam === 'por-animal' || tabParam === 'historial') {
+      setTab(tabParam)
+    }
+  }, [tabParam])
   const [calSyncKey, setCalSyncKey] = useState(0)
   const [porAnimalReset, setPorAnimalReset] = useState(0)
   const [deleteBusy, setDeleteBusy] = useState(false)

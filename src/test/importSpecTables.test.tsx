@@ -44,16 +44,16 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
     // branch of the row, so the parser checks them per row and the file may leave
     // the column out.
     optional: [
-      'ID',
-      'Rama',
       'Animales',
       'Cultivo',
-      'Ubicación',
       'Área cosechada',
+      'Disponible',
+      'Estado',
+      'Fecha anulación',
+      'Motivo anulación',
       'Insumos',
       'Responsable',
       'Notas',
-      'Sede',
     ],
   },
   'Salud Animal': { specs: VAC_SPECS, optional: VAC_OPTIONAL_COLS },
@@ -75,9 +75,11 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
     ])
 
     for (const spec of specs) {
-      const cell = screen.getByText(spec.col, { selector: 'td' })
+      const cell = screen.getAllByText(spec.col, { selector: 'td' })[0]
       const marked = within(cell).queryByText('(obligatoria)') !== null
+      const markedOptional = within(cell).queryByText('(opcional)') !== null
       expect(marked, spec.col).toBe(spec.required)
+      expect(markedOptional, spec.col).toBe(!spec.required)
       expect(spec.required, spec.col).toBe(!optional.includes(spec.col))
     }
     const notes = specs.find((s) => /^Notas?$/.test(s.col))
@@ -88,7 +90,7 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
     render(<ImportSpecTable specs={specs} />)
     const types = new Set(['Texto', 'Número', 'Fecha', 'Sí/No', 'Opción', 'Identificador único'])
     for (const spec of specs) {
-      const row = screen.getByText(spec.col, { selector: 'td' }).closest('tr') as HTMLElement
+      const row = screen.getAllByText(spec.col, { selector: 'td' })[0].closest('tr') as HTMLElement
       const label = within(row).getAllByRole('cell')[1].textContent ?? ''
       expect(types.has(label), `${spec.col}: ${label}`).toBe(true)
     }
@@ -110,8 +112,12 @@ describe('the required set comes from the parser', () => {
       '0',
       'Activo',
       'Lote 3',
+      'Norte',
       '',
-      '',
+    ]
+    const twoFacilities = [
+      { id: 'f1', name: 'Norte' },
+      { id: 'f2', name: 'Sur' },
     ]
     expect(CROP_CSV_SPECS.filter((s) => s.required).map((s) => s.col)).toEqual([
       ...CSV_REQUIRED_HEADERS,
@@ -119,7 +125,9 @@ describe('the required set comes from the parser', () => {
     for (const [i, col] of header.split(',').entries()) {
       const cells = [...good]
       cells[i] = ''
-      const row = parseCropsCsv(`${header}\n${cells.join(',')}`).rows[0]
+      const row = parseCropsCsv(`${header}\n${cells.join(',')}`, {
+        facilities: twoFacilities,
+      }).rows[0]
       const required = (CSV_REQUIRED_HEADERS as readonly string[]).includes(col)
       // Estado empty means Activo, so it never fails
       expect(row.ok, col).toBe(!required)
@@ -130,10 +138,14 @@ describe('the required set comes from the parser', () => {
     const specs = prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']])
     for (const s of specs) expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
     expect(specs.filter((s) => s.required).map((s) => s.col)).toEqual([
+      'ID',
       'Nombre',
+      'Rama',
       'Tipo',
       'Producto',
       'Fecha prod.',
+      'Ubicación',
+      'Sede',
       'Cantidad',
       'Unidad',
       'Costo extra',

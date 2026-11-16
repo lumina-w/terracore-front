@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Notice } from '@/components/molecules/notice'
+import { InfoCard } from '@/components/molecules/info-card'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
@@ -20,6 +20,11 @@ export function RequiredMark() {
       <span className="sr-only"> (obligatoria)</span>
     </>
   )
+}
+
+/** Same "(opcional)" hint the form labels use, for non-required CSV columns. */
+function OptionalMark() {
+  return <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>
 }
 
 /** The key of the asterisk, shown under the title of the import modal. */
@@ -85,9 +90,7 @@ function DescView({ spec }: { spec: ImportColumnSpec }) {
     <span className="flex flex-col gap-2">
       <span>{spec.desc}</span>
       {spec.context && spec.context.length > 0 && (
-        <Notice tone="info" icon={false} className="px-2.5 py-2 text-xs">
-          <RuleList items={spec.context} />
-        </Notice>
+        <InfoCard items={spec.context} className="px-2.5 py-2" />
       )}
     </span>
   )
@@ -122,7 +125,7 @@ function SpecCard({ spec }: { spec: ImportColumnSpec }) {
       >
         <span className="font-semibold text-foreground">
           {col}
-          {required && <RequiredMark />}
+          {required ? <RequiredMark /> : <OptionalMark />}
         </span>
         <span className="flex items-center gap-2">
           <Badge tone={typeTone(type)} dot={false}>
@@ -233,7 +236,7 @@ export function ImportSpecTable({
                     >
                       <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
                         {col}
-                        {required && <RequiredMark />}
+                        {required ? <RequiredMark /> : <OptionalMark />}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <Badge tone={typeTone(type)} dot={false}>

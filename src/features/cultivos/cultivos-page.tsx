@@ -6,13 +6,16 @@ import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import {
-  FacilityField,
+  FormFacility,
   FormField,
   FormModal,
+  IdField,
   NotesField,
   TEXTAREA_CLS,
 } from '@/components/molecules/form-modal'
 import { facilityFieldState } from '@/lib/facilityField'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { CROP_FIELD_ORDER, type CropFieldKey } from './cultivosCsv'
 import { isMissing } from '@/lib/requiredFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -55,7 +58,7 @@ import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
-import { Chip, ChipSeparator } from '@/components/ui/chip'
+import { Chip, ChipGroup, ChipSeparator } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -75,25 +78,42 @@ import { cn } from '@/lib/utils'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import type { Facility } from '@/features/facilities/types'
-import { CLOSED_CYCLE_OPTIONS, TYPE_OPTIONS, cycleLabel, nextCropCode, viewCrops } from './cropView'
+import {
+  CLOSED_CYCLE_OPTIONS,
+  OPEN_CYCLE_LABEL,
+  TYPE_OPTIONS,
+  cycleLabel,
+  nextCropCode,
+  viewCrops,
+} from './cropView'
 import { importCrops } from './cultivosService'
-import { cropsToCsv, type CropImportRow } from './cultivosCsv'
+import { cropsToCsv, lossesToCell, type CropImportRow } from './cultivosCsv'
 import { CultivosImportModal } from './cultivosImport'
 import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from './cycleModals'
 import {
+  CLOSE_REASONS,
   CLOSE_REASON_LABEL,
+  CROP_STATUSES,
+  CROP_STATUS_LABEL,
+  CROP_STATUS_TONE,
   CROP_TYPES,
   CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
   CROP_TYPE_PREFIX,
+  LOSS_CAUSES,
+  STATUS_BY_REASON,
   cropDisplayName,
   fmtHa,
   isCropClosed,
   LOSS_CAUSE_LABEL,
   lostArea,
+  type CloseReason,
   type Crop,
   type CropDraft,
+  type CropStatus,
   type CropType,
+  type LossCause,
+  type PartialLoss,
 } from './types'
 import { fmtCOP } from '@/features/animales/format'
 import { useToast } from '@/hooks/useToast'
@@ -134,6 +154,12 @@ const toDraft = (c: Crop): CropDraft => ({
   maintenance_cost: c.maintenance_cost,
   location: c.location,
   facility: c.facility,
+  status: c.status,
+  close_reason: c.close_reason,
+  closed_at: c.closed_at,
+  loss_cause: c.loss_cause,
+  close_note: c.close_note,
+  partial_losses: c.partial_losses,
   note: c.note,
 })
 
@@ -151,6 +177,12 @@ type FormDraft = {
   location: string
   note: string
   facility: string
+  status: CropStatus
+  close_reason: CloseReason | ''
+  closed_at: string
+  loss_cause: LossCause | ''
+  close_note: string
+  partial_losses: PartialLoss[]
 }
 
 interface CropFormProps {
@@ -190,10 +222,16 @@ function CropForm({
           planting_cost: initial.planting_cost ?? '',
           maintenance_cost: initial.maintenance_cost ?? '',
           facility: initial.facility ?? '',
+          status: initial.status ?? 'activo',
+          close_reason: initial.close_reason ?? '',
+          closed_at: initial.closed_at ?? '',
+          loss_cause: initial.loss_cause ?? '',
+          close_note: initial.close_note ?? '',
+          partial_losses: initial.partial_losses ?? [],
         }
       : {
-          code: '',
-          type: '',
+          code: nextCropCode(CROP_TYPE_PREFIX[CROP_TYPES[0]], existingCrops),
+          type: CROP_TYPES[0],
           name: '',
           variety: '',
           area_hectares: '',
@@ -203,6 +241,12 @@ function CropForm({
           location: '',
           note: '',
           facility: facilityState.defaultId,
+          status: 'activo',
+          close_reason: '',
+          closed_at: '',
+          loss_cause: '',
+          close_note: '',
+          partial_losses: [],
         },
   )
   const initialRef = useRef(d)
@@ -228,7 +272,13 @@ function CropForm({
     !isMissing(d.variety, initialRef.current.variety, !!initial) &&
     // 0 is a valid cost: only an empty field is missing.
     !isMissing(d.planting_cost, initialRef.current.planting_cost, !!initial) &&
-    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial)
+    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial) &&
+    (!d.close_reason ||
+      (!!d.closed_at &&
+        d.closed_at <= TODAY &&
+        (!d.planting_date || d.closed_at >= d.planting_date) &&
+        (d.close_reason !== 'perdida_total' || !!d.loss_cause) &&
+        (d.close_reason !== 'otro' || !!d.close_note.trim())))
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
@@ -247,6 +297,12 @@ function CropForm({
         maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
         location: d.location.trim(),
         facility: d.facility || null,
+        status: d.close_reason ? STATUS_BY_REASON[d.close_reason] : d.status,
+        close_reason: d.close_reason || null,
+        closed_at: d.close_reason ? d.closed_at : null,
+        loss_cause: d.close_reason === 'perdida_total' ? d.loss_cause : '',
+        close_note: d.close_reason ? d.close_note.trim() : '',
+        partial_losses: d.partial_losses,
         note: d.note,
       })
     } finally {
@@ -267,115 +323,250 @@ function CropForm({
         </>
       }
     >
-      <FormField id="crop-code" label="ID" required>
-        <Input
-          id="crop-code"
-          className={cn('font-mono', INPUT_MOBILE)}
-          iconLeft={<Icon name="hash" size={16} />}
-          placeholder="Se asigna al elegir el tipo"
-          value={d.code}
-          readOnly
-        />
-      </FormField>
-      <FormField id="crop-name" label="Nombre" required>
-        <Input
-          id="crop-name"
-          className={INPUT_MOBILE}
-          placeholder="Ej. Plátano"
-          maxLength={100}
-          value={d.name}
-          onChange={(e) => set('name', e.target.value)}
-        />
-      </FormField>
-      <FormField
-        id="crop-type"
-        label="Tipo"
-        required
-        hint={d.type ? `Ej.: ${CROP_TYPE_EXAMPLES[d.type]}` : undefined}
-      >
-        <CustomSelect
-          id="crop-type"
-          value={d.type ? CROP_TYPE_LABEL[d.type] : ''}
-          options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
-          onChange={(v) => {
-            const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
-            if (t) setType(t)
-          }}
-          placeholder="Seleccionar tipo…"
-        />
-      </FormField>
-      <FormField id="crop-variety" label="Variedad" required>
-        <Input
-          id="crop-variety"
-          className={INPUT_MOBILE}
-          placeholder="Ej. Hartón"
-          maxLength={100}
-          value={d.variety}
-          onChange={(e) => set('variety', e.target.value)}
-        />
-      </FormField>
-      <FormField id="crop-date" label="Fecha de siembra" required>
-        <DatePickerInput
-          id="crop-date"
-          value={d.planting_date}
-          onChange={(v) => set('planting_date', v)}
-          max={initial?.closed_at ?? TODAY}
-        />
-      </FormField>
-      <FormField id="crop-area" label="Hectáreas" required>
-        <NumberInput
-          id="crop-area"
-          className={INPUT_MOBILE}
-          placeholder="2,5"
-          suffix="ha"
-          value={d.area_hectares}
-          onValueChange={(v) => set('area_hectares', v)}
-        />
-      </FormField>
-      <FormField id="crop-planting-cost" label="Costo de siembra (COP)" required>
-        <NumberInput
-          id="crop-planting-cost"
-          className={INPUT_MOBILE}
-          prefix="$"
-          placeholder="0 si no tuvo costo"
-          value={d.planting_cost}
-          onValueChange={(v) => set('planting_cost', v)}
-        />
-      </FormField>
-      <FormField id="crop-maintenance-cost" label="Costo de ciclo o mantenimiento (COP)" required>
-        <NumberInput
-          id="crop-maintenance-cost"
-          className={INPUT_MOBILE}
-          prefix="$"
-          placeholder="0 si no tuvo costo"
-          value={d.maintenance_cost}
-          onValueChange={(v) => set('maintenance_cost', v)}
-        />
-      </FormField>
-      <LocationField
-        id="crop-location"
-        facility={d.facility || null}
-        value={d.location}
-        onChange={(v) => set('location', v.slice(0, 100))}
-        required
-      />
-      {facilityState.shown && (
-        <FacilityField
-          id="crop-sede"
-          facilities={facilities}
-          state={facilityState}
-          hadFacility={!!initial?.facility}
-          value={d.facility}
-          onChange={(v) => set('facility', v)}
-        />
-      )}
-      <NotesField
-        id="crop-nota"
-        maxLength={NOTE_MAX}
-        placeholder="Observaciones sobre este cultivo…"
-        value={d.note}
-        onChange={(v) => set('note', v)}
-      />
+      {orderFormFields<CropFieldKey>(CROP_FIELD_ORDER, {
+        code: (
+          <IdField
+            id="crop-code"
+            className={INPUT_MOBILE}
+            placeholder="Se asigna al elegir el tipo"
+            value={d.code}
+          />
+        ),
+        name: (
+          <FormField id="crop-name" label="Nombre" required>
+            <Input
+              id="crop-name"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Plátano"
+              maxLength={100}
+              value={d.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          </FormField>
+        ),
+        type: (
+          <FormField
+            id="crop-type"
+            label="Tipo"
+            required
+            hint={d.type ? `Ej.: ${CROP_TYPE_EXAMPLES[d.type]}` : undefined}
+          >
+            <CustomSelect
+              id="crop-type"
+              value={d.type ? CROP_TYPE_LABEL[d.type] : ''}
+              options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
+              onChange={(v) => {
+                const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
+                if (t) setType(t)
+              }}
+              placeholder="Seleccionar tipo…"
+            />
+          </FormField>
+        ),
+        variety: (
+          <FormField id="crop-variety" label="Variedad" required>
+            <Input
+              id="crop-variety"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Hartón"
+              maxLength={100}
+              value={d.variety}
+              onChange={(e) => set('variety', e.target.value)}
+            />
+          </FormField>
+        ),
+        planting_date: (
+          <FormField id="crop-date" label="Fecha de siembra" required>
+            <DatePickerInput
+              id="crop-date"
+              value={d.planting_date}
+              onChange={(v) => set('planting_date', v)}
+              max={initial?.closed_at ?? TODAY}
+            />
+          </FormField>
+        ),
+        area: (
+          <FormField id="crop-area" label="Hectáreas" required>
+            <NumberInput
+              id="crop-area"
+              className={INPUT_MOBILE}
+              placeholder="2,5"
+              suffix="ha"
+              value={d.area_hectares}
+              onValueChange={(v) => set('area_hectares', v)}
+            />
+          </FormField>
+        ),
+        planting_cost: (
+          <FormField id="crop-planting-cost" label="Costo de siembra (COP)" required>
+            <NumberInput
+              id="crop-planting-cost"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="0 si no tuvo costo"
+              value={d.planting_cost}
+              onValueChange={(v) => set('planting_cost', v)}
+            />
+          </FormField>
+        ),
+        maintenance_cost: (
+          <FormField
+            id="crop-maintenance-cost"
+            label="Costo de ciclo o mantenimiento (COP)"
+            required
+          >
+            <NumberInput
+              id="crop-maintenance-cost"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="0 si no tuvo costo"
+              value={d.maintenance_cost}
+              onValueChange={(v) => set('maintenance_cost', v)}
+            />
+          </FormField>
+        ),
+        location: (
+          <LocationField
+            id="crop-location"
+            facility={d.facility || null}
+            value={d.location}
+            onChange={(v) => set('location', v.slice(0, 100))}
+            required
+          />
+        ),
+        sede: (
+          <FormFacility
+            id="crop-sede"
+            facilities={facilities}
+            state={facilityState}
+            hadFacility={!!initial?.facility}
+            value={d.facility}
+            onChange={(v) => set('facility', v)}
+          />
+        ),
+        status: (
+          <FormField
+            id="crop-status"
+            label="Estado"
+            disabledTip={
+              d.close_reason ? 'Se calcula automáticamente según el motivo de cierre.' : undefined
+            }
+          >
+            <CustomSelect
+              id="crop-status"
+              value={CROP_STATUS_LABEL[d.status]}
+              options={CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])}
+              disabled={!!d.close_reason}
+              onChange={(v) => {
+                const st = CROP_STATUSES.find((s) => CROP_STATUS_LABEL[s] === v)
+                if (st) set('status', st)
+              }}
+            />
+          </FormField>
+        ),
+        close_reason: (
+          <FormField id="crop-close-reason" label="Motivo de cierre">
+            <CustomSelect
+              id="crop-close-reason"
+              value={d.close_reason ? CLOSE_REASON_LABEL[d.close_reason] : 'En curso (abierto)'}
+              options={['En curso (abierto)', ...CLOSE_REASONS.map((r) => CLOSE_REASON_LABEL[r])]}
+              onChange={(v) => {
+                const reason = CLOSE_REASONS.find((r) => CLOSE_REASON_LABEL[r] === v) ?? ''
+                setD((prev) => ({
+                  ...prev,
+                  close_reason: reason,
+                  status: reason ? STATUS_BY_REASON[reason] : 'activo',
+                  closed_at: reason ? prev.closed_at : '',
+                  loss_cause: reason === 'perdida_total' ? prev.loss_cause : '',
+                  close_note: reason ? prev.close_note : '',
+                }))
+              }}
+            />
+          </FormField>
+        ),
+        closed_at: (
+          <FormField
+            id="crop-closed-at"
+            label="Fecha de cierre"
+            required={!!d.close_reason}
+            disabledTip={!d.close_reason ? 'Se habilita al elegir un motivo de cierre.' : undefined}
+          >
+            <DatePickerInput
+              id="crop-closed-at"
+              className={INPUT_MOBILE}
+              value={d.closed_at}
+              min={d.planting_date || undefined}
+              max={TODAY}
+              disabled={!d.close_reason}
+              onChange={(e) => set('closed_at', e.target.value)}
+            />
+          </FormField>
+        ),
+        loss_cause: (
+          <FormField
+            id="crop-loss-cause"
+            label="Causa de pérdida"
+            required={d.close_reason === 'perdida_total'}
+            disabledTip={
+              d.close_reason !== 'perdida_total'
+                ? 'Se habilita cuando el motivo de cierre es «Pérdida total».'
+                : undefined
+            }
+          >
+            <CustomSelect
+              id="crop-loss-cause"
+              value={d.loss_cause ? LOSS_CAUSE_LABEL[d.loss_cause] : 'Sin causa'}
+              options={['Sin causa', ...LOSS_CAUSES.map((c) => LOSS_CAUSE_LABEL[c])]}
+              disabled={d.close_reason !== 'perdida_total'}
+              onChange={(v) => {
+                const cause = LOSS_CAUSES.find((c) => LOSS_CAUSE_LABEL[c] === v) ?? ''
+                set('loss_cause', cause)
+              }}
+            />
+          </FormField>
+        ),
+        close_note: (
+          <FormField
+            id="crop-close-note"
+            label="Nota de cierre"
+            required={d.close_reason === 'otro'}
+            disabledTip={!d.close_reason ? 'Se habilita al elegir un motivo de cierre.' : undefined}
+          >
+            <Input
+              id="crop-close-note"
+              className={INPUT_MOBILE}
+              maxLength={500}
+              placeholder="Detalle del cierre del ciclo…"
+              disabled={!d.close_reason}
+              value={d.close_note}
+              onChange={(e) => set('close_note', e.target.value)}
+            />
+          </FormField>
+        ),
+        partial_losses: (
+          <FormField id="crop-partial-losses" label="Pérdidas parciales">
+            <Input
+              id="crop-partial-losses"
+              className={INPUT_MOBILE}
+              readOnly
+              value={
+                d.partial_losses.length > 0
+                  ? lossesToCell(d.partial_losses)
+                  : 'Sin pérdidas parciales registradas'
+              }
+            />
+          </FormField>
+        ),
+        note: (
+          <NotesField
+            id="crop-nota"
+            maxLength={NOTE_MAX}
+            placeholder="Observaciones sobre este cultivo…"
+            value={d.note}
+            onChange={(v) => set('note', v)}
+          />
+        ),
+      })}
     </FormModal>
   )
 }
@@ -514,7 +705,8 @@ function CultivosContent() {
   const takenCropCodes = useTakenCodes('crops')
   const [query, setQuery] = useInitialSearch()
   // The list is the open cycles unless "Ciclos cerrados" is on, like "Dados de baja".
-  const [showClosed, setShowClosed] = useState(false)
+  const [cycleView, setCycleView] = useState<'all' | 'open' | 'closed'>('all')
+  const showClosed = cycleView === 'closed'
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
@@ -556,92 +748,104 @@ function CultivosContent() {
     [crops, query],
   )
   const listed = useMemo(
-    () => searched.filter((c) => isCropClosed(c) === showClosed),
-    [searched, showClosed],
+    () =>
+      cycleView === 'all'
+        ? searched
+        : searched.filter((c) => isCropClosed(c) === (cycleView === 'closed')),
+    [searched, cycleView],
   )
   const columns = useMemo(
-    () => [
-      col<Crop>({ key: 'code', label: 'ID', filter: 'text', value: (c) => c.code }),
-      col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
-      col<Crop>({
-        key: 'type',
-        label: 'Tipo',
-        filter: 'list',
-        options: TYPE_OPTIONS,
-        value: (c) => CROP_TYPE_LABEL[c.type],
-      }),
-      col<Crop>({ key: 'variety', label: 'Variedad', filter: 'list', value: (c) => c.variety }),
-      col<Crop>({
-        key: 'planting_date',
-        label: 'Siembra',
-        filter: 'date',
-        maxDate: TODAY,
-        value: (c) => c.planting_date,
-      }),
-      col<Crop>({
-        key: 'area',
-        label: 'Área',
-        filter: 'number',
-        rangeDecimals: 2,
-        value: (c) => Number(c.area_hectares),
-      }),
-      col<Crop>({
-        key: 'planting_cost',
-        label: 'Costo siembra',
-        filter: 'number',
-        format: 'money',
-        value: (c) => (c.planting_cost == null ? null : Number(c.planting_cost)),
-      }),
-      col<Crop>({
-        key: 'maintenance_cost',
-        label: 'Costo mant.',
-        filter: 'number',
-        format: 'money',
-        value: (c) => (c.maintenance_cost == null ? null : Number(c.maintenance_cost)),
-      }),
-      col<Crop>({
-        key: 'status',
-        label: showClosed ? 'Motivo de cierre' : 'Ciclo',
-        filter: 'list',
-        options: showClosed ? CLOSED_CYCLE_OPTIONS : undefined,
-        value: cycleLabel,
-      }),
-      ...(showClosed
-        ? [
-            col<Crop>({
-              key: 'closed_at',
-              label: 'Cierre',
-              filter: 'date',
-              maxDate: TODAY,
-              value: (c) => c.closed_at,
-            }),
-            col<Crop>({
-              key: 'loss_cause',
-              label: 'Causa pérdida',
-              filter: 'list',
-              options: Object.values(LOSS_CAUSE_LABEL),
-              value: (c) => (c.loss_cause ? LOSS_CAUSE_LABEL[c.loss_cause] : ''),
-            }),
-            plainCol<Crop>('close_note', 'Nota de cierre'),
-          ]
-        : []),
-      col<Crop>({
-        key: 'location',
-        label: 'Ubicación',
-        filter: 'list',
-        options: locations,
-        value: (c) => c.location,
-      }),
-      col<Crop>({
-        key: 'sede',
-        label: 'Sede',
-        filter: 'list',
-        value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
-      }),
-      plainCol<Crop>('note', 'Notas'),
-      plainCol<Crop>('acciones', 'Acciones', 'right'),
-    ],
-    [showClosed, locations, facilityNameById],
+    () =>
+      orderByFieldKeys(
+        [
+          col<Crop>({ key: 'code', label: 'ID', filter: 'text', value: (c) => c.code }),
+          col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
+          col<Crop>({
+            key: 'type',
+            label: 'Tipo',
+            filter: 'list',
+            options: TYPE_OPTIONS,
+            value: (c) => CROP_TYPE_LABEL[c.type],
+          }),
+          col<Crop>({ key: 'variety', label: 'Variedad', filter: 'list', value: (c) => c.variety }),
+          col<Crop>({
+            key: 'planting_date',
+            label: 'Siembra',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (c) => c.planting_date,
+          }),
+          col<Crop>({
+            key: 'area',
+            label: 'Área',
+            filter: 'number',
+            rangeDecimals: 2,
+            value: (c) => Number(c.area_hectares),
+          }),
+          col<Crop>({
+            key: 'planting_cost',
+            label: 'Costo siembra',
+            filter: 'number',
+            format: 'money',
+            value: (c) => (c.planting_cost == null ? null : Number(c.planting_cost)),
+          }),
+          col<Crop>({
+            key: 'maintenance_cost',
+            label: 'Costo mant.',
+            filter: 'number',
+            format: 'money',
+            value: (c) => (c.maintenance_cost == null ? null : Number(c.maintenance_cost)),
+          }),
+          col<Crop>({
+            key: 'location',
+            label: 'Ubicación',
+            filter: 'list',
+            options: locations,
+            value: (c) => c.location,
+          }),
+          col<Crop>({
+            key: 'sede',
+            label: 'Sede',
+            filter: 'list',
+            value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
+          }),
+          col<Crop>({
+            key: 'status',
+            label: 'Estado',
+            filter: 'list',
+            options: CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
+            value: (c) => CROP_STATUS_LABEL[c.status],
+          }),
+          col<Crop>({
+            key: 'close_reason',
+            label: 'Motivo de cierre',
+            filter: 'list',
+            options: [OPEN_CYCLE_LABEL, ...CLOSED_CYCLE_OPTIONS],
+            value: cycleLabel,
+          }),
+          col<Crop>({
+            key: 'closed_at',
+            label: 'Cierre',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (c) => c.closed_at,
+          }),
+          col<Crop>({
+            key: 'loss_cause',
+            label: 'Causa pérdida',
+            filter: 'list',
+            options: Object.values(LOSS_CAUSE_LABEL),
+            value: (c) => (c.loss_cause ? LOSS_CAUSE_LABEL[c.loss_cause] : ''),
+          }),
+          plainCol<Crop>('close_note', 'Nota de cierre'),
+          plainCol<Crop>('partial_losses', 'Pérdidas parciales'),
+          plainCol<Crop>('note', 'Notas'),
+          plainCol<Crop>('acciones', 'Acciones', 'right'),
+        ],
+        CROP_FIELD_ORDER,
+        (c) => c.key,
+      ),
+    [locations, facilityNameById],
   )
   const table = useTableControls(listed, columns)
   const { filters: colFilters, setFilter: setColFilter, sortKey, sortDir, rows: data } = table
@@ -669,7 +873,7 @@ function CultivosContent() {
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const clearAll = () => {
-    setShowClosed(false)
+    setCycleView('all')
     table.reset()
     setQuery('')
   }
@@ -834,7 +1038,7 @@ function CultivosContent() {
             }
             itemLabel={['cultivo', 'cultivos']}
             onClearFilters={clearAll}
-            hasActiveFilter={hasActiveFilter || showClosed}
+            hasActiveFilter={hasActiveFilter || cycleView !== 'all'}
             onImport={
               canImport && canImportCsv
                 ? () => guard(() => setModal({ kind: 'import' }))
@@ -866,9 +1070,16 @@ function CultivosContent() {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
   }
-  // The motivo filter only means something among closed cycles.
-  const switchList = (closed: boolean) => {
-    setShowClosed(closed)
+  const toggleClosedStatus = (label: string) => {
+    if (cycleView !== 'closed') {
+      setCycleView('closed')
+      setColFilter('status', [label])
+      return
+    }
+    toggleFilter('status', label)
+  }
+  const switchList = (view: 'all' | 'open' | 'closed') => {
+    setCycleView(view)
     setColFilter('status', [])
   }
   const noneYet = !hasActiveFilter && listed.length === 0
@@ -916,41 +1127,47 @@ function CultivosContent() {
               )}
             </div>
 
-            <div className="hidden lg:flex flex-wrap gap-1.5">
+            <ChipGroup
+              className="hidden lg:flex"
+              all={{
+                active: cycleView === 'all',
+                count: crops.length,
+                onClick: () => switchList('all'),
+              }}
+            >
               <Chip
-                active={!showClosed}
+                active={cycleView === 'open'}
                 count={crops.length - closedCount}
                 className="shrink-0 max-md:h-9"
-                onClick={() => switchList(false)}
+                onClick={() => switchList('open')}
               >
                 En curso
               </Chip>
               <Chip
-                active={showClosed && activeStatus.length === 0}
+                active={cycleView === 'closed' && activeStatus.length === 0}
                 count={closedCount}
                 className="shrink-0 max-md:h-9"
-                onClick={() => switchList(true)}
+                onClick={() => switchList('closed')}
               >
                 Ciclos cerrados
               </Chip>
-              {showClosed && <ChipSeparator />}
-              {showClosed &&
-                CLOSED_CYCLE_OPTIONS.map((label) => (
-                  <Chip
-                    key={label}
-                    active={activeStatus.includes(label)}
-                    count={
-                      crops.filter(
-                        (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
-                      ).length
-                    }
-                    className="shrink-0 max-md:h-9"
-                    onClick={() => toggleFilter('status', label)}
-                  >
-                    {label}
-                  </Chip>
-                ))}
-            </div>
+              <ChipSeparator />
+              {CLOSED_CYCLE_OPTIONS.map((label) => (
+                <Chip
+                  key={label}
+                  active={cycleView === 'closed' && activeStatus.includes(label)}
+                  count={
+                    crops.filter(
+                      (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
+                    ).length
+                  }
+                  className="shrink-0 max-md:h-9"
+                  onClick={() => toggleClosedStatus(label)}
+                >
+                  {label}
+                </Chip>
+              ))}
+            </ChipGroup>
           </ListPanelHeader>
         }
         footer={
@@ -979,7 +1196,7 @@ function CultivosContent() {
               active={showClosed}
               count={closedCount}
               className="max-md:h-9"
-              onClick={() => switchList(!showClosed)}
+              onClick={() => switchList(showClosed ? 'all' : 'closed')}
             >
               Ciclos cerrados
             </Chip>
@@ -1072,25 +1289,27 @@ function CultivosContent() {
                 >
                   {r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
                 </td>
-                <td className={TD}>
-                  <CycleBadge crop={r} />
-                </td>
-                {showClosed && (
-                  <>
-                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                      {fmtDate(r.closed_at ?? '')}
-                    </td>
-                    <td className={cn(TD, 'text-muted-foreground')}>
-                      {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
-                    </td>
-                    <td className={cn(TD, 'max-w-[200px]')}>
-                      <ExpandableNote note={r.close_note || null} />
-                    </td>
-                  </>
-                )}
                 <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
                 <td className={cn(TD, 'text-muted-foreground')}>
                   {facilityName(r.facility) ?? '-'}
+                </td>
+                <td className={TD}>
+                  <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
+                </td>
+                <td className={TD}>
+                  <CycleBadge crop={r} />
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {fmtDate(r.closed_at ?? '')}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
+                </td>
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote note={r.close_note || null} />
+                </td>
+                <td className={cn(TD, 'max-w-[220px] text-muted-foreground')}>
+                  {r.partial_losses.length > 0 ? lossesToCell(r.partial_losses) : '-'}
                 </td>
                 <td className={cn(TD, 'max-w-[200px]')}>
                   <ExpandableNote

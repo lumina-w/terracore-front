@@ -312,7 +312,10 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'patrimonio_estimado',
     'semilla',
     'Patrimonio estimado',
-    'Inventario + hato + herramientas (esta última solo si tu plan incluye Herramientas).',
+    (level) =>
+      level === 'semilla'
+        ? 'Inventario + hato + producción en stock.'
+        : 'Inventario + hato + producción en stock + herramientas.',
   ],
   [
     'gastos.animales',
@@ -383,7 +386,10 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'caja.pagos',
     'semilla',
     'Pagos',
-    'Pagos de gastos y compras con fecha en el período, parciales o totales.',
+    (level) =>
+      level === 'semilla'
+        ? 'Pagos de gastos con fecha en el período, parciales o totales.'
+        : 'Pagos de gastos y compras con fecha en el período, parciales o totales.',
   ],
   [
     'caja.neto',
@@ -401,7 +407,28 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'saldos.por_pagar',
     'semilla',
     'Por pagar',
-    'Lo que falta pagar de los gastos y de las compras no canceladas hasta el último día del período.',
+    (level) =>
+      level === 'semilla'
+        ? 'Lo que falta pagar de los gastos hasta el último día del período.'
+        : 'Lo que falta pagar de los gastos y de las compras no canceladas hasta el último día del período.',
+  ],
+  [
+    'valor_produccion',
+    'semilla',
+    'Producción en stock',
+    'Costo de producción de las unidades disponibles hoy en lotes vigentes, al costo por unidad de cada lote. Sin importar el mes.',
+  ],
+  [
+    'horas_trabajadas',
+    'semilla',
+    'Horas registradas',
+    'Suma de las horas trabajadas registradas en lotes de producción del período. Es un dato informativo: no suma aparte en gastos.',
+  ],
+  [
+    'entradas_inventario',
+    'semilla',
+    'Entradas de inventario',
+    'Valor de las entradas de insumos al stock en el período. Es un dato informativo: solo cuenta como gasto cuando el insumo se consume.',
   ],
   [
     'perdidas',
@@ -557,10 +584,10 @@ export function statementData(
     const product = String(x.product ?? '')
     revenue_by_product[product] = round2((revenue_by_product[product] ?? 0) + saleTotalOf(x))
   }
-  // Animals given de baja: the sale value counts in the month of the exit.
+  // Animals given de baja by sale: the sale value counts in the month of the exit.
   const animal_sales = sum(
     snap.animals.filter(
-      (a) => inFacility(a, facilityId) && a.exit_reason != null && within(dayOf(a.exited_at)),
+      (a) => inFacility(a, facilityId) && a.exit_reason === 'venta' && within(dayOf(a.exited_at)),
     ),
     (a) => num(a.sale_value),
   )
@@ -747,6 +774,45 @@ export function financeSummary(
   const { start, end } = range ?? monthBounds(today)
   const d = statementData(snap, start, end, level, facilityId)
   const isPro = LEVEL_ORDER[level] >= LEVEL_ORDER.profesional
+  const inFac = (r: Row) => facilityId === null || r.facility === facilityId
+  const unitCostBySupply = new Map(snap.supplies.map((s) => [String(s.id), num(s.unit_cost)]))
+  const soldByBatch = new Map<string, number>()
+  for (const s of snap.sales ?? []) {
+    if (!s.batch) continue
+    const id = String(s.batch)
+    soldByBatch.set(id, (soldByBatch.get(id) ?? 0) + num(s.quantity))
+  }
+  const valorProduccion = round2(
+    snap.batches
+      .filter((b) => inFac(b) && num(b.quantity) > 0)
+      .reduce((acc, b) => {
+        const avail =
+          b.available_quantity != null
+            ? num(b.available_quantity)
+            : num(b.quantity) - (soldByBatch.get(String(b.id)) ?? 0)
+        if (avail <= 0) return acc
+        const unit = batchCost(b, unitCostBySupply, snap.expenses ?? []).total / num(b.quantity)
+        return acc + avail * unit
+      }, 0),
+  )
+  const horasTrabajadas = round2(
+    snap.batches
+      .filter((b) => inFac(b) && dayOf(b.date) >= start && dayOf(b.date) <= end)
+      .reduce((acc, b) => acc + num(b.hours_worked), 0),
+  )
+  const suppliesById = new Map(snap.supplies.map((s) => [String(s.id), s]))
+  const entradasInventario = round2(
+    (snap.movements ?? [])
+      .filter((m) => {
+        const sup = suppliesById.get(String(m.supply))
+        return sup && inFac(sup) && m.tipo === 'entrada' && m.day >= start && m.day <= end
+      })
+      .reduce((acc, m) => {
+        const sup = suppliesById.get(String(m.supply))!
+        const cost = m.unit_cost != null ? m.unit_cost : num(sup.unit_cost)
+        return acc + num(m.cantidad) * cost
+      }, 0),
+  )
   const summary: FinanceSummary = {
     mes: monthLabel(start),
     period_start: start,
@@ -762,7 +828,10 @@ export function financeSummary(
     valor_herramientas: d.tools_value,
     herramientas_aplica: level !== 'semilla',
     valor_hato: d.livestock_value,
-    patrimonio_estimado: d.estimated_equity,
+    valor_produccion: valorProduccion,
+    patrimonio_estimado: round2(d.estimated_equity + valorProduccion),
+    horas_trabajadas: horasTrabajadas,
+    entradas_inventario: entradasInventario,
     // The five categories are in every plan; Herramientas starts at Profesional.
     gastos: {
       animales: d.animal_expenses,

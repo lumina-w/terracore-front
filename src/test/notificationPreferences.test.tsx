@@ -28,48 +28,64 @@ const ok = (body: unknown, headers: Record<string, string> = {}) =>
 describe('NotificationPreferencesModal', () => {
   beforeEach(() => fetchWithAuth.mockReset())
 
-  it('shows the masked phone and opts in with a PATCH', async () => {
-    fetchWithAuth
-      .mockResolvedValueOnce(ok(prefs()))
-      .mockResolvedValueOnce(ok(prefs({ whatsapp_enabled: true, whatsapp_active: true })))
+  it('shows WhatsApp as disabled with a coming-soon tooltip', async () => {
+    fetchWithAuth.mockResolvedValueOnce(ok(prefs()))
     render(<NotificationPreferencesModal onClose={() => {}} />)
-    expect(await screen.findByText(/\+57 \*{6}4567/)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('switch'))
+    const whatsappSwitch = await screen.findByRole('switch', {
+      name: 'Recibir avisos por WhatsApp',
+    })
+    expect(whatsappSwitch).toBeDisabled()
+    expect(whatsappSwitch).not.toBeChecked()
 
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
-    const [url, init] = fetchWithAuth.mock.calls[1]
-    expect(url).toBe('/api/v1/notifications/preferences/')
-    expect(init.method).toBe('PATCH')
-    expect(JSON.parse(init.body)).toEqual({ whatsapp_enabled: true })
-    expect(await screen.findByText('Stock bajo o crítico de insumos')).toBeInTheDocument()
-  })
-
-  it('warns and blocks the switch when there is no valid phone', async () => {
-    fetchWithAuth.mockResolvedValueOnce(ok(prefs({ phone_valid: false, phone_masked: '' })))
-    render(<NotificationPreferencesModal onClose={() => {}} />)
-    expect(await screen.findByText(/Agrega en tu perfil un teléfono/)).toBeInTheDocument()
-    expect(screen.getByRole('switch')).toBeDisabled()
+    await userEvent.hover(whatsappSwitch)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Pronto estará disponible')
   })
 
   it('shows the backend refusal in Spanish', async () => {
-    fetchWithAuth.mockResolvedValueOnce(ok(prefs())).mockResolvedValueOnce(
-      new Response(JSON.stringify({ detail: 'Tu rol no recibe notificaciones.' }), {
-        status: 400,
-      }),
-    )
-    render(<NotificationPreferencesModal onClose={() => {}} />)
-    await userEvent.click(await screen.findByRole('switch'))
-    expect(await screen.findByText('Tu rol no recibe notificaciones.')).toBeInTheDocument()
+    Object.defineProperty(window, 'PushManager', { value: class {}, configurable: true })
+    Object.defineProperty(window, 'Notification', { value: {}, configurable: true })
+    Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true })
+    try {
+      fetchWithAuth
+        .mockResolvedValueOnce(ok(prefs({ webpush_available: true, webpush_enabled: false })))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ detail: 'Tu rol no recibe notificaciones.' }), {
+            status: 400,
+          }),
+        )
+      render(<NotificationPreferencesModal onClose={() => {}} />)
+      await userEvent.click(
+        await screen.findByRole('switch', { name: 'Recibir avisos en este dispositivo' }),
+      )
+      expect(await screen.findByText('Tu rol no recibe notificaciones.')).toBeInTheDocument()
+    } finally {
+      Reflect.deleteProperty(window, 'PushManager')
+      Reflect.deleteProperty(window, 'Notification')
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
   })
 
   it('says when a change is waiting for the connection', async () => {
-    fetchWithAuth
-      .mockResolvedValueOnce(ok(prefs()))
-      .mockResolvedValueOnce(ok(prefs({ whatsapp_enabled: true }), { 'X-TC-Queued': '1' }))
-    render(<NotificationPreferencesModal onClose={() => {}} />)
-    await userEvent.click(await screen.findByRole('switch'))
-    expect(await screen.findByText(/cuando vuelva la conexión/)).toBeInTheDocument()
+    Object.defineProperty(window, 'PushManager', { value: class {}, configurable: true })
+    Object.defineProperty(window, 'Notification', { value: {}, configurable: true })
+    Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true })
+    try {
+      fetchWithAuth
+        .mockResolvedValueOnce(ok(prefs({ webpush_available: true, webpush_enabled: false })))
+        .mockResolvedValueOnce(
+          ok(prefs({ webpush_available: true, webpush_enabled: true }), { 'X-TC-Queued': '1' }),
+        )
+      render(<NotificationPreferencesModal onClose={() => {}} />)
+      await userEvent.click(
+        await screen.findByRole('switch', { name: 'Recibir avisos en este dispositivo' }),
+      )
+      expect(await screen.findByText(/cuando vuelva la conexión/)).toBeInTheDocument()
+    } finally {
+      Reflect.deleteProperty(window, 'PushManager')
+      Reflect.deleteProperty(window, 'Notification')
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
   })
 
   it('subscribes and unsubscribes Web Push when the browser supports PushManager', async () => {

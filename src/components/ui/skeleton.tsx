@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/shared/PageLoader'
 import { cn } from '@/lib/utils'
 
 /** A gray placeholder block with a light sweep, standing in for content that is loading. */
@@ -118,10 +119,9 @@ export function ChartSkeleton({
   )
 }
 
-/** A whole page loading: title, a row of summary cards and a table. */
+/** A whole page loading: renders the single inline spinner inside the right container. */
 export function PageSkeleton({
   label = 'Cargando…',
-  cards = 4,
   className,
 }: {
   label?: string
@@ -129,32 +129,8 @@ export function PageSkeleton({
   className?: string
 }) {
   return (
-    <SkeletonStatus
-      label={label}
-      className={cn('flex flex-col gap-4 p-4 md:p-6 lg:gap-6 lg:p-8', className)}
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="h-7 w-56" />
-      </div>
-      {cards > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: cards }, (_, i) => (
-            <div
-              key={i}
-              className={cn(
-                'flex flex-col gap-3 rounded-xl border border-border bg-card p-4',
-                i >= 2 && 'max-md:hidden',
-              )}
-            >
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-7 w-16" />
-              <Skeleton className="h-2.5 w-28" />
-            </div>
-          ))}
-        </div>
-      )}
-      <TableBlocks rows={6} columns={5} />
+    <SkeletonStatus label={label} className={className}>
+      <PageLoader visible inline />
     </SkeletonStatus>
   )
 }

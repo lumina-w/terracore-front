@@ -27,7 +27,6 @@ import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
@@ -403,7 +402,7 @@ export function NotificationsPage() {
 
   return (
     <AppLayout activeNav="">
-      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
+      <div className="flex w-full flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
         <PageHeader
           className="max-md:justify-end max-md:[&>div:first-child]:hidden"
           title="Centro de notificaciones"
@@ -482,58 +481,62 @@ export function NotificationsPage() {
         </SummaryCards>
 
         {/* Búsqueda y filtros */}
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
-          <SearchField
-            variant="toolbar"
-            placeholder="Buscar en notificaciones…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Segmented
-            ariaLabel="Estado"
-            value={readFilter}
-            onValueChange={(v) => setReadFilter(v as 'all' | 'unread')}
-            className="w-full lg:w-52"
-          >
-            <Segment value="all">Todas</Segment>
-            <Segment value="unread">No leídas ({unreadTotal})</Segment>
-          </Segmented>
-          <div className="flex min-w-0 flex-col gap-1 lg:w-56">
-            <CustomSelect
-              id="notif-filtro-modulo"
-              ariaLabel="Módulo"
-              value={
-                moduleFilter === 'all'
-                  ? ALL_MODULES
-                  : MODULE_STYLE[moduleFilter as NotificationModule].label
-              }
-              options={[ALL_MODULES, ...moduleOptions.map((m) => MODULE_STYLE[m].label)]}
-              icons={moduleIcons}
-              onChange={(v) =>
-                setModule(moduleOptions.find((m) => MODULE_STYLE[m].label === v) ?? 'all')
-              }
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-[1fr_auto_1fr] lg:items-center">
+          <div className="lg:justify-self-start">
+            <SearchField
+              variant="toolbar"
+              placeholder="Buscar en notificaciones…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {actors.length > 0 && (
-            <div className="flex min-w-0 flex-col gap-1 lg:w-56">
-              <Label htmlFor="notif-filtro-usuario" className="mb-0 text-xs">
-                Usuario
-              </Label>
+          <div className="lg:justify-self-center">
+            <Segmented
+              ariaLabel="Estado"
+              value={readFilter}
+              onValueChange={(v) => setReadFilter(v as 'all' | 'unread')}
+              className="w-full lg:w-52"
+            >
+              <Segment value="all">Todas</Segment>
+              <Segment value="unread">No leídas ({unreadTotal})</Segment>
+            </Segmented>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 md:col-span-2 lg:col-span-1 lg:justify-end">
+            <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-initial lg:w-52">
               <CustomSelect
-                id="notif-filtro-usuario"
-                value={actorFilter === 'all' ? ALL_ACTORS : actorFilter}
-                options={[ALL_ACTORS, ...actors]}
-                onChange={(v) => setActor(v === ALL_ACTORS ? 'all' : v)}
+                id="notif-filtro-modulo"
+                ariaLabel="Módulo"
+                value={
+                  moduleFilter === 'all'
+                    ? ALL_MODULES
+                    : MODULE_STYLE[moduleFilter as NotificationModule].label
+                }
+                options={[ALL_MODULES, ...moduleOptions.map((m) => MODULE_STYLE[m].label)]}
+                icons={moduleIcons}
+                onChange={(v) =>
+                  setModule(moduleOptions.find((m) => MODULE_STYLE[m].label === v) ?? 'all')
+                }
               />
             </div>
-          )}
-          <FilterButton
-            label="Fecha"
-            kind="date"
-            value={dateFilter}
-            maxDate={todayInBogota()}
-            onChange={(v: ColFilterVal) => setDate((v as RangeFilter | null) ?? NO_RANGE)}
-          />
+            {actors.length > 0 && (
+              <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-initial lg:w-52">
+                <CustomSelect
+                  id="notif-filtro-usuario"
+                  ariaLabel="Usuario"
+                  value={actorFilter === 'all' ? ALL_ACTORS : actorFilter}
+                  options={[ALL_ACTORS, ...actors]}
+                  onChange={(v) => setActor(v === ALL_ACTORS ? 'all' : v)}
+                />
+              </div>
+            )}
+            <FilterButton
+              label="Fecha"
+              kind="date"
+              value={dateFilter}
+              maxDate={todayInBogota()}
+              onChange={(v: ColFilterVal) => setDate((v as RangeFilter | null) ?? NO_RANGE)}
+            />
+          </div>
         </div>
 
         {/* Lista */}

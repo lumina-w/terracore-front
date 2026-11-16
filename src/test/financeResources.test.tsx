@@ -1,39 +1,57 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ResourcesTab } from '@/features/finance/ResourcesTab'
-import { FINANCE_RESOURCES, financeResources } from '@/features/finance/resources'
 import { visibleFinanceTabs } from '@/features/finance/tabs'
 
-describe('finance resources', () => {
-  it('offers the Semilla guide only to Semilla', () => {
-    expect(financeResources('semilla').map((r) => r.id)).toEqual(['guia-semilla'])
-    expect(financeResources('profesional')).toEqual([])
-    expect(financeResources('enterprise')).toEqual([])
-  })
-
-  it('hides the Recursos tab from a plan with no guide', () => {
+describe('finance resources tab', () => {
+  it('shows the Recursos tab on every plan', () => {
     expect(visibleFinanceTabs('semilla').map((t) => t.key)).toContain('recursos')
-    expect(visibleFinanceTabs('profesional').map((t) => t.key)).not.toContain('recursos')
-    expect(visibleFinanceTabs('enterprise').map((t) => t.key)).not.toContain('recursos')
+    expect(visibleFinanceTabs('profesional').map((t) => t.key)).toContain('recursos')
+    expect(visibleFinanceTabs('enterprise').map((t) => t.key)).toContain('recursos')
   })
 
-  it('points every resource at a file that ships in public/', () => {
-    const shipped = Object.keys(import.meta.glob('/public/recursos/*', { query: '?url' }))
-    for (const resource of FINANCE_RESOURCES) {
-      expect(shipped).toContain(`/public${resource.href}`)
-    }
-  })
-
-  it('lets the user open the guide in a new tab and download it', () => {
+  it('renders the module guide directly in the tab without PDF links', () => {
     render(<ResourcesTab planLevel="semilla" />)
 
-    expect(screen.getByText('Cómo se calculan tus finanzas en Semilla')).toBeInTheDocument()
-    const open = screen.getByRole('link', { name: /ver guía/i })
-    expect(open).toHaveAttribute('href', '/recursos/finanzas-plan-semilla.pdf')
-    expect(open).toHaveAttribute('target', '_blank')
-    expect(open).toHaveAttribute('rel', 'noopener noreferrer')
-    const download = screen.getByRole('link', { name: /descargar pdf/i })
-    expect(download).toHaveAttribute('href', '/recursos/finanzas-plan-semilla.pdf')
-    expect(download).toHaveAttribute('download', 'TerraCore - Finanzas plan Semilla.pdf')
+    expect(screen.getAllByText(/Plan Semilla/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Tres cifras que conviene distinguir')).toBeInTheDocument()
+    expect(screen.getByText('De dónde sale cada cifra')).toBeInTheDocument()
+    expect(screen.getByText('Qué hace cada pestaña de Finanzas')).toBeInTheDocument()
+    expect(screen.getByText('Fórmulas y reglas de cálculo')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /descargar pdf/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /ver guía/i })).not.toBeInTheDocument()
+  })
+
+  it('adapts sources and formula groups to the active plan', () => {
+    const { rerender } = render(<ResourcesTab planLevel="semilla" />)
+
+    expect(screen.queryByText('Compras')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pérdidas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Finanzas > Compras')).not.toBeInTheDocument()
+    expect(screen.queryByText('Finanzas > Pérdidas')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Rentabilidad por lote, compras y proveedores'),
+    ).not.toBeInTheDocument()
+
+    rerender(<ResourcesTab planLevel="profesional" />)
+    expect(screen.getAllByText('Finanzas > Compras').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Herramientas').length).toBeGreaterThan(0)
+    expect(screen.getByText('Rentabilidad por lote, compras y proveedores')).toBeInTheDocument()
+    expect(screen.queryByText('Finanzas > Pérdidas')).not.toBeInTheDocument()
+
+    rerender(<ResourcesTab planLevel="enterprise" />)
+    expect(screen.getAllByText('Finanzas > Pérdidas').length).toBeGreaterThan(0)
+  })
+
+  it('toggles formula groups open and closed', async () => {
+    const user = userEvent.setup()
+    render(<ResourcesTab planLevel="semilla" />)
+
+    const toggle = screen.getAllByRole('button', { name: /¿cómo se calcula\?/i })[0]
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
   })
 })

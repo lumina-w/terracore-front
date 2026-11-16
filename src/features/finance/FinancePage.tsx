@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -17,9 +17,11 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useFinanceSummary, useSuppliers } from '@/hooks/useFinance'
 import { useTabActions, type TabCreateAction } from '@/hooks/useTabActions'
 import { useLeaveTo, useReopen } from '@/hooks/useReturnTo'
+import { useTour } from '@/hooks/useTour'
 import type { DetailFigure } from './moneyTypes'
 import { ExpensesTab } from './ExpensesTab'
 import { FinanceTrendCard } from './FinanceTrendCard'
+import { FinancePeriodProvider } from './useFinancePeriod'
 import type { OpenTarget } from './FigureDetailModal'
 import { LossesTab } from './LossesTab'
 import { PersonnelTab } from './PersonnelTab'
@@ -63,7 +65,45 @@ export function FinancePage() {
   // `?tab=ventas&lote=<id>`: Producción's "Registrar salida > Venta" of a batch.
   const [searchParams, setSearchParams] = useSearchParams()
   const saleBatch = searchParams.get('lote')
-  const [requestedTab, setRequestedTab] = useState<FinanceTabKey>(saleBatch ? 'ventas' : 'resumen')
+  const tabParam = searchParams.get('tab') as FinanceTabKey | null
+  const wantsVariacion = searchParams.get('focus') === 'variacion'
+  const [requestedTab, setRequestedTab] = useState<FinanceTabKey>(
+    saleBatch ? 'ventas' : (tabParam ?? 'resumen'),
+  )
+  useEffect(() => {
+    if (tabParam) setRequestedTab(tabParam)
+  }, [tabParam])
+  const [trendPeriod, setTrendPeriod] = useState<'2' | '6'>(wantsVariacion ? '2' : '6')
+  const [summaryFocus, setSummaryFocus] = useState<string | null>(
+    wantsVariacion ? 'variacion' : null,
+  )
+  const { startSpotlight } = useTour()
+
+  useEffect(() => {
+    if (!wantsVariacion || loading || !summary) return
+    setRequestedTab('resumen')
+    setTrendPeriod('2')
+    setSummaryFocus('variacion')
+    setSearchParams({}, { replace: true })
+    const timer = window.setTimeout(() => {
+      const target = document.querySelector('[data-tour="finance-trend"]')
+        ? '[data-tour="finance-trend"]'
+        : '[data-tour="finance-summary-period"]'
+      if (!document.querySelector(target)) return
+      startSpotlight([
+        {
+          element: target,
+          title: 'Variación vs. mes anterior',
+          icon: 'dollar-sign',
+          intro:
+            'El filtro general del resumen muestra el rango de este mes y el anterior, y aquí ves la comparativa mes a mes.',
+          position: 'top',
+        },
+      ])
+    }, 150)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsVariacion, loading, summary])
   // The record a figure of the summary led to: its tab opens it.
   const [focus, setFocus] = useState<string | null>(null)
   const [historyConsolidatedOnly, setHistoryConsolidatedOnly] = useState(false)
@@ -99,6 +139,8 @@ export function FinancePage() {
   const openRecord = (target: OpenTarget, from: DetailFigure) => {
     if (target.kind === 'animal') return leaveTo('/animales', { figure: from })
     if (target.kind === 'health_event') return leaveTo('/salud-animal', { figure: from })
+    if (target.kind === 'crop') return leaveTo('/cultivos', { figure: from })
+    if (target.kind === 'supply') return leaveTo('/insumos', { figure: from })
     setReturnFigure(from)
     const tab: FinanceTabKey =
       target.kind === 'sale' ? 'ventas' : target.kind === 'expense' ? 'gastos' : 'compras'
@@ -212,53 +254,56 @@ export function FinancePage() {
           ))}
         </PageTabs>
 
-        <div key={activeTab} className="animate-tc-fade-up">
-          {activeTab === 'resumen' && (
-            <SummaryTab
-              summary={summary}
-              onOpenRecord={openRecord}
-              initialDetail={returnFigure}
-              trend={<FinanceTrendCard level={summary.plan_level} />}
-            />
-          )}
-          {activeTab === 'ventas' && (
-            <SalesTab
-              focusId={focus}
-              onFocused={() => setFocus(null)}
-              onFocusClosed={backToSummary}
-              newSaleBatch={saleBatch}
-              {...createProps('ventas')}
-              onNewSaleOpened={() => setSearchParams({}, { replace: true })}
-            />
-          )}
-          {activeTab === 'gastos' && (
-            <ExpensesTab
-              {...createProps('gastos')}
-              focusId={focus}
-              onFocused={() => setFocus(null)}
-              onFocusClosed={backToSummary}
-            />
-          )}
-          {activeTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
-          {activeTab === 'historico' && (
-            <StatementsTab
-              planLevel={summary.plan_level}
-              onConsolidatedOnly={setHistoryConsolidatedOnly}
-            />
-          )}
-          {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
-          {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
-          {activeTab === 'compras' && (
-            <PurchasesTab
-              {...createProps('compras')}
-              focusId={focus}
-              onFocused={() => setFocus(null)}
-              onFocusClosed={backToSummary}
-            />
-          )}
-          {activeTab === 'perdidas' && <LossesTab {...createProps('perdidas')} />}
-          {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
-        </div>
+        <FinancePeriodProvider>
+          <div key={activeTab} className="animate-tc-fade-up">
+            {activeTab === 'resumen' && (
+              <SummaryTab
+                summary={summary}
+                onOpenRecord={openRecord}
+                initialDetail={returnFigure}
+                initialFocus={summaryFocus}
+                trend={<FinanceTrendCard level={summary.plan_level} initialPeriod={trendPeriod} />}
+              />
+            )}
+            {activeTab === 'ventas' && (
+              <SalesTab
+                focusId={focus}
+                onFocused={() => setFocus(null)}
+                onFocusClosed={backToSummary}
+                newSaleBatch={saleBatch}
+                {...createProps('ventas')}
+                onNewSaleOpened={() => setSearchParams({}, { replace: true })}
+              />
+            )}
+            {activeTab === 'gastos' && (
+              <ExpensesTab
+                {...createProps('gastos')}
+                focusId={focus}
+                onFocused={() => setFocus(null)}
+                onFocusClosed={backToSummary}
+              />
+            )}
+            {activeTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
+            {activeTab === 'historico' && (
+              <StatementsTab
+                planLevel={summary.plan_level}
+                onConsolidatedOnly={setHistoryConsolidatedOnly}
+              />
+            )}
+            {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
+            {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
+            {activeTab === 'compras' && (
+              <PurchasesTab
+                {...createProps('compras')}
+                focusId={focus}
+                onFocused={() => setFocus(null)}
+                onFocusClosed={backToSummary}
+              />
+            )}
+            {activeTab === 'perdidas' && <LossesTab {...createProps('perdidas')} />}
+            {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
+          </div>
+        </FinancePeriodProvider>
       </div>
     </AppLayout>
   )

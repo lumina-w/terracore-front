@@ -13,7 +13,7 @@ import { ModalCloseButton } from '@/components/molecules/modal-close'
 /** A record a row of the detail leads to: a money record of Finanzas, or another module. */
 export type OpenTarget =
   | { kind: 'sale' | 'expense' | 'purchase'; id: string }
-  | { kind: 'animal' | 'health_event'; id: string }
+  | { kind: 'animal' | 'health_event' | 'crop' | 'supply'; id: string }
 
 function targetOf(row: DetailRow): OpenTarget {
   if (row.model === 'payment' && row.parent_model && row.parent_id) {

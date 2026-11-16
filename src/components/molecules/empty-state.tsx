@@ -1,6 +1,7 @@
 import React from 'react'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { toneChip } from './tones'
 
 type EmptyStateProps = {
   /** Lucide icon name of the module ("rabbit", "sprout"...). */
@@ -49,21 +50,27 @@ export function EmptyState({
         <>
           {illustration}
           <span className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <Icon
-              name={filtered ? 'search-x' : icon}
-              size={18}
-              className="text-muted-foreground/60"
-            />
+            <span
+              className={cn(
+                'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                toneChip.accent,
+              )}
+            >
+              <Icon name={filtered ? 'search-x' : icon} size={16} />
+            </span>
             {filtered ? 'Sin resultados' : title}
           </span>
         </>
       ) : (
         <>
-          <Icon
-            name={filtered ? 'search-x' : icon}
-            size={36}
-            className="text-muted-foreground/40"
-          />
+          <span
+            className={cn(
+              'flex size-12 shrink-0 items-center justify-center rounded-xl',
+              toneChip.accent,
+            )}
+          >
+            <Icon name={filtered ? 'search-x' : icon} size={24} />
+          </span>
           <span className="text-base font-semibold text-foreground">
             {filtered ? 'Sin resultados' : title}
           </span>

@@ -13,6 +13,9 @@ interface TextActionProps {
   size?: 'xs' | 'sm'
   className?: string
   disabled?: boolean
+  id?: string
+  'aria-expanded'?: boolean
+  'aria-controls'?: string
 }
 
 const toneClass = {
@@ -30,6 +33,9 @@ export function TextAction({
   size = 'sm',
   className,
   disabled,
+  id,
+  'aria-expanded': ariaExpanded,
+  'aria-controls': ariaControls,
 }: TextActionProps) {
   const classes = cn(
     'inline-flex items-center gap-1.5 cursor-pointer transition-colors',
@@ -42,8 +48,11 @@ export function TextAction({
     const external = /^https?:/.test(href)
     return (
       <a
+        id={id}
         href={href}
         onClick={onClick}
+        aria-expanded={ariaExpanded}
+        aria-controls={ariaControls}
         className={classes}
         {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       >
@@ -53,7 +62,15 @@ export function TextAction({
     )
   }
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={classes}>
+    <button
+      id={id}
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+      className={classes}
+    >
       {icon}
       {children}
     </button>

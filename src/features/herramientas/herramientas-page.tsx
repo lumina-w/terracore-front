@@ -9,7 +9,10 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { HerramientasImportModal } from './herramientasImport'
-import { TOOL_IMPORT_HEADERS } from './importSpecs'
+import { TOOL_FIELD_ORDER, TOOL_IMPORT_HEADERS, type ToolFieldKey } from './importSpecs'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { facilityFieldState } from '@/lib/facilityField'
+import { FormFacility } from '@/components/molecules/form-modal'
 import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { matchesIdFormat } from '@/components/shared/importCommon'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
@@ -198,6 +201,7 @@ type HerramientaDraft = {
   nombre: string
   condicion: Condicion
   ultimoMantenimiento: string
+  facility: string
   notas: string
   purchase_cost: string
   maintenance_cost: string
@@ -216,10 +220,13 @@ function HerramientaForm({
   onCancel: () => void
   onSave: (h: Herramienta) => void
 }) {
+  const { facilities } = useActiveFacility()
+  const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<HerramientaDraft>(() =>
     initial
       ? {
           ...initial,
+          facility: initial.facility ?? facilityState.defaultId,
           purchase_cost: String(initial.purchase_cost ?? ''),
           maintenance_cost: String(initial.maintenance_cost ?? ''),
         }
@@ -228,6 +235,7 @@ function HerramientaForm({
           nombre: '',
           condicion: 'Bueno',
           ultimoMantenimiento: '',
+          facility: facilityState.defaultId,
           notas: '',
           purchase_cost: '',
           maintenance_cost: '',
@@ -267,6 +275,7 @@ function HerramientaForm({
               onSave({
                 ...d,
                 _uuid: initial?._uuid ?? '',
+                facility: d.facility || undefined,
                 purchase_cost: d.purchase_cost === '' ? null : Number(d.purchase_cost),
                 maintenance_cost: d.maintenance_cost === '' ? null : Number(d.maintenance_cost),
               })
@@ -276,72 +285,98 @@ function HerramientaForm({
       }
     >
       <FormGrid>
-        <InputGroup label="ID" required error={idError}>
-          <Input
-            className={cn('font-mono', MOBILE_FIELD)}
-            placeholder="HER-016"
-            value={d.id}
-            onChange={(e) => set('id', e.target.value.toUpperCase())}
-          />
-        </InputGroup>
-        <InputGroup label="Nombre" required>
-          <Input
-            className={MOBILE_FIELD}
-            placeholder="Ej. Tractor John Deere"
-            value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
-          />
-        </InputGroup>
-        <InputGroup label="Condición" required>
-          <CustomSelect
-            value={d.condicion}
-            options={[...CONDICIONES]}
-            onChange={(v) => set('condicion', v as Condicion)}
-          />
-        </InputGroup>
-        <InputGroup label="Último mantenimiento" required>
-          <DatePickerInput
-            value={d.ultimoMantenimiento}
-            onChange={(v) => set('ultimoMantenimiento', v)}
-            max={TODAY}
-          />
-        </InputGroup>
-        <InputGroup label="Costo de adquisición (COP)" required>
-          <NumberInput
-            className={MOBILE_FIELD}
-            prefix="$"
-            placeholder="Ej. 800000 o 800000,50"
-            value={d.purchase_cost}
-            onValueChange={(nv) => set('purchase_cost', nv)}
-          />
-        </InputGroup>
-        <InputGroup label="Costo último mant. (COP)" required>
-          <NumberInput
-            className={MOBILE_FIELD}
-            prefix="$"
-            placeholder="Ej. 50000 o 50000,50"
-            value={d.maintenance_cost}
-            onValueChange={(nv) => set('maintenance_cost', nv)}
-          />
-        </InputGroup>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="tool-notas" optional size="md" className="mb-0">
-            Notas
-          </Label>
-          <textarea
-            id="tool-notas"
-            className={cn(
-              'min-h-[76px] w-full resize-none rounded-lg border border-border bg-white px-3 py-2.5 text-md text-foreground',
-              'placeholder:text-placeholder max-md:rounded-xl max-md:text-base',
-              'transition-[border-color,box-shadow] duration-[120ms]',
-              'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
-            )}
-            rows={2}
-            placeholder="Observaciones opcionales…"
-            value={d.notas}
-            onChange={(e) => set('notas', e.target.value)}
-          />
-        </div>
+        {orderFormFields<ToolFieldKey>(TOOL_FIELD_ORDER, {
+          id: (
+            <InputGroup label="ID" required error={idError}>
+              <Input
+                className={cn('font-mono', MOBILE_FIELD)}
+                placeholder="HER-016"
+                value={d.id}
+                onChange={(e) => set('id', e.target.value.toUpperCase())}
+              />
+            </InputGroup>
+          ),
+          nombre: (
+            <InputGroup label="Nombre" required>
+              <Input
+                className={MOBILE_FIELD}
+                placeholder="Ej. Tractor John Deere"
+                value={d.nombre}
+                onChange={(e) => set('nombre', e.target.value)}
+              />
+            </InputGroup>
+          ),
+          condicion: (
+            <InputGroup label="Condición" required>
+              <CustomSelect
+                value={d.condicion}
+                options={[...CONDICIONES]}
+                onChange={(v) => set('condicion', v as Condicion)}
+              />
+            </InputGroup>
+          ),
+          ultimoMantenimiento: (
+            <InputGroup label="Último mantenimiento" required>
+              <DatePickerInput
+                value={d.ultimoMantenimiento}
+                onChange={(v) => set('ultimoMantenimiento', v)}
+                max={TODAY}
+              />
+            </InputGroup>
+          ),
+          purchase_cost: (
+            <InputGroup label="Costo de adquisición (COP)" required>
+              <NumberInput
+                className={MOBILE_FIELD}
+                prefix="$"
+                placeholder="Ej. 800000 o 800000,50"
+                value={d.purchase_cost}
+                onValueChange={(nv) => set('purchase_cost', nv)}
+              />
+            </InputGroup>
+          ),
+          maintenance_cost: (
+            <InputGroup label="Costo último mant. (COP)" required>
+              <NumberInput
+                className={MOBILE_FIELD}
+                prefix="$"
+                placeholder="Ej. 50000 o 50000,50"
+                value={d.maintenance_cost}
+                onValueChange={(nv) => set('maintenance_cost', nv)}
+              />
+            </InputGroup>
+          ),
+          sede: (
+            <FormFacility
+              id="tool-sede"
+              facilities={facilities}
+              state={facilityState}
+              hadFacility={!!initial?.facility}
+              value={d.facility}
+              onChange={(v) => set('facility', v)}
+            />
+          ),
+          notas: (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="tool-notas" optional size="md" className="mb-0">
+                Notas
+              </Label>
+              <textarea
+                id="tool-notas"
+                className={cn(
+                  'min-h-[76px] w-full resize-none rounded-lg border border-border bg-white px-3 py-2.5 text-md text-foreground',
+                  'placeholder:text-placeholder max-md:rounded-xl max-md:text-base',
+                  'transition-[border-color,box-shadow] duration-[120ms]',
+                  'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
+                )}
+                rows={2}
+                placeholder="Observaciones opcionales…"
+                value={d.notas}
+                onChange={(e) => set('notas', e.target.value)}
+              />
+            </div>
+          ),
+        })}
       </FormGrid>
       <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
         <span className="font-medium text-accent">*</span> Los campos marcados con asterisco son
@@ -432,51 +467,57 @@ function HerramientasContent() {
   }, [data, query, costoMin, costoMax])
 
   const columns = useMemo(
-    () => [
-      col<Herramienta>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
-      col<Herramienta>({
-        key: 'nombre',
-        label: 'Herramienta',
-        filter: 'text',
-        value: (r) => r.nombre,
-      }),
-      col<Herramienta>({
-        key: 'condicion',
-        label: 'Condición',
-        filter: 'list',
-        options: CONDICIONES,
-        value: (r) => r.condicion,
-      }),
-      col<Herramienta>({
-        key: 'ultimoMantenimiento',
-        label: 'Último mant.',
-        filter: 'date',
-        maxDate: TODAY,
-        value: (r) => r.ultimoMantenimiento,
-      }),
-      col<Herramienta>({
-        key: 'purchase_cost',
-        label: 'Costo compra',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.purchase_cost ?? null,
-      }),
-      col<Herramienta>({
-        key: 'maintenance_cost',
-        label: 'Costo mant.',
-        filter: 'number',
-        format: 'money',
-        value: (r) => r.maintenance_cost ?? null,
-      }),
-      col<Herramienta>({
-        key: 'sede',
-        label: 'Sede',
-        filter: 'list',
-        value: (r) => (r.facility ? (facilities.find((f) => f.id === r.facility)?.name ?? '') : ''),
-      }),
-      plainCol<Herramienta>('notas', 'Notas'),
-      plainCol<Herramienta>('acciones', 'Acciones', 'right'),
-    ],
+    () =>
+      orderByFieldKeys(
+        [
+          col<Herramienta>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<Herramienta>({
+            key: 'nombre',
+            label: 'Herramienta',
+            filter: 'text',
+            value: (r) => r.nombre,
+          }),
+          col<Herramienta>({
+            key: 'condicion',
+            label: 'Condición',
+            filter: 'list',
+            options: CONDICIONES,
+            value: (r) => r.condicion,
+          }),
+          col<Herramienta>({
+            key: 'ultimoMantenimiento',
+            label: 'Último mant.',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (r) => r.ultimoMantenimiento,
+          }),
+          col<Herramienta>({
+            key: 'purchase_cost',
+            label: 'Costo compra',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.purchase_cost ?? null,
+          }),
+          col<Herramienta>({
+            key: 'maintenance_cost',
+            label: 'Costo mant.',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.maintenance_cost ?? null,
+          }),
+          col<Herramienta>({
+            key: 'sede',
+            label: 'Sede',
+            filter: 'list',
+            value: (r) =>
+              r.facility ? (facilities.find((f) => f.id === r.facility)?.name ?? '') : '',
+          }),
+          plainCol<Herramienta>('notas', 'Notas'),
+          plainCol<Herramienta>('acciones', 'Acciones', 'right'),
+        ],
+        TOOL_FIELD_ORDER,
+        (c) => c.key,
+      ),
     [facilities],
   )
   const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })

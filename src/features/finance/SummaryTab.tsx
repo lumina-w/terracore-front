@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DonutPlaceholder } from '@/components/molecules/chart-placeholders'
 import { DonutChart, type DonutChartSlice } from '@/components/molecules/donut-chart'
 import { EmptyState } from '@/components/molecules/empty-state'
@@ -10,6 +10,7 @@ import {
   type KpiDistributionItem,
 } from '@/components/molecules/kpi-card'
 import { SectionCard } from '@/components/molecules/section-card'
+import { ListPanelTitle } from '@/components/shared/ListPanel'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import { capitalize } from '@/lib/chartColors'
@@ -20,8 +21,15 @@ import { explain } from './calculationGuide'
 import { FigureDetailModal, type OpenTarget } from './FigureDetailModal'
 import { fmtMoney, fmtMoneyShort, productLabel, todayISO } from './format'
 import type { DetailFigure } from './moneyTypes'
-import { PERIODS, periodRange, type PeriodKey } from './summaryPeriod'
+import {
+  PERIODS,
+  inPeriodPhrase,
+  periodRange,
+  periodTitleSuffix,
+  type PeriodKey,
+} from './summaryPeriod'
 import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
 import { hasLevel } from './tabs'
 import { AmountRow, CardNote, NotComputedRow, StateMessage } from './ui'
 import type { FinanceSummary } from './types'
@@ -127,40 +135,60 @@ export function SummaryTab({
   summary,
   onOpenRecord,
   initialDetail = null,
+  initialFocus = null,
   trend,
 }: {
   summary: FinanceSummary
   onOpenRecord?: (target: OpenTarget, from: DetailFigure) => void
   /** The figure to reopen when the user comes back from one of its records. */
   initialDetail?: DetailFigure | null
+  /** Focuses the general summary filter on a specific comparison (e.g. 'variacion'). */
+  initialFocus?: string | null
   /** The month-by-month chart (`FinanceTrendCard`). */
   trend?: React.ReactNode
 }) {
-  const [period, setPeriod] = useState<PeriodKey>('month')
-  const [custom, setCustom] = useState({ from: '', to: '' })
   const today = todayISO()
+  const prevMonthStart = periodRange('last_month', today, { from: '', to: '' })?.start ?? today
+  const periodFilter = useFinancePeriod('month')
+  const period: PeriodKey = periodFilter.period === 'all' ? 'month' : periodFilter.period
+  const { custom, setCustom, setPeriod } = periodFilter
+  useEffect(() => {
+    if (initialFocus !== 'variacion') return
+    setPeriod('custom')
+    setCustom({ from: prevMonthStart, to: today })
+  }, [initialFocus, prevMonthStart, setCustom, setPeriod, today])
   const range = periodRange(period, today, custom)
 
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período del resumen"
-        period={period}
-        onPeriodChange={(value) => setPeriod(value as PeriodKey)}
-        custom={custom}
-        onCustomChange={setCustom}
-        today={today}
-        options={PERIODS}
-      />
+      <div data-tour="finance-summary-period">
+        <FinancePeriodBar
+          ariaLabel="Período del resumen"
+          period={period}
+          onPeriodChange={(value) => setPeriod(value as PeriodKey)}
+          custom={custom}
+          onCustomChange={setCustom}
+          today={today}
+          options={PERIODS}
+        />
+      </div>
       {period === 'month' ? (
         <SummaryBody
           summary={summary}
+          period={period}
+          custom={custom}
           onOpenRecord={onOpenRecord}
           initialDetail={initialDetail}
           trend={trend}
         />
       ) : range ? (
-        <RangedSummary range={range} onOpenRecord={onOpenRecord} trend={trend} />
+        <RangedSummary
+          range={range}
+          period={period}
+          custom={custom}
+          onOpenRecord={onOpenRecord}
+          trend={trend}
+        />
       ) : (
         <StateMessage>Elige las dos fechas del período.</StateMessage>
       )}
@@ -170,10 +198,14 @@ export function SummaryTab({
 
 function RangedSummary({
   range,
+  period,
+  custom,
   onOpenRecord,
   trend,
 }: {
   range: { start: string; end: string }
+  period: PeriodKey
+  custom: { from: string; to: string }
   onOpenRecord?: (target: OpenTarget, from: DetailFigure) => void
   trend?: React.ReactNode
 }) {
@@ -186,21 +218,35 @@ function RangedSummary({
       </StateMessage>
     )
   }
-  return <SummaryBody summary={summary} onOpenRecord={onOpenRecord} trend={trend} />
+  return (
+    <SummaryBody
+      summary={summary}
+      period={period}
+      custom={custom}
+      onOpenRecord={onOpenRecord}
+      trend={trend}
+    />
+  )
 }
 
 function SummaryBody({
   summary,
+  period = 'month',
+  custom,
   onOpenRecord,
   initialDetail = null,
   trend,
 }: {
   summary: FinanceSummary
+  period?: PeriodKey
+  custom?: { from: string; to: string }
   /** `from` is the figure the record was opened from, to come back to it. */
   onOpenRecord?: (target: OpenTarget, from: DetailFigure) => void
   initialDetail?: DetailFigure | null
   trend?: React.ReactNode
 }) {
+  const suffix = periodTitleSuffix(period, custom)
+  const inPeriod = inPeriodPhrase(period, custom)
   const [detail, setDetail] = useState<DetailFigure | null>(initialDetail)
   const open = (figure: DetailFigure) => () => setDetail(figure)
   const caja = summary.caja ?? null
@@ -289,16 +335,16 @@ function SummaryBody({
         {(openCards) => (
           <>
             <KpiCard
-              label="Ingresos del período"
+              label={`Ingresos ${suffix}`}
               value={fmtMoney(ingresos)}
               sub="Lo vendido, cobrado o no"
-              icon={<Icon name="trending-up" size={20} />}
+              icon={<Icon name="dollar-sign" size={20} />}
               status={{ kind: 'good', count: ingresos }}
             >
               <KpiDistribution
                 open={openCards}
                 label="De dónde salen los ingresos"
-                empty={<KpiEmpty>Sin ventas en el período</KpiEmpty>}
+                empty={<KpiEmpty>Sin ventas {inPeriod}</KpiEmpty>}
                 items={[
                   {
                     key: 'ventas',
@@ -322,20 +368,20 @@ function SummaryBody({
               <CalcExplainer items={[explain('ingresos', plan, calculo)]} />
             </KpiCard>
             <KpiCard
-              label={gastos ? 'Gastos del período' : 'Gastos salud animal'}
+              label={gastos ? `Gastos ${suffix}` : `Gastos salud animal ${suffix}`}
               value={fmtMoney(totalGastos)}
               sub={
                 biggest && biggest.value > 0
                   ? `El más alto: ${biggest.name}`
-                  : 'Sin gastos en el período'
+                  : `Sin gastos ${inPeriod}`
               }
-              icon={<Icon name={gastos ? 'receipt' : 'syringe'} size={20} />}
+              icon={<Icon name="dollar-sign" size={20} />}
               status={{ kind: 'alert', count: totalGastos }}
             >
               <KpiDistribution
                 open={openCards}
                 label="En qué se fue el gasto"
-                empty={<KpiEmpty>Sin gastos en el período</KpiEmpty>}
+                empty={<KpiEmpty>Sin gastos {inPeriod}</KpiEmpty>}
                 max={4}
                 items={expenseSlices
                   .filter((sl) => sl.value > 0)
@@ -353,16 +399,16 @@ function SummaryBody({
               />
             </KpiCard>
             <KpiCard
-              label="Resultado de la operación"
+              label={`Resultado ${suffix}`}
               value={fmtMoney(resultado)}
               sub={resultSentence(ingresos, totalGastos, resultado)}
-              icon={<Icon name="circle-dollar-sign" size={20} />}
+              icon={<Icon name="dollar-sign" size={20} />}
               status={{ kind: 'sign', value: resultado }}
             >
               <KpiDistribution
                 open={openCards}
                 label="Lo que vendiste contra lo que gastaste"
-                empty={<KpiEmpty>Sin movimientos en el período</KpiEmpty>}
+                empty={<KpiEmpty>Sin movimientos {inPeriod}</KpiEmpty>}
                 items={balanceItems('Vendiste', ingresos, 'Gastaste', totalGastos)}
               />
               <CalcExplainer items={[explain('utilidad', plan, calculo)]} />
@@ -371,17 +417,17 @@ function SummaryBody({
         )}
       </SummaryCards>
 
-      {trend}
+      {trend && <div data-tour="finance-trend">{trend}</div>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard
-          title="¿En qué se va la plata?"
-          subtitle="Los gastos del período, del más alto al más bajo"
+          title={`Gastos ${suffix}`}
+          subtitle={`¿En qué se va la plata? Del más alto al más bajo`}
         >
           {shownExpenseSlices.length === 0 ? (
             <EmptyState
-              icon="chart-pie"
-              title="Sin gastos en el período"
+              icon="dollar-sign"
+              title={`Sin gastos ${inPeriod}`}
               description="Aquí verás en qué se reparte lo que gastas."
               illustration={<DonutPlaceholder />}
               className="flex-1 justify-center"
@@ -397,11 +443,13 @@ function SummaryBody({
           )}
         </SectionCard>
         <SectionCard
-          title={productSlices.length > 0 ? 'Ingresos por producto' : '¿De dónde entra la plata?'}
+          title={
+            productSlices.length > 0 ? `Ingresos por producto ${suffix}` : `Ingresos ${suffix}`
+          }
           subtitle={
             productSlices.length > 0
-              ? 'Qué es lo que más vendes en el período'
-              : 'Las ventas registradas y los animales vendidos'
+              ? `Qué es lo que más vendes ${inPeriod}`
+              : `Las ventas registradas y los animales vendidos ${inPeriod}`
           }
         >
           {productSlices.length > 0 && (
@@ -409,8 +457,8 @@ function SummaryBody({
           )}
           {shownIncomeSlices.length === 0 ? (
             <EmptyState
-              icon="chart-pie"
-              title="Sin ingresos en el período"
+              icon="dollar-sign"
+              title={`Sin ingresos ${inPeriod}`}
               description="Aquí verás de dónde viene lo que vendes."
               illustration={<DonutPlaceholder />}
               className="flex-1 justify-center"
@@ -431,8 +479,8 @@ function SummaryBody({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {hasCashMovement && caja && (
             <SectionCard
-              title="Dinero que ya se movió"
-              subtitle="Cobros y pagos que ya ocurrieron en el período"
+              title={`Dinero que ya se movió ${suffix}`}
+              subtitle={`Cobros y pagos que ocurrieron ${inPeriod}`}
             >
               <CardNote>
                 No cambia el resultado del período: una venta cuenta desde que la registras, aunque
@@ -489,111 +537,153 @@ function SummaryBody({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-        <SectionCard
-          title="Desglose del resultado"
-          subtitle="Ventas y gastos que forman el resultado del período"
-        >
-          <div className="divide-y divide-muted">
-            {(summary.ingresos_produccion !== undefined ||
-              summary.ingresos_animales !== undefined) && (
-              <>
+      <div className="border-t border-border pt-6 space-y-5">
+        <ListPanelTitle
+          title="Desglose del resultado y valor actual de la finca"
+          subtitle="Estos cálculos no se ven afectados por los filtros de tiempo."
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <SectionCard
+            title="Desglose del resultado"
+            subtitle="Ventas y gastos que forman el resultado del período"
+          >
+            <div className="divide-y divide-muted">
+              {(summary.ingresos_produccion !== undefined ||
+                summary.ingresos_animales !== undefined) && (
+                <>
+                  <AmountRow
+                    label="Ventas registradas"
+                    value={fmtMoney(summary.ingresos_produccion ?? 0)}
+                    onDetail={open('ventas')}
+                  />
+                  <AmountRow
+                    label="Ventas de animales"
+                    value={fmtMoney(summary.ingresos_animales ?? 0)}
+                    onDetail={open('animales_vendidos')}
+                  />
+                </>
+              )}
+              <AmountRow label="Total ventas" value={fmtMoney(ingresos)} strong />
+              {gastos ? (
+                <>
+                  <AmountRow
+                    label="Animales"
+                    value={fmtMoney(gastos.animales ?? 0)}
+                    onDetail={open('compra_animales')}
+                  />
+                  <AmountRow
+                    label="Insumos consumidos"
+                    value={fmtMoney(gastos.insumos)}
+                    onDetail={open('insumos')}
+                  />
+                  <AmountRow
+                    label="Salud animal"
+                    value={fmtMoney(gastos.salud)}
+                    onDetail={open('salud')}
+                  />
+                  <AmountRow
+                    label="Cultivos"
+                    value={fmtMoney(gastos.cultivos ?? 0)}
+                    onDetail={open('cultivos')}
+                  />
+                  <AmountRow
+                    label="Costo de lo vendido"
+                    value={fmtMoney(gastos.produccion)}
+                    onDetail={open('costo_ventas')}
+                  />
+                  {gastos.personal !== undefined && (
+                    <AmountRow
+                      label="Personal"
+                      value={fmtMoney(gastos.personal)}
+                      onDetail={open('personal')}
+                    />
+                  )}
+                  {gastos.otros !== undefined && (
+                    <AmountRow
+                      label="Otros gastos"
+                      value={fmtMoney(gastos.otros)}
+                      onDetail={open('otros_gastos')}
+                    />
+                  )}
+                  {showTools && gastos.herramientas !== undefined && (
+                    <AmountRow
+                      label="Mantenimiento de herramientas"
+                      value={fmtMoney(gastos.herramientas)}
+                    />
+                  )}
+                </>
+              ) : (
+                <AmountRow label="Gastos de salud animal" value={fmtMoney(totalGastos)} />
+              )}
+              <AmountRow label="Total gastos" value={fmtMoney(totalGastos)} strong />
+              <AmountRow
+                label="Resultado del período"
+                value={fmtMoney(resultado)}
+                strong
+                negative={resultado < 0}
+              />
+              {(summary.horas_trabajadas ?? 0) > 0 && (
                 <AmountRow
-                  label="Ventas registradas"
-                  value={fmtMoney(summary.ingresos_produccion ?? 0)}
-                  onDetail={open('ventas')}
+                  label="Horas registradas (informativo)"
+                  value={`${Number(summary.horas_trabajadas ?? 0).toLocaleString('es-CO')} h`}
                 />
-                <AmountRow
-                  label="Ventas de animales"
-                  value={fmtMoney(summary.ingresos_animales ?? 0)}
-                />
-              </>
+              )}
+            </div>
+            {isEnterprise && (
+              <RowHint>
+                Las pérdidas ya están incluidas en el total de gastos: no se suman otra vez.
+              </RowHint>
             )}
-            <AmountRow label="Total ventas" value={fmtMoney(ingresos)} strong />
-            {gastos ? (
-              <>
-                <AmountRow label="Animales" value={fmtMoney(gastos.animales ?? 0)} />
-                <AmountRow label="Insumos consumidos" value={fmtMoney(gastos.insumos)} />
-                <AmountRow
-                  label="Salud animal"
-                  value={fmtMoney(gastos.salud)}
-                  onDetail={open('salud')}
-                />
-                <AmountRow label="Cultivos" value={fmtMoney(gastos.cultivos ?? 0)} />
-                <AmountRow
-                  label="Costo de lo vendido"
-                  value={fmtMoney(gastos.produccion)}
-                  onDetail={open('costo_ventas')}
-                />
-                {gastos.personal !== undefined && (
-                  <AmountRow
-                    label="Personal"
-                    value={fmtMoney(gastos.personal)}
-                    onDetail={open('personal')}
-                  />
-                )}
-                {gastos.otros !== undefined && (
-                  <AmountRow
-                    label="Otros gastos"
-                    value={fmtMoney(gastos.otros)}
-                    onDetail={open('otros_gastos')}
-                  />
-                )}
-                {showTools && gastos.herramientas !== undefined && (
-                  <AmountRow
-                    label="Mantenimiento de herramientas"
-                    value={fmtMoney(gastos.herramientas)}
-                  />
-                )}
-              </>
-            ) : (
-              <AmountRow label="Gastos de salud animal" value={fmtMoney(totalGastos)} />
-            )}
-            <AmountRow label="Total gastos" value={fmtMoney(totalGastos)} strong />
-            <AmountRow
-              label="Resultado del período"
-              value={fmtMoney(resultado)}
-              strong
-              negative={resultado < 0}
+            <CalcExplainer
+              items={[
+                explain('ingresos', plan, calculo),
+                explain(gastos ? 'gastos-total' : 'gastos-salud', plan, calculo),
+                explain('utilidad', plan, calculo),
+                ...((summary.horas_trabajadas ?? 0) > 0
+                  ? [explain('horas-trabajadas', plan, calculo)]
+                  : []),
+              ]}
+              className="px-5 pb-3"
             />
-          </div>
-          {isEnterprise && (
-            <RowHint>
-              Las pérdidas ya están incluidas en el total de gastos: no se suman otra vez.
-            </RowHint>
-          )}
-          <CalcExplainer
-            items={[
-              explain('ingresos', plan, calculo),
-              explain(gastos ? 'gastos-total' : 'gastos-salud', plan, calculo),
-              explain('utilidad', plan, calculo),
-            ]}
-            className="px-5 pb-3"
-          />
-        </SectionCard>
+          </SectionCard>
 
-        <SectionCard
-          title="Valor actual de tu finca"
-          subtitle="Lo que tienes hoy, no depende del período seleccionado"
-        >
-          <div className="divide-y divide-muted">
-            <AmountRow label="Inventario" value={fmtMoney(summary.valor_inventario)} />
-            {showTools && (
-              <AmountRow label="Equipos" value={fmtMoney(summary.valor_herramientas)} />
-            )}
-            <AmountRow label="Hato" value={fmtMoney(summary.valor_hato)} />
-            <AmountRow label="Total estimado" value={fmtMoney(patrimonio)} strong />
-          </div>
-          <CalcExplainer
-            items={[
-              explain('inventario', plan, calculo),
-              ...(showTools ? [explain('herramientas', plan, calculo)] : []),
-              explain('hato', plan, calculo),
-              explain('patrimonio', plan, calculo),
-            ]}
-            className="px-5 pb-3"
-          />
-        </SectionCard>
+          <SectionCard
+            title="Valor actual de tu finca"
+            subtitle="Lo que tienes hoy, no depende del período seleccionado"
+          >
+            <div className="divide-y divide-muted">
+              <AmountRow label="Inventario" value={fmtMoney(summary.valor_inventario)} />
+              {showTools && (
+                <AmountRow label="Equipos" value={fmtMoney(summary.valor_herramientas)} />
+              )}
+              <AmountRow label="Hato" value={fmtMoney(summary.valor_hato)} />
+              <AmountRow
+                label="Producción en stock"
+                value={fmtMoney(summary.valor_produccion ?? 0)}
+              />
+              <AmountRow label="Total estimado" value={fmtMoney(patrimonio)} strong />
+              {(summary.entradas_inventario ?? 0) > 0 && (
+                <AmountRow
+                  label="Entradas de inventario (período, informativo)"
+                  value={fmtMoney(summary.entradas_inventario ?? 0)}
+                />
+              )}
+            </div>
+            <CalcExplainer
+              items={[
+                explain('inventario', plan, calculo),
+                ...(showTools ? [explain('herramientas', plan, calculo)] : []),
+                explain('hato', plan, calculo),
+                explain('produccion-stock', plan, calculo),
+                explain('patrimonio', plan, calculo),
+                ...((summary.entradas_inventario ?? 0) > 0
+                  ? [explain('entradas-inventario', plan, calculo)]
+                  : []),
+              ]}
+              className="px-5 pb-3"
+            />
+          </SectionCard>
+        </div>
       </div>
 
       {isEnterprise && (

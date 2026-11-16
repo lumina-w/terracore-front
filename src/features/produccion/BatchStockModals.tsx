@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import { InfoCard } from '@/components/molecules/info-card'
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
@@ -300,11 +301,17 @@ export function BatchVoidModal({
         </>
       }
     >
-      <p className="m-0 rounded-xl bg-info-100 px-3.5 py-3 text-sm text-info-foreground md:col-span-2">
-        Úsalo si el lote se registró por error. Los insumos que consumió vuelven al stock y sus
-        salidas dejan de contar. El lote queda en el historial como Anulado. Si tiene ventas o
-        gastos vinculados, elimínalos primero en Finanzas. Necesita conexión.
-      </p>
+      <InfoCard
+        size="md"
+        className="rounded-xl md:col-span-2"
+        lead="Úsalo si el lote se registró por error."
+        items={[
+          'Los insumos que consumió vuelven al stock y sus salidas dejan de contar.',
+          'El lote queda en el historial como Anulado.',
+          'Si tiene ventas o gastos vinculados, elimínalos primero en Finanzas.',
+          'Necesita conexión.',
+        ]}
+      />
       <div className="md:col-span-2">
         <FormField id="anular-motivo" label="Motivo" required>
           <Input

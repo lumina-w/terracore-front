@@ -25,6 +25,7 @@ export type BackendVaccineRecord = {
   health_status_before?: string
   health_status_after?: string
   responsible: string | null
+  hours_worked?: string | number | null
   result: 'exitoso' | 'reaccion' | 'pendiente'
   dose: string | null
   unit: string
@@ -107,6 +108,7 @@ export type VacunaRecord = {
   dosis: number
   unidad: string
   veterinario: string
+  horas?: number | null
   /** Optional next dose: empty when none was scheduled. */
   proxima: string
   /** Facility (UUID) and location the animal was in on `aplicada`. */

@@ -23,6 +23,7 @@ import {
 } from '@/components/shared/importCommon'
 import { batchBranch, batchProductionCost } from './batchFields'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 
 /**
  * Columns of the exported CSV: every column of the Producción table, in its
@@ -43,6 +44,8 @@ export const EXPORT_HEADERS = [
   'Unidad',
   'Disponible',
   'Estado',
+  'Fecha anulación',
+  'Motivo anulación',
   'Área cosechada',
   'Insumos',
   'Costo insumos',
@@ -56,39 +59,76 @@ export const EXPORT_HEADERS = [
 ]
 
 /**
- * Columns of the import, in the order of the table, minus what the server
+ * Canonical order of Producción fields: shared by the table, the Add/Edit
+ * modals and the CSV instructions/template/import.
+ */
+export const PROD_FIELD_ORDER = [
+  'id',
+  'nombre',
+  'rama',
+  'producto',
+  'productoNombre',
+  'fecha',
+  'origen',
+  'ubicacion',
+  'sede',
+  'cantidad',
+  'area',
+  'disponible',
+  'estado',
+  'voidedAt',
+  'voidReason',
+  'insumos',
+  'costo',
+  'costoTotal',
+  'costoUnidad',
+  'sale_price',
+  'responsable',
+  'horas',
+  'notas',
+  'acciones',
+] as const
+
+export type ProdFieldKey = (typeof PROD_FIELD_ORDER)[number]
+
+const PROD_CSV_BY_KEY: Partial<Record<ProdFieldKey, string | readonly string[]>> = {
+  id: 'ID',
+  nombre: 'Nombre',
+  rama: 'Rama',
+  producto: 'Tipo',
+  productoNombre: 'Producto',
+  fecha: 'Fecha prod.',
+  origen: ['Animales', 'Cultivo'],
+  ubicacion: 'Ubicación',
+  sede: 'Sede',
+  cantidad: ['Cantidad', 'Unidad'],
+  area: 'Área cosechada',
+  disponible: 'Disponible',
+  estado: 'Estado',
+  voidedAt: 'Fecha anulación',
+  voidReason: 'Motivo anulación',
+  insumos: 'Insumos',
+  costo: 'Costo extra',
+  sale_price: 'Precio venta',
+  responsable: 'Responsable',
+  horas: 'Horas',
+  notas: 'Notas',
+}
+
+/**
+ * Columns of the import, derived from `PROD_FIELD_ORDER`, minus what the server
  * derives (`Disponible`, `Estado`, the computed costs). `ID` is assigned by the
  * system: the column is read past. The origin is written by name, the way every
  * module links to another: `Animales` lists the names of the animals that produced
  * a livestock batch, `Cultivo` the name of the crop of an agricultural one (which
  * brings its location).
  */
-export const IMPORT_HEADERS = [
-  'ID',
-  'Nombre',
-  'Rama',
-  'Tipo',
-  'Producto',
-  'Fecha prod.',
-  'Animales',
-  'Cultivo',
-  'Ubicación',
-  'Sede',
-  'Cantidad',
-  'Unidad',
-  'Área cosechada',
-  'Insumos',
-  'Costo extra',
-  'Precio venta',
-  'Responsable',
-  'Horas',
-  'Notas',
-] as const
+export const IMPORT_HEADERS: readonly string[] = deriveCsvOrder(PROD_FIELD_ORDER, PROD_CSV_BY_KEY)
 
 export type ImportHeader = (typeof IMPORT_HEADERS)[number]
 
 /** Older names a header of the file may still carry. */
-const HEADER_FALLBACKS: Partial<Record<ImportHeader, string[]>> = {
+const HEADER_FALLBACKS: Partial<Record<string, string[]>> = {
   'Fecha prod.': ['Fecha'],
   'Costo extra': ['Costo prod.', 'Costo'],
   'Área cosechada': ['Área'],
@@ -114,6 +154,10 @@ const LIVESTOCK_EXAMPLE: ExampleRow = {
   Cantidad: '85',
   Unidad: 'L',
   'Área cosechada': '',
+  Disponible: '85',
+  Estado: 'Disponible',
+  'Fecha anulación': '',
+  'Motivo anulación': '',
   Insumos: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
   'Costo extra': '9000',
   'Precio venta': '3200',
@@ -132,11 +176,15 @@ const CROP_EXAMPLE: ExampleRow = {
   'Fecha prod.': '2026-05-03',
   Animales: '',
   Cultivo: 'Café ladera norte',
-  Ubicación: '',
+  Ubicación: 'Ladera norte',
   Sede: '',
   Cantidad: '240',
   Unidad: 'kg',
   'Área cosechada': '1,5',
+  Disponible: '240',
+  Estado: 'Disponible',
+  'Fecha anulación': '',
+  'Motivo anulación': '',
   Insumos: 'Fertilizante 50 kg',
   'Costo extra': '50000',
   'Precio venta': '9500',
@@ -234,6 +282,8 @@ export function rowsToCSV(
         r.unidad,
         commaDecimal(availableOf(r)),
         BATCH_STATUS_LABEL[r.estado ?? 'disponible'],
+        r.voidedAt ? r.voidedAt.slice(0, 10) : '',
+        r.voidReason ?? '',
         commaDecimal(r.area),
         formatSupplies(r.suppliesUsed),
         commaDecimal(cost.supplies),
@@ -349,10 +399,14 @@ function branchFromCell(raw: string): Branch | null {
 }
 
 const REQUIRED_COLUMNS: ImportHeader[] = [
+  'ID',
   'Nombre',
+  'Rama',
   'Tipo',
   'Producto',
   'Fecha prod.',
+  'Ubicación',
+  'Sede',
   'Cantidad',
   'Unidad',
   'Costo extra',
@@ -446,12 +500,11 @@ export function parseProduccionRows(
       )
     if (!productoNombre) rowErrors.push('Producto vacío')
 
-    // The branch follows the type; only Otro reads it from the Rama column (or
-    // from the origin: a cycle makes it agricultural).
+    // The branch is required and must match the type when the type fixes one.
     const fixedBranch = productType ? TYPE_INFO[productType].branch : null
     const cellBranch = rawRama ? branchFromCell(rawRama) : null
-    if (rawRama && !cellBranch)
-      rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
+    if (!rawRama) rowErrors.push('Rama vacía')
+    else if (!cellBranch) rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
     if (fixedBranch && cellBranch && cellBranch !== fixedBranch)
       rowErrors.push(`Rama "${rawRama}" no corresponde al tipo ${rawTipo}`)
     const rama: Branch = fixedBranch ?? cellBranch ?? (rawCultivo ? 'agricola' : 'pecuaria')
@@ -525,6 +578,8 @@ export function parseProduccionRows(
             `Columna Fecha prod.: el cultivo "${rawCultivo}" se cerró el ${cycle.closedAt}, el lote no puede ser posterior`,
           )
       }
+      const locationError = checkLocationCell(ubicacion)
+      if (locationError) rowErrors.push(locationError)
     }
 
     const cantidad = parseCommaDecimal(rawCant, 3)

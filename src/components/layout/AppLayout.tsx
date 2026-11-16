@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react'
-import { ModalLayer } from '@/components/molecules/modal-layer'
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react'
+import { StatusScreen } from '@/components/molecules/status-screen'
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -12,9 +12,11 @@ import {
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { Tooltip } from '@/components/ui/info-tip'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
+import { navKeyForRoute } from './navigation'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { FacilityRequiredModal } from '@/components/shared/FacilityRequiredModal'
 import { FacilityLockTooltip } from '@/components/shared/FacilityLockTooltip'
@@ -24,7 +26,10 @@ import { AccountBanner } from '@/components/billing/AccountBanner'
 import { BlockedScreen } from '@/components/billing/BlockedScreen'
 import { ActivateLicenseModal } from '@/components/shared/ActivateLicenseModal'
 import { Button } from '@/components/ui/button'
+import { IconButton, iconButtonVariants } from '@/components/ui/icon-button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
+import { GlobalSearch } from '@/components/shared/GlobalSearch'
+import { useNavSession } from './useNavSession'
 import { FacilitySelector } from './FacilitySelector'
 import { cn } from '@/lib/utils'
 import { isTrialReadOnly } from '@/lib/trial'
@@ -35,6 +40,19 @@ import { GooglePasswordBanner } from '@/components/shared/GooglePasswordBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
 import { useToast } from '@/hooks/useToast'
+
+class SyncBoundary extends React.Component<
+  { children: React.ReactNode },
+  { missingProvider: boolean }
+> {
+  state = { missingProvider: false }
+  static getDerivedStateFromError() {
+    return { missingProvider: true }
+  }
+  render() {
+    return this.state.missingProvider ? null : this.props.children
+  }
+}
 
 function SyncIndicator() {
   const { isSyncing, pendingCount, isOnline, lastSync, lastError, readOnly, sync } =
@@ -124,17 +142,25 @@ function SyncIndicator() {
   )
 }
 
+const InsideAppLayoutContext = createContext(false)
+
 export interface AppLayoutProps {
   children: React.ReactNode
   activeNav?: string
   fullHeight?: boolean
 }
 
-export function AppLayout({
-  children,
-  activeNav = 'dashboard',
-  fullHeight = false,
-}: AppLayoutProps) {
+export function AppLayout({ children, activeNav, fullHeight = false }: AppLayoutProps) {
+  const alreadyInside = useContext(InsideAppLayoutContext)
+  if (alreadyInside) return <>{children}</>
+  return (
+    <AppLayoutShell activeNav={activeNav} fullHeight={fullHeight}>
+      {children}
+    </AppLayoutShell>
+  )
+}
+
+function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutProps) {
   const isAdmin = (() => {
     try {
       const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
@@ -169,9 +195,16 @@ export function AppLayout({
   // The full-screen blocks step aside on the subscription screen: it is the one
   // place an admin of a paused or inactive account can update the card.
   const { pathname } = useLocation()
+  const resolvedActiveNav = activeNav ?? navKeyForRoute(pathname)
   const onSubscription = pathname === '/suscripcion' || pathname.startsWith('/suscripcion/')
 
   const { data: tenantStatus } = useBilling()
+  const { me } = useNavSession()
+  const clientName = me?.full_name?.trim()
+  const whatsappText = clientName
+    ? `Hola, soy ${clientName} y tengo una duda sobre la aplicación.`
+    : 'Hola, tengo una duda sobre la aplicación.'
+  const whatsappHref = `https://wa.me/573108283088?text=${encodeURIComponent(whatsappText)}`
 
   // The same rule the route guards use (`useModuleAccess`), so the menu and the
   // routes cannot disagree. Offline it reads the last known plan.
@@ -201,7 +234,7 @@ export function AppLayout({
   return (
     <div className="flex h-screen bg-background font-sans overflow-hidden">
       <SidebarNav
-        activeNav={activeNav}
+        activeNav={resolvedActiveNav}
         expanded={expanded}
         onProfileClick={() => setProfileOpen(true)}
         moduleAccess={moduleAccess}
@@ -210,19 +243,19 @@ export function AppLayout({
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-border">
         <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
           <div className="hidden items-center gap-2 lg:flex">
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
+              size="lg"
               onClick={toggleExpanded}
               aria-label="Menú"
               aria-expanded={expanded}
-              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
               {expanded ? (
                 <PanelLeftClose size={20} strokeWidth={1.75} />
               ) : (
                 <PanelLeftOpen size={20} strokeWidth={1.75} />
               )}
-            </button>
+            </IconButton>
             <p className="text-sm font-semibold text-foreground">
               Plataforma de gestión agropecuaria
             </p>
@@ -243,17 +276,33 @@ export function AppLayout({
           </div>
           <div className="flex items-center gap-1">
             <FacilitySelector className="mr-1" />
-            <SyncIndicator />
+            <SyncBoundary>
+              <SyncIndicator />
+            </SyncBoundary>
+            <GlobalSearch moduleAccess={moduleAccess} isAdmin={isAdmin} />
             <SyncRejectionsButton />
-            <Tooltip tip="Iniciar tour de la plataforma" side="bottom" hoverOnly>
-              <button
-                type="button"
+            <Tooltip tip="Documentación oficial del uso de la app" side="bottom" hoverOnly>
+              <a
+                href="https://docs.terracoreapp.co/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-tour="docs"
+                aria-label="Documentación oficial del uso de la app"
+                className={iconButtonVariants({ variant: 'ghost', size: 'lg' })}
+              >
+                <Icon name="book-open" size={18} strokeWidth={1.75} />
+              </a>
+            </Tooltip>
+            <Tooltip tip="Tour de la app" side="bottom" hoverOnly>
+              <IconButton
+                variant="ghost"
+                size="lg"
+                data-tour="tour"
                 aria-label="Iniciar tour"
                 onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
-                className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="circle-help" size={18} strokeWidth={1.75} />
-              </button>
+              </IconButton>
             </Tooltip>
             <NotificacionesCampana />
           </div>
@@ -282,21 +331,21 @@ export function AppLayout({
             tenantStatus?.trial_expired &&
             !isTrialReadOnly(tenantStatus) &&
             !onSubscription && (
-              <ModalLayer className="z-[300] bg-background/95 backdrop-blur-sm">
-                <div className="text-center max-w-[400px] px-6">
-                  <div
-                    className="w-16 h-16 rounded-full bg-orange-100 flex items-center
-                                justify-center mx-auto mb-4"
-                  >
-                    <Icon name="lock" size={28} className="text-orange-500" />
-                  </div>
-                  <h2 className="text-xl font-bold text-foreground mb-2">
-                    Tu prueba gratuita terminó
-                  </h2>
-                  <p className="text-sm text-muted-foreground mb-5">
-                    Elige un plan o ingresa tu código de licencia para seguir usando TerraCore.
-                  </p>
-                  <div className="flex flex-col gap-3">
+              <StatusScreen
+                blocking
+                icon={<Icon name="lock" size={28} />}
+                tone="danger"
+                title="Tu prueba gratuita terminó"
+                description="Elige un plan o ingresa tu código de licencia para seguir usando TerraCore."
+                actions={
+                  <>
+                    <Button
+                      variant="outline"
+                      iconLeft={<Icon name="key-round" size={16} />}
+                      onClick={() => setActivateOpen(true)}
+                    >
+                      Ingresar código de licencia
+                    </Button>
                     <a
                       href="https://terracoreapp.co/#precios"
                       target="_blank"
@@ -305,38 +354,32 @@ export function AppLayout({
                       <Button
                         iconLeft={<Icon name="sparkles" size={16} />}
                         variant="primary"
-                        className="w-full cursor-pointer"
+                        className="w-full"
                       >
                         Ver planes
                       </Button>
                     </a>
-                    <Button
-                      iconLeft={<Icon name="key-round" size={16} />}
-                      variant="outline"
-                      onClick={() => setActivateOpen(true)}
-                      className="cursor-pointer"
-                    >
-                      Ingresar código de licencia
-                    </Button>
-                  </div>
-                </div>
-              </ModalLayer>
+                  </>
+                }
+              />
             )}
           <div
-            key={window.location.pathname}
+            key={pathname}
             className={
               fullHeight
                 ? 'max-w-[1600px] w-full mx-auto lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up'
                 : 'max-w-[1600px] mx-auto animate-tc-fade-up'
             }
           >
-            {children}
+            <InsideAppLayoutContext.Provider value={true}>
+              {children}
+            </InsideAppLayoutContext.Provider>
           </div>
         </main>
       </div>
 
       <MobileNav
-        activeNav={activeNav}
+        activeNav={resolvedActiveNav}
         moduleAccess={moduleAccess}
         onProfileClick={() => setProfileOpen(true)}
       />
@@ -359,6 +402,19 @@ export function AppLayout({
 
       <FacilityRequiredModal />
       <FacilityLockTooltip />
+
+      <Tooltip tip="Soporte por WhatsApp" side="left" hoverOnly>
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-tour="whatsapp"
+          aria-label="Soporte por WhatsApp"
+          className="fixed bottom-5 right-5 z-40 flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform duration-[120ms] hover:scale-105 hover:bg-[#20BD5A] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-md:bottom-20 max-md:right-4"
+        >
+          <WhatsAppIcon size={24} />
+        </a>
+      </Tooltip>
 
       {activateOpen && (
         <ActivateLicenseModal

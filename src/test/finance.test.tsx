@@ -22,7 +22,7 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  const SEMILLA = ['resumen', 'ventas', 'gastos', 'personal', 'historico', 'rentabilidad']
+  const SEMILLA = ['resumen', 'ventas', 'gastos', 'personal', 'historico']
   const PROFESIONAL = [
     'resumen',
     'ventas',
@@ -34,16 +34,16 @@ describe('finance tabs by plan level', () => {
     'rentabilidad',
   ]
 
-  it('semilla gets the money records, the history, the profitability and its guide', () => {
+  it('semilla gets the money records, the history, the profitability and resources', () => {
     expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
   it('profesional adds purchases and suppliers', () => {
-    expect(keys('profesional')).toEqual(PROFESIONAL)
+    expect(keys('profesional')).toEqual([...PROFESIONAL, 'recursos'])
   })
 
   it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas'])
+    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas', 'recursos'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {

@@ -20,10 +20,9 @@ export function prodSharedColumns(facilityNames: readonly string[] = []): Shared
       desc: 'Lugar de la sede donde se produjo el lote',
       ex: 'Sala de ordeño',
       examples: 'Sala de ordeño, Gallinero 2, Corral, etc.',
-      optional: true,
       rules: [
-        'Obligatoria en lotes pecuarios',
-        'En los agrícolas se deja vacía: el lote toma la del cultivo',
+        'Obligatoria en todas las filas',
+        'En los lotes agrícolas toma la ubicación del cultivo si coincide o la de la celda',
       ],
       context: ['Los animales del lote deben estar en esta ubicación el día de producción'],
     },
@@ -74,7 +73,7 @@ export function prodImportSpecs(
       ex: 'Pecuaria',
       rule: optionsRule(
         ['Pecuaria', 'Agrícola'],
-        ['Sale del Tipo: solo hace falta con el tipo Otro', 'Puede ir vacía'],
+        ['Obligatoria en todas las filas', 'Debe coincidir con el Tipo de producción'],
       ),
     },
     {
@@ -108,6 +107,7 @@ export function prodImportSpecs(
         format: 'nombre_animal, nombre_animal',
         values: ['Los nombres de animales registrados en Animales, separados por coma'],
         rules: [
+          'Obligatoria en lotes pecuarios (salvo Productos apícolas y Otro)',
           'Conexión interna: el sistema valida cada nombre y lo enlaza con el animal registrado',
           'Cada nombre debe ser único: si dos animales se llaman igual, cambia el nombre de uno',
           'Compatibles con el producto y en la sede y la ubicación del lote ese día',
@@ -126,10 +126,10 @@ export function prodImportSpecs(
         format: 'nombre_cultivo',
         values: ['El nombre de un cultivo registrado en Cultivos'],
         rules: [
+          'Obligatoria en lotes agrícolas; vacía en lotes pecuarios',
           'Conexión interna: el sistema valida el nombre y lo enlaza con el cultivo registrado',
           'Si dos cultivos se llaman igual, se usa el de la sede de la fila y luego el que sigue en curso',
           'En el formulario se elige de la lista',
-          'Vacía en lotes pecuarios',
         ],
       },
       context: [
@@ -165,6 +165,52 @@ export function prodImportSpecs(
         ['Desde 0, sin pasar del área sembrada del cultivo'],
         ['Vacía si se cosechó todo o el lote es pecuario'],
       ),
+    },
+    {
+      col: 'Disponible',
+      type: 'number',
+      desc: 'Cantidad disponible del lote',
+      ex: '85',
+      rule: decimalRule(3, [
+        'Lo calcula el sistema al restar ventas y salidas',
+        'Si el archivo trae un valor, se ignora',
+      ]),
+    },
+    {
+      col: 'Estado',
+      type: 'option',
+      desc: 'Estado actual del lote',
+      ex: 'Disponible',
+      rule: optionsRule(
+        ['Disponible', 'Agotado', 'Anulado'],
+        [
+          'Lo calcula el sistema según el stock disponible o si fue anulado',
+          'Si el archivo trae un valor, se ignora',
+        ],
+      ),
+    },
+    {
+      col: 'Fecha anulación',
+      type: 'date',
+      desc: 'Fecha en la que se anuló el lote',
+      ex: '',
+      exEmpty: 'Vacía mientras no esté anulado',
+      rule: dateRule([
+        'La asigna el sistema al anular el lote',
+        'Si el archivo trae un valor, se ignora',
+      ]),
+    },
+    {
+      col: 'Motivo anulación',
+      type: 'text',
+      desc: 'Motivo por el que se anuló el lote',
+      ex: '',
+      exEmpty: 'Vacía mientras no esté anulado',
+      rule: {
+        format: 'Texto libre',
+        values: ['Máximo 500 caracteres'],
+        rules: ['Se registra al anular el lote', 'Si el archivo trae un valor, se ignora'],
+      },
     },
     {
       col: 'Insumos',

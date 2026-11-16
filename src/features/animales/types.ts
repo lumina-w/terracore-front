@@ -71,6 +71,7 @@ export type Animal = {
   exited_at?: string | null
   /** Why it left, only for the reason "otro" (required then). */
   exit_note?: string
+  health_before_exit?: string
   created_at?: string
   note?: string | null
 }

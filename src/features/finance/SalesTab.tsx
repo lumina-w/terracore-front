@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -29,6 +32,8 @@ import { db } from '@/lib/db'
 import { blocks } from '@/lib/facilityLock'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { FinancePeriodBar } from './FinancePeriodBar'
+import { CalcExplainer } from './CalcExplainer'
+import { explain } from './calculationGuide'
 import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
 import { cn } from '@/lib/utils'
@@ -418,6 +423,28 @@ export function SalesTab({
 
   const total = filteredSales.reduce((sum, s) => sum + s.total, 0)
   const owed = filteredSales.reduce((sum, s) => sum + owedOf(s), 0)
+  const collected = Math.max(0, total - owed)
+  const pendingCount = filteredSales.filter((s) => owedOf(s) > 0).length
+  const paidCount = filteredSales.length - pendingCount
+  const salesByProduct = useMemo(() => {
+    const byProduct = new Map<string, number>()
+    for (const s of filteredSales) {
+      const label = s.product || 'Sin producto'
+      byProduct.set(label, (byProduct.get(label) ?? 0) + s.total)
+    }
+    return [...byProduct.entries()].sort(([, a], [, b]) => b - a)
+  }, [filteredSales])
+  const owedByProduct = useMemo(() => {
+    const byProduct = new Map<string, number>()
+    for (const s of filteredSales) {
+      const pending = owedOf(s)
+      if (pending <= 0) continue
+      const label = s.product || 'Sin producto'
+      byProduct.set(label, (byProduct.get(label) ?? 0) + pending)
+    }
+    return [...byProduct.entries()].sort(([, a], [, b]) => b - a)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredSales, payments])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -436,24 +463,123 @@ export function SalesTab({
 
   if (loading) return <TableSkeleton rows={5} label="Cargando ventas…" />
 
+  const { suffix, inPeriod } = periodFilter
+
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período de ventas"
+      <FinancePeriodBar ariaLabel="Período de ventas" {...periodFilter.barProps} />
+      <SummaryCards columns={3}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label={`Total vendido ${suffix}`}
+              value={fmtMoney(total)}
+              sub={
+                filteredSales.length
+                  ? `${filteredSales.length} venta(s) ${inPeriod}`
+                  : `Sin ventas ${inPeriod}`
+              }
+              icon={<Icon name="hand-coins" size={20} />}
+              status={{ kind: 'good', count: total }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Ventas por producto"
+                max={4}
+                empty={<KpiEmpty>Sin ventas {inPeriod}</KpiEmpty>}
+                items={salesByProduct.map(([product, amount]) => ({
+                  key: product,
+                  label: product,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="package" size={15} />,
+                  chipClass: 'bg-success-100 text-success-foreground',
+                  barClass: 'bg-success',
+                }))}
+              />
+              <CalcExplainer items={[explain('ventas-total', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Cobrado ${suffix}`}
+              value={fmtMoney(collected)}
+              sub={
+                total > 0
+                  ? `${Math.round((collected / total) * 100)}% del total vendido`
+                  : `Sin ventas ${inPeriod}`
+              }
+              icon={<Icon name="circle-check" size={20} />}
+              status={{ kind: 'info', count: collected }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Estado de cobro"
+                empty={<KpiEmpty>Sin ventas {inPeriod}</KpiEmpty>}
+                items={[
+                  {
+                    key: 'collected',
+                    label: `Cobrado (${paidCount})`,
+                    count: fmtMoney(collected),
+                    value: collected,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'owed',
+                    label: `Por cobrar (${pendingCount})`,
+                    count: fmtMoney(owed),
+                    value: owed,
+                    icon: <Icon name="clock" size={15} />,
+                    chipClass: 'bg-warning-100 text-warning-foreground',
+                    barClass: 'bg-warning',
+                  },
+                ]}
+              />
+              <CalcExplainer items={[explain('ventas-cobrado', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Por cobrar ${suffix}`}
+              value={fmtMoney(owed)}
+              sub={
+                pendingCount > 0 ? `${pendingCount} venta(s) con saldo pendiente` : 'Todo cobrado'
+              }
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: owed }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Pendiente por producto"
+                max={4}
+                empty={<KpiEmpty>Sin saldos pendientes</KpiEmpty>}
+                items={owedByProduct.map(([product, amount]) => ({
+                  key: product,
+                  label: product,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="clock" size={15} />,
+                  chipClass: 'bg-warning-100 text-warning-foreground',
+                  barClass: 'bg-warning',
+                }))}
+              />
+              <CalcExplainer items={[explain('ventas-por-cobrar', 'semilla')]} />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
+      <SalesCharts
+        sales={filteredSales}
+        payments={payments}
         period={periodFilter.period}
-        onPeriodChange={periodFilter.setPeriod}
         custom={periodFilter.custom}
-        onCustomChange={periodFilter.setCustom}
-        today={periodFilter.today}
+        range={periodFilter.range}
       />
-      <SalesCharts sales={filteredSales} payments={payments} />
       <div className="space-y-3">
         <ListPanelTitle
-          title="Ventas"
+          title={`Ventas ${suffix}`}
           subtitle={
             filteredSales.length
-              ? `${filteredSales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
-              : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
+              ? `${filteredSales.length} venta(s) ${inPeriod} · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
+              : `Sin ventas ${inPeriod}. Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.`
           }
         />
         <ListPanel
@@ -480,11 +606,15 @@ export function SalesTab({
           }
           footer={table.rows.length > 0 && <Pagination {...pager.props} />}
         >
-          {sales.length === 0 ? (
+          {filteredSales.length === 0 ? (
             <EmptyState
               icon="hand-coins"
-              title="Sin ventas registradas"
-              description="Agrega tu primera venta para comenzar."
+              title={`Sin ventas ${inPeriod}`}
+              description={
+                sales.length === 0
+                  ? 'Agrega tu primera venta para comenzar.'
+                  : 'No hay ventas registradas para el período seleccionado.'
+              }
             />
           ) : (
             <>

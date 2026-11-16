@@ -19,6 +19,8 @@ import {
 import {
   CLOSE_REASONS,
   CLOSE_REASON_LABEL,
+  CROP_STATUSES,
+  CROP_STATUS_LABEL,
   CROP_TYPES,
   CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
@@ -125,6 +127,19 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ],
     },
     {
+      col: 'Estado',
+      type: 'option',
+      desc: 'Estado actual del cultivo',
+      ex: CROP_STATUS_LABEL.activo,
+      rule: optionsRule(
+        CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
+        [
+          'Vacío: inicia como Activo (o se deriva de MotivoCierre si el ciclo está cerrado)',
+          'Si hay MotivoCierre, debe coincidir con el estado de ese motivo',
+        ],
+      ),
+    },
+    {
       col: 'MotivoCierre',
       type: 'option',
       desc: 'Por qué se cerró el ciclo',
@@ -135,7 +150,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ),
       context: [
         'Un ciclo cerrado no recibe lotes de Producción con fecha posterior al cierre',
-        'La columna Estado de la exportación sale de aquí: la importación la ignora',
+        'Define automáticamente el Estado del cultivo al cerrarlo',
       ],
     },
     {

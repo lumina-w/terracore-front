@@ -80,15 +80,17 @@ export function decorateTourTooltip(stepIcon: string | undefined, index = 0, tot
   const key = `${isFirst}:${isLast}`
   if (footer.key === key) return
   footer.key = key
-  footer.root.render(
-    createElement(TourFooter, {
-      isFirst,
-      isLast,
-      onClose: press('.introjs-skipbutton'),
-      onPrev: press('.introjs-prevbutton'),
-      onNext: press('.introjs-nextbutton'),
-    }),
-  )
+  flushSync(() => {
+    footer!.root.render(
+      createElement(TourFooter, {
+        isFirst,
+        isLast,
+        onClose: press('.introjs-skipbutton'),
+        onPrev: press('.introjs-prevbutton'),
+        onNext: press('.introjs-nextbutton'),
+      }),
+    )
+  })
 }
 
 /** Drops the footer's React root, when the tour ends or its tooltip is redrawn. */

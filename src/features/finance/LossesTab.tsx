@@ -370,24 +370,19 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
   if (error)
     return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
 
+  const { suffix, inPeriod } = periodFilter
+
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período de pérdidas"
-        period={periodFilter.period}
-        onPeriodChange={periodFilter.setPeriod}
-        custom={periodFilter.custom}
-        onCustomChange={periodFilter.setCustom}
-        today={periodFilter.today}
-      />
-      <LossesCharts losses={filteredLosses} />
+      <FinancePeriodBar ariaLabel="Período de pérdidas" {...periodFilter.barProps} />
+      <LossesCharts losses={filteredLosses} {...periodFilter.chartProps} />
       <div className="space-y-3">
         <ListPanelTitle
-          title="Pérdidas"
+          title={`Pérdidas ${suffix}`}
           subtitle={
             filteredLosses.length
-              ? `${filteredLosses.length} registro(s) · ${fmtMoney(total)} en total`
-              : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'
+              ? `${filteredLosses.length} registro(s) ${inPeriod} · ${fmtMoney(total)} en total`
+              : `Sin pérdidas ${inPeriod}. Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima.`
           }
         />
         <ListPanel
@@ -418,11 +413,15 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
             items={explainAll(['perdida-valor'], 'enterprise')}
             className="border-b border-border px-5 py-2"
           />
-          {losses.length === 0 ? (
+          {filteredLosses.length === 0 ? (
             <EmptyState
               icon="trending-down"
-              title="Sin pérdidas registradas"
-              description="Agrega tu primera pérdida para comenzar."
+              title={`Sin pérdidas ${inPeriod}`}
+              description={
+                losses.length === 0
+                  ? 'Agrega tu primera pérdida para comenzar.'
+                  : 'No hay pérdidas registradas para el período seleccionado.'
+              }
             />
           ) : (
             <>

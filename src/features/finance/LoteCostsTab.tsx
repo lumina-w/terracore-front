@@ -11,7 +11,12 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { useLoteCosts } from '@/hooks/useFinance'
-import { filterByDateRange } from './summaryPeriod'
+import {
+  filterByDateRange,
+  inPeriodPhrase,
+  periodTitleSuffix,
+  type ListPeriodKey,
+} from './summaryPeriod'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtMoney, fmtPct, productLabel } from './format'
@@ -51,9 +56,15 @@ const columns = [
 
 export function LoteCostsTab({
   periodRange = null,
+  period = 'month',
+  custom,
 }: {
   periodRange?: { start: string; end: string } | null
+  period?: ListPeriodKey
+  custom?: { from: string; to: string }
 } = {}) {
+  const suffix = periodTitleSuffix(period, custom)
+  const inPeriod = inPeriodPhrase(period, custom)
   const { loteCosts, loading, error } = useLoteCosts()
   const batches = useLiveQuery(() => db.production_batches.toArray(), [])
   const batchDate = useMemo(
@@ -78,8 +89,9 @@ export function LoteCostsTab({
   return (
     <div className="space-y-4">
       <ProfitabilityChart
-        title="Comparativo de rentabilidad por lote"
-        subtitle="Elige la métrica para comparar cada lote."
+        title={`Comparativo de rentabilidad por lote ${suffix}`}
+        subtitle={`Elige la métrica para comparar cada lote ${inPeriod}.`}
+        inPeriod={inPeriod}
         rows={filteredCosts.map((cost) => ({
           label: cost.batchCode,
           revenue: cost.revenue,
@@ -89,7 +101,7 @@ export function LoteCostsTab({
       />
       <SectionCard
         className="overflow-hidden"
-        title="Rentabilidad por lote"
+        title={`Rentabilidad por lote ${suffix}`}
         subtitle="Ordenado por margen. El costo se recalcula cuando cambia el lote de producción."
         action={table.isDirty && <ClearFiltersButton onClick={() => table.reset()} />}
       >
@@ -105,11 +117,15 @@ export function LoteCostsTab({
           )}
           className="border-b border-border px-5 py-2"
         />
-        {loteCosts.length === 0 ? (
+        {filteredCosts.length === 0 ? (
           <EmptyState
             icon="percent"
-            title="Sin lotes con costo calculado"
-            description="Cuando registres lotes de producción, su costo aparecerá aquí."
+            title={`Sin lotes ${inPeriod}`}
+            description={
+              loteCosts.length === 0
+                ? 'Cuando registres lotes de producción, su costo aparecerá aquí.'
+                : 'No hay lotes con costo calculado para el período seleccionado.'
+            }
           />
         ) : (
           <DataTable isEmpty={table.rows.length === 0}>

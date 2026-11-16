@@ -32,7 +32,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { Chip } from '@/components/ui/chip'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -1447,24 +1447,6 @@ function UsuariosContent() {
     : ''
   const currentUuid = getCurrentUserUuid()
 
-  const filterChips = [
-    {
-      label: 'Todos',
-      count: kpis.total,
-      active: rolFilter === 'all' && estadoFilter === 'all',
-      onClick: () => {
-        setRolFilter('all')
-        setEstado('all')
-      },
-    },
-    ...roleCards.map((r) => ({
-      label: r,
-      count: roleCount[r],
-      active: rolFilter === r,
-      onClick: () => setRolFilter(rolFilter === r ? 'all' : r),
-    })),
-  ]
-
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {/* Filter popover backdrop */}
@@ -1651,19 +1633,29 @@ function UsuariosContent() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5">
-            {filterChips.map((chip) => (
+          <ChipGroup
+            className="md:gap-2"
+            all={{
+              active: rolFilter === 'all' && estadoFilter === 'all',
+              count: kpis.total,
+              onClick: () => {
+                setRolFilter('all')
+                setEstado('all')
+              },
+            }}
+          >
+            {roleCards.map((r) => (
               <Chip
-                key={chip.label}
-                active={chip.active}
-                count={chip.count}
-                onClick={chip.onClick}
+                key={r}
+                active={rolFilter === r}
+                count={roleCount[r]}
+                onClick={() => setRolFilter(rolFilter === r ? 'all' : r)}
                 className="max-md:h-9"
               >
-                {chip.label}
+                {r}
               </Chip>
             ))}
-          </div>
+          </ChipGroup>
         </div>
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">

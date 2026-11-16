@@ -5,6 +5,8 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
@@ -28,9 +30,12 @@ import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { useExpenses, useWorkLogs, useWorkers } from '@/hooks/useMoneyRecords'
 import { useRole } from '@/hooks/useRole'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import type { Usuario } from '@/features/usuarios/types'
 import { useExpenseLinks } from './useRecordLinks'
 import { blocks } from '@/lib/facilityLock'
 import { FinancePeriodBar } from './FinancePeriodBar'
+import { CalcExplainer } from './CalcExplainer'
+import { explain } from './calculationGuide'
 import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
 import { cn } from '@/lib/utils'
@@ -50,6 +55,12 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
 import { PersonnelCharts } from './PersonnelCharts'
+import {
+  mergeWorkEntries,
+  useModuleWorkHours,
+  validateWorkerEligibility,
+  type ModuleWorkEntry,
+} from './personnelHours'
 
 function emptyWorker(facilityId: string | null): WorkerDraft {
   return {
@@ -108,6 +119,7 @@ function WorkerForm({
     setDraft((d) => ({ ...d, [key]: value }))
 
   const submit = async () => {
+    if (!draft.user) return setError('Debes seleccionar un usuario registrado en Usuarios.')
     if (!draft.name.trim()) return setError('El nombre es obligatorio.')
     setSaving(true)
     setError(null)
@@ -175,12 +187,20 @@ function WorkerForm({
             onChange={(e) => set('phone', e.target.value)}
           />
         </Field>
-        <Field id="worker-user" label="Cuenta en TerraCore" optional>
+        <Field id="worker-user" label="Usuario en TerraCore" required>
           <CustomSelect
             id="worker-user"
             value={draft.user ?? ''}
-            onChange={(v) => set('user', v || null)}
-            options={[{ value: '', label: 'Sin cuenta' }, ...users]}
+            onChange={(v) => {
+              const selected = users.find((u) => u.value === v)
+              setDraft((d) => ({
+                ...d,
+                user: v || null,
+                name: d.name.trim() ? d.name : (selected?.label ?? d.name),
+              }))
+            }}
+            placeholder="Seleccionar usuario"
+            options={users}
           />
         </Field>
         <FacilityField
@@ -220,6 +240,8 @@ function WorkLogForm({
   title,
   isNew = false,
   workers,
+  usuarios,
+  workEntries,
   onClose,
   onSave,
 }: {
@@ -227,6 +249,8 @@ function WorkLogForm({
   title: string
   isNew?: boolean
   workers: Worker[]
+  usuarios: Usuario[]
+  workEntries: ModuleWorkEntry[]
   onClose: () => void
   onSave: (d: WorkLogDraft) => Promise<void>
 }) {
@@ -235,9 +259,12 @@ function WorkLogForm({
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof WorkLogDraft>(key: K, value: WorkLogDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
+  const eligibleWorkers = useMemo(() => workers.filter((w) => Boolean(w.user)), [workers])
 
   const submit = async () => {
     if (!draft.worker) return setError('Elige el trabajador.')
+    const check = validateWorkerEligibility(draft.worker, workers, usuarios, workEntries)
+    if (!check.ok) return setError(check.reason)
     if (!draft.activity.trim()) return setError('La actividad es obligatoria.')
     if (!(draft.hours > 0) || draft.hours > 24) return setError('Las horas van de más de 0 a 24.')
     setSaving(true)
@@ -269,7 +296,7 @@ function WorkLogForm({
             onChange={(v) => set('worker', v)}
             options={[
               { value: '', label: 'Elige…' },
-              ...workers.map((w) => ({ value: w.id, label: w.name })),
+              ...eligibleWorkers.map((w) => ({ value: w.id, label: w.name })),
             ]}
           />
         </Field>
@@ -427,9 +454,14 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
     () => filterByDateRange(expenses, (e) => e.date, periodFilter.range),
     [expenses, periodFilter.range],
   )
+  const moduleWorkEntries = useModuleWorkHours()
+  const allWorkEntries = useMemo(
+    () => mergeWorkEntries(moduleWorkEntries, logsApi.workLogs, workers),
+    [moduleWorkEntries, logsApi.workLogs, workers],
+  )
   const filteredWorkLogs = useMemo(
-    () => filterByDateRange(logsApi.workLogs, (l) => l.date, periodFilter.range),
-    [logsApi.workLogs, periodFilter.range],
+    () => filterByDateRange(allWorkEntries, (l) => l.date, periodFilter.range),
+    [allWorkEntries, periodFilter.range],
   )
   const name = useMemo(() => new Map(workers.map((w) => [w.id, w.name])), [workers])
   const paidTo = useMemo(() => {
@@ -443,9 +475,36 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   }, [filteredExpenses])
   const hoursOf = useMemo(() => {
     const m = new Map<string, number>()
-    for (const l of filteredWorkLogs) m.set(l.worker, (m.get(l.worker) ?? 0) + l.hours)
+    for (const l of filteredWorkLogs) {
+      const key = l.workerId ?? l.userId
+      if (key) m.set(key, (m.get(key) ?? 0) + l.hours)
+    }
     return m
   }, [filteredWorkLogs])
+  const activeWorkers = workers.filter((w) => w.isActive).length
+  const inactiveWorkers = workers.length - activeWorkers
+  const totalHours = filteredWorkLogs.reduce((sum, l) => sum + l.hours, 0)
+  const hoursByWorker = useMemo(
+    () =>
+      [...hoursOf.entries()]
+        .filter(([, h]) => h > 0)
+        .sort(([, a], [, b]) => b - a)
+        .map(([id, h]) => [name.get(id) ?? userName.get(id) ?? 'Sin trabajador', h] as const),
+    [hoursOf, name, userName],
+  )
+  const personnelExpenses = useMemo(
+    () => filteredExpenses.filter((e) => PERSONNEL_CATEGORIES.includes(e.category)),
+    [filteredExpenses],
+  )
+  const totalPayroll = personnelExpenses.reduce((sum, e) => sum + e.amount, 0)
+  const payrollByWorker = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const e of personnelExpenses) {
+      const label = e.worker ? (name.get(e.worker) ?? 'Sin trabajador') : 'Sin trabajador'
+      totals.set(label, (totals.get(label) ?? 0) + e.amount)
+    }
+    return [...totals.entries()].filter(([, amount]) => amount > 0).sort(([, a], [, b]) => b - a)
+  }, [personnelExpenses, name])
 
   const workerColumns = useMemo(
     () => [
@@ -523,51 +582,54 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   )
   const pagerWorkers = usePagination(workerTable.rows, [queryWorkers, workerTable.filters])
 
+  const workerLabelOf = (l: ModuleWorkEntry) =>
+    (l.workerId ? name.get(l.workerId) : undefined) ?? userName.get(l.userId) ?? ''
+
   const logColumns = useMemo(
     () => [
-      col<WorkLog>({ key: 'date', label: 'Fecha', filter: 'date', value: (l) => l.date }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({ key: 'date', label: 'Fecha', filter: 'date', value: (l) => l.date }),
+      col<ModuleWorkEntry>({
         key: 'worker',
         label: 'Trabajador',
         filter: 'list',
-        value: (l) => name.get(l.worker) ?? '',
+        value: workerLabelOf,
       }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({
         key: 'activity',
         label: 'Actividad',
         filter: 'text',
         value: (l) => l.activity,
       }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({
         key: 'batch',
         label: 'Lote',
         filter: 'list',
         value: (l) => (l.batch ? (batchLabel.get(l.batch) ?? '') : ''),
       }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({
         key: 'event',
         label: 'Evento de salud',
         filter: 'list',
         value: (l) => (l.healthEvent ? (eventLabel.get(l.healthEvent) ?? '') : ''),
       }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({
         key: 'hours',
         label: 'Horas',
         filter: 'number',
         rangeDecimals: 2,
         value: (l) => l.hours,
       }),
-      col<WorkLog>({
+      col<ModuleWorkEntry>({
         key: 'sede',
         label: 'Sede',
         filter: 'list',
         value: (l) => facilityNameOf(l.facility),
       }),
-      plainCol<WorkLog>('notas', 'Notas'),
-      plainCol<WorkLog>('acciones', 'Acciones', 'right'),
+      plainCol<ModuleWorkEntry>('notas', 'Notas'),
+      plainCol<ModuleWorkEntry>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [name, batchLabel, eventLabel, facilities],
+    [name, userName, batchLabel, eventLabel, facilities],
   )
   const [queryLogs, setQueryLogs] = useState('')
   const searchedLogs = useMemo(
@@ -603,28 +665,259 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
     return <TableSkeleton rows={5} label="Cargando personal…" />
   }
 
+  const { suffix, inPeriod } = periodFilter
+
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período de personal"
-        period={periodFilter.period}
-        onPeriodChange={periodFilter.setPeriod}
-        custom={periodFilter.custom}
-        onCustomChange={periodFilter.setCustom}
-        today={periodFilter.today}
-      />
+      <FinancePeriodBar ariaLabel="Período de personal" {...periodFilter.barProps} />
+
+      <SummaryCards columns={3}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label="Personal activo"
+              value={activeWorkers}
+              sub={
+                workers.length
+                  ? `${workers.length} trabajador(es) registrado(s)`
+                  : 'Sin trabajadores registrados'
+              }
+              icon={<Icon name="hard-hat" size={20} />}
+              status={{ kind: 'good', count: activeWorkers }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Estado del equipo"
+                empty={<KpiEmpty>Sin trabajadores registrados</KpiEmpty>}
+                items={[
+                  {
+                    key: 'active',
+                    label: 'Activos',
+                    count: activeWorkers,
+                    value: activeWorkers,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'inactive',
+                    label: 'Inactivos',
+                    count: inactiveWorkers,
+                    value: inactiveWorkers,
+                    icon: <Icon name="user" size={15} />,
+                    chipClass: 'bg-muted text-muted-foreground',
+                    barClass: 'bg-muted-foreground/40',
+                  },
+                ]}
+              />
+              <CalcExplainer items={[explain('personal-activos', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Horas registradas ${suffix}`}
+              value={fmtNumber(totalHours)}
+              sub={
+                filteredWorkLogs.length
+                  ? `${filteredWorkLogs.length} registro(s) ${inPeriod}`
+                  : `Sin horas ${inPeriod}`
+              }
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'info', count: totalHours }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Por trabajador"
+                max={4}
+                empty={<KpiEmpty>Sin horas {inPeriod}</KpiEmpty>}
+                items={hoursByWorker.map(([worker, hours]) => ({
+                  key: worker,
+                  label: worker,
+                  count: `${fmtNumber(hours)} h`,
+                  value: hours,
+                  icon: <Icon name="clock" size={15} />,
+                  chipClass: 'bg-info-100 text-info-foreground',
+                  barClass: 'bg-info',
+                }))}
+              />
+              <CalcExplainer items={[explain('personal-horas', 'semilla')]} />
+            </KpiCard>
+            <KpiCard
+              label={`Costo de personal ${suffix}`}
+              value={fmtMoney(totalPayroll)}
+              sub={
+                personnelExpenses.length
+                  ? `${personnelExpenses.length} pago(s) ${inPeriod}`
+                  : `Sin pagos de personal ${inPeriod}`
+              }
+              icon={<Icon name="dollar-sign" size={20} />}
+              status={{ kind: 'alert', count: totalPayroll }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Por trabajador"
+                max={4}
+                empty={<KpiEmpty>Sin pagos {inPeriod}</KpiEmpty>}
+                items={payrollByWorker.map(([worker, amount]) => ({
+                  key: worker,
+                  label: worker,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="dollar-sign" size={15} />,
+                  chipClass: 'bg-destructive-100 text-destructive-900',
+                  barClass: 'bg-destructive',
+                }))}
+              />
+              <CalcExplainer items={[explain('personal-costo', 'semilla')]} />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
 
       <Notice tone="info" icon={<Icon name="info" size={16} className="shrink-0" />}>
         El <strong>responsable</strong> de un registro es quien hizo o anotó la actividad; el{' '}
-        <strong>trabajador</strong> es la persona cuyo trabajo cuesta dinero, tenga o no cuenta en
-        TerraCore. Su pago se registra como gasto de personal en la pestaña Gastos; las horas solo
-        quedan registradas y no suman otra vez.
+        <strong>trabajador</strong> debe ser un usuario registrado en TerraCore que ya haya
+        ingresado al sistema y tenga horas registradas en Producción o Salud animal para poder
+        asignarle horas o pagos en Gastos. Las horas solo quedan registradas y no suman otra vez.
       </Notice>
 
-      <PersonnelCharts workers={workers} workLogs={filteredWorkLogs} expenses={filteredExpenses} />
+      <PersonnelCharts
+        workers={workers}
+        workLogs={filteredWorkLogs.map((e) => ({
+          id: e.id,
+          worker: e.workerId ?? e.userId,
+          facility: e.facility,
+          date: e.date,
+          hours: e.hours,
+          activity: e.activity,
+          batch: e.batch,
+          healthEvent: e.healthEvent,
+          notes: e.notes,
+        }))}
+        expenses={filteredExpenses}
+        period={periodFilter.period}
+        custom={periodFilter.custom}
+        range={periodFilter.range}
+      />
 
       <div className="space-y-3">
-        <ListPanelTitle title="Trabajadores" subtitle={`${workers.length} trabajador(es)`} />
+        <ListPanelTitle
+          title={`Horas trabajadas ${suffix}`}
+          subtitle={
+            filteredWorkLogs.length
+              ? `${filteredWorkLogs.length} registro(s) ${inPeriod} · ${fmtNumber(totalHours)} h en total`
+              : `Sin horas registradas ${inPeriod}. Quién trabajó, en qué y cuánto tiempo.`
+          }
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar horas…"
+                aria-label="Buscar horas"
+                value={queryLogs}
+                onChange={(e) => setQueryLogs(e.target.value)}
+              />
+              {(queryLogs || logTable.isDirty || (canWrite && workers.length > 0)) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(queryLogs || logTable.isDirty) && (
+                    <ClearFiltersButton
+                      onClick={() => {
+                        setQueryLogs('')
+                        logTable.reset()
+                      }}
+                    />
+                  )}
+                  {canWrite && workers.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      iconLeft={<Icon name="clock" size={14} />}
+                      onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
+                    >
+                      Registrar horas
+                    </Button>
+                  )}
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={logTable.rows.length > 0 && <Pagination {...pagerLogs.props} />}
+        >
+          {filteredWorkLogs.length === 0 ? (
+            <EmptyState
+              icon="clock"
+              title={`Sin horas ${inPeriod}`}
+              description={
+                allWorkEntries.length === 0
+                  ? 'Agrega tus primeras horas trabajadas para comenzar.'
+                  : 'No hay horas registradas para el período seleccionado.'
+              }
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={logTable.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={logColumns} controls={logTable} />
+                </DataHead>
+                <tbody>
+                  {pagerLogs.rows.map((l) => {
+                    const manualLog =
+                      l.source === 'personal' ? logsApi.workLogs.find((w) => w.id === l.id) : null
+                    return (
+                      <DataRow key={l.id} lock={lockOf(l.facility)}>
+                        <td className={tdCls}>{fmtDate(l.date)}</td>
+                        <td className={tdCls}>{workerLabelOf(l) || '-'}</td>
+                        <td className={cn(tdCls, 'font-medium')}>
+                          {l.activity}
+                          <DirtyIndicator isDirty={manualLog?.pending} />
+                        </td>
+                        <td className={cn(tdCls, 'font-mono text-xs')}>
+                          {(l.batch && batchLabel.get(l.batch)) || '-'}
+                        </td>
+                        <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
+                          {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
+                        </td>
+                        <td className={cn(tdCls, 'text-right tabular-nums')}>
+                          {fmtNumber(l.hours)}
+                        </td>
+                        <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
+                        <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
+                        <td className={tdCls}>
+                          {manualLog ? (
+                            <RowActions
+                              onEdit={
+                                canWrite && !blocks(lockOf(l.facility), 'edit')
+                                  ? () => {
+                                      const { id, pending: _p, ...draft } = manualLog
+                                      setLogForm({ id, draft })
+                                    }
+                                  : undefined
+                              }
+                              onDelete={
+                                canDelete && !blocks(lockOf(l.facility), 'delete')
+                                  ? () => setDeleting({ kind: 'log', row: manualLog })
+                                  : undefined
+                              }
+                            />
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                      </DataRow>
+                    )
+                  })}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
+
+      <div className="border-t border-border pt-6 space-y-5">
+        <ListPanelTitle
+          title="Trabajadores"
+          subtitle={`${workers.length} trabajador(es) · Este listado no se ve afectado por los filtros de tiempo.`}
+        />
         <ListPanel
           toolbar={
             <ListPanelHeader>
@@ -807,100 +1100,6 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         </ListPanel>
       </div>
 
-      <div className="space-y-3">
-        <ListPanelTitle title="Horas trabajadas" subtitle="Quién trabajó, en qué y cuánto tiempo" />
-        <ListPanel
-          toolbar={
-            <ListPanelHeader>
-              <SearchField
-                variant="toolbar"
-                placeholder="Buscar horas…"
-                aria-label="Buscar horas"
-                value={queryLogs}
-                onChange={(e) => setQueryLogs(e.target.value)}
-              />
-              {(queryLogs || logTable.isDirty || (canWrite && workers.length > 0)) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {(queryLogs || logTable.isDirty) && (
-                    <ClearFiltersButton
-                      onClick={() => {
-                        setQueryLogs('')
-                        logTable.reset()
-                      }}
-                    />
-                  )}
-                  {canWrite && workers.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      iconLeft={<Icon name="clock" size={14} />}
-                      onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
-                    >
-                      Registrar horas
-                    </Button>
-                  )}
-                </div>
-              )}
-            </ListPanelHeader>
-          }
-          footer={logTable.rows.length > 0 && <Pagination {...pagerLogs.props} />}
-        >
-          {logsApi.workLogs.length === 0 ? (
-            <EmptyState
-              icon="clock"
-              title="Sin horas registradas"
-              description="Agrega tus primeras horas trabajadas para comenzar."
-            />
-          ) : (
-            <>
-              <DataTable isEmpty={logTable.rows.length === 0}>
-                <DataHead>
-                  <ColumnHeads columns={logColumns} controls={logTable} />
-                </DataHead>
-                <tbody>
-                  {pagerLogs.rows.map((l) => (
-                    <DataRow key={l.id} lock={lockOf(l.facility)}>
-                      <td className={tdCls}>{fmtDate(l.date)}</td>
-                      <td className={tdCls}>{name.get(l.worker) ?? '-'}</td>
-                      <td className={cn(tdCls, 'font-medium')}>
-                        {l.activity}
-                        <DirtyIndicator isDirty={l.pending} />
-                      </td>
-                      <td className={cn(tdCls, 'font-mono text-xs')}>
-                        {(l.batch && batchLabel.get(l.batch)) || '-'}
-                      </td>
-                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
-                        {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(l.hours)}</td>
-                      <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
-                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
-                      <td className={tdCls}>
-                        <RowActions
-                          onEdit={
-                            canWrite && !blocks(lockOf(l.facility), 'edit')
-                              ? () => {
-                                  const { id, pending: _p, ...draft } = l
-                                  setLogForm({ id, draft })
-                                }
-                              : undefined
-                          }
-                          onDelete={
-                            canDelete && !blocks(lockOf(l.facility), 'delete')
-                              ? () => setDeleting({ kind: 'log', row: l })
-                              : undefined
-                          }
-                        />
-                      </td>
-                    </DataRow>
-                  ))}
-                </tbody>
-              </DataTable>
-            </>
-          )}
-        </ListPanel>
-      </div>
-
       {(workerForm || creating) && (
         <WorkerForm
           initial={workerForm?.draft ?? emptyWorker(facilityId)}
@@ -924,6 +1123,8 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
           title={logForm.id ? 'Editar horas' : 'Registrar horas'}
           isNew={!logForm.id}
           workers={workers}
+          usuarios={usuarios}
+          workEntries={allWorkEntries}
           onClose={() => setLogForm(null)}
           onSave={async (d) => {
             if (logForm.id) await logsApi.update(logForm.id, d)

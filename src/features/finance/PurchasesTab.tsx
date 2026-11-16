@@ -493,21 +493,24 @@ export function PurchasesTab({
 
   const canCreate = canWrite && suppliers.some((s) => s.isActive)
 
+  const { suffix, inPeriod } = periodFilter
+
   return (
     <div className="space-y-6">
-      <FinancePeriodBar
-        ariaLabel="Período de compras"
-        period={periodFilter.period}
-        onPeriodChange={periodFilter.setPeriod}
-        custom={periodFilter.custom}
-        onCustomChange={periodFilter.setCustom}
-        today={periodFilter.today}
+      <FinancePeriodBar ariaLabel="Período de compras" {...periodFilter.barProps} />
+      <PurchasesCharts
+        purchases={filteredPurchases}
+        payments={payments}
+        {...periodFilter.chartProps}
       />
-      <PurchasesCharts purchases={filteredPurchases} payments={payments} />
       <div className="space-y-3">
         <ListPanelTitle
-          title="Compras"
-          subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
+          title={`Compras ${suffix}`}
+          subtitle={
+            filteredPurchases.length
+              ? `${filteredPurchases.length} compra(s) ${inPeriod} · Las compras no canceladas alimentan el gasto en insumos`
+              : `Sin compras ${inPeriod}. Las compras no canceladas alimentan el gasto en insumos.`
+          }
         />
         <ListPanel
           toolbar={
@@ -537,14 +540,16 @@ export function PurchasesTab({
             items={explainAll(['compra-total', 'compra-estado'], 'profesional')}
             className="border-b border-border px-5 py-2"
           />
-          {purchases.length === 0 ? (
+          {filteredPurchases.length === 0 ? (
             <EmptyState
               icon="shopping-cart"
-              title="Sin compras registradas"
+              title={`Sin compras ${inPeriod}`}
               description={
-                canCreate
-                  ? 'Agrega tu primera compra para comenzar.'
-                  : 'Registra primero un proveedor activo para poder cargar compras.'
+                !canCreate
+                  ? 'Registra primero un proveedor activo para poder cargar compras.'
+                  : purchases.length === 0
+                    ? 'Agrega tu primera compra para comenzar.'
+                    : 'No hay compras registradas para el período seleccionado.'
               }
             />
           ) : (

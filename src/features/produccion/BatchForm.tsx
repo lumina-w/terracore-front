@@ -1,18 +1,24 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { FacilityField, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import {
+  FormFacility,
+  FormField,
+  FormModal,
+  IdField,
+  NotesField,
+} from '@/components/molecules/form-modal'
 import { LocationField } from '@/components/shared/LocationField'
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { Chip } from '@/components/ui/chip'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
-import { TextAction } from '@/components/ui/text-action'
 import { facilityFieldState, type FacilityOption } from '@/lib/facilityField'
+import { orderFormFields } from '@/lib/fieldOrder'
+import { PROD_FIELD_ORDER, type ProdFieldKey } from './produccionCsv'
 import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { isMissing } from '@/lib/requiredFields'
 import { todayInBogota } from '@/lib/dates'
@@ -35,7 +41,7 @@ import {
 } from './catalog'
 import { batchProductionCost } from './batchFields'
 import { DECIMAL_INPUT_HINT, DECIMAL_LIMITS, fmtCOP, parseDecimalInput } from './numbers'
-import type { LoteProd } from './types'
+import { BATCH_STATUS_LABEL, type LoteProd } from './types'
 
 const UNITS = ['L', 'kg', 'unidades', 'docena', 'saco', 'caja', 'g', 'ml']
 const LEGACY_PREFIX = 'legacy:'
@@ -69,14 +75,6 @@ interface Draft {
   horas: string
   notas: string
 }
-
-const emptySupply = (): SupplyDraft => ({
-  supplyId: '',
-  name: '',
-  quantity: '',
-  unit: '',
-  unitCost: null,
-})
 
 /** An animal of the herd as the origin picker needs it (read from Dexie). */
 interface HerdAnimal {
@@ -160,7 +158,7 @@ export function BatchForm({
             unit: s.unit,
             unitCost: s.unit_cost ?? null,
           }))
-        : [emptySupply()],
+        : [],
       costo: initial?.costo != null ? String(initial.costo) : '',
       salePrice: initial?.sale_price != null ? String(initial.sale_price) : '',
       responsable: initial?.responsable ?? (isAdmin ? '' : currentUserId),
@@ -380,7 +378,15 @@ export function BatchForm({
     !isMissing(d.salePrice, initialRef.current.salePrice, !!initial) &&
     linkedSupplies.every((s) => !lineError(s) && !overStock(s))
 
-  const codePreview = initial?.id || `${TYPE_INFO[d.tipo].prefix}-###`
+  const existingBatches = useLiveQuery(() => db.production_batches.toArray(), [], [])
+  const codePreview = useMemo(() => {
+    if (initial?.id) return initial.id
+    const prefix = TYPE_INFO[d.tipo].prefix
+    const base = `${prefix}-`
+    const seq =
+      existingBatches.filter((b) => String(b.batch_code ?? '').startsWith(base)).length + 1
+    return `${base}${String(seq).padStart(3, '0')}`
+  }, [initial?.id, d.tipo, existingBatches])
 
   const submit = async () => {
     if (!valid || busy) return
@@ -436,167 +442,132 @@ export function BatchForm({
         </>
       }
     >
-      <FormField
-        id="lote-id"
-        label="ID"
-        hint={initial ? undefined : 'El número se asigna al guardar.'}
-      >
-        <Input
-          id="lote-id"
-          className={cn('font-mono', INPUT)}
-          value={codePreview}
-          disabled
-          readOnly
-        />
-      </FormField>
-      <FormField id="lote-nombre" label="Nombre" required>
-        <Input
-          id="lote-nombre"
-          className={INPUT}
-          placeholder="Ej.: Ordeño de la mañana"
-          maxLength={255}
-          value={d.nombre}
-          onChange={(e) => set('nombre', e.target.value)}
-        />
-      </FormField>
-
-      <div className="md:col-span-2">
-        <FormField id="lote-rama" label="Rama" required>
-          <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
-            {(['pecuaria', 'agricola'] as Branch[]).map((b) => (
-              <Chip key={b} active={d.rama === b} onClick={() => pickBranch(b)}>
-                {BRANCH_LABEL[b]}
-              </Chip>
-            ))}
+      {orderFormFields<ProdFieldKey>(PROD_FIELD_ORDER, {
+        id: (
+          <IdField
+            id="lote-id"
+            className={INPUT}
+            value={codePreview}
+            hint={initial ? undefined : 'El número se asigna al guardar.'}
+          />
+        ),
+        nombre: (
+          <FormField id="lote-nombre" label="Nombre" required>
+            <Input
+              id="lote-nombre"
+              className={INPUT}
+              placeholder="Ej.: Ordeño de la mañana"
+              maxLength={255}
+              value={d.nombre}
+              onChange={(e) => set('nombre', e.target.value)}
+            />
+          </FormField>
+        ),
+        rama: (
+          <div className="md:col-span-2">
+            <FormField id="lote-rama" label="Rama" required>
+              <CustomSelect
+                id="lote-rama"
+                value={d.rama}
+                options={(['pecuaria', 'agricola'] as Branch[]).map((b) => ({
+                  value: b,
+                  label: BRANCH_LABEL[b],
+                }))}
+                onChange={(v) => pickBranch(v as Branch)}
+              />
+            </FormField>
           </div>
-        </FormField>
-      </div>
-      <FormField
-        id="lote-tipo"
-        label="Tipo de producción"
-        required
-        hint="Define el prefijo del ID."
-      >
-        <CustomSelect
-          value={d.tipo}
-          onChange={(v) => pickType(v as ProductionType)}
-          options={typesOfBranch(d.rama).map((t) => ({ value: t, label: TYPE_INFO[t].label }))}
-        />
-      </FormField>
-      <FormField
-        id="lote-producto"
-        label="Producto"
-        required
-        hint="Lo que se obtuvo dentro del tipo."
-      >
-        <Input
-          id="lote-producto"
-          className={INPUT}
-          list="lote-producto-opciones"
-          placeholder={PRODUCT_SUGGESTIONS[d.tipo][0] ?? 'Ej.: Huevo de gallina'}
-          maxLength={255}
-          value={d.producto}
-          onChange={(e) => set('producto', e.target.value)}
-        />
-        <datalist id="lote-producto-opciones">
-          {PRODUCT_SUGGESTIONS[d.tipo].map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
-      </FormField>
-
-      <FormField id="lote-fecha" label="Fecha de producción" required>
-        <DatePickerInput value={d.fecha} onChange={(v) => set('fecha', v)} max={today} />
-      </FormField>
-      {facilityState.shown || !d.facility ? (
-        <FacilityField
-          id="lote-sede"
-          facilities={facilities}
-          state={facilityState}
-          hadFacility={!!initial?.facility}
-          value={d.facility}
-          onChange={(v) =>
-            setD((x) => ({ ...x, facility: v, ubicacion: '', animales: [], crop: '' }))
-          }
-        />
-      ) : null}
-
-      {d.rama === 'agricola' ? (
-        <>
+        ),
+        producto: (
           <FormField
-            id="lote-ciclo"
-            label="Ciclo de cultivo"
+            id="lote-tipo"
+            label="Tipo de producción"
             required
-            error={d.crop ? cropClosedError : null}
-            hint={
-              cropOptions.length === 0 ? 'No hay ciclos de esta sede que den este tipo.' : undefined
-            }
+            hint="Define el prefijo del ID."
           >
             <CustomSelect
-              value={d.crop}
-              onChange={pickCrop}
-              options={cropOptions}
-              placeholder="Seleccionar ciclo"
-              searchable
+              value={d.tipo}
+              onChange={(v) => pickType(v as ProductionType)}
+              options={typesOfBranch(d.rama).map((t) => ({ value: t, label: TYPE_INFO[t].label }))}
             />
           </FormField>
-          <FormField id="lote-ubicacion-ciclo" label="Ubicación" hint="Sale del ciclo de cultivo.">
-            <Input
-              id="lote-ubicacion-ciclo"
-              className={INPUT}
-              value={d.ubicacion || '-'}
-              disabled
-              readOnly
-            />
-          </FormField>
-          <FormField id="lote-area-sembrada" label="Área sembrada del ciclo">
-            <Input
-              id="lote-area-sembrada"
-              className={INPUT}
-              value={plantedArea != null ? `${plantedArea} ha` : '-'}
-              disabled
-              readOnly
-            />
-          </FormField>
+        ),
+        productoNombre: (
           <FormField
-            id="lote-area"
-            label="Área cosechada (ha)"
-            hint="Solo si se recolectó una parte del ciclo."
-            error={areaError}
-          >
-            <NumberInput
-              id="lote-area"
-              className={INPUT}
-              invalid={!!areaError}
-              placeholder="0"
-              value={d.area}
-              onValueChange={(v) => set('area', v)}
-            />
-          </FormField>
-        </>
-      ) : (
-        <>
-          <LocationField
-            id="lote-ubicacion"
-            facility={d.facility}
-            value={d.ubicacion}
-            onChange={(v) => setD((x) => ({ ...x, ubicacion: v, animales: [] }))}
+            id="lote-producto"
+            label="Producto"
             required
-            hint="Donde se produjo, por ejemplo Gallinero 2."
-          />
-          {needsAnimals(d.tipo) && (
+            hint="Lo que se obtuvo dentro del tipo."
+          >
+            <Input
+              id="lote-producto"
+              className={INPUT}
+              list="lote-producto-opciones"
+              placeholder={PRODUCT_SUGGESTIONS[d.tipo][0] ?? 'Ej.: Huevo de gallina'}
+              maxLength={255}
+              value={d.producto}
+              onChange={(e) => set('producto', e.target.value)}
+            />
+            <datalist id="lote-producto-opciones">
+              {PRODUCT_SUGGESTIONS[d.tipo].map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          </FormField>
+        ),
+        fecha: (
+          <FormField id="lote-fecha" label="Fecha de producción" required>
+            <DatePickerInput value={d.fecha} onChange={(v) => set('fecha', v)} max={today} />
+          </FormField>
+        ),
+        origen: (
+          <>
+            <FormField
+              id="lote-ciclo"
+              label="Ciclo de cultivo"
+              required={d.rama === 'agricola'}
+              error={d.rama === 'agricola' && d.crop ? cropClosedError : null}
+              disabledTip={
+                d.rama === 'agricola' ? undefined : 'Solo aplica a lotes de rama agrícola.'
+              }
+              hint={
+                d.rama === 'agricola' && cropOptions.length === 0
+                  ? 'No hay ciclos de esta sede que den este tipo.'
+                  : undefined
+              }
+            >
+              <CustomSelect
+                value={d.crop}
+                onChange={pickCrop}
+                options={cropOptions}
+                placeholder="Seleccionar ciclo"
+                disabled={d.rama !== 'agricola'}
+                searchable
+              />
+            </FormField>
             <div className="md:col-span-2">
               <FormField
                 id="lote-animales"
                 label="Animales que aportaron"
-                required
+                required={d.rama === 'pecuaria' && needsAnimals(d.tipo)}
+                disabledTip={
+                  d.rama !== 'pecuaria'
+                    ? 'Solo aplica a lotes de rama pecuaria.'
+                    : !needsAnimals(d.tipo)
+                      ? 'Este tipo de producción no requiere vincular animales.'
+                      : undefined
+                }
                 hint={
-                  d.ubicacion
-                    ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
-                    : 'Elige primero la ubicación.'
+                  d.rama === 'pecuaria' && needsAnimals(d.tipo)
+                    ? d.ubicacion
+                      ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
+                      : 'Elige primero la ubicación.'
+                    : undefined
                 }
               >
-                {candidates.length === 0 ? (
+                {d.rama !== 'pecuaria' || !needsAnimals(d.tipo) ? (
+                  <Input id="lote-animales" className={INPUT} value="-" disabled readOnly />
+                ) : candidates.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
                     {d.ubicacion
                       ? 'No hay animales compatibles en esta ubicación. Revisa la especie, el sexo y la finalidad en Animales.'
@@ -623,7 +594,7 @@ export function BatchForm({
                     ))}
                   </div>
                 )}
-                {d.animales.length > 0 && (
+                {d.rama === 'pecuaria' && needsAnimals(d.tipo) && d.animales.length > 0 && (
                   <span className="text-xs text-muted-foreground">
                     {d.animales.length}{' '}
                     {d.animales.length === 1 ? 'animal seleccionado' : 'animales seleccionados'}
@@ -631,235 +602,457 @@ export function BatchForm({
                 )}
               </FormField>
             </div>
-          )}
-        </>
-      )}
-
-      <FormField id="lote-cantidad" label="Cantidad producida" required error={cantidadError}>
-        <NumberInput
-          id="lote-cantidad"
-          className={INPUT}
-          invalid={!!cantidadError}
-          placeholder="0"
-          decimals={QTY_DECIMALS}
-          value={d.cantidad}
-          onValueChange={(v) => set('cantidad', v)}
-        />
-      </FormField>
-      <FormField id="lote-unidad" label="Unidad" required>
-        <CustomSelect
-          value={d.unidad}
-          onChange={(v) => set('unidad', v)}
-          options={[...new Set([...UNITS, d.unidad].filter(Boolean))].map((u) => ({
-            value: u,
-            label: u,
-          }))}
-        />
-      </FormField>
-
-      <div className="md:col-span-2">
-        <FormField id="lote-insumos" label="Insumos consumidos">
-          <div className="flex flex-col gap-2">
-            {d.supplies.map((s, i) => {
-              const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
-              const used = new Set(
-                d.supplies.filter((x, j) => j !== i && x.supplyId).map((x) => x.supplyId),
-              )
-              const value = s.supplyId || (s.name ? `${LEGACY_PREFIX}${s.name}` : '')
-              const options = insumos
-                .filter((x) => !used.has(x._uuid))
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                .map((x) => ({ label: x.nombre, value: x._uuid, sub: x.unidad }))
-              if (!s.supplyId && s.name)
-                options.unshift({
-                  label: `${s.name} (sin vínculo al inventario)`,
-                  value,
-                  sub: s.unit,
-                })
-              const err = lineError(s)
-              return (
-                <div
-                  key={i}
-                  className="flex flex-col gap-1 rounded-xl border border-border bg-background p-2.5"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-[160px] flex-1">
-                      <CustomSelect
-                        value={value}
-                        onChange={(v) => {
-                          if (v.startsWith(LEGACY_PREFIX)) return
-                          const found = insumos.find((x) => x._uuid === v)
-                          setSupply(i, {
-                            supplyId: v,
-                            name: found?.nombre ?? '',
-                            unit: found?.unidad ?? s.unit,
+          </>
+        ),
+        ubicacion:
+          d.rama === 'agricola' ? (
+            <FormField
+              id="lote-ubicacion-ciclo"
+              label="Ubicación"
+              required
+              hint="Sale del ciclo de cultivo."
+              disabledTip="La ubicación se hereda del ciclo de cultivo seleccionado."
+            >
+              <Input
+                id="lote-ubicacion-ciclo"
+                className={INPUT}
+                value={d.ubicacion || '-'}
+                disabled
+                readOnly
+              />
+            </FormField>
+          ) : (
+            <LocationField
+              id="lote-ubicacion"
+              facility={d.facility}
+              value={d.ubicacion}
+              onChange={(v) => setD((x) => ({ ...x, ubicacion: v, animales: [] }))}
+              required
+              hint="Donde se produjo, por ejemplo Gallinero 2."
+            />
+          ),
+        sede: (
+          <FormFacility
+            id="lote-sede"
+            facilities={facilities}
+            state={facilityState}
+            hadFacility={!!initial?.facility}
+            value={d.facility}
+            onChange={(v) =>
+              setD((x) => ({ ...x, facility: v, ubicacion: '', animales: [], crop: '' }))
+            }
+          />
+        ),
+        cantidad: (
+          <>
+            <FormField id="lote-cantidad" label="Cantidad producida" required error={cantidadError}>
+              <NumberInput
+                id="lote-cantidad"
+                className={INPUT}
+                invalid={!!cantidadError}
+                placeholder="0"
+                decimals={QTY_DECIMALS}
+                value={d.cantidad}
+                onValueChange={(v) => set('cantidad', v)}
+              />
+            </FormField>
+            <FormField id="lote-unidad" label="Unidad" required>
+              <CustomSelect
+                value={d.unidad}
+                onChange={(v) => set('unidad', v)}
+                options={[...new Set([...UNITS, d.unidad].filter(Boolean))].map((u) => ({
+                  value: u,
+                  label: u,
+                }))}
+              />
+            </FormField>
+          </>
+        ),
+        area: (
+          <>
+            <FormField
+              id="lote-area-sembrada"
+              label="Área sembrada del ciclo"
+              disabledTip={
+                d.rama === 'agricola'
+                  ? 'Dato de referencia tomado del ciclo de cultivo seleccionado.'
+                  : 'Solo aplica a lotes de rama agrícola.'
+              }
+            >
+              <Input
+                id="lote-area-sembrada"
+                className={INPUT}
+                value={d.rama === 'agricola' && plantedArea != null ? `${plantedArea} ha` : '-'}
+                disabled
+                readOnly
+              />
+            </FormField>
+            <FormField
+              id="lote-area"
+              label="Área cosechada (ha)"
+              hint={d.rama === 'agricola' ? 'Solo si se recolectó una parte del ciclo.' : undefined}
+              error={d.rama === 'agricola' ? areaError : null}
+              disabledTip={
+                d.rama === 'agricola' ? undefined : 'Solo aplica a lotes de rama agrícola.'
+              }
+            >
+              <NumberInput
+                id="lote-area"
+                className={INPUT}
+                invalid={d.rama === 'agricola' && !!areaError}
+                placeholder="0"
+                value={d.rama === 'agricola' ? d.area : ''}
+                disabled={d.rama !== 'agricola'}
+                onValueChange={(v) => set('area', v)}
+              />
+            </FormField>
+          </>
+        ),
+        disponible: (
+          <FormField
+            id="lote-disponible"
+            label="Disponible"
+            disabledTip="Lo calcula el sistema restando ventas y salidas a la cantidad producida."
+          >
+            <Input
+              id="lote-disponible"
+              className={INPUT}
+              value={
+                initial
+                  ? initial.estado === 'anulado'
+                    ? `0 ${unitLabel}`
+                    : `${initial.cantidad.toLocaleString('es-CO')} ${unitLabel}`
+                  : d.cantidad
+                    ? `${d.cantidad} ${unitLabel}`
+                    : '-'
+              }
+              disabled
+              readOnly
+            />
+          </FormField>
+        ),
+        estado: (
+          <FormField
+            id="lote-estado"
+            label="Estado"
+            disabledTip="Lo calcula el sistema según el stock disponible o si el lote fue anulado."
+          >
+            <Input
+              id="lote-estado"
+              className={INPUT}
+              value={initial ? BATCH_STATUS_LABEL[initial.estado ?? 'disponible'] : 'Disponible'}
+              disabled
+              readOnly
+            />
+          </FormField>
+        ),
+        voidedAt: (
+          <FormField
+            id="lote-voided-at"
+            label="Fecha anulación"
+            disabledTip="Se registra automáticamente al anular el lote."
+          >
+            <Input
+              id="lote-voided-at"
+              className={INPUT}
+              value={initial?.voidedAt ? initial.voidedAt.slice(0, 10) : '-'}
+              disabled
+              readOnly
+            />
+          </FormField>
+        ),
+        voidReason: (
+          <FormField
+            id="lote-void-reason"
+            label="Motivo anulación"
+            disabledTip="Se registra automáticamente al anular el lote."
+          >
+            <Input
+              id="lote-void-reason"
+              className={INPUT}
+              value={initial?.voidReason || '-'}
+              disabled
+              readOnly
+            />
+          </FormField>
+        ),
+        insumos: (
+          <div className="md:col-span-2">
+            <FormField
+              id="lote-insumos"
+              label="Insumos consumidos"
+              hint={
+                insumos.length === 0
+                  ? 'No hay insumos registrados en el inventario.'
+                  : initial
+                    ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
+                    : 'Al guardar se descuenta del stock y el lote guarda el costo de cada insumo en ese momento.'
+              }
+            >
+              {(() => {
+                const usedIds = new Set(d.supplies.map((x) => x.supplyId).filter(Boolean))
+                const availableOptions = insumos
+                  .filter((x) => !usedIds.has(x._uuid))
+                  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                  .map((x) => ({
+                    label: x.nombre,
+                    value: x._uuid,
+                    sub: `${x.cantidad.toLocaleString('es-CO')} ${x.unidad}`,
+                  }))
+                return (
+                  <div className="flex flex-col gap-2.5">
+                    <CustomSelect
+                      id="lote-insumos"
+                      value=""
+                      onChange={(v) => {
+                        const found = insumos.find((x) => x._uuid === v)
+                        if (!found) return
+                        set('supplies', [
+                          ...d.supplies,
+                          {
+                            supplyId: found._uuid,
+                            name: found.nombre,
+                            quantity: '',
+                            unit: found.unidad,
                             // A new line takes the cost the supply has now; the
                             // server freezes it when the consumption is saved.
                             unitCost: null,
-                          })
-                        }}
-                        options={options}
-                        placeholder="Seleccionar insumo…"
-                        searchable
-                      />
-                    </div>
-                    <div className="w-24 shrink-0">
-                      <NumberInput
-                        aria-label={`Cantidad de ${s.name || 'insumo'}`}
-                        className={cn(
-                          INPUT,
-                          overStock(s) && 'border-warning-dot ring-[3px] ring-warning-100',
-                        )}
-                        invalid={!!err}
-                        placeholder="Cant."
-                        decimals={QTY_DECIMALS}
-                        value={s.quantity}
-                        onValueChange={(v) => setSupply(i, { quantity: v })}
-                      />
-                    </div>
-                    <span className="flex h-10 w-20 shrink-0 items-center rounded-lg border border-border bg-muted px-2 text-sm text-muted-foreground max-md:h-12 max-md:rounded-xl">
-                      {s.unit || '-'}
-                    </span>
-                    <IconButton
-                      variant="ghost"
-                      aria-label="Quitar insumo"
-                      onClick={() =>
-                        set(
-                          'supplies',
-                          d.supplies.filter((_, j) => j !== i),
-                        )
+                          },
+                        ])
+                      }}
+                      options={availableOptions}
+                      placeholder={
+                        availableOptions.length > 0
+                          ? 'Seleccionar insumo…'
+                          : insumos.length === 0
+                            ? 'Sin insumos en inventario'
+                            : 'Todos los insumos agregados'
                       }
-                      className="text-destructive hover:bg-destructive-100"
-                    >
-                      <Icon name="x" size={14} />
-                    </IconButton>
+                      searchable
+                      searchPlaceholder="Buscar insumo…"
+                    />
+
+                    {d.supplies.length > 0 && (
+                      <div className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">
+                        {d.supplies.map((s, i) => {
+                          const ins = s.supplyId
+                            ? insumos.find((x) => x._uuid === s.supplyId)
+                            : undefined
+                          const err = lineError(s)
+                          const unitCost = s.unitCost ?? ins?.unit_cost ?? null
+                          return (
+                            <div
+                              key={s.supplyId || `${LEGACY_PREFIX}${s.name}-${i}`}
+                              className="flex flex-col gap-1 px-3.5 py-2.5"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="truncate text-sm font-medium text-foreground">
+                                      {s.name}
+                                    </span>
+                                    {!s.supplyId && (
+                                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">
+                                        Sin vínculo
+                                      </span>
+                                    )}
+                                  </div>
+                                  {ins && (
+                                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                                      Stock:{' '}
+                                      <span
+                                        className={cn(
+                                          'font-semibold',
+                                          overStock(s)
+                                            ? 'text-warning-foreground'
+                                            : 'text-foreground',
+                                        )}
+                                      >
+                                        {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
+                                      </span>
+                                      {unitCost != null && ` · ${fmtCOP(unitCost)} / ${ins.unidad}`}
+                                      {overStock(s) && ' · Supera el stock'}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <div className="flex items-center rounded-lg border border-border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20">
+                                    <NumberInput
+                                      aria-label={`Cantidad de ${s.name || 'insumo'}`}
+                                      className={cn(
+                                        'h-9 w-24 border-0 bg-transparent px-2.5 text-right text-sm shadow-none focus-visible:ring-0',
+                                        overStock(s) && 'text-warning-foreground',
+                                      )}
+                                      invalid={!!err}
+                                      placeholder="0"
+                                      decimals={QTY_DECIMALS}
+                                      value={s.quantity}
+                                      onValueChange={(v) => setSupply(i, { quantity: v })}
+                                    />
+                                    <span className="border-l border-border/70 px-2.5 text-xs font-medium text-muted-foreground">
+                                      {s.unit || '-'}
+                                    </span>
+                                  </div>
+
+                                  <IconButton
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label="Quitar insumo"
+                                    onClick={() =>
+                                      set(
+                                        'supplies',
+                                        d.supplies.filter((_, j) => j !== i),
+                                      )
+                                    }
+                                    className="text-muted-foreground hover:bg-destructive-100 hover:text-destructive"
+                                  >
+                                    <Icon name="x" size={14} />
+                                  </IconButton>
+                                </div>
+                              </div>
+                              {err && <span className="text-2xs text-destructive">{err}</span>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
-                  {err && <span className="text-2xs text-destructive">{err}</span>}
-                  {ins && (
-                    <span className="pl-1 text-2xs text-muted-foreground">
-                      Stock disponible:{' '}
+                )
+              })()}
+            </FormField>
+          </div>
+        ),
+        costo: (
+          <FormField
+            id="lote-costo"
+            label="Costo extra (COP)"
+            required
+            hint="Mano de obra, transporte u otros, sin los insumos."
+            error={costoError}
+          >
+            <NumberInput
+              id="lote-costo"
+              className={INPUT}
+              invalid={!!costoError}
+              placeholder="0"
+              value={d.costo}
+              onValueChange={(v) => set('costo', v)}
+            />
+          </FormField>
+        ),
+        sale_price: (
+          <>
+            <FormField
+              id="lote-precio"
+              label={`Precio de venta por ${unitLabel} (COP)`}
+              required
+              error={salePriceError}
+            >
+              <NumberInput
+                id="lote-precio"
+                className={INPUT}
+                invalid={!!salePriceError}
+                placeholder="0"
+                value={d.salePrice}
+                onValueChange={(v) => set('salePrice', v)}
+              />
+            </FormField>
+
+            <div className="md:col-span-2">
+              <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
+                <div className="flex items-center justify-between border-b border-border/70 px-4 py-2">
+                  <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    Resumen de costos
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Por {unitLabel}:{' '}
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {cost.perUnit != null ? fmtCOP(cost.perUnit) : '-'}
+                    </span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 divide-y divide-border/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  {[
+                    { label: 'Insumos', value: fmtCOP(cost.supplies), strong: false },
+                    { label: 'Costo extra', value: fmtCOP(cost.extra), strong: false },
+                    { label: 'Costo total', value: fmtCOP(cost.total), strong: true },
+                  ].map(({ label, value, strong }) => (
+                    <div
+                      key={label}
+                      className="flex items-baseline justify-between gap-2 px-4 py-3 sm:flex-col sm:gap-0.5"
+                    >
+                      <span className="text-xs text-muted-foreground">{label}</span>
                       <span
                         className={cn(
-                          'font-semibold',
-                          overStock(s) ? 'text-warning-foreground' : 'text-foreground',
+                          'tabular-nums text-foreground',
+                          strong ? 'text-base font-bold' : 'text-sm font-semibold',
                         )}
                       >
-                        {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
+                        {value}
                       </span>
-                      {(s.unitCost ?? ins.unit_cost) != null &&
-                        ` · ${fmtCOP((s.unitCost ?? ins.unit_cost) as number)} por ${ins.unidad}`}
-                      {overStock(s) && ' · Supera el stock disponible'}
-                    </span>
-                  )}
+                    </div>
+                  ))}
                 </div>
-              )
-            })}
-            <TextAction
-              className="self-start"
-              icon={<Icon name="package" size={14} />}
-              onClick={() => set('supplies', [...d.supplies, emptySupply()])}
-            >
-              Agregar insumo
-            </TextAction>
-            <span className="text-2xs text-muted-foreground">
-              {initial
-                ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
-                : 'Al guardar se descuenta del stock y el lote guarda el costo de cada insumo en ese momento.'}
-            </span>
-          </div>
-        </FormField>
-      </div>
-
-      <FormField
-        id="lote-costo"
-        label="Costo extra (COP)"
-        required
-        hint="Mano de obra, transporte u otros, sin los insumos."
-        error={costoError}
-      >
-        <NumberInput
-          id="lote-costo"
-          className={INPUT}
-          invalid={!!costoError}
-          placeholder="0"
-          value={d.costo}
-          onValueChange={(v) => set('costo', v)}
-        />
-      </FormField>
-      <FormField
-        id="lote-precio"
-        label={`Precio de venta por ${unitLabel} (COP)`}
-        required
-        error={salePriceError}
-      >
-        <NumberInput
-          id="lote-precio"
-          className={INPUT}
-          invalid={!!salePriceError}
-          placeholder="0"
-          value={d.salePrice}
-          onValueChange={(v) => set('salePrice', v)}
-        />
-      </FormField>
-
-      <div className="md:col-span-2">
-        <div className="grid grid-cols-2 gap-3 rounded-xl bg-background p-3.5 sm:grid-cols-4">
-          {[
-            ['Insumos', fmtCOP(cost.supplies)],
-            ['Costo extra', fmtCOP(cost.extra)],
-            ['Costo total', fmtCOP(cost.total)],
-            [`Costo por ${unitLabel}`, cost.perUnit != null ? fmtCOP(cost.perUnit) : '-'],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">{label}</span>
-              <span className="text-md font-bold tabular-nums text-foreground">{value}</span>
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
-
-      <FormField id="lote-responsable" label="Responsable" required={isAdmin}>
-        {isAdmin ? (
-          <CustomSelect
-            value={d.responsable}
-            onChange={(v) => set('responsable', v)}
-            placeholder="Seleccionar responsable"
-            options={teamUsers
-              .filter((u) => u.position.toLowerCase() !== 'veterinario')
-              .map((u) => ({
-                label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
-                value: u._uuid,
-              }))}
-          />
-        ) : (
-          <Input
+          </>
+        ),
+        responsable: (
+          <FormField
             id="lote-responsable"
-            className={INPUT}
-            value={teamUsers.find((u) => u._uuid === d.responsable)?.nombre ?? 'Tú'}
-            disabled
-            readOnly
-          />
-        )}
-      </FormField>
-      <FormField id="lote-horas" label="Horas de trabajo" required error={horasError}>
-        <NumberInput
-          id="lote-horas"
-          className={INPUT}
-          invalid={!!horasError}
-          placeholder="0"
-          value={d.horas}
-          onValueChange={(v) => set('horas', v)}
-        />
-      </FormField>
-
-      <div className="md:col-span-2">
-        <NotesField
-          id="lote-notas"
-          value={d.notas}
-          onChange={(v) => set('notas', v)}
-          placeholder="Observaciones del lote"
-        />
-      </div>
+            label="Responsable"
+            required={isAdmin}
+            disabledTip={
+              isAdmin ? undefined : 'Solo un administrador puede asignar o cambiar el responsable.'
+            }
+          >
+            {isAdmin ? (
+              <CustomSelect
+                value={d.responsable}
+                onChange={(v) => set('responsable', v)}
+                placeholder="Seleccionar responsable"
+                options={teamUsers
+                  .filter((u) => u.position.toLowerCase() !== 'veterinario')
+                  .map((u) => ({
+                    label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
+                    value: u._uuid,
+                  }))}
+              />
+            ) : (
+              <Input
+                id="lote-responsable"
+                className={INPUT}
+                value={teamUsers.find((u) => u._uuid === d.responsable)?.nombre ?? 'Tú'}
+                disabled
+                readOnly
+              />
+            )}
+          </FormField>
+        ),
+        horas: (
+          <FormField id="lote-horas" label="Horas de trabajo" required error={horasError}>
+            <NumberInput
+              id="lote-horas"
+              className={INPUT}
+              invalid={!!horasError}
+              placeholder="0"
+              value={d.horas}
+              onValueChange={(v) => set('horas', v)}
+            />
+          </FormField>
+        ),
+        notas: (
+          <div className="md:col-span-2">
+            <NotesField
+              id="lote-notas"
+              value={d.notas}
+              onChange={(v) => set('notas', v)}
+              placeholder="Observaciones del lote"
+            />
+          </div>
+        ),
+      })}
       {originError && d.rama === 'agricola' && !d.crop && (
         <span className="sr-only" role="status">
           {originError}

@@ -4,7 +4,12 @@ import { Label } from '@/components/ui/label'
 import { CircleAlert } from 'lucide-react'
 import type { InputProps } from '@/components/ui/input'
 import { FieldRule, type FieldRuleItem } from '@/components/ui/field-rule'
-import { InfoTip } from '@/components/ui/info-tip'
+import { InfoTip, Tooltip } from '@/components/ui/info-tip'
+
+const DEFAULT_ID_DISABLED_TIP =
+  'Se calcula automáticamente con el prefijo del tipo o módulo y el siguiente consecutivo disponible (ej. PREFIJO-001).'
+const DEFAULT_ID_EDITABLE_TIP =
+  'Identificador único con el prefijo del módulo y consecutivo (ej. HER-001).'
 
 type InputGroupProps = {
   id?: string
@@ -16,6 +21,8 @@ type InputGroupProps = {
   hint?: React.ReactNode
   /** Short explanation behind a help icon next to the label. */
   tip?: React.ReactNode
+  /** Tooltip shown over the control when disabled/read-only. */
+  disabledTip?: React.ReactNode
   /** Checks shown under the field while it is being filled ("Al menos 2 caracteres"); an error replaces them. */
   rules?: FieldRuleItem[]
   size?: 'sm' | 'md' | 'lg'
@@ -32,6 +39,7 @@ export function InputGroup({
   error,
   hint,
   tip,
+  disabledTip,
   rules,
   size,
   children,
@@ -41,6 +49,11 @@ export function InputGroup({
   const fieldId = id ?? uid
   const helpId = `${fieldId}-help`
   const hasError = Boolean(error)
+  const isReadOnlyOrDisabled = Boolean(children.props.readOnly || children.props.disabled)
+  const effectiveDisabledTip =
+    disabledTip ?? (label === 'ID' && isReadOnlyOrDisabled ? DEFAULT_ID_DISABLED_TIP : undefined)
+  const effectiveTip =
+    tip ?? (label === 'ID' && !isReadOnlyOrDisabled ? DEFAULT_ID_EDITABLE_TIP : undefined)
 
   const child = React.cloneElement(children, {
     id: fieldId,
@@ -49,24 +62,32 @@ export function InputGroup({
     ...(helper || error ? { 'aria-describedby': helpId } : {}),
   } as Partial<InputProps>)
 
+  const control = effectiveDisabledTip ? (
+    <Tooltip tip={effectiveDisabledTip} hoverOnly className="block w-full">
+      <div className="w-full">{child}</div>
+    </Tooltip>
+  ) : (
+    child
+  )
+
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1">
           <Label
             htmlFor={fieldId}
-            required={required}
-            optional={optional}
+            required={label === 'ID' ? true : required}
+            optional={label === 'ID' ? false : optional}
             size={size === 'sm' ? 'sm' : 'md'}
             className="mb-0"
           >
             {label}
           </Label>
-          {tip && <InfoTip label={String(label)}>{tip}</InfoTip>}
+          {effectiveTip && <InfoTip label={String(label)}>{effectiveTip}</InfoTip>}
         </span>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </div>
-      {child}
+      {control}
       {(helper || error) && (
         <p
           id={helpId}

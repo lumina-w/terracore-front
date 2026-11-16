@@ -93,6 +93,30 @@ describe('StatementsTab', () => {
     expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
     expect(screen.queryByText(/se generó con el plan/)).not.toBeInTheDocument()
   })
+
+  it('places Resultado, Gastos and Patrimonio cards in a responsive 3-column grid', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(listOf([ENTERPRISE_ROW]))
+    render(<StatementsTab planLevel="enterprise" />)
+
+    const resultadoCard = (
+      await screen.findByRole('heading', { name: 'Resultado del período' })
+    ).closest('section')
+    const gastosCard = screen
+      .getByRole('heading', { name: 'Gastos del período' })
+      .closest('section')
+    const patrimonioCard = screen
+      .getByRole('heading', { name: 'Patrimonio al día de hoy' })
+      .closest('section')
+
+    expect(resultadoCard).not.toBeNull()
+    expect(gastosCard).not.toBeNull()
+    expect(patrimonioCard).not.toBeNull()
+
+    const grid = resultadoCard!.parentElement
+    expect(grid).toBe(gastosCard!.parentElement)
+    expect(grid).toBe(patrimonioCard!.parentElement)
+    expect(grid).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-2', 'lg:grid-cols-3')
+  })
 })
 
 describe('LoteCostsTab', () => {

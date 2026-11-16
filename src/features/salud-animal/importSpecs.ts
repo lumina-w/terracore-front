@@ -9,32 +9,64 @@ import {
   textRule,
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 import { DOSE_UNITS } from './types'
 
 /**
- * Columns of the health-history import, in the order of the Historial table (Unidad next to
- * Dosis), then the ones the table does not show as their own column. Template, spec table,
- * preview and export all use it.
+ * Canonical order of Salud animal (Historial) fields: shared by the table,
+ * the Add/Edit modals and the CSV instructions/template/export.
  */
-export const VAC_COLUMNS = [
-  'Animal',
-  'Tipo de evento',
-  'Vacuna',
-  'Aplicada',
-  'Sede',
-  'Ubicación',
-  'Próxima dosis',
-  'Dosis',
-  'Unidad',
-  'Resultado',
-  'Próxima dosis aplicada',
-  'Veterinario',
-  'Costo',
-  'Notas',
+export const VAC_FIELD_ORDER = [
+  'id',
+  'animal',
+  'tipo',
+  'detalle',
+  'aplicada',
+  'sede',
+  'ubicacion',
+  'proxima',
+  'dosis',
+  'insumo',
+  'lote',
+  'resultado',
+  'estadoProxima',
+  'veterinario',
+  'horas',
+  'aplicadaPor',
+  'treatment_cost',
+  'costo',
+  'notas',
+  'acciones',
+] as const
+
+export type VacFieldKey = (typeof VAC_FIELD_ORDER)[number]
+
+const VAC_CSV_BY_KEY: Partial<Record<VacFieldKey, string | readonly string[]>> = {
+  animal: 'Animal',
+  tipo: 'Tipo de evento',
+  detalle: 'Vacuna',
+  aplicada: 'Aplicada',
+  sede: 'Sede',
+  ubicacion: 'Ubicación',
+  proxima: 'Próxima dosis',
+  dosis: ['Dosis', 'Unidad'],
+  resultado: 'Resultado',
+  estadoProxima: 'Próxima dosis aplicada',
+  veterinario: 'Veterinario',
+  treatment_cost: 'Costo',
+  notas: 'Notas',
+}
+
+/**
+ * Columns of the health-history import, derived from `VAC_FIELD_ORDER` (Unidad
+ * next to Dosis), then the ones the table does not show as their own column.
+ * Template, spec table, preview and export all use it.
+ */
+export const VAC_COLUMNS: readonly string[] = deriveCsvOrder(VAC_FIELD_ORDER, VAC_CSV_BY_KEY, [
   'Lote',
   'Hallazgos',
   'Estado nuevo',
-] as const
+])
 
 /** Always required; the rest depend on the event type (see vacImportSpecs) or are optional. */
 export const VAC_REQUIRED_COLS: string[] = ['Animal', 'Aplicada', 'Costo']

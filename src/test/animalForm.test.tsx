@@ -143,6 +143,13 @@ describe('New animal form', () => {
     expect(form.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
+  it('marks Finalidad productiva as required on create', async () => {
+    const { form } = await openForm()
+    const label = screen.getByText('Finalidad productiva')
+    expect(label.parentElement).toHaveTextContent('*')
+    expect(form.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  })
+
   it('lets "Otro" type the breed, which stays required', async () => {
     const { user } = await openForm()
     await pickTipo(user, 'Otro')

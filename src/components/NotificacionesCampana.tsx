@@ -13,8 +13,10 @@ import {
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
 import { CustomSelect } from '@/components/shared/form-fields'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { NotificationDetailModal } from './NotificationDetailModal'
@@ -58,12 +60,12 @@ export function NotificacionesCampana() {
   return (
     <>
       <Tooltip tip="Notificaciones" side="bottom" hoverOnly>
-        <button
-          type="button"
+        <IconButton
+          variant="ghost"
+          size="lg"
+          data-tour="notifications"
           onClick={() => setOpen((o) => !o)}
-          className="relative size-[38px] rounded-lg inline-flex items-center justify-center
-                     text-muted-foreground hover:bg-muted hover:text-foreground
-                     transition-colors duration-[120ms] cursor-pointer"
+          className="relative"
           aria-label="Notificaciones"
         >
           <Bell size={18} strokeWidth={1.75} />
@@ -76,7 +78,7 @@ export function NotificacionesCampana() {
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
-        </button>
+        </IconButton>
       </Tooltip>
 
       {open && !selected && (
@@ -136,16 +138,15 @@ export function NotificacionesCampana() {
 
             <div className="overflow-hidden rounded-xl border border-border">
               {visible.length === 0 ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">
-                  <p className="mb-1 text-base font-semibold text-foreground">
-                    {priority ? 'Sin notificaciones en esta categoría' : 'Sin notificaciones'}
-                  </p>
-                  <p>
-                    {priority
+                <EmptyState
+                  icon="bell"
+                  title={priority ? 'Sin notificaciones en esta categoría' : 'Sin notificaciones'}
+                  description={
+                    priority
                       ? 'Prueba con otra prioridad.'
-                      : 'Cuando haya actividad, aparecerá aquí.'}
-                  </p>
-                </div>
+                      : 'Cuando haya actividad, aparecerá aquí.'
+                  }
+                />
               ) : (
                 visible.map((n) => (
                   <NotifItem

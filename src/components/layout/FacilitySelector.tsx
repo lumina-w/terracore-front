@@ -1,4 +1,5 @@
 import { Icon } from '@/components/ui/icon'
+import { NativeSelect } from '@/components/molecules/native-select'
 import {
   pickableFacilities,
   useActiveFacility,
@@ -22,15 +23,14 @@ export function FacilitySelector({ className }: { className?: string }) {
       <label htmlFor="active-facility" className="sr-only">
         Sede activa
       </label>
-      <select
+      <NativeSelect
         id="active-facility"
+        size="sm"
         value={facilityId ?? ''}
         onChange={(e) => setFacilityId(e.target.value || null)}
         className={cn(
-          'appearance-none h-9 pl-8 pr-7 max-w-[200px] truncate rounded-full border border-border bg-muted',
-          'text-xs font-medium text-muted-foreground cursor-pointer',
-          'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
-          'transition-[border-color,box-shadow] duration-[120ms]',
+          'pl-8 pr-7 max-w-[200px] truncate rounded-full bg-muted',
+          'text-xs font-medium text-muted-foreground',
           facilityId && 'border-primary bg-primary-50 text-primary font-semibold',
         )}
         title="Sede activa"
@@ -41,12 +41,9 @@ export function FacilitySelector({ className }: { className?: string }) {
             {f.name} ({FACILITY_TYPE_LABEL[f.type]})
           </option>
         ))}
-      </select>
+      </NativeSelect>
       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
         <Icon name="map-pin" size={14} />
-      </span>
-      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
       </span>
     </div>
   )

@@ -1,8 +1,8 @@
 /**
- * The outline of each Panel chart, drawn in the border colour, shown by its empty state so
- * the card keeps the shape of the chart it will hold.
+ * The outline of each Panel chart, drawn in the amber accent colour, shown by its empty
+ * state so the card keeps the shape of the chart it will hold.
  */
-const stroke = 'var(--color-border)'
+const stroke = 'var(--color-accent-100)'
 
 function Axes({ height }: { height: number }) {
   const base = height - 12
