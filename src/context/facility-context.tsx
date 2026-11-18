@@ -4,11 +4,16 @@ import type { Facility } from '@/features/facilities/types'
 import { useFacilities } from '@/hooks/useFacilities'
 
 const STORAGE_KEY = 'tc_active_facility'
+// Set when the user picks "Todas las sedes" on purpose, so a plan that opens on one
+// facility (Profesional, Enterprise) does not pick one again over that choice.
+const ALL_CHOSEN_KEY = 'tc_facility_all_chosen'
 
 export type FacilityContextValue = {
   /** null means consolidated: every facility, which is what the API returns with no filter. */
   facilityId: string | null
   setFacilityId: (id: string | null) => void
+  /** The consolidated view was picked by the user, not just left empty. */
+  consolidatedChosen?: boolean
   activeFacility: Facility | null
   facilities: Facility[]
   loading: boolean
@@ -17,6 +22,7 @@ export type FacilityContextValue = {
 const FacilityContext = createContext<FacilityContextValue>({
   facilityId: null,
   setFacilityId: () => {},
+  consolidatedChosen: false,
   activeFacility: null,
   facilities: [],
   loading: false,
@@ -25,6 +31,11 @@ const FacilityContext = createContext<FacilityContextValue>({
 function readStored(): string | null {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(STORAGE_KEY)
+}
+
+function readAllChosen(): boolean {
+  if (typeof window === 'undefined') return false
+  return localStorage.getItem(ALL_CHOSEN_KEY) === '1'
 }
 
 /**
@@ -54,12 +65,23 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
   const { token } = useAuth()
   const { facilities, loading } = useFacilities(!!token)
   const [facilityId, setFacilityIdState] = useState<string | null>(readStored)
+  const [consolidatedChosen, setConsolidatedChosen] = useState(readAllChosen)
 
-  const setFacilityId = useCallback((id: string | null) => {
+  const store = useCallback((id: string | null) => {
     setFacilityIdState(id)
     if (id) localStorage.setItem(STORAGE_KEY, id)
     else localStorage.removeItem(STORAGE_KEY)
   }, [])
+
+  const setFacilityId = useCallback(
+    (id: string | null) => {
+      store(id)
+      setConsolidatedChosen(id === null)
+      if (id === null) localStorage.setItem(ALL_CHOSEN_KEY, '1')
+      else localStorage.removeItem(ALL_CHOSEN_KEY)
+    },
+    [store],
+  )
 
   // A stored id can point at a facility that was deleted, that belongs to
   // another account after a re-login, or that was deactivated. Sending it
@@ -74,22 +96,23 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading || facilityId === null) return
     if (!canChooseFacility(facilities, loading)) {
-      setFacilityId(null)
+      store(null)
       return
     }
     const stored = facilities.find((f) => f.id === facilityId)
-    if (!stored || !stored.is_active) setFacilityId(null)
-  }, [loading, facilities, facilityId, setFacilityId])
+    if (!stored || !stored.is_active) store(null)
+  }, [loading, facilities, facilityId, store])
 
   const value = useMemo<FacilityContextValue>(
     () => ({
       facilityId,
       setFacilityId,
+      consolidatedChosen,
       activeFacility: facilities.find((f) => f.id === facilityId) ?? null,
       facilities,
       loading,
     }),
-    [facilityId, setFacilityId, facilities, loading],
+    [facilityId, setFacilityId, consolidatedChosen, facilities, loading],
   )
 
   return <FacilityContext.Provider value={value}>{children}</FacilityContext.Provider>

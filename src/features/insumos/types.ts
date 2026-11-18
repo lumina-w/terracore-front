@@ -18,11 +18,16 @@ export interface BackendSupply {
   min_quantity: string
   unit: string
   supplier: string
+  /** Place inside the facility (warehouse, shelf). Empty on supplies saved before it existed. */
+  location?: string
   last_purchase: string | null
   is_low_stock: boolean
   unit_cost?: string | null
   nota?: string | null
   facility?: string | null
+  content_per_unit?: string | null
+  content_unit?: string
+  created_at?: string
 }
 
 export interface BackendStockMovement {
@@ -43,6 +48,8 @@ export interface BackendStockMovement {
   user_id?: number | string | null
   user_name: string | null
   user_full_name?: string | null
+  /** Read-only. An entrada carries the supply's unit cost at that moment; null on older rows. */
+  unit_cost?: string | null
   created_at: string
 }
 
@@ -58,6 +65,8 @@ export interface StockMovement {
   userEmail: string | null
   userName: string | null
   userFullName: string | null
+  /** Unit cost the entrada carried (read-only). Null when the movement has none. */
+  unitCost: number | null
   createdAt: string
 }
 
@@ -82,8 +91,13 @@ export interface Insumo {
   minimo: number
   unidad: string
   proveedor: string
+  ubicacion?: string
   ultimaCompra: string
   unit_cost?: number | null
   nota?: string | null
   facility?: string | null
+  /** Presentation equivalence: one `unidad` holds this much of `contenidoUnidad` (1 caja = 200 ml). */
+  contenidoPorUnidad?: number | null
+  contenidoUnidad?: string
+  createdAt?: string
 }

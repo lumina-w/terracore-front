@@ -78,6 +78,25 @@ describe('offlineMutation', () => {
     )
   })
 
+  it('stamps a local creation with a Bogotá created_at, and keeps it out of the outbox', async () => {
+    vi.useFakeTimers()
+    // 20:00 in Bogotá on the last day of the month is already the 1st in UTC.
+    vi.setSystemTime(new Date('2026-12-01T01:00:00Z'))
+    try {
+      await mutate(vi.fn(), 'create', false)
+    } finally {
+      vi.useRealTimers()
+    }
+    const row = animals.put.mock.calls[0][0]
+    expect(row.created_at).toBe('2026-11-30T20:00:00.000-05:00')
+    expect(vi.mocked(addToOutbox).mock.calls[0][3]).not.toHaveProperty('created_at')
+  })
+
+  it('does not stamp created_at on an update', async () => {
+    await mutate(vi.fn(), 'update', false)
+    expect(animals.put.mock.calls[0][0]).not.toHaveProperty('created_at')
+  })
+
   it('queues the write when the device is offline', async () => {
     const apiCall = vi.fn()
     const result = await mutate(apiCall, 'update', false)

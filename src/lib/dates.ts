@@ -8,12 +8,12 @@ const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
  * as local dates instead; full timestamps keep the normal parsing.
  */
 export function fmtLongDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const dateOnly = DATE_ONLY.exec(iso)
   const value = dateOnly
     ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
     : new Date(iso)
-  if (Number.isNaN(value.getTime())) return '—'
+  if (Number.isNaN(value.getTime())) return '-'
   return new Intl.DateTimeFormat('es-CO', {
     day: 'numeric',
     month: 'long',
@@ -42,4 +42,14 @@ export function todayInBogota(now: Date = new Date()): string {
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+/** How long ago `iso` was, as the activity feeds say it: "Ahora mismo", "Hace 5 min", "Hace 3h", "Hace 2d". */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const min = Math.floor((now - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'Ahora mismo'
+  if (min < 60) return `Hace ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `Hace ${h}h`
+  return `Hace ${Math.floor(h / 24)}d`
 }

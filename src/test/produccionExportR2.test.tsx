@@ -32,7 +32,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/services/exportRequest', () => ({
@@ -53,6 +59,7 @@ import {
 } from '@/services/exportRequest'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import type { LoteProd } from '@/features/produccion/types'
+import { openImportExport } from './importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 
@@ -96,6 +103,7 @@ beforeEach(() => {
     update: noop,
     remove: noop,
     bulkDelete: noop,
+    voidBatch: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',
@@ -105,7 +113,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(checkExportApproval).mockReset()
@@ -118,6 +125,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('opens the export-request modal when not yet approved, instead of downloading straight away', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: false, id: null })
     renderPage()
+    await openImportExport()
     await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('produccion'))
     await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
@@ -128,6 +136,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('downloads and consumes the approval once the backend approved it, without self-approving', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: true, id: 'exp-1' })
     renderPage()
+    await openImportExport()
     await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('produccion'))
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))

@@ -48,7 +48,6 @@ beforeEach(() => {
     currentUserId: '1',
     isAdmin: true,
     canWrite: true,
-    exportBlockedBy: null,
     canDelete: true,
     canExport: true,
     canImport: true,
@@ -69,7 +68,7 @@ describe('writes after a trial that ended without a plan', () => {
     const user = userEvent.setup()
     renderPage({ ...STATUS, trial_expired: true, days_remaining: null })
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.getByText('Plan requerido')).toBeInTheDocument()
   })
@@ -78,8 +77,42 @@ describe('writes after a trial that ended without a plan', () => {
     const user = userEvent.setup()
     renderPage(STATUS)
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.queryByText('Plan requerido')).toBeNull()
+  })
+})
+
+describe('writes of a subscription that stopped being paid or was cancelled', () => {
+  // A plan took over from the trial: the backend clears `trial_ends_at` then.
+  const PAID: TenantStatus = {
+    ...STATUS,
+    plan: 'profesional',
+    is_trial: false,
+    trial_ends_at: null,
+    trial_expired: false,
+    days_remaining: null,
+    has_payment_method: true,
+  }
+
+  it('past_due opens the read-only modal that sends to the card, not the plan one', async () => {
+    const user = userEvent.setup()
+    renderPage({ ...PAID, billing_status: 'past_due' })
+
+    await user.click(screen.getByText('Agregar sede'))
+
+    expect(screen.getByText('Acceso de solo lectura')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Actualizar pago/ })).toBeInTheDocument()
+    expect(screen.queryByText('Plan requerido')).toBeNull()
+  })
+
+  it('cancelled opens the plan modal', async () => {
+    const user = userEvent.setup()
+    renderPage({ ...PAID, billing_status: 'cancelled' })
+
+    await user.click(screen.getByText('Agregar sede'))
+
+    expect(screen.getByText('Plan requerido')).toBeInTheDocument()
+    expect(screen.queryByText('Acceso de solo lectura')).toBeNull()
   })
 })

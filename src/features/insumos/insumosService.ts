@@ -1,8 +1,19 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
+import { roundQty } from '@/lib/quantity'
+import {
+  importWithFallback,
+  isNetworkError,
+  isOffline,
+  queueImportedRows,
+} from '@/lib/offlineImport'
+import { wasQueued } from '@/lib/pendingActions'
+import { addToOutbox } from '@/lib/outbox'
 import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
 import { applyServerAnswer } from '@/lib/sync'
+import { provisionalDeltaOf, settleSentEffects, shownQuantity } from '@/lib/localEffects'
 import { withFacility } from '@/features/facilities/facilitiesService'
 
 const BASE = '/api/v1/inventory/supplies'
@@ -46,10 +57,14 @@ export function fromBackend(b: BackendSupply): Insumo {
     minimo: Number(b.min_quantity ?? 0),
     unidad: b.unit,
     proveedor: b.supplier,
+    ubicacion: b.location ?? '',
     ultimaCompra: b.last_purchase ?? '',
     unit_cost: b.unit_cost != null ? Number(b.unit_cost) : null,
     nota: b.nota ?? null,
     facility: b.facility ?? null,
+    contenidoPorUnidad: b.content_per_unit != null ? Number(b.content_per_unit) : null,
+    contenidoUnidad: b.content_unit ?? '',
+    createdAt: b.created_at ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -63,9 +78,16 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     min_quantity: i.minimo != null ? String(i.minimo) : undefined,
     unit: i.unidad,
     supplier: i.proveedor,
+    location: i.ubicacion,
     last_purchase: i.ultimaCompra || null,
     unit_cost: i.unit_cost ?? null,
     nota: i.nota || '',
+    // Only when the caller carries them: a form that does not show the
+    // equivalence must not wipe it.
+    ...(i.contenidoPorUnidad !== undefined && {
+      content_per_unit: i.contenidoPorUnidad != null ? String(i.contenidoPorUnidad) : null,
+      content_unit: i.contenidoUnidad ?? '',
+    }),
   }
 }
 
@@ -173,6 +195,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     userEmail: m.user_name ?? null,
     userName: formatDisplayName(m.user_name),
     userFullName: m.user_full_name ? formatDisplayName(m.user_full_name) : null,
+    unitCost: m.unit_cost != null && m.unit_cost !== '' ? Number(m.unit_cost) : null,
     createdAt: m.created_at,
   }
 }
@@ -243,6 +266,9 @@ async function storeServerStock(
   const answer = { ...fields, quantity, ...(typeof version === 'number' ? { version } : {}) }
   // An offline adjustment of this supply may still wait in the outbox: it stays
   // counted on top of the new stock (`applyServerAnswer`).
+  // The stock of the answer is the server's: what it accepted from this device
+  // is already in it.
+  await settleSentEffects([uuid])
   if (await applyServerAnswer('supplies', uuid, answer, { whole: supply !== undefined })) return
   await db.supplies.update(uuid, answer)
 }
@@ -250,7 +276,8 @@ async function storeServerStock(
 /**
  * `entrada` goes to adjust-stock, `salida` to decrease-stock; both keep the
  * note on the movement they create. The server's resulting stock is written to
- * Dexie before returning, for every caller (Insumos, Producción, Salud Animal).
+ * Dexie before returning. It is the manual adjustment of Insumos: a batch or a
+ * vaccine record never calls it, the server moves their stock with the record.
  */
 export async function adjustStock(
   uuid: string,
@@ -259,17 +286,27 @@ export async function adjustStock(
   nota: string,
   reason: StockReason = StockReason.AJUSTE_MANUAL,
 ): Promise<StockAdjustResult> {
+  // Without a connection the adjustment is saved on this device and `/sync/`
+  // applies the difference on top of the server's stock when it returns.
+  if (isOffline()) return queueStockAdjustment(uuid, tipo, cantidad)
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
   const notaVal = nota || ''
   const body =
     tipo === 'entrada'
       ? { tipo, cantidad, nota: notaVal }
       : { quantity: cantidad, reason, nota: notaVal }
-  const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  let res: Response
+  try {
+    res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch (e) {
+    // The connection dropped before the answer: nothing reached the server.
+    if (!isNetworkError(e)) throw e
+    return queueStockAdjustment(uuid, tipo, cantidad)
+  }
   if (!res.ok) await throwApiError(res)
 
   const data = (await res.json().catch(() => null)) as StockResponse | null
@@ -279,6 +316,43 @@ export async function adjustStock(
     toNumberOrNull(data?.movement?.cantidad_nueva)
   if (quantity != null) await storeServerStock(uuid, quantity, data?.supply, data?.version)
   return { quantity, movement: data?.movement ? movementFromBackend(data.movement) : null }
+}
+
+/**
+ * Offline stock adjustment: the quantity changes in Dexie and the outbox keeps
+ * `quantity_base`, the stock this device knew before its first adjustment, so
+ * `/sync/` applies the difference on top of what the server has by then instead
+ * of overwriting what another device moved. `adjustment_id` makes a retried
+ * push count once. The movement itself (who, when, why) is written by the
+ * server when it applies the adjustment.
+ */
+export async function queueStockAdjustment(
+  uuid: string,
+  tipo: 'entrada' | 'salida',
+  cantidad: number,
+): Promise<StockAdjustResult> {
+  const supply = (await db.supplies.get(uuid)) as unknown as Record<string, unknown> | undefined
+  // What the row holds is the server's figure plus this device's own manual
+  // adjustments. The provisional effects of records still waiting to sync
+  // (`lib/localEffects.ts`) are shown on top of it but are not part of it: the
+  // adjustment is computed from what the user sees and written on the row, so
+  // those effects are never folded into what is sent as an adjustment.
+  const current = Number(supply?.quantity ?? 0)
+  const shown = (await shownQuantity(uuid)) ?? current
+  const delta = await provisionalDeltaOf(uuid)
+  const target = roundQty(tipo === 'entrada' ? shown + cantidad : Math.max(0, shown - cantidad))
+  const next = roundQty(target - delta)
+  await db.supplies.update(uuid, { quantity: next, _dirty: true })
+  if (supply) {
+    await addToOutbox('supplies', 'update', uuid, {
+      ...supply,
+      quantity: next,
+      quantity_base: current,
+      adjustment_id: crypto.randomUUID(),
+      id: uuid,
+    })
+  }
+  return { quantity: target, movement: null }
 }
 
 export async function getStockMovements(uuid: string): Promise<StockMovement[]> {
@@ -337,27 +411,32 @@ async function getMovementsPerSupply(facilityId: string | null): Promise<GlobalM
   return results.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export async function deleteStockMovement(_supplyUuid: string, movId: string): Promise<void> {
+/** Resolves to true when there was no connection and the action was saved to send later. */
+export async function deleteStockMovement(_supplyUuid: string, movId: string): Promise<boolean> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, {
     method: 'DELETE',
   })
   if (!res.ok) await throwApiError(res)
+  return wasQueued(res)
 }
 
-/** POST /inventory/movements/{id}/reverse/ — crea movimiento opuesto */
-export async function invertStockMovement(movId: string): Promise<void> {
+/** POST /inventory/movements/{id}/reverse/: crea movimiento opuesto */
+export async function invertStockMovement(movId: string): Promise<boolean> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/reverse/`, { method: 'POST' })
   if (!res.ok) await throwApiError(res)
+  if (wasQueued(res)) return true
   // The new movement says which supply it moved and where it left the stock.
   const m = (await res.json().catch(() => null)) as BackendStockMovement | null
   const quantity = toNumberOrNull(m?.cantidad_nueva)
   if (m?.supply && quantity != null) await storeServerStock(m.supply, quantity)
+  return false
 }
 
 /** DELETE /inventory/movements/{id}/ (the backend checks the role) */
-export async function deleteMovimiento(movId: string): Promise<void> {
+export async function deleteMovimiento(movId: string): Promise<boolean> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, { method: 'DELETE' })
   if (!res.ok) await throwApiError(res)
+  return wasQueued(res)
 }
 
 /**
@@ -366,20 +445,42 @@ export async function deleteMovimiento(movId: string): Promise<void> {
  * id before calling this). Without it, imported supplies land unassigned and
  * disappear from the very view the import ran from.
  */
+/**
+ * Each row travels with its stock, online and offline: the server's
+ * `create_supply` records that stock as the initial-inventory movement in the
+ * same transaction as the supply, so no follow-up adjustment can fail apart.
+ */
 export async function importInsumos(
   records: Insumo[],
   facilityId: string | null = null,
-): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetchWithAuth(`${BASE}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      records: records.map((r) => ({
-        ...toBackend(r),
-        facility: r.facility ?? facilityId ?? undefined,
-      })),
-    }),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+): Promise<{
+  created: number
+  errors: { row: number; detail: string }[]
+  total: number
+  /** True when the rows were saved on this device and will sync later. */
+  offline?: boolean
+}> {
+  const payloads = records.map((r) => ({
+    ...toBackend(r),
+    facility: r.facility ?? facilityId ?? undefined,
+  }))
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(payloads)
+  return importWithFallback(
+    async () => {
+      const res = await fetchWithAuth(`${BASE}/import/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: payloads }),
+      })
+      if (!res.ok) await throwApiError(res)
+      return res.json()
+    },
+    async () => {
+      // Offline each row is saved like a manual create (with its initial stock)
+      // and `/sync/` validates it again when the connection returns.
+      await queueImportedRows('supplies', payloads)
+      return { created: payloads.length, errors: [], total: payloads.length, offline: true }
+    },
+  )
 }

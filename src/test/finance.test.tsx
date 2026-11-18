@@ -22,41 +22,43 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  it('semilla only gets the read-only tabs', () => {
-    expect(keys('semilla')).toEqual(['resumen', 'historico'])
+  const SEMILLA = ['resumen', 'ventas', 'gastos', 'personal', 'historico']
+  const PROFESIONAL = [
+    'resumen',
+    'ventas',
+    'gastos',
+    'compras',
+    'proveedores',
+    'personal',
+    'historico',
+    'rentabilidad',
+  ]
+
+  it('semilla gets the money records, the history and resources', () => {
+    expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
-  it('profesional adds lote profitability, suppliers and purchases', () => {
-    expect(keys('profesional')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-    ])
+  it('profesional adds purchases and suppliers', () => {
+    expect(keys('profesional')).toEqual([...PROFESIONAL, 'recursos'])
   })
 
   it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-      'perdidas',
-    ])
+    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas', 'recursos'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {
     expect(resolveActiveTab('semilla', 'perdidas')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'perdidas')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'compras')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'proveedores')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'compras')).toBe('compras')
     expect(resolveActiveTab('enterprise', 'perdidas')).toBe('perdidas')
   })
 
   it('keeps every tab reachable from some plan', () => {
-    const reachable = new Set<FinanceTabKey>(keys('enterprise'))
-    expect(reachable.size).toBe(6)
+    const levels: FinancePlanLevel[] = ['semilla', 'profesional', 'enterprise']
+    const reachable = new Set<FinanceTabKey>(levels.flatMap(keys))
+    expect(reachable.size).toBe(10)
   })
 })
 
@@ -86,20 +88,20 @@ const GASTOS = {
 }
 
 describe('SummaryTab plan gating', () => {
-  it('semilla sees neither the expense breakdown nor the enterprise block', () => {
+  it('semilla sees the result breakdown but not the enterprise block', () => {
     render(<SummaryTab summary={BASE_SUMMARY} />)
-    expect(screen.getByText('Patrimonio estimado')).toBeInTheDocument()
-    expect(screen.queryByText('Gastos detallados')).not.toBeInTheDocument()
+    expect(screen.getByText('Valor actual de tu finca')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('profesional sees the expense breakdown only', () => {
+  it('profesional adds its expense lines to the result breakdown', () => {
     render(<SummaryTab summary={{ ...BASE_SUMMARY, plan_level: 'profesional', gastos: GASTOS }} />)
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('enterprise sees the expense breakdown and the cost/loss block', () => {
+  it('enterprise shows the result breakdown and the cost/loss block', () => {
     render(
       <SummaryTab
         summary={{
@@ -112,38 +114,37 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.getByText('Estructura de costos y pérdidas')).toBeInTheDocument()
     expect(screen.getByText('Pérdidas')).toBeInTheDocument()
   })
 
-  it('flags fixed and variable costs as not computed instead of showing $0', () => {
+  it('shows the fixed and variable costs the backend computes', () => {
     render(
       <SummaryTab
         summary={{
           ...BASE_SUMMARY,
           plan_level: 'enterprise',
           gastos: GASTOS,
-          costos_fijos: 0,
-          costos_variables: 0,
+          costos_fijos: 120_000,
+          costos_variables: 45_000,
           perdidas: 80_000,
         }}
       />,
     )
-    const fixed = screen.getByText('Costos fijos').parentElement!
-    const variable = screen.getByText('Costos variables').parentElement!
-    expect(fixed).toHaveTextContent('En desarrollo')
-    expect(variable).toHaveTextContent('En desarrollo')
-    expect(fixed).not.toHaveTextContent('$')
-    expect(variable).not.toHaveTextContent('$')
-    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
-    // Losses are real data and keep their amount.
+    expect(screen.getByText('Costos fijos').parentElement).toHaveTextContent('120.000')
+    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('45.000')
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
     expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
   })
 
   it('shows the total patrimonio the backend computed, not a client-side sum', () => {
-    render(<SummaryTab summary={{ ...BASE_SUMMARY, patrimonio_estimado: 123_456 }} />)
-    expect(screen.getByText(/123\.456/)).toBeInTheDocument()
+    render(
+      <SummaryTab
+        summary={{ ...BASE_SUMMARY, plan_level: 'profesional', patrimonio_estimado: 123_456 }}
+      />,
+    )
+    expect(screen.getAllByText(/123\.456/)).toHaveLength(1)
   })
 
   it('labels income rows with the production product names', () => {
@@ -178,9 +179,33 @@ describe('statementFromBackend', () => {
     const stmt = statementFromBackend(SEMILLA_STATEMENT)
     expect(stmt.revenueTotal).toBe(500_000)
     expect(stmt.revenueByProduct).toEqual({ leche: 500_000 })
-    expect(stmt.supplyExpenses).toBeNull()
+    // Supply and production costs are in every plan now; an old row shows 0 in the
+    // categories that did not exist when it was generated.
+    expect(stmt.supplyExpenses).toBe(0)
+    expect(stmt.animalExpenses).toBe(0)
+    expect(stmt.cropExpenses).toBe(0)
+    expect(stmt.animalSales).toBe(0)
+    expect(stmt.toolExpenses).toBeNull()
     expect(stmt.fixedCosts).toBeNull()
     expect(stmt.lossTotal).toBeNull()
+  })
+
+  it('reads the new categories of a statement that has them', () => {
+    const stmt = statementFromBackend({
+      ...SEMILLA_STATEMENT,
+      animal_expenses: '1200000.00',
+      crop_expenses: '450000.50',
+      animal_sales: '3000000.00',
+      supply_expenses: '90000.00',
+      production_costs: '15000.00',
+    })
+    expect(stmt).toMatchObject({
+      animalExpenses: 1_200_000,
+      cropExpenses: 450_000.5,
+      animalSales: 3_000_000,
+      supplyExpenses: 90_000,
+      productionCosts: 15_000,
+    })
   })
 
   it('drops lines the row never computed, even if an older backend sends them', () => {
@@ -195,8 +220,9 @@ describe('statementFromBackend', () => {
       variable_costs: '0.00',
       loss_total: '0.00',
     })
-    expect(stmt.supplyExpenses).toBeNull()
-    expect(stmt.productionCosts).toBeNull()
+    // Supply and production costs show in every plan; tools and the enterprise lines do not.
+    expect(stmt.supplyExpenses).toBe(0)
+    expect(stmt.productionCosts).toBe(0)
     expect(stmt.toolExpenses).toBeNull()
     expect(stmt.fixedCosts).toBeNull()
     expect(stmt.variableCosts).toBeNull()

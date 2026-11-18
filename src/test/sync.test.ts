@@ -289,7 +289,26 @@ describe('seedLocalDB', () => {
 
     expect(result).toEqual({
       success: true,
-      counts: { animals: 2, supplies: 0, tools: 0, production_batches: 0, vaccine_records: 0 },
+      counts: {
+        facilities: 0,
+        locations: 0,
+        crops: 0,
+        suppliers: 0,
+        animals: 2,
+        supplies: 0,
+        tools: 0,
+        tool_maintenances: 0,
+        production_batches: 0,
+        batch_movements: 0,
+        vaccine_records: 0,
+        purchases: 0,
+        workers: 0,
+        sales: 0,
+        expenses: 0,
+        work_logs: 0,
+        payments: 0,
+        losses: 0,
+      },
     })
     expect((await fake.animals.toArray()).map((r) => r.id).sort()).toEqual(['a1', 'a2'])
     expect(await fake.sync_meta.get('global')).toMatchObject({

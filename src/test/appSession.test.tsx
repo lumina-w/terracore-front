@@ -8,12 +8,29 @@ import { useEffect } from 'react'
 // stand-ins. The router, the auth provider, the guards and fetchWithAuth are the
 // real ones.
 vi.mock('@/hooks/useDBInit', () => ({ useDBInit: () => ({ status: 'ready', error: null }) }))
-vi.mock('@/context/SyncContext', () => ({
-  SyncProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
-vi.mock('@/context/facility-context', () => ({
-  FacilityProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
+vi.mock('@/context/SyncContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/context/SyncContext')>()
+  return {
+    ...actual,
+    SyncProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    useSyncContext: () => ({
+      isSyncing: false,
+      pendingCount: 0,
+      isOnline: true,
+      lastSync: null,
+      lastError: null,
+      readOnly: false,
+      sync: vi.fn(),
+    }),
+  }
+})
+vi.mock('@/context/facility-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/context/facility-context')>()
+  return {
+    ...actual,
+    FacilityProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  }
+})
 vi.mock('@/features/usuarios/usuarios-page', () => ({
   UsuariosPage: () => <div>página de usuarios</div>,
 }))

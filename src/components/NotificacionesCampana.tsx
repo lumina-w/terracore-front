@@ -1,14 +1,26 @@
-import { useState, useRef } from 'react'
-import { Bell, X, CheckCheck } from 'lucide-react'
+import { useState } from 'react'
+import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
+import { TextAction } from '@/components/ui/text-action'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 import {
   getNotificationPriority,
+  getNotificationText,
   PRIORITY_STYLE,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { Label } from '@/components/ui/label'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { ModalFrame } from '@/components/molecules/modal-frame'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { NotificationDetailModal } from './NotificationDetailModal'
+import { useToast } from '@/hooks/useToast'
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -18,64 +30,27 @@ function fmtAgo(iso: string) {
   return `hace ${Math.floor(diff / 1440)} d`
 }
 
-type PriorityFilter = 'all' | NotificationPriority
-
-type FilterDef = {
-  key: PriorityFilter
-  label: string
-  activeClass: string
-}
-
-const FILTERS: FilterDef[] = [
-  { key: 'all', label: 'Todas', activeClass: 'bg-primary border-primary text-white' },
-  {
-    key: 'critical',
-    label: 'Críticas',
-    activeClass: 'bg-destructive-100 border-destructive-300 text-destructive-900',
-  },
-  {
-    key: 'operational',
-    label: 'Operacionales',
-    activeClass: 'bg-orange-100 border-orange-300 text-orange-700',
-  },
-  {
-    key: 'info',
-    label: 'Informativas',
-    activeClass: 'bg-muted border-border text-muted-foreground',
-  },
+const ALL_PRIORITIES = 'Todas'
+const PRIORITY_OPTIONS: { key: NotificationPriority; label: string }[] = [
+  { key: 'critical', label: 'Críticas' },
+  { key: 'operational', label: 'Operacionales' },
+  { key: 'info', label: 'Informativas' },
 ]
 
 export function NotificacionesCampana() {
   const { notifications, markRead, deleteNotification } = useNotifications()
+  const showToast = useToast()
   const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState<PriorityFilter>('all')
+  const [priority, setPriority] = useState<NotificationPriority | null>(null)
   const [selected, setSelected] = useState<AppNotification | null>(null)
   const navigate = useNavigate()
-  const panelRef = useRef<HTMLDivElement>(null)
 
-  const PRIORITY_ORDER: Record<NotificationPriority, number> = {
-    critical: 0,
-    operational: 1,
-    info: 2,
-  }
-  const sorted = [...notifications].sort((a, b) => {
-    const pd =
-      PRIORITY_ORDER[getNotificationPriority(a.type)] -
-      PRIORITY_ORDER[getNotificationPriority(b.type)]
-    if (pd !== 0) return pd
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  })
+  const unreadCount = notifications.filter((n) => !n.read).length
+  const visible = [...notifications]
+    .filter((n) => !priority || getNotificationPriority(n.type) === priority)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
-  const filteredUnreadCount = sorted.filter((n) => !n.read).length
-
-  const visible =
-    filter === 'all'
-      ? [...sorted].sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-        )
-      : sorted.filter((n) => getNotificationPriority(n.type) === filter)
-
-  const hasUnread = sorted.some((n) => !n.read)
+  const priorityLabel = PRIORITY_OPTIONS.find((p) => p.key === priority)?.label ?? ALL_PRIORITIES
 
   function handleItemClick(n: AppNotification) {
     if (!n.read) markRead([n.id])
@@ -84,137 +59,124 @@ export function NotificacionesCampana() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="relative size-[38px] rounded-lg inline-flex items-center justify-center
-                   text-muted-foreground hover:bg-muted hover:text-foreground
-                   transition-colors duration-[120ms] cursor-pointer"
-        aria-label="Notificaciones"
-      >
-        <Bell size={18} strokeWidth={1.75} />
-        {filteredUnreadCount > 0 && (
-          <span
-            className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1
-                           rounded-full bg-accent text-white text-[10px] font-bold
-                           flex items-center justify-center ring-2 ring-white leading-none tabular-nums"
-          >
-            {filteredUnreadCount > 99 ? '99+' : filteredUnreadCount}
-          </span>
-        )}
-      </button>
+      <Tooltip tip="Notificaciones" side="bottom" hoverOnly>
+        <IconButton
+          variant="ghost"
+          size="lg"
+          data-tour="notifications"
+          onClick={() => setOpen((o) => !o)}
+          className="relative"
+          aria-label="Notificaciones"
+        >
+          <Bell size={18} strokeWidth={1.75} />
+          {unreadCount > 0 && (
+            <span
+              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1
+                             rounded-full bg-accent text-white text-[10px] font-bold
+                             flex items-center justify-center ring-2 ring-white leading-none tabular-nums"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </IconButton>
+      </Tooltip>
 
       {open && !selected && (
-        <div className="fixed inset-0 z-[290] bg-black/20" onClick={() => setOpen(false)} />
-      )}
-
-      <div
-        ref={panelRef}
-        className={cn(
-          'fixed top-0 right-0 h-full w-[380px] max-w-[100vw] z-[300]',
-          'bg-card border-l border-border shadow-xl flex flex-col',
-          'transition-transform duration-300 ease-in-out',
-          open ? 'translate-x-0' : 'translate-x-full',
-        )}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-base font-semibold text-foreground">Notificaciones</span>
-            {filteredUnreadCount > 0 && (
-              <span
-                className="min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-white
-                               text-[10px] font-bold flex items-center justify-center leading-none"
+        <ModalFrame
+          icon={<Bell size={20} />}
+          title="Notificaciones"
+          subtitle={
+            unreadCount > 0
+              ? `${unreadCount} sin leer`
+              : 'Estás al día: no tienes notificaciones sin leer.'
+          }
+          onClose={() => setOpen(false)}
+          mobile="dialog"
+          footer={
+            <>
+              <ModalCloseButton onClick={() => setOpen(false)} />
+              <Button
+                variant="primary"
+                iconLeft={<Bell size={16} />}
+                onClick={() => {
+                  setOpen(false)
+                  navigate('/actividad')
+                }}
               >
-                {filteredUnreadCount}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {hasUnread && (
-              <button
-                onClick={() => markRead()}
-                className="text-sm font-semibold text-accent hover:text-accent-hover cursor-pointer
-                           flex items-center gap-1.5 transition-colors"
+                Ver todas las notificaciones
+              </Button>
+            </>
+          }
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Label htmlFor="campana-filtro-prioridad" className="mb-0 text-xs">
+                  Prioridad
+                </Label>
+                <CustomSelect
+                  id="campana-filtro-prioridad"
+                  value={priorityLabel}
+                  options={[ALL_PRIORITIES, ...PRIORITY_OPTIONS.map((p) => p.label)]}
+                  onChange={(v) =>
+                    setPriority(PRIORITY_OPTIONS.find((p) => p.label === v)?.key ?? null)
+                  }
+                />
+              </div>
+              <Button
+                variant="secondary"
+                disabled={unreadCount === 0}
+                iconLeft={<CheckCheck size={16} />}
+                onClick={async () => {
+                  await markRead()
+                  showToast('Todas las notificaciones quedaron como leídas')
+                }}
               >
-                <CheckCheck size={13} />
-                Limpiar todo
-              </button>
-            )}
-            <button
-              onClick={() => setOpen(false)}
-              className="size-8 rounded-md flex items-center justify-center
-                         text-muted-foreground hover:bg-muted hover:text-foreground
-                         transition-colors cursor-pointer"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Filter chips */}
-        <div className="flex gap-1.5 px-4 py-2.5 border-b border-border shrink-0 overflow-x-auto">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={cn(
-                'h-8 px-3 rounded-full text-sm font-medium whitespace-nowrap',
-                'border transition-colors duration-[120ms] cursor-pointer inline-flex items-center gap-1',
-                filter === f.key
-                  ? f.activeClass
-                  : 'bg-card border-border text-muted-foreground hover:border-border/80',
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        {/* List */}
-        <div className="flex-1 overflow-y-auto">
-          {visible.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              <p className="font-semibold text-base text-foreground mb-1">
-                {filter === 'all' ? 'Sin notificaciones' : 'Sin notificaciones en esta categoría'}
-              </p>
-              <p>
-                {filter === 'all'
-                  ? 'Cuando haya actividad, aparecerá aquí.'
-                  : 'Prueba con otro filtro.'}
-              </p>
+                Marcar todas como leídas
+              </Button>
             </div>
-          ) : (
-            visible.map((n) => (
-              <NotifItem
-                key={n.id}
-                n={n}
-                onMarkRead={() => markRead([n.id])}
-                onClick={() => handleItemClick(n)}
-              />
-            ))
-          )}
-        </div>
 
-        <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
-          <button
-            onClick={() => {
-              setOpen(false)
-              navigate('/actividad')
-            }}
-            className="w-full text-sm text-center text-accent font-semibold
-                       hover:text-accent-hover cursor-pointer transition-colors"
-          >
-            Ver todas las notificaciones
-          </button>
-        </div>
-      </div>
+            <div className="overflow-hidden rounded-xl border border-border">
+              {visible.length === 0 ? (
+                <EmptyState
+                  icon="bell"
+                  title={priority ? 'Sin notificaciones en esta categoría' : 'Sin notificaciones'}
+                  description={
+                    priority
+                      ? 'Prueba con otra prioridad.'
+                      : 'Cuando haya actividad, aparecerá aquí.'
+                  }
+                />
+              ) : (
+                visible.map((n) => (
+                  <NotifItem
+                    key={n.id}
+                    n={n}
+                    onMarkRead={async () => {
+                      await markRead([n.id])
+                      showToast('Notificación marcada como leída')
+                    }}
+                    onClick={() => handleItemClick(n)}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </ModalFrame>
+      )}
 
       {selected && (
         <NotificationDetailModal
           notification={selected}
           onClose={() => setSelected(null)}
-          onDelete={deleteNotification}
+          onNavigate={() => {
+            setSelected(null)
+            setOpen(false)
+          }}
+          onDelete={async (id) => {
+            await deleteNotification(id)
+            showToast('Notificación eliminada')
+          }}
         />
       )}
     </>
@@ -236,29 +198,36 @@ function NotifItem({
     <div
       onClick={onClick}
       className={cn(
-        'flex gap-3 px-5 py-3.5 border-b border-border last:border-0',
+        'flex min-w-0 gap-3 px-4 py-3 border-b border-border last:border-0',
         'transition-colors duration-[120ms] cursor-pointer hover:bg-muted/30',
         !n.read && style.bg,
       )}
     >
-      <div className="flex-1 min-w-0">
-        <p className="text-xs text-foreground leading-snug">{n.message}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">{fmtAgo(n.created_at)}</p>
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            'break-words text-sm leading-snug text-foreground',
+            n.read ? 'font-normal' : 'font-semibold',
+          )}
+        >
+          {getNotificationText(n)}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{fmtAgo(n.created_at)}</p>
       </div>
 
       {!n.read && (
-        <div className="flex flex-col items-end gap-1.5 shrink-0">
-          <span className={cn('w-2 h-2 rounded-full mt-1', style.dot)} />
-          <button
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span className={cn('mt-1 size-2 rounded-full', style.dot)} />
+          <TextAction
             onClick={(e) => {
               e.stopPropagation()
               onMarkRead()
             }}
-            className="text-[10px] text-muted-foreground hover:text-primary
-                       hover:underline cursor-pointer whitespace-nowrap transition-colors"
+            icon={<Icon name="check" size={13} />}
+            className="whitespace-nowrap text-xs"
           >
             Marcar leída
-          </button>
+          </TextAction>
         </div>
       )}
     </div>

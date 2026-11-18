@@ -33,9 +33,12 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import {
   fromBackend,
   importVacunas,
+  isNextDoseBeforeApplied,
+  NEXT_DOSE_BEFORE_APPLIED_MSG,
   supplyDecreasedOf,
+  toBackend,
   toBackendUpdate,
-  vaccineDoseDiscount,
+  doseStockDiscount,
 } from '@/features/salud-animal/saludService'
 import { fmtDateTime } from '@/features/salud-animal/dates'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
@@ -107,30 +110,78 @@ describe('registering a vaccination', () => {
     expect(supplyDecreasedOf(outcome.success ? outcome.data : null)).toEqual(supplyDecreased)
   })
 
-  it('only discounts the vaccine supply by dose on its own, never supply_used', () => {
+  it('previews the product dose in the stock unit, with the equivalence', () => {
     const insumos = [
-      { _uuid: 'med-1', nombre: 'Ivermectina', categoria: 'Medicamento', cantidad: 10 },
-      { _uuid: 'vac-1', nombre: 'Aftosa', categoria: 'Vacuna', cantidad: 10 },
+      {
+        _uuid: 'vac-1',
+        nombre: 'Aftosa',
+        categoria: 'Vacuna',
+        cantidad: 2,
+        unidad: 'caja',
+        contenidoPorUnidad: 200,
+        contenidoUnidad: 'ml',
+      },
     ] as unknown as Insumo[]
 
-    expect(vaccineDoseDiscount(RECORD, insumos)).toEqual({ uuid: 'vac-1', cantidad: 2 })
-    expect(vaccineDoseDiscount({ ...RECORD, vacuna: 'Otra' }, insumos)).toBeNull()
+    expect(doseStockDiscount({ dose_supply: 'vac-1', dosis: 5, unidad: 'ml' }, insumos)).toEqual({
+      uuid: 'vac-1',
+      nombre: 'Aftosa',
+      cantidad: 0.025,
+      unidad: 'caja',
+    })
+    // No equivalence for grams: the backend refuses it, the form shows why.
+    expect(
+      doseStockDiscount({ dose_supply: 'vac-1', dosis: 5, unidad: 'g' }, insumos)?.cantidad,
+    ).toBeNull()
+    expect(doseStockDiscount({ dose_supply: null, dosis: 5, unidad: 'ml' }, insumos)).toBeNull()
   })
 
-  it('never picks a Medicamento, the only category supply_used can name', () => {
-    // The backend already discounts supply_used by quantity_used. If the dose
-    // discount could land on the same insumo, it would be taken twice.
-    const insumos = [
-      { _uuid: 'med-1', nombre: 'Aftosa', categoria: 'Medicamento', cantidad: 10 },
-    ] as unknown as Insumo[]
+  it('sends the product supply and leaves the place to the backend', () => {
+    const payload = toBackend({ ...RECORD, dose_supply: 'vac-1', tipo: 'vacunacion' })
+    expect(payload.dose_supply).toBe('vac-1')
+    expect(payload.event_type).toBe('vacunacion')
+    expect(payload).not.toHaveProperty('facility')
+    expect(payload).not.toHaveProperty('location')
+    expect(toBackend({ ...RECORD, proxima: '' }).expires_at).toBeNull()
+  })
 
-    expect(vaccineDoseDiscount(RECORD, insumos)).toBeNull()
+  it('a review sends its findings and no product', () => {
+    const payload = toBackend({ ...RECORD, tipo: 'revision', hallazgos: ' Cojera ' })
+    expect(payload.findings).toBe('Cojera')
+    expect(payload.dose).toBeNull()
+    expect(payload.vaccine_name).toBe('')
   })
 
   it('reads no supply_decreased from a response without one', () => {
     expect(supplyDecreasedOf(BACKEND_RECORD)).toBeNull()
     expect(supplyDecreasedOf(null)).toBeNull()
     expect(supplyDecreasedOf(undefined)).toBeNull()
+  })
+})
+
+describe('the next dose and the applied dose', () => {
+  it('refuses a next dose before the day of the application', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-09')).toBe(true)
+    expect(isNextDoseBeforeApplied('2026-03-10T08:30:00-05:00', '2026-03-09')).toBe(true)
+  })
+
+  it('accepts the same day and any later one', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10T23:30:00', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '2027-03-10')).toBe(false)
+  })
+
+  it('leaves an empty or unreadable date to the rules that own it', () => {
+    expect(isNextDoseBeforeApplied('', '2026-03-09')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', 'n/a')).toBe(false)
+    expect(isNextDoseBeforeApplied('10/03/2026', '2026-03-09')).toBe(false)
+  })
+
+  it('says it with the words of the backend', () => {
+    expect(NEXT_DOSE_BEFORE_APPLIED_MSG).toBe(
+      'La fecha de la próxima dosis no puede ser anterior a la fecha de aplicación.',
+    )
   })
 })
 

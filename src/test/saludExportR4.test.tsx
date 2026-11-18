@@ -30,7 +30,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/services/exportRequest', () => ({
@@ -55,7 +61,7 @@ import {
   approveExport,
 } from '@/services/exportRequest'
 import { SaludAnimalPage } from '@/features/salud-animal/salud-animal-page'
-import { vacunasToCSV } from '@/features/salud-animal/saludService'
+import { VAC_EXPORT_HEADERS, vacunasToCSV } from '@/features/salud-animal/saludService'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import type { Usuario } from '@/features/usuarios/types'
 
@@ -71,8 +77,11 @@ const RECORD: VacunaRecord = {
   unidad: 'ml',
   veterinario: 'vet-1',
   proxima: '2026-07-20',
+  proximaAplicada: false,
   resultado: 'exitoso',
   treatment_cost: 25000,
+  horas: 2,
+  createdAt: '2026-01-20T08:30:00-05:00',
   is_expired: false,
   is_due_soon: false,
 }
@@ -116,6 +125,7 @@ beforeEach(() => {
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
+    vetsLoaded: true,
     loading: false,
     error: null,
     refetch: noop,
@@ -156,7 +166,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(checkExportApproval).mockReset()
@@ -193,7 +202,7 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
-    await screen.findByText(/Exportadas 1 filas a CSV/)
+    await screen.findByText(/1 registro exportado a CSV/)
     expect(requestExport).not.toHaveBeenCalled()
     expect(approveExport).not.toHaveBeenCalled()
   })
@@ -225,18 +234,17 @@ describe('vacunasToCSV', () => {
   ]
   const vets: Usuario[] = [VET]
 
-  it('has the expected Spanish headers, in the order the Historial table shows them', () => {
+  it('has the import template columns, then the reading-only animal name', () => {
     const csv = vacunasToCSV([], animals, vets)
-    expect(csv.split('\n')[0]).toBe(
-      'Animal,Nombre_animal,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Dosis,Unidad,Resultado,Veterinario',
-    )
+    expect(csv.split('\n')[0].split(',')).toHaveLength(38)
   })
 
   it('shows the animal by its code and legible name, never its UUID', () => {
     const csv = vacunasToCSV([RECORD], animals, vets)
     const row = csv.split('\n')[1]
     expect(row).not.toContain('ani-1')
-    expect(row.startsWith('BOV-001,Lucera,')).toBe(true)
+    expect(row.startsWith('BOV-001,')).toBe(true)
+    expect(row.endsWith(',Lucera')).toBe(true)
   })
 
   it('resolves the veterinarian UUID to their legible name', () => {
@@ -254,10 +262,64 @@ describe('vacunasToCSV', () => {
     expect(row).toContain('2026-07-20')
   })
 
+  it('exports the system creation date and leaves notes as the final editable column', () => {
+    const cells = vacunasToCSV([RECORD], animals, vets).split('\n')[1].split(',')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha creación')]).toBe('2026-01-20')
+    expect(VAC_EXPORT_HEADERS.indexOf('Notas')).toBe(VAC_EXPORT_HEADERS.length - 2)
+  })
+
   it('falls back to the raw id when the animal or vet is unknown', () => {
     const csv = vacunasToCSV([RECORD], [], [])
     const row = csv.split('\n')[1]
-    expect(row.startsWith('ani-1,,')).toBe(true)
+    expect(row.startsWith('ani-1,')).toBe(true)
     expect(row).toContain('vet-1')
+  })
+
+  it('leaves a legacy pendiente result empty, a value the import does not take', () => {
+    const csv = vacunasToCSV([{ ...RECORD, resultado: 'pendiente' }], animals, vets)
+    const cells = csv.split('\n')[1].split(',')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado')]).toBe('')
+  })
+})
+
+describe('the exported vaccine CSV imports back', () => {
+  it('parses with the import parser, row for row', async () => {
+    const { parseVacunasCsv } = await import('@/features/salud-animal/saludImport')
+    const csv = vacunasToCSV(
+      [{ ...RECORD, treatment_cost: 15000, notas: 'Tras el ordeño', proximaAplicada: false }],
+      [
+        {
+          _uuid: 'ani-1',
+          id: 'BOV-001',
+          nombre: 'Lucera',
+          especie: 'Bovino',
+          raza: 'Holstein',
+          estado: 'Saludable',
+        },
+      ],
+      [VET],
+    )
+    const res = parseVacunasCsv(csv, {
+      animals: [{ code: 'BOV-001', facility: 'f1' }],
+      insumos: [
+        {
+          _uuid: 's1',
+          id: 'INS-001',
+          nombre: RECORD.vacuna,
+          categoria: 'Vacuna',
+          cantidad: 100,
+          minimo: 0,
+          unidad: 'ml',
+          proveedor: '',
+          ultimaCompra: '',
+        },
+      ],
+      vets: [{ id: VET._uuid, name: VET.nombre }],
+      today: '2026-01-25',
+    })
+    expect(res.errors).toEqual([])
+    expect(res.rows.map((r) => r.error)).toEqual([''])
+    expect(res.rows[0].ok).toBe(true)
+    expect(res.rows[0].data?.responsible).toBe(VET._uuid)
   })
 })

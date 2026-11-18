@@ -30,7 +30,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/services/exportRequest', () => ({
@@ -91,7 +97,6 @@ function mockRole(role: 'admin' | 'operator') {
     canWrite: true,
     canDelete: isAdmin,
     canExport: true,
-    exportBlockedBy: null,
     canImport: isAdmin,
   })
 }
@@ -134,6 +139,8 @@ beforeEach(() => {
     refetch: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    registerExit: vi.fn(),
+    revertExit: vi.fn(),
     remove: vi.fn(),
     bulkDelete,
   })

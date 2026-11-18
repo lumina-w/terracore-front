@@ -1,46 +1,43 @@
-import React, { useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import {
+  DetailModal,
+  DetailNote,
+  DetailSection,
+  InfoGrid,
+  InfoTile,
+} from '@/components/molecules/detail-modal'
 import { Icon } from '@/components/ui/icon'
-import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
-import type { LoteProd } from './types'
+import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
+import { fmtQty } from '@/lib/quantity'
+import type { BatchMovement } from '@/hooks/useBatchMovements'
+import { batchBranch, batchProductionCost } from './batchFields'
 import { fmtCOP } from './numbers'
+import { BATCH_STATUS_LABEL, type LoteProd } from './types'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 function fmtDateLong(iso: string): string {
-  if (!iso) return '—'
-  const d = new Date(iso + 'T12:00:00')
+  if (!iso) return '-'
+  const d = new Date(iso.slice(0, 10) + 'T12:00:00')
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-function DataTile({
-  label,
-  icon,
-  children,
-}: {
-  label: string
-  icon: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl bg-background px-3.5 py-3">
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon name={icon} size={14} />
-        {label}
-      </span>
-      <span className="text-md font-bold text-foreground break-words">{children}</span>
-    </div>
-  )
+const STATUS_BADGE: Record<string, string> = {
+  disponible: 'bg-success-100 text-success-foreground',
+  agotado: 'bg-muted text-muted-foreground',
+  anulado: 'bg-destructive-100 text-destructive-900',
 }
 
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex gap-2 text-sm py-2.5 border-b border-muted last:border-0">
-      <span className="text-muted-foreground w-36 shrink-0">{label}</span>
-      <span className="text-foreground font-medium flex-1">{value}</span>
-    </div>
-  )
+/** A line of the stock history: a sale, an exit or an adjustment. */
+export interface StockLine {
+  id: string
+  date: string
+  label: string
+  /** Signed: what it did to the balance. */
+  quantity: number
+  movement?: BatchMovement
 }
 
 export interface BatchDetailModalProps {
@@ -49,198 +46,241 @@ export interface BatchDetailModalProps {
   onClose: () => void
   onEdit?: (batch: LoteProd) => void
   onDelete?: (batchId: string) => void
+  /** Record an exit (a sale goes to Finanzas). */
+  onExit?: (batch: LoteProd) => void
+  onAdjust?: (batch: LoteProd) => void
+  onVoid?: (batch: LoteProd) => void
+  /** Shows a delete button on each exit and adjustment (a sale is deleted in Finanzas). */
+  onDeleteMovement?: (movement: BatchMovement) => void | Promise<void>
   resolveUser?: (uuid: string) => string
-  /** Facility name for an id, or null when it is not in the list. */
   resolveFacility?: (id: string) => string | null
-  /** Crop label (code and type) for an id, or null when it is not visible. */
-  resolveCrop?: (id: string) => string | null
+  /** The origin in words: animal codes, or the crop cycle. */
+  origin?: string
+  available: number
+  stockLines: StockLine[]
+  unitCostOf?: (supplyId: string) => number | null | undefined
 }
 
-const muted = (text: string) => (
-  <span className="text-muted-foreground italic font-normal">{text}</span>
-)
-
+/**
+ * The info modal of a production batch, on the shared `DetailModal`: what was
+ * obtained and from where, what it cost, and what happened to it after
+ * (sales, exits and adjustments) with what is left.
+ */
 export function BatchDetailModal({
   batch,
   isOpen,
   onClose,
   onEdit,
   onDelete,
+  onExit,
+  onAdjust,
+  onVoid,
+  onDeleteMovement,
   resolveUser,
   resolveFacility,
-  resolveCrop,
+  origin,
+  available,
+  stockLines,
+  unitCostOf = () => null,
 }: BatchDetailModalProps) {
-  useEffect(() => {
-    if (!isOpen) return
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onEsc)
-    return () => document.removeEventListener('keydown', onEsc)
-  }, [isOpen, onClose])
-
+  const [deleting, setDeleting] = useState<StockLine | null>(null)
+  const [busy, setBusy] = useState(false)
   if (!isOpen) return null
+  const status = batch.estado ?? 'disponible'
+  const voided = status === 'anulado'
+  const canDeleteMovement = !!onDeleteMovement && !voided
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end bg-primary-900/40 md:block" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label={`Detalle del lote ${batch.id || batch.producto}`}
-        className="bg-card shadow-xl w-full max-h-[88vh] rounded-t-3xl md:rounded-2xl md:fixed md:top-3 md:right-3 md:bottom-3 md:w-[460px] md:max-h-none flex flex-col overflow-hidden animate-tc-fade-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border-strong md:hidden" />
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="size-10 rounded-lg bg-success-100 flex items-center justify-center shrink-0">
-              <Icon
-                name="layers"
-                size={20}
-                strokeWidth={1.75}
-                className="text-success-foreground"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-[0.06em] font-mono">
-                {batch.id || 'Sin código aún'}
-              </p>
-              <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
-                {batch.producto}
-              </h2>
-            </div>
-          </div>
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={16} />
-          </IconButton>
+  const confirmDelete = async () => {
+    if (!deleting?.movement || !onDeleteMovement) return
+    setBusy(true)
+    try {
+      await onDeleteMovement(deleting.movement)
+      setDeleting(null)
+    } catch {
+      // The page already told why; the dialog stays open to retry or cancel.
+    } finally {
+      setBusy(false)
+    }
+  }
+  const cost = batchProductionCost(batch, unitCostOf)
+  const sede = batch.facility ? (resolveFacility?.(batch.facility) ?? '-') : 'Sin sede'
+
+  const footerActions = [
+    ...(onExit && !voided && available > 0
+      ? [{ label: 'Registrar salida', icon: 'package-minus', onClick: () => onExit(batch) }]
+      : []),
+    ...(onAdjust && !voided
+      ? [{ label: 'Ajustar existencias', icon: 'arrow-up-down', onClick: () => onAdjust(batch) }]
+      : []),
+    ...(onVoid && !voided
+      ? [{ label: 'Anular lote', icon: 'ban', danger: true, onClick: () => onVoid(batch) }]
+      : []),
+  ]
+
+  return (
+    <DetailModal
+      icon={<ProductionTypeIcon tipo={batch.producto} size={48} className="rounded-[14px]" />}
+      title={batch.nombre || batch.productoNombre || batch.producto}
+      meta={`${batch.id || 'Sin ID aún'} · ${batch.producto}`}
+      badge={
+        <span
+          className={`inline-flex rounded-pill px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[status]}`}
+        >
+          {BATCH_STATUS_LABEL[status]}
+        </span>
+      }
+      onClose={onClose}
+      onDelete={onDelete ? () => onDelete(batch._uuid) : undefined}
+      onEdit={onEdit && !voided ? () => onEdit(batch) : undefined}
+      moreActions={footerActions.length > 0 ? footerActions : undefined}
+    >
+      <div className="flex items-end justify-between rounded-xl bg-background px-4 py-3.5">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs text-muted-foreground">Disponible</span>
+          <span className="text-2xl font-bold tabular-nums text-foreground">
+            {fmtQty(available)}{' '}
+            <span className="text-sm font-normal text-muted-foreground">{batch.unidad}</span>
+          </span>
         </div>
-
-        {/* Body */}
-        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4.5">
-          <div className="grid grid-cols-2 gap-2.5">
-            <DataTile label="Cantidad" icon="package">
-              <span className="text-lg font-bold tabular-nums">{batch.cantidad}</span>{' '}
-              <span className="text-sm font-normal text-muted-foreground">{batch.unidad}</span>
-            </DataTile>
-            <DataTile label="Horas de trabajo" icon="clock">
-              {batch.horas != null ? `${batch.horas} h` : '—'}
-            </DataTile>
-            <DataTile label="Responsable" icon="user">
-              {resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '—'}
-            </DataTile>
-            {batch.crop && (
-              <DataTile label="Cultivo de origen" icon="sprout">
-                {resolveCrop?.(batch.crop) ?? muted('Cultivo no visible en esta sede')}
-              </DataTile>
-            )}
-          </div>
-
-          <section className="flex flex-col gap-2">
-            <h3 className="tc-eyebrow">Información básica</h3>
-            <div className="rounded-xl border border-border px-3.5">
-              {/* Lote es read-only (generado por backend) */}
-              <InfoRow
-                label="Lote"
-                value={
-                  batch.id ? (
-                    <span className="font-mono text-muted-foreground">{batch.id}</span>
-                  ) : (
-                    muted('Pendiente de sincronizar')
-                  )
-                }
-              />
-              <InfoRow
-                label="Sede"
-                value={
-                  batch.facility
-                    ? (resolveFacility?.(batch.facility) ?? muted('Sede no disponible'))
-                    : muted('Sin sede asignada')
-                }
-              />
-              <InfoRow label="Fecha" value={fmtDateLong(batch.fecha)} />
-              <InfoRow label="Producto" value={batch.producto} />
-              <InfoRow
-                label="Costo de producción"
-                value={batch.costo != null ? fmtCOP(batch.costo) : muted('Sin registrar')}
-              />
-              <InfoRow
-                label="Precio de venta"
-                value={
-                  batch.sale_price != null ? (
-                    <span>
-                      {fmtCOP(batch.sale_price)}{' '}
-                      <span className="text-muted-foreground font-normal">por {batch.unidad}</span>
-                    </span>
-                  ) : (
-                    muted('Sin registrar')
-                  )
-                }
-              />
-            </div>
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <h3 className="tc-eyebrow">
-              {`Insumos usados${batch.suppliesUsed.length > 0 ? ` (${batch.suppliesUsed.length})` : ''}`}
-            </h3>
-            {batch.suppliesUsed.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic">Sin insumos registrados.</p>
-            ) : (
-              <div className="rounded-xl border border-border">
-                {batch.suppliesUsed.map((s, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-3 border-b border-muted px-3.5 py-3 last:border-0"
-                  >
-                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-md bg-info-100 text-info-foreground">
-                      <Icon name="package" size={15} />
-                    </span>
-                    <span className="flex-1 text-sm font-semibold text-foreground">{s.name}</span>
-                    <span className="text-sm font-bold text-warning-foreground tabular-nums">
-                      {s.quantity} {s.unit}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <h3 className="tc-eyebrow">Notas</h3>
-            <p className="rounded-xl bg-background px-3.5 py-3 text-sm leading-[1.55] text-foreground">
-              {batch.notas ? (
-                <span className="whitespace-pre-wrap">{batch.notas}</span>
-              ) : (
-                muted('Sin notas.')
-              )}
-            </p>
-          </section>
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-4 border-t border-border shrink-0 flex items-center gap-2 max-md:pb-6">
-          {onDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={16} />}
-              onClick={() => onDelete(batch._uuid)}
-            >
-              Eliminar
-            </Button>
-          )}
-          {onEdit && (
-            <Button
-              variant="primary"
-              className="flex-1"
-              iconLeft={<Icon name="pencil" size={16} />}
-              onClick={() => onEdit(batch)}
-            >
-              Editar lote
-            </Button>
-          )}
-        </div>
+        <span className="text-xs text-muted-foreground">
+          de {fmtQty(batch.cantidad)} {batch.unidad} producidos
+        </span>
       </div>
-    </div>,
-    document.body,
+      {voided && (
+        <p className="m-0 rounded-xl bg-destructive-100 px-3.5 py-3 text-sm text-destructive-900">
+          Anulado el {fmtDateLong(batch.voidedAt ?? '')}
+          {batch.voidReason ? `: ${batch.voidReason}` : ''}. Sus insumos volvieron al stock.
+        </p>
+      )}
+
+      <InfoGrid>
+        <InfoTile icon="git-branch" label="Rama" value={batchBranch(batch)} />
+        <InfoTile icon="tag" label="Producto" value={batch.productoNombre || '-'} />
+        <InfoTile icon="calendar" label="Fecha" value={fmtDateLong(batch.fecha)} />
+        <InfoTile icon="map-pin" label="Ubicación" value={batch.ubicacion || '-'} />
+        <InfoTile icon="warehouse" label="Sede" value={sede} />
+        <InfoTile
+          icon={batch.rama === 'agricola' ? 'sprout' : 'paw-print'}
+          label="Origen"
+          value={origin || '-'}
+        />
+        {batch.area != null && (
+          <InfoTile icon="ruler" label="Área cosechada" value={`${batch.area} ha`} />
+        )}
+        <InfoTile
+          icon="user"
+          label="Responsable"
+          value={resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '-'}
+        />
+        <InfoTile
+          icon="clock"
+          label="Horas de trabajo"
+          value={batch.horas != null ? `${batch.horas} h` : '-'}
+        />
+      </InfoGrid>
+
+      <DetailSection title="Costo de producción">
+        <div className="grid grid-cols-2 gap-2 md:gap-2.5">
+          <InfoTile icon="package" label="Insumos" value={fmtCOP(cost.supplies)} />
+          <InfoTile icon="receipt" label="Costo extra" value={fmtCOP(cost.extra)} />
+          <InfoTile icon="wallet" label="Costo total" value={fmtCOP(cost.total)} />
+          <InfoTile
+            icon="divide"
+            label={`Costo por ${batch.unidad || 'unidad'}`}
+            value={cost.perUnit != null ? fmtCOP(cost.perUnit) : '-'}
+          />
+          <InfoTile
+            icon="badge-dollar-sign"
+            label={`Precio de venta por ${batch.unidad || 'unidad'}`}
+            value={batch.sale_price != null ? fmtCOP(batch.sale_price) : '-'}
+            className="col-span-2"
+          />
+        </div>
+      </DetailSection>
+
+      <DetailSection
+        title={`Insumos consumidos${batch.suppliesUsed.length ? ` (${batch.suppliesUsed.length})` : ''}`}
+      >
+        {batch.suppliesUsed.length === 0 ? (
+          <p className="m-0 text-sm italic text-muted-foreground">Sin insumos registrados.</p>
+        ) : (
+          <div className="rounded-xl border border-border">
+            {batch.suppliesUsed.map((s, i) => {
+              const unit = s.unit_cost ?? (s.supply_id ? unitCostOf(s.supply_id) : null)
+              return (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 border-b border-muted px-3.5 py-3 last:border-0"
+                >
+                  <span className="flex-1 text-sm font-semibold text-foreground">{s.name}</span>
+                  <span className="text-sm tabular-nums text-foreground">
+                    {fmtQty(s.quantity)} {s.unit}
+                  </span>
+                  {unit != null && (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {fmtCOP(unit * s.quantity)}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </DetailSection>
+
+      <DetailSection title="Salidas y ajustes">
+        {stockLines.length === 0 ? (
+          <p className="m-0 text-sm italic text-muted-foreground">
+            Todavía no sale nada de este lote.
+          </p>
+        ) : (
+          <div className="rounded-xl border border-border">
+            {stockLines.map((l) => (
+              <div
+                key={l.id}
+                className="flex items-center gap-3 border-b border-muted px-3.5 py-2.5 text-sm last:border-0"
+              >
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">
+                  {fmtDateLong(l.date)}
+                </span>
+                <span className="flex-1 text-foreground">{l.label}</span>
+                <span className="font-semibold tabular-nums">
+                  {l.quantity > 0 ? '+' : ''}
+                  {fmtQty(l.quantity)} {batch.unidad}
+                </span>
+                {canDeleteMovement && l.movement && (
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Eliminar ${l.movement.kind === 'ajuste' ? 'ajuste' : 'salida'} del ${fmtDateLong(l.date)}`}
+                    onClick={() => setDeleting(l)}
+                  >
+                    <Icon name="trash-2" size={14} />
+                  </IconButton>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </DetailSection>
+
+      <DetailNote note={batch.notas} />
+
+      {deleting?.movement && (
+        <DeleteConfirmModal
+          title={deleting.movement.kind === 'ajuste' ? 'Eliminar ajuste' : 'Eliminar salida'}
+          question={
+            <>
+              ¿Seguro que quieres eliminar <strong>{deleting.label}</strong> del{' '}
+              {fmtDateLong(deleting.date)}?
+            </>
+          }
+          guidance="Úsalo solo si lo registraste por error: lo que salió o se ajustó vuelve a contar en lo disponible del lote."
+          busy={busy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
+    </DetailModal>
   )
 }

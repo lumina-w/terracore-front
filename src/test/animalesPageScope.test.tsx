@@ -27,7 +27,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/services/exportRequest', () => ({
@@ -84,6 +90,8 @@ beforeEach(() => {
     refetch: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    registerExit: vi.fn(),
+    revertExit: vi.fn(),
     remove: vi.fn(),
     bulkDelete: vi.fn(),
   })
@@ -95,7 +103,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
 })

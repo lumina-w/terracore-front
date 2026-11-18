@@ -1,9 +1,12 @@
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { fetchWithAuth } from '@/services/auth'
+import { toastAfterReload } from '@/lib/toast'
 
 interface Props {
   onClose: () => void
@@ -15,7 +18,11 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+
   const handleActivate = async () => {
+    // Redeeming a license is part of paying: it needs the server.
+    if (blockedOffline()) return
     setError(null)
     setLoading(true)
     try {
@@ -29,6 +36,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
         setError(data.detail || 'Código inválido.')
         return
       }
+      toastAfterReload('Licencia activada')
       onSuccess()
     } catch {
       setError('Error de conexión. Intenta de nuevo.')
@@ -46,13 +54,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
       footerEnd
       footer={
         <>
-          <Button
-            variant="secondary"
-            iconLeft={<Icon name="arrow-left" size={16} />}
-            onClick={onClose}
-          >
-            Cancelar
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button
             variant="primary"
             iconLeft={<Icon name="check" size={16} />}
@@ -71,6 +73,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
         className="h-11 font-mono font-medium max-md:h-12 max-md:rounded-xl"
       />
       {error && <p className="text-xs text-destructive-900">{error}</p>}
+      {connectionModal}
     </DialogCard>
   )
 }

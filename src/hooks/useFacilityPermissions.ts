@@ -1,3 +1,4 @@
+import { useDataSynced } from './useDataSynced'
 import { useState, useEffect, useCallback } from 'react'
 import type { FacilityPermission } from '@/features/facilities/types'
 import {
@@ -27,6 +28,11 @@ async function onAccessChanged(userId: string | undefined): Promise<void> {
   }
 }
 
+export const FACILITY_PERMISSIONS_CHANGED = 'tc:facility-permissions-changed'
+
+type PermissionChangeDetail =
+  { type: 'grant'; permission: FacilityPermission } | { type: 'revoke'; permissionId: string }
+
 /** Admin only: /facilities/permissions/ rejects any other role with a 403. */
 export function useFacilityPermissions(enabled = true) {
   const [permissions, setPermissions] = useState<FacilityPermission[]>([])
@@ -49,10 +55,38 @@ export function useFacilityPermissions(enabled = true) {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+  useDataSynced(() => {
+    void fetchData()
+  })
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent<PermissionChangeDetail>).detail
+      if (!detail) {
+        void fetchData()
+        return
+      }
+      if (detail.type === 'grant') {
+        setPermissions((prev) =>
+          prev.some((p) => p.id === detail.permission.id) ? prev : [...prev, detail.permission],
+        )
+      } else if (detail.type === 'revoke') {
+        setPermissions((prev) => prev.filter((p) => p.id !== detail.permissionId))
+      }
+    }
+    window.addEventListener(FACILITY_PERMISSIONS_CHANGED, onChanged)
+    return () => window.removeEventListener(FACILITY_PERMISSIONS_CHANGED, onChanged)
+  }, [fetchData])
 
   const grant = async (userId: string, facilityId: string) => {
     const created = await grantFacilityAccess(userId, facilityId)
-    setPermissions((prev) => [...prev, created])
+    setPermissions((prev) => (prev.some((p) => p.id === created.id) ? prev : [...prev, created]))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<PermissionChangeDetail>(FACILITY_PERMISSIONS_CHANGED, {
+          detail: { type: 'grant', permission: created },
+        }),
+      )
+    }
     await onAccessChanged(userId)
     return created
   }
@@ -61,6 +95,13 @@ export function useFacilityPermissions(enabled = true) {
     await revokeFacilityAccess(permissionId)
     const revoked = permissions.find((p) => p.id === permissionId)
     setPermissions((prev) => prev.filter((p) => p.id !== permissionId))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<PermissionChangeDetail>(FACILITY_PERMISSIONS_CHANGED, {
+          detail: { type: 'revoke', permissionId },
+        }),
+      )
+    }
     await onAccessChanged(revoked?.user)
   }
 

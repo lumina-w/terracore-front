@@ -16,12 +16,11 @@ import {
 import {
   createErrorMessage,
   createdBatchMessage,
-  supplyDeltas,
+  updateErrorMessage,
 } from '@/features/produccion/produccionStock'
 import { ApiError } from '@/lib/apiError'
 import type { BackendBatch, LoteProd } from '@/features/produccion/types'
 import type { Usuario } from '@/features/usuarios/types'
-import type { Insumo } from '@/features/insumos/types'
 
 function user(uuid: string, nombre: string, correo: string, position = ''): Usuario {
   return {
@@ -47,15 +46,19 @@ const ANA = user('u-ana', 'Ana Pérez', 'ana@finca.co', 'Ordeñadora')
 const LUIS = user('u-luis', 'Luis Gómez', 'luis@finca.co')
 const USERS = [ANA, LUIS]
 
-function insumo(uuid: string, nombre: string, cantidad = 50): Insumo {
-  return { _uuid: uuid, id: '', nombre, cantidad, unidad: 'kg' } as unknown as Insumo
-}
-
 const LOTE: LoteProd = {
   _uuid: 'b-1',
+  rama: 'pecuaria',
+  tipo: 'leche',
+  animales: ['a-1'],
   id: 'LCH-2026-05-03-001',
   fecha: '2026-05-03',
+  nombre: 'Ordeño mañana',
   producto: 'Leche',
+  productoNombre: 'Leche entera',
+  area: null,
+  ubicacion: 'Sala de ordeño',
+  estado: 'disponible',
   cantidad: 180,
   unidad: 'L',
   suppliesUsed: [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-1' }],
@@ -100,16 +103,16 @@ describe('product type matching', () => {
     ['Leche', 'leche'],
     ['LECHE', 'leche'],
     ['leches', 'leche'],
-    ['Huevos', 'huevo'],
-    ['huevo', 'huevo'],
+    ['Huevos', 'huevos'],
+    ['huevo', 'huevos'],
     ['Fruta', 'frutas'],
     ['frutas', 'frutas'],
     ['Hortaliza', 'hortalizas'],
-    ['cafe', 'cafe'],
-    ['Cafés', 'cafe'],
-    [' Miel ', 'miel'],
-    ['Quesos', 'queso'],
-    ['cultivos', 'cultivo'],
+    ['cafe', 'cafe_cacao'],
+    ['Café y cacao', 'cafe_cacao'],
+    [' Miel ', 'apicolas'],
+    ['Cereales', 'cereales'],
+    ['Raíces y tubérculos', 'raices'],
   ])('%s is %s, not otro', (label, value) => {
     expect(matchProductType(label)).toBe(value)
   })
@@ -210,24 +213,31 @@ describe('CSV export', () => {
 })
 
 describe('CSV import', () => {
-  const HEADER = 'Fecha,Producto,Cantidad,Unidad,Insumos,Responsable,Horas,Notas'
+  // The columns these cases are about, after the required ones they all share.
+  // `Fecha`, `Costo` and `PrecioVenta` are the older headers, still read.
+  // Every livestock row names the animals it came from (Lola is in the herd).
+  const FIXED = 'Nombre,Producto,Ubicación,Animales'
+  const FIXED_ROW = 'Ordeño,Leche entera,Sala,Lola'
+  const ORIGINS = { animals: [{ id: 'a-1', code: 'BOV-001', name: 'Lola' }], crops: [] }
+  const HEADER = `${FIXED},Fecha,Tipo,Cantidad,Unidad,Insumos,Responsable,Horas,Costo,PrecioVenta,Notas`
+  const line = (l: string) => `${FIXED_ROW},${l}`
 
   function parse(...lines: string[]) {
-    return parseImportRows(parseCSV([HEADER, ...lines].join('\n')), USERS)
+    return parseImportRows(parseCSV([HEADER, ...lines.map(line)].join('\n')), USERS, [], ORIGINS)
   }
 
   it('resolves the responsible by email or name to the UUID the backend takes', () => {
     const out = parse(
-      '2026-05-01,Leche,180,L,,ana@finca.co,4,',
-      '2026-05-01,Leche,180,L,,luis gomez,4,',
-      '2026-05-01,Leche,180,L,,Ana Perez - Ordeñadora,4,',
+      '2026-05-01,Leche,180,L,,ana@finca.co,4,0,0,',
+      '2026-05-01,Leche,180,L,,luis gomez,4,0,0,',
+      '2026-05-01,Leche,180,L,,Ana Perez - Ordeñadora,4,0,0,',
     )
     expect(out.invalid).toEqual([])
     expect(out.valid.map((r) => r.responsable)).toEqual(['u-ana', 'u-luis', 'u-ana'])
   })
 
   it('leaves an empty responsible empty, and flags one that matches nobody', () => {
-    const out = parse('2026-05-01,Leche,180,L,,,4,', '2026-05-01,Leche,180,L,,Pedro,4,')
+    const out = parse('2026-05-01,Leche,180,L,,,4,0,0,', '2026-05-01,Leche,180,L,,Pedro,4,0,0,')
     expect(out.valid).toHaveLength(1)
     expect(out.valid[0].responsable).toBe('')
     expect(out.invalid).toHaveLength(1)
@@ -236,24 +246,25 @@ describe('CSV import', () => {
   })
 
   it('maps product labels that are not exact instead of dropping them into otro', () => {
-    const out = parse('2026-05-01,HUEVO,30,unidades,,,1,', '2026-05-01,Café,10,kg,,,1,')
-    expect(out.valid.map((r) => productTypeFromLabel(r.producto))).toEqual(['huevo', 'cafe'])
+    const out = parse('2026-05-01,HUEVO,30,unidades,,,1,0,0,', '2026-05-01,LECHES,10,L,,,1,0,0,')
+    expect(out.valid.map((r) => r.tipo)).toEqual(['huevos', 'leche'])
+    expect(out.valid.map((r) => productTypeFromLabel(r.producto))).toEqual(['huevos', 'leche'])
   })
 
   it('refuses an unknown product with a row error', () => {
-    const out = parse('2026-05-01,Yogur,30,L,,,1,')
+    const out = parse('2026-05-01,Yogur,30,L,,,1,0,0,')
     expect(out.valid).toEqual([])
-    expect(out.invalid[0]._error).toContain('Producto "Yogur" no reconocido')
+    expect(out.invalid[0]._error).toContain('Tipo "Yogur" no reconocido')
   })
 
   it('reads decimal commas in quantity and hours', () => {
-    const out = parse('2026-05-01,Leche,"180,5",L,,,"4,5",')
+    const out = parse('2026-05-01,Leche,"180,5",L,,,"4,5",0,0,')
     expect(out.valid[0].cantidad).toBe(180.5)
     expect(out.valid[0].horas).toBe(4.5)
   })
 
   it('connects the Insumos column as descriptive lines, without supply_id', () => {
-    const out = parse('2026-05-01,Leche,180,L,"Concentrado 44 kg; Sal mineralizada 1,5 kg",,4,')
+    const out = parse('2026-05-01,Leche,180,L,"Concentrado 44 kg; Sal mineralizada 1,5 kg",,4,0,0,')
     expect(out.valid[0].suppliesUsed).toEqual([
       { name: 'Concentrado', quantity: 44, unit: 'kg' },
       { name: 'Sal mineralizada', quantity: 1.5, unit: 'kg' },
@@ -264,8 +275,11 @@ describe('CSV import', () => {
     const exported = rowsToCSV(
       [LOTE],
       (uuid) => USERS.find((u) => u._uuid === uuid)?.nombre ?? null,
+      undefined,
+      undefined,
+      () => 'Lola',
     )
-    const out = parseImportRows(parseCSV(exported), USERS)
+    const out = parseImportRows(parseCSV(exported), USERS, [], ORIGINS)
     expect(out.errors).toEqual([])
     expect(out.invalid).toEqual([])
     expect(out.valid[0]).toMatchObject({
@@ -278,15 +292,24 @@ describe('CSV import', () => {
 
   it('only asks for the columns the backend needs', () => {
     const out = parseImportRows(
-      parseCSV('Fecha,Producto,Cantidad,Unidad,Horas\n2026-05-01,Leche,1,L,1'),
+      parseCSV(
+        `${FIXED},Fecha,Tipo,Cantidad,Unidad,Horas,Costo,PrecioVenta\n${FIXED_ROW},2026-05-01,Leche,1,L,1,0,0`,
+      ),
       USERS,
+      [],
+      ORIGINS,
     )
     expect(out.errors).toEqual([])
     expect(out.valid).toHaveLength(1)
-    const missing = parseImportRows(parseCSV('Fecha,Producto\n2026-05-01,Leche'), USERS)
+    const missing = parseImportRows(parseCSV('Fecha,Tipo\n2026-05-01,Leche'), USERS)
     expect(missing.errors).toEqual([
+      "Falta la columna 'Nombre'.",
+      "Falta la columna 'Producto'.",
+      "Falta la columna 'Ubicación'.",
       "Falta la columna 'Cantidad'.",
       "Falta la columna 'Unidad'.",
+      "Falta la columna 'Costo extra'.",
+      "Falta la columna 'Precio venta'.",
       "Falta la columna 'Horas'.",
     ])
   })
@@ -299,36 +322,91 @@ describe('CSV import', () => {
     ]
 
     function parseWithFacility(...lines: string[]) {
-      return parseImportRows(parseCSV([HEADER_SEDE, ...lines].join('\n')), USERS, FACILITIES)
+      return parseImportRows(
+        parseCSV([HEADER_SEDE, ...lines.map(line)].join('\n')),
+        USERS,
+        FACILITIES,
+        ORIGINS,
+      )
     }
 
     it('resolves the facility name case-insensitively to its id', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,finca NORTE')
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,finca NORTE')
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBe('f-norte')
     })
 
     it('leaves facility undefined so the caller stamps the active one, when the cell is blank', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,')
+      const out = parseImportRows(
+        parseCSV([HEADER_SEDE, line('2026-05-01,Leche,180,L,,,4,0,0,,')].join('\n')),
+        USERS,
+        FACILITIES.slice(0, 1),
+        ORIGINS,
+      )
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBeUndefined()
     })
 
+    it('requires the Sede cell when there is more than one active facility', () => {
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,')
+      expect(out.valid).toEqual([])
+      expect(out.invalid[0]._error).toContain('Columna Sede: vacía')
+    })
+
     it('leaves facility undefined when there is no Sede column at all', () => {
-      const out = parse('2026-05-01,Leche,180,L,,,4,')
+      const out = parse('2026-05-01,Leche,180,L,,,4,0,0,')
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBeUndefined()
     })
 
     it('reports a row error when the Sede cell matches no facility', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,Sede inexistente')
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,Sede inexistente')
       expect(out.valid).toEqual([])
-      expect(out.invalid[0]._error).toContain('Sede "Sede inexistente"')
+      expect(out.invalid[0]._error).toContain(
+        'Columna Sede: "Sede inexistente" no es una sede registrada',
+      )
     })
   })
 
+  it('requires Costo and PrecioVenta per row, accepts 0, and applies the shared money rule', () => {
+    const out = parse(
+      '2026-05-01,Leche,180,L,,,4,0,0,',
+      '2026-05-01,Leche,180,L,,,4,"1500,5","3200,25",',
+      '2026-05-01,Leche,180,L,,,4,,3200,',
+      '2026-05-01,Leche,180,L,,,4,10,-1,',
+      '2026-05-01,Leche,180,L,,,4,1500.5,0,',
+    )
+    expect(out.valid.map((r) => [r.costo, r.sale_price])).toEqual([
+      [0, 0],
+      [1500.5, 3200.25],
+    ])
+    expect(out.invalid[0]._error).toContain('Columna Costo extra: vacío')
+    expect(out.invalid[1]._error).toContain('Columna Precio venta: "-1" no es válido')
+    expect(out.invalid[2]._error).toContain('Columna Costo extra: "1500.5" no es válido')
+  })
+
+  it('exports every column of the table in its order, and the file imports back', () => {
+    const csv = rowsToCSV([{ ...LOTE, costo: 1500, sale_price: 3.25 }], () => null)
+    expect(csv.split('\n')[0]).toBe(
+      'ID,Nombre,Rama,Tipo,Producto,Fecha prod.,Animales,Cultivo,Ubicación,Sede,Cantidad,Unidad,Área cosechada,Disponible,Estado,Fecha anulación,Motivo anulación,Insumos,Costo extra,Costo total,Costo/u,Precio venta,Responsable,Horas,Fecha creación,Notas',
+    )
+    // 1500 of extra cost over 180 L (the supply has no known unit cost here).
+    expect(csv.split('\n')[1]).toContain(',Pecuaria,')
+    expect(csv.split('\n')[1]).toContain(',1500,1500,"8,33","3,25",')
+    const exported = rowsToCSV(
+      [{ ...LOTE, costo: 1500, sale_price: 3.25 }],
+      () => null,
+      undefined,
+      undefined,
+      () => 'Lola',
+    )
+    const out = parseImportRows(parseCSV(exported), USERS, [], ORIGINS)
+    expect(out.invalid).toEqual([])
+    expect(out.valid[0]).toMatchObject({ costo: 1500, sale_price: 3.25 })
+  })
+
   it('parses the supplies cell and rejects a line without quantity', () => {
-    expect(parseSuppliesCell('—')).toEqual({ items: [], error: null })
+    expect(parseSuppliesCell('-')).toEqual({ items: [], error: null })
     expect(parseSuppliesCell('Concentrado 44kg').items).toEqual([
       { name: 'Concentrado', quantity: 44, unit: 'kg' },
     ])
@@ -342,33 +420,6 @@ describe('CSV import', () => {
     const twin = user('u-ana-2', 'Ana Pérez', 'ana2@finca.co')
     expect(resolveUserRef('Ana Pérez', [ANA, twin])).toBeNull()
     expect(resolveUserRef('ana2@finca.co', [ANA, twin])).toBe(twin)
-  })
-})
-
-describe('supplyDeltas', () => {
-  const insumos = [insumo('s-1', 'Concentrado'), insumo('s-2', 'Sal')]
-
-  it('compares consumption by supply id, not by name', () => {
-    const deltas = supplyDeltas(
-      [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-1' }],
-      [{ name: 'Concentrado', quantity: 15, unit: 'kg', supply_id: 's-1' }],
-      insumos,
-    )
-    expect(deltas).toEqual([{ key: 's-1', name: 'Concentrado', delta: 3, supply: insumos[0] }])
-  })
-
-  it('treats linking an old name-only line to its supply as no change', () => {
-    const deltas = supplyDeltas(
-      [{ name: 'concentrado', quantity: 12, unit: 'kg' }],
-      [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-1' }],
-      insumos,
-    )
-    expect(deltas).toEqual([])
-  })
-
-  it('reports a line whose supply is not in this facility', () => {
-    const deltas = supplyDeltas([], [{ name: 'Ajeno', quantity: 2, unit: 'kg' }], insumos)
-    expect(deltas).toEqual([{ key: 'name:ajeno', name: 'Ajeno', delta: 2, supply: undefined }])
   })
 })
 
@@ -386,9 +437,12 @@ describe('createdBatchMessage', () => {
     )
   })
 
-  it('warns that nothing was discounted when the batch was queued offline', () => {
+  it('says the supplies are already discounted here and asks for no manual adjustment', () => {
     const msg = createdBatchMessage(LOTE, { batchCode: '', offline: true, discounts: [] })
-    expect(msg).toContain('no se descontó')
+    expect(msg).toContain('ya se descontó en este dispositivo')
+    expect(msg).toContain('se confirmará al reconectar')
+    expect(msg).toContain('No necesitas ajustar Insumos a mano')
+    expect(msg).not.toMatch(/ajústalo/i)
   })
 })
 
@@ -409,5 +463,27 @@ describe('createErrorMessage', () => {
 
   it('keeps any other message as it came', () => {
     expect(createErrorMessage(new ApiError(403, 'No tienes permiso.'))).toBe('No tienes permiso.')
+  })
+})
+
+describe('updateErrorMessage', () => {
+  it('says how much more the edit needs, which is what the backend compares with the stock', () => {
+    const err = new ApiError(
+      400,
+      'Stock insuficiente para uno o más insumos requeridos en el lote.',
+      {
+        detail: 'Stock insuficiente para uno o más insumos requeridos en el lote.',
+        insufficient_supplies: [
+          { supply_id: 's-1', supply_name: 'Concentrado', available: 6, requested: 16.5 },
+        ],
+      },
+    )
+    expect(updateErrorMessage(err)).toBe(
+      'Stock insuficiente: Concentrado (hay 6, el cambio necesita 16,5 más).',
+    )
+  })
+
+  it('keeps any other message as it came', () => {
+    expect(updateErrorMessage(new ApiError(403, 'No tienes permiso.'))).toBe('No tienes permiso.')
   })
 })

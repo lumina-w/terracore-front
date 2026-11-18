@@ -1,17 +1,44 @@
-import { db, type OutboxEntry, type SyncRejection } from './db'
+import { db, type OutboxEntry, type SyncModelKey, type SyncRejection } from './db'
+import { roundQty } from '@/lib/quantity'
+import { dropFacilityScopedReads } from './apiCache'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
+import { markEffectSent, purgeEffects, settleSentEffects } from './localEffects'
+import { processPendingActions } from './pendingActions'
+import { nextPlanOf, PLAN_DISPLAY_NAME } from './plan'
+import { readStatusCache } from './statusCache'
+import { resetWarmCache } from './warmCache'
 import { getStoredToken } from '@/services/auth'
 
 type FetchFn = (url: string, options?: RequestInit) => Promise<Response>
 
+/**
+ * Every model `/sync/` carries, in the order they are pushed. A record goes
+ * after what it points at: facilities first (everything can live in one), then
+ * crops and suppliers, the inventory and animals, and last what refers to
+ * those (purchases, losses). The server applies the batch in its own order,
+ * which is the same.
+ */
 export const SYNC_MODELS = [
+  'facilities',
+  'locations',
+  'crops',
+  'suppliers',
   'animals',
   'supplies',
   'tools',
+  'tool_maintenances',
   'production_batches',
+  'batch_movements',
   'vaccine_records',
-] as const
+  'purchases',
+  'workers',
+  'sales',
+  'expenses',
+  'work_logs',
+  'payments',
+  'losses',
+] as const satisfies readonly SyncModelKey[]
 export type SyncModel = (typeof SYNC_MODELS)[number]
 
 interface SyncRecord extends Record<string, unknown> {
@@ -29,10 +56,35 @@ interface SyncRecord extends Record<string, unknown> {
 export type SyncPage = { server_timestamp?: string } & Partial<Record<SyncModel, SyncRecord[]>> &
   Record<string, unknown>
 
+/**
+ * The facilities the server cut a pull by (`facility_scope` of `GET /sync/`):
+ * `null` for a user with no restriction (an admin never has one), or the ids of
+ * the facilities a restricted user may see, possibly none.
+ */
+export type FacilityScope = string[] | null
+
+/** `sync_meta` row that remembers the scope the rows on this device were cut by. */
+export const FACILITY_SCOPE = 'facility_scope'
+
+/**
+ * The scope a page states, with its ids sorted, or `undefined` when it states
+ * none: an older backend does not send the field, and anything else than `null`
+ * or a list of ids is not a scope. `undefined` always means "not known", never
+ * "no restriction" and never "no facility".
+ */
+function facilityScopeOf(page: SyncPage): FacilityScope | undefined {
+  const raw = page.facility_scope
+  if (raw === null) return null
+  if (Array.isArray(raw) && raw.every((id) => typeof id === 'string')) return [...raw].sort()
+  return undefined
+}
+
 /** A record the server refused (role, plan, facility or validation). */
 interface RejectedRecord {
   model?: string
   id: string
+  /** Stable code of a refusal that has one (today `plan_limit_reached`). */
+  code?: string
   detail?: string
   errors?: Record<string, unknown>
   /** The server's copy, or null when the record does not exist there for you. */
@@ -49,15 +101,18 @@ interface PushResponse {
   accepted?: string[] | Record<string, string[]>
   conflicts?: SyncRecord[] | Record<string, SyncRecord[]>
   rejected?: RejectedRecord[]
+  /** What the server changed in a creation it accepted (a crop code that was taken). */
+  reconciled?: { model?: string; id: string; record?: SyncRecord | null }[]
+  /**
+   * Notices about records that ARE in `accepted`: something the server could
+   * not do for them without refusing the record. Today, the applied dose of a
+   * vaccination it did not discount for lack of stock (`dose_not_discounted`).
+   * Absent on a backend from before it discounted the dose.
+   */
+  warnings?: { model?: string; id: string; code?: string; detail?: string }[]
 }
 
-interface PullCounts {
-  animals: number
-  supplies: number
-  tools: number
-  production_batches: number
-  vaccine_records: number
-}
+type PullCounts = Record<SyncModel, number>
 
 /** Pages a single pull may take before giving up: 500 rows each, per model. */
 const MAX_PAGES = 1000
@@ -118,11 +173,23 @@ async function applyServerCopy(model: SyncModel, record: SyncRecord, syncedAt: s
 }
 
 /** What a walk over the pages of `GET /sync/` found. */
-interface SyncWalk {
+export interface SyncWalk {
   /** `server_timestamp` of the first page. */
   serverTimestamp: string | null
   /** Every model was read to its last page: none stopped with rows left unread. */
   complete: boolean
+  /** The facility scope the first page stated, or `undefined` when it stated none. */
+  scope: FacilityScope | undefined
+  /** No later page stated another scope than the first: the rows were all cut alike. */
+  scopeSteady: boolean
+}
+
+/**
+ * The scope a walk can vouch for the rows it read: stated by the backend, the
+ * same on every page, and with no page left unread. `undefined` otherwise.
+ */
+export function scopeOfWalk(walk: SyncWalk): FacilityScope | undefined {
+  return walk.complete && walk.scopeSteady ? walk.scope : undefined
 }
 
 /**
@@ -138,8 +205,13 @@ interface SyncWalk {
  * `serverTimestamp` is the one of the first page. That is the one to store as
  * the next `last_sync`: anything changed while the later pages were fetched is
  * newer than it and comes back in the next pull.
+ *
+ * `scope` is the facility scope of the first page too, for the same reason: the
+ * server reads it before the rows, so a scope that changed while the pages were
+ * fetched is the newer one and the next pull states it. `scopeSteady` says
+ * whether every page agreed with the first.
  */
-async function walkSyncPages(
+export async function walkSyncPages(
   fetch: FetchFn,
   lastSync: string | null,
   onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
@@ -148,6 +220,8 @@ async function walkSyncPages(
   const cursors: Partial<Record<SyncModel, string>> = {}
   let serverTimestamp: string | null = null
   let complete = true
+  let scope: FacilityScope | undefined
+  let scopeSteady = true
 
   for (let page = 0; pending.length > 0; page++) {
     if (page >= MAX_PAGES) throw new Error('pull failed: too many pages')
@@ -164,6 +238,9 @@ async function walkSyncPages(
 
     const data: SyncPage = await res.json()
     if (serverTimestamp === null) serverTimestamp = data.server_timestamp ?? null
+    const stated = facilityScopeOf(data)
+    if (page === 0) scope = stated
+    else if (stated !== undefined && !sameValue(scope, stated)) scopeSteady = false
     await onPage(data, pending)
 
     const next: SyncModel[] = []
@@ -182,19 +259,7 @@ async function walkSyncPages(
     pending = next
   }
 
-  return { serverTimestamp, complete }
-}
-
-/**
- * `walkSyncPages` for a caller that only needs the `server_timestamp` of the
- * first page, the one to store as the next `last_sync`.
- */
-export async function fetchSyncPages(
-  fetch: FetchFn,
-  lastSync: string | null,
-  onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
-): Promise<string | null> {
-  return (await walkSyncPages(fetch, lastSync, onPage)).serverTimestamp
+  return { serverTimestamp, complete, scope, scopeSteady }
 }
 
 /** `sync_meta` row whose `last_sync` is when the last full pull ended, or null to ask for one. */
@@ -203,8 +268,11 @@ const FULL_PULL_EVERY_MS = 24 * 60 * 60 * 1000
 
 /**
  * Makes the next sync pull everything instead of what changed (see
- * `dropOutOfScope`). For when what this user may see could have changed: a
- * change of the facilities they have access to.
+ * `dropOutOfScope`). For when what this user may see could have changed and
+ * the server has not said so yet: a change of the facilities they have access
+ * to made on this device, or a push refused without the server's copy. A
+ * change the server states in the pull (`facility_scope`) needs no request:
+ * `pullFromServer` sees it by itself.
  */
 export async function requestFullPull(): Promise<void> {
   await db.sync_meta.put({ id: FULL_PULL, last_sync: null })
@@ -261,26 +329,25 @@ async function dropOutOfScope(
   return removed
 }
 
+interface PullRun {
+  pulled: PullCounts
+  removed: number
+  walk: SyncWalk
+  /** It asked for everything and read every page, so `dropOutOfScope` ran. */
+  reconciled: boolean
+}
+
 /**
- * Brings what changed on the server since `last_sync`, or everything when
+ * One pull: what changed on the server since `last_sync`, or everything when
  * there is no `last_sync` or `full` asks for it. A full pull that reads every
  * page also drops the rows the server no longer lets this user see
  * (`dropOutOfScope`).
  */
-export async function pullFromServer(
-  fetch: FetchFn,
-  { full = false }: { full?: boolean } = {},
-): Promise<{ pulled: PullCounts; removed: number }> {
+async function pullOnce(fetch: FetchFn, full: boolean): Promise<PullRun> {
   const meta = await db.sync_meta.get('global')
   const lastSync = full ? null : (meta?.last_sync ?? null)
   const now = new Date().toISOString()
-  const counts: PullCounts = {
-    animals: 0,
-    supplies: 0,
-    tools: 0,
-    production_batches: 0,
-    vaccine_records: 0,
-  }
+  const counts = Object.fromEntries(SYNC_MODELS.map((m) => [m, 0])) as PullCounts
   // Every id a full pull brings, deleted or not: what the user may still see.
   const seen =
     lastSync === null
@@ -289,6 +356,10 @@ export async function pullFromServer(
           Set<string>
         >)
       : null
+
+  // Supplies whose server figure was written into their row by this pull: the
+  // provisional stock effects already sent for them are in it (`localEffects`).
+  const incorporated = new Set<string>()
 
   const walk = await walkSyncPages(fetch, lastSync, async (data, models) => {
     for (const model of models) {
@@ -300,6 +371,12 @@ export async function pullFromServer(
         // Deleted on the server: whatever was queued for it is settled, a
         // delete confirmed and an edit lost to the delete.
         if (record.deleted_at !== null) {
+          await noteLostEdit(
+            model,
+            await pendingEntry(model, record.id),
+            (await t.get(record.id)) ?? undefined,
+            record,
+          )
           await t.delete(record.id)
           await removeFromOutbox(model, record.id)
           counts[model]++
@@ -325,9 +402,11 @@ export async function pullFromServer(
           const base = versionOf(pending.payload) ?? versionOf(local) ?? 0
           if ((versionOf(record) ?? 0) > base) {
             if (!(await keepStaleStockAdjustment(model, pending, record))) {
+              await noteLostEdit(model, pending, local ?? undefined, record)
               await t.put({ ...record, _dirty: false, _synced_at: now })
               await removeFromOutbox(model, record.id)
             }
+            if (model === 'supplies') incorporated.add(record.id)
             counts[model]++
           }
           continue
@@ -335,25 +414,34 @@ export async function pullFromServer(
 
         if (!local) {
           await t.put({ ...record, _dirty: false, _synced_at: now })
+          if (model === 'supplies') incorporated.add(record.id)
           counts[model]++
         } else if (!local._dirty) {
           await t.put({ ...record, _dirty: false, _synced_at: now })
+          if (model === 'supplies') incorporated.add(record.id)
           counts[model]++
         } else {
           // Conflict: compare versions (last-write-wins)
           const serverVer: number = record.version ?? 0
           const localVer: number = local.version ?? 0
           if (serverVer >= localVer) {
-            // Server wins — overwrite local, remove from outbox
+            // Server wins: overwrite local, remove from outbox
             await t.put({ ...record, _dirty: false, _synced_at: now })
             await removeFromOutbox(model, record.id)
+            if (model === 'supplies') incorporated.add(record.id)
             counts[model]++
           }
-          // else client wins — keep local, will push later
+          // else client wins: keep local, will push later
         }
       }
     }
   })
+
+  // The server's stock now includes what the records it accepted consumed, so
+  // their provisional effects stop counting. A supply this device holds a change
+  // of keeps them until its own row is replaced (`settleSentEffects`).
+  await settleSentEffects(incorporated, now)
+  if (walk.complete) await settleSentEffects('clean', now)
 
   const reconciled = seen !== null && walk.complete
   const removed = reconciled ? await dropOutOfScope(seen, now) : 0
@@ -364,7 +452,79 @@ export async function pullFromServer(
   })
   if (reconciled) await db.sync_meta.put({ id: FULL_PULL, last_sync: now })
 
-  return { pulled: counts, removed }
+  return { pulled: counts, removed, walk, reconciled }
+}
+
+/**
+ * Brings what changed on the server since `last_sync`, or everything when
+ * there is no `last_sync` or `full` asks for it (`pullOnce`), and catches up
+ * with a change of the user's facility scope.
+ *
+ * An access granted or revoked changes no row, so the incremental pull cannot
+ * tell: the rows of a facility lost just stop coming and stay readable on the
+ * device, and the older rows of a facility gained are behind `last_sync`. The
+ * server states the scope it cut the pull by (`facility_scope`) and this device
+ * remembers the one of its last settled pull (`sync_meta`, wiped with the rest
+ * by `clearLocalData`). When they differ, or the device never recorded one, the
+ * pull is done again asking for everything and reading every page: that brings
+ * what the user gained and `dropOutOfScope` drops what they lost, records with
+ * no facility included (a restricted user does not get them) and the ones that
+ * inherit their facility (a vaccine record through its animal, the lines of a
+ * purchase with it). The device then holds what a new sign-in would, plus its
+ * own pending changes. The saved reads of the REST screens go too
+ * (`dropFacilityScopedReads`), and the warm-up saves them again right after.
+ * `facilities` is not cut by scope on the server, so it is not here either.
+ *
+ * Nothing pending is lost: `dropOutOfScope` never touches a dirty row or one
+ * with an outbox entry, and `syncAll` pushes before it pulls, so an entry that
+ * points at a facility lost was already refused by the server and is in the
+ * "Cambios rechazados" tray by the time the scope is looked at. A pull made on
+ * its own keeps those rows until the push that settles them.
+ *
+ * The new scope is recorded only once that full pull is settled. It is
+ * forgotten first, so a pull cut short by the network, or a scope that moved
+ * again between pages, is noticed again on the next sync instead of being
+ * taken for done.
+ *
+ * A backend that states no scope (an older one) changes nothing here: nothing
+ * is compared, recorded or dropped, and the pull is the one it always was.
+ */
+export async function pullFromServer(
+  fetch: FetchFn,
+  { full = false }: { full?: boolean } = {},
+): Promise<{ pulled: PullCounts; removed: number; scopeChanged?: boolean }> {
+  const hadData = !!(await db.sync_meta.get('global'))?.last_sync
+  const known = await db.sync_meta.get(FACILITY_SCOPE)
+  const first = await pullOnce(fetch, full)
+  const { pulled } = first
+  let { removed } = first
+
+  const stated = first.walk.scope
+  if (stated === undefined) return { pulled, removed }
+  if (known && first.walk.scopeSteady && sameValue(known.scope ?? null, stated)) {
+    return { pulled, removed }
+  }
+
+  await db.sync_meta.delete(FACILITY_SCOPE)
+  let scope = first.reconciled ? scopeOfWalk(first.walk) : undefined
+  if (scope === undefined) {
+    const again = await pullOnce(fetch, true)
+    for (const model of SYNC_MODELS) pulled[model] += again.pulled[model]
+    removed += again.removed
+    scope = again.reconciled ? scopeOfWalk(again.walk) : undefined
+  }
+  // Not settled (pages left unread, or the scope moved again): the next sync retries.
+  if (scope === undefined) return { pulled, removed }
+
+  // A device that had never synced holds nothing cut by another scope: it only
+  // records the one it starts with.
+  const scopeChanged = hadData || !!known
+  if (scopeChanged) {
+    await dropFacilityScopedReads()
+    resetWarmCache()
+  }
+  await db.sync_meta.put({ id: FACILITY_SCOPE, last_sync: null, scope })
+  return { pulled, removed, scopeChanged }
 }
 
 /**
@@ -423,7 +583,7 @@ function stockOf(value: unknown): number | undefined {
 }
 
 function roundStock(value: number): number {
-  return Math.round(value * 100) / 100
+  return roundQty(value)
 }
 
 /** The user's fields of `payload` whose value differs from the record as it was sent. */
@@ -719,12 +879,71 @@ function textOf(value: unknown): string | null {
 function recordLabel(...sources: (Record<string, unknown> | null | undefined)[]): string | null {
   for (const source of sources) {
     if (!source) continue
-    const name = textOf(source.name) ?? textOf(source.vaccine_name)
-    const code = textOf(source.code) ?? textOf(source.batch_code)
+    const name =
+      textOf(source.name) ??
+      textOf(source.vaccine_name) ??
+      textOf(source.variety) ??
+      textOf(source.description)
+    const code = textOf(source.code) ?? textOf(source.batch_code) ?? textOf(source.invoice_number)
     if (name && code) return `${name} (${code})`
     if (name || code) return name ?? code
   }
   return null
+}
+
+function sameServerValue(a: unknown, b: unknown): boolean {
+  if (sameValue(a, b)) return true
+  // The server sends decimals as strings ("25.00"): same figure, not an edit lost.
+  if (a === null || b === null || a === '' || b === '') return false
+  const na = Number(a)
+  const nb = Number(b)
+  return Number.isFinite(na) && Number.isFinite(nb) && na === nb
+}
+
+/**
+ * The server won a version conflict and the pending change of this device was
+ * dropped: keep that visible in the "Cambios rechazados" tray, where the other
+ * refusals are, so an edit made offline never vanishes without a word. Nothing
+ * is recorded when nothing was lost: a creation (the server already has the
+ * record), a delete the server also has, an edit whose values the server's copy
+ * already holds, or a relative stock adjustment (the server applies it on top
+ * of its own stock even when its version is old).
+ */
+async function noteLostEdit(
+  model: SyncModel,
+  entry: OutboxEntry | undefined,
+  state: Record<string, unknown> | undefined,
+  server: SyncRecord,
+): Promise<void> {
+  if (!entry || entry.model !== model || entry.operation === 'create') return
+  const deletedOnServer = !!server.deleted_at
+  let lost: boolean
+  if (entry.operation === 'delete') {
+    lost = !deletedOnServer
+  } else if (deletedOnServer) {
+    lost = true
+  } else {
+    const relativeStock = model === 'supplies' && entry.payload.quantity_base !== undefined
+    lost = Object.entries(entry.payload).some(
+      ([key, value]) =>
+        !isSyncField(key) &&
+        !(relativeStock && key === 'quantity') &&
+        !sameServerValue(value, server[key]),
+    )
+  }
+  if (!lost) return
+  const what = entry.operation === 'delete' ? 'eliminación' : 'edición'
+  await db.sync_rejections.put({
+    id: rejectionId(model, entry.record_id),
+    model,
+    record_id: entry.record_id,
+    operation: entry.operation,
+    label: recordLabel(state, server),
+    message: deletedOnServer
+      ? `Tu ${what} hecha sin conexión no se aplicó: otra persona eliminó este registro antes de que se sincronizara.`
+      : `Tu ${what} hecha sin conexión no se aplicó: otra persona cambió este registro antes de que se sincronizara. Se muestra la versión del servidor.`,
+    rejected_at: new Date().toISOString(),
+  })
 }
 
 /**
@@ -736,12 +955,40 @@ function recordLabel(...sources: (Record<string, unknown> | null | undefined)[])
  * objects whose own `detail` already says it.
  */
 function rejectionMessage(item: RejectedRecord): string {
+  // A refusal with a stable code carries its context in `errors` (resource,
+  // limit, next_plan...): the message is `detail`, not the first of those.
+  if (item.code && textOf(item.detail)) return textOf(item.detail)!
   for (const value of Object.values(item.errors ?? {})) {
     const messages = Array.isArray(value) ? value : [value]
     const found = messages.map(textOf).find((m) => m !== null)
     if (found) return found
   }
   return textOf(item.detail) ?? 'El servidor rechazó este cambio.'
+}
+
+/**
+ * A facility created offline can exceed the cap of the plan, which only the
+ * server counts. Its refusal reads like the "Mejorar a X" modal the online
+ * create opens: the server's text plus the way out for the plan last known.
+ */
+function withUpgradeHint(
+  model: SyncModel,
+  operation: string | null,
+  message: string,
+  item: RejectedRecord,
+): string {
+  if (model !== 'facilities' || operation !== 'create') return message
+  const isCap =
+    item.code === 'plan_limit_reached' || /plan|l[ií]mite|m[aá]ximo|sedes/i.test(message)
+  if (!isCap) return message
+  // The server says which plan is next; without it, the plan this device knew.
+  const served = item.errors?.next_plan
+  const next =
+    typeof served === 'string' && served
+      ? served.toUpperCase()
+      : nextPlanOf(readStatusCache<{ plan?: string }>()?.plan)
+  const name = next ? PLAN_DISPLAY_NAME[next] : null
+  return name ? `${message} Mejorar a ${name} para tener más sedes.` : message
 }
 
 /**
@@ -762,7 +1009,12 @@ async function recordRejection(
     record_id: item.id,
     operation: entry?.model === model ? entry.operation : null,
     label: recordLabel(sentState, item.record),
-    message: rejectionMessage(item),
+    message: withUpgradeHint(
+      model,
+      entry?.model === model ? entry.operation : null,
+      rejectionMessage(item),
+      item,
+    ),
     rejected_at: new Date().toISOString(),
   }
   await db.sync_rejections.put(rejection)
@@ -813,6 +1065,10 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     if (entry.id === undefined || !accepted.has(entry.record_id)) continue
     pushed++
     const model = entry.model as SyncModel
+    // The server applied what the record moves in another module (a batch's
+    // consumption, a vaccine's discount): its provisional effect stays on
+    // screen until the pull brings the supply, instead of vanishing now.
+    await markEffectSent(model, entry.record_id, entry.operation)
     // It synced: an earlier refusal of this record no longer applies.
     await db.sync_rejections.delete(rejectionId(model, entry.record_id))
     const sentVersion = sent.get(entry.id)?.version
@@ -856,6 +1112,38 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     })
   }
 
+  // Warnings: the record synced, but part of what it should have moved did not
+  // (the dose of a vaccination with no stock to take it from). The user was
+  // told nothing when it was saved offline, so it goes where the refusals of a
+  // sync are read. After the loop above, which clears the record's old notice.
+  for (const item of response.warnings ?? []) {
+    const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
+    const message = textOf(item.detail)
+    if (!model || !message) continue
+    const entry = entryOf.get(item.id)
+    await db.sync_rejections.put({
+      id: rejectionId(model, item.id),
+      model,
+      record_id: item.id,
+      operation: entry?.model === model ? entry.operation : null,
+      label: recordLabel(sentState.get(item.id)),
+      message,
+      rejected_at: new Date().toISOString(),
+    })
+  }
+
+  // Reconciled: the server accepted a creation but changed a field (a crop
+  // code another device had taken). Its copy replaces the row, unless the user
+  // edited the record again while the push was in flight (that edit stays queued).
+  for (const item of response.reconciled ?? []) {
+    const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
+    if (!model || !item.record) continue
+    const entry = entryOf.get(item.id)
+    const current = entry?.id !== undefined ? await db.outbox.get(entry.id) : undefined
+    if (current && entry && current.created_at !== entry.created_at) continue
+    await applyServerCopy(model, item.record, syncNow)
+  }
+
   // Conflicts: the server's copy wins over what was sent. Whatever was queued
   // for the record while the push was in flight is newer than that copy and
   // stays queued on top of it (`keepInFlightChange`).
@@ -868,6 +1156,7 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     if (await keepInFlightChange(model, entry, sentState.get(record.id)!, current, record)) {
       continue
     }
+    await noteLostEdit(model, current ?? entry, sentState.get(record.id), record)
     await applyServerCopy(model, record, syncNow)
     await removeFromOutbox(model, record.id)
   }
@@ -916,21 +1205,41 @@ type SyncSuccess = {
   pulled: PullCounts
   /** Rows dropped because the user can no longer see them (`dropOutOfScope`). */
   removed: number
+  /** The user's facility scope is not the one of the last sync (`pullFromServer`). */
+  scopeChanged?: boolean
+  /** Deferred REST actions sent and refused in this run (`lib/pendingActions.ts`). */
+  actions?: { sent: number; rejected: number; remaining: number }
 }
 type SyncFailure = { success: false; error: string }
 
 /**
- * Push, then pull. A read-only account cannot push, but it still pulls: its
- * outbox waits and the data on screen keeps up with the server. The pull asks
- * for everything once a day, or when something asked for it
- * (`requestFullPull`), and then drops what the user can no longer see.
+ * Push, then the deferred actions, then pull. A read-only account cannot push,
+ * but it still pulls: its outbox waits and the data on screen keeps up with the
+ * server. The pull asks for everything once a day, or when something asked for
+ * it (`requestFullPull`), and then drops what the user can no longer see.
+ *
+ * `sendAction` is how the queue of deferred REST actions reaches the network
+ * (`fetchLive`: no offline fallback, so a failed replay stays queued). Without
+ * it the queue is not touched, which is what a caller that only wants the
+ * records (the import that syncs right after) does. The actions go after the
+ * push, so what they point at (a facility created offline) already exists, and
+ * before the pull, so what comes back already counts them.
  */
-export async function syncAll(fetch: FetchFn): Promise<SyncSuccess | SyncFailure> {
+export async function syncAll(
+  fetch: FetchFn,
+  { sendAction }: { sendAction?: FetchFn } = {},
+): Promise<SyncSuccess | SyncFailure> {
   try {
     await claimLocalData(ownerFromToken(getStoredToken()))
     const pushResult = await pushToServer(fetch)
+    let actions: SyncSuccess['actions']
+    if (sendAction) {
+      actions = await processPendingActions(sendAction)
+    }
     const pullResult = await pullFromServer(fetch, { full: await fullPullDue() })
-    return { success: true, ...pushResult, ...pullResult }
+    // A rejected or cancelled record already stopped counting; drop what is left of it.
+    await purgeEffects()
+    return { success: true, ...pushResult, ...pullResult, ...(actions ? { actions } : {}) }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[TerraCore] sync failed:', message)

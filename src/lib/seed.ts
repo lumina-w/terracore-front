@@ -1,6 +1,6 @@
 import { db } from './db'
 import { claimLocalData, ownerFromToken } from './localData'
-import { fetchSyncPages, SYNC_MODELS, type SyncModel } from './sync'
+import { FACILITY_SCOPE, scopeOfWalk, SYNC_MODELS, walkSyncPages, type SyncModel } from './sync'
 import { getStoredToken, type fetchWithAuth as FetchWithAuth } from '@/services/auth'
 
 type FetchFn = typeof FetchWithAuth
@@ -35,14 +35,11 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
   try {
     await claimLocalData(ownerFromToken(getStoredToken()))
 
-    const rows: Record<SyncModel, Record<string, unknown>[]> = {
-      animals: [],
-      supplies: [],
-      tools: [],
-      production_batches: [],
-      vaccine_records: [],
-    }
-    const serverTimestamp = await fetchSyncPages(fetch, null, async (page, models) => {
+    const rows = Object.fromEntries(SYNC_MODELS.map((m) => [m, []])) as unknown as Record<
+      SyncModel,
+      Record<string, unknown>[]
+    >
+    const walk = await walkSyncPages(fetch, null, async (page, models) => {
       for (const model of models) {
         for (const record of page[model] ?? []) {
           if (!record.deleted_at) rows[model].push(attachSyncFields(record))
@@ -51,20 +48,22 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
     })
     const now = new Date().toISOString()
 
-    await db.transaction(
-      'rw',
-      [db.animals, db.supplies, db.tools, db.production_batches, db.vaccine_records, db.sync_meta],
-      async () => {
-        for (const model of SYNC_MODELS) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (db[model] as any).bulkPut(rows[model])
-        }
-        await db.sync_meta.put({
-          id: 'global',
-          last_sync: serverTimestamp ?? now,
-        })
-      },
-    )
+    await db.transaction('rw', [...SYNC_MODELS.map((m) => db[m]), db.sync_meta], async () => {
+      for (const model of SYNC_MODELS) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (db[model] as any).bulkPut(rows[model])
+      }
+      await db.sync_meta.put({
+        id: 'global',
+        last_sync: walk.serverTimestamp ?? now,
+      })
+      // The facility scope these rows were cut by, when the server states it:
+      // the first sync then knows it and does not have to pull everything again.
+      const scope = scopeOfWalk(walk)
+      if (scope !== undefined) {
+        await db.sync_meta.put({ id: FACILITY_SCOPE, last_sync: null, scope })
+      }
+    })
 
     const counts = Object.fromEntries(
       SYNC_MODELS.map((model) => [model, rows[model].length]),

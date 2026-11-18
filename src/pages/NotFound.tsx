@@ -1,23 +1,50 @@
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Home, LogOut } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/molecules/notice'
+import { StatusScreen } from '@/components/molecules/status-screen'
+import { useAuth } from '@/context/auth-context'
+import { logoutWarning, useNavSession } from '@/components/layout/useNavSession'
+import { canSealSession } from '@/lib/offlineVault'
 
 export function NotFound() {
+  const navigate = useNavigate()
+  const { token } = useAuth()
+  const { confirmLogout, requestLogout, signOut } = useNavSession()
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6">
-      <div className="text-center max-w-md">
-        <p className="text-8xl font-bold text-muted-foreground/20 select-none leading-none mb-6">
-          404
-        </p>
-        <h1 className="text-2xl font-semibold text-foreground mb-2">Página no encontrada</h1>
-        <p className="text-sm text-muted-foreground mb-8">
-          La ruta que buscas no existe o fue movida.
-        </p>
-        <Link
-          to="/panel"
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
-        >
-          Volver al Dashboard
-        </Link>
-      </div>
-    </div>
+    <StatusScreen
+      code="404"
+      title="Página no encontrada"
+      description="La ruta que buscas no existe o fue movida."
+      actions={
+        <>
+          {token && (
+            <Button
+              variant="tertiary"
+              iconLeft={<LogOut size={16} />}
+              // A password session keeps its data on sign out (nothing to warn about); the
+              // wipe for a shared device is offered by the menus.
+              onClick={() => (confirmLogout || canSealSession() ? signOut() : requestLogout())}
+            >
+              Cerrar sesión
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            iconLeft={<Home size={16} />}
+            onClick={() => navigate('/panel')}
+          >
+            Ir al panel
+          </Button>
+        </>
+      }
+    >
+      {confirmLogout && (
+        <Notice tone="error" role="alert">
+          {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
+        </Notice>
+      )}
+    </StatusScreen>
   )
 }

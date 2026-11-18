@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 vi.mock('@/context/facility-context', () => ({ useActiveFacility: vi.fn() }))
 
@@ -7,6 +7,12 @@ import { useActiveFacility } from '@/context/facility-context'
 import { FacilityField } from '@/features/finance/FacilityField'
 import { NO_FACILITY, facilityOptions } from '@/features/finance/facilityOptions'
 import type { Facility } from '@/features/facilities/types'
+
+/** Opens the shared select labelled Sede and returns its menu. */
+function openSede(): HTMLElement {
+  fireEvent.click(screen.getByLabelText(/Sede/))
+  return document.querySelector('[data-cs-drop]') as HTMLElement
+}
 
 const NORTH: Facility = {
   id: 'f-north',
@@ -22,7 +28,7 @@ const CLOSED: Facility = { ...NORTH, id: 'f-closed', name: 'Bodega vieja', is_ac
 const values = (opts: Array<{ value: string }>) => opts.map((o) => o.value)
 
 describe('facilityOptions', () => {
-  it('offers the active facilities and "Sin sede" in the consolidated view', () => {
+  it('offers the active facilities and "Sin sede" only for a record that has none', () => {
     expect(values(facilityOptions([SOUTH, NORTH, CLOSED], null, [null]))).toEqual([
       NO_FACILITY,
       'f-north',
@@ -30,8 +36,19 @@ describe('facilityOptions', () => {
     ])
   })
 
-  it('leaves out "Sin sede" while a facility is active', () => {
-    // The record would vanish from the list it was created in.
+  it('never offers "Sin sede" for a new record: a facility is mandatory', () => {
+    expect(values(facilityOptions([SOUTH, NORTH, CLOSED], null, [null], true))).toEqual([
+      'f-north',
+      'f-south',
+    ])
+  })
+
+  it('does not offer "Sin sede" to a record that already has a facility', () => {
+    // The server refuses to take the facility away from a record that has one.
+    expect(values(facilityOptions([NORTH, SOUTH], null, ['f-north']))).toEqual([
+      'f-north',
+      'f-south',
+    ])
     expect(values(facilityOptions([NORTH, SOUTH], 'f-north', ['f-north']))).toEqual([
       'f-north',
       'f-south',
@@ -40,7 +57,6 @@ describe('facilityOptions', () => {
 
   it('keeps an inactive facility the record already has', () => {
     expect(values(facilityOptions([NORTH, CLOSED], null, ['f-closed']))).toEqual([
-      NO_FACILITY,
       'f-closed',
       'f-north',
     ])
@@ -75,9 +91,8 @@ describe('FacilityField', () => {
     const onChange = vi.fn()
     render(<FacilityField id="f" value="f-north" initial="f-north" onChange={onChange} />)
 
-    const select = screen.getByLabelText(/Sede/) as HTMLSelectElement
-    expect(select.value).toBe('f-north')
-    fireEvent.change(select, { target: { value: 'f-south' } })
+    expect(screen.getByLabelText(/Sede/)).toHaveTextContent('Finca Norte')
+    fireEvent.mouseDown(within(openSede()).getByText('Finca Sur'))
     expect(onChange).toHaveBeenCalledWith('f-south')
   })
 
@@ -85,8 +100,34 @@ describe('FacilityField', () => {
     const onChange = vi.fn()
     render(<FacilityField id="f" value="f-north" initial={null} onChange={onChange} />)
 
-    fireEvent.change(screen.getByLabelText(/Sede/), { target: { value: NO_FACILITY } })
+    fireEvent.mouseDown(within(openSede()).getByText(/^Sin sede/))
     expect(onChange).toHaveBeenCalledWith(null)
+  })
+
+  it('picks the only facility for a new record, so it is never saved without one', () => {
+    mockContext(null, [NORTH])
+    const onChange = vi.fn()
+    render(<FacilityField id="f" value={null} initial={null} onChange={onChange} isNew />)
+    expect(onChange).toHaveBeenCalledWith('f-north')
+    expect(screen.getByLabelText(/Sede/)).toBeDisabled()
+  })
+
+  it('defaults and locks the only active facility on edit too', () => {
+    mockContext(null, [NORTH])
+    const onChange = vi.fn()
+    render(<FacilityField id="f" value="f-closed" initial="f-closed" onChange={onChange} />)
+    expect(onChange).toHaveBeenCalledWith('f-north')
+    expect(screen.getByLabelText(/Sede/)).toBeDisabled()
+  })
+
+  it('asks a new record to pick one when there are several, with no "Sin sede" option', () => {
+    mockContext(null, [NORTH, SOUTH])
+    const onChange = vi.fn()
+    render(<FacilityField id="f" value={null} initial={null} onChange={onChange} isNew />)
+
+    expect(onChange).not.toHaveBeenCalled()
+    const labels = Array.from(openSede().querySelectorAll('button')).map((o) => o.textContent)
+    expect(labels).toEqual(['Elige una sede', 'Finca Norte', 'Finca Sur'])
   })
 
   it('renders nothing when the tenant has no facility', () => {

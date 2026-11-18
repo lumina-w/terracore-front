@@ -77,6 +77,74 @@
   --color-info-300: #90caf9;
   --color-info-foreground: #0d47a1;
 
+  /* ── Animal types: the chip next to an animal's name (soft fill, deep icon) ── */
+  --color-animal-bovino: #f3ebe4;
+  --color-animal-bovino-foreground: #7a4a2a;
+  --color-animal-porcino: #fdecef;
+  --color-animal-porcino-foreground: #a83f63;
+  --color-animal-ovino: #eaf0f7;
+  --color-animal-ovino-foreground: #3f5f86;
+  --color-animal-caprino: #eff3e3;
+  --color-animal-caprino-foreground: #5a6a1f;
+  --color-animal-equino: #fdf0e3;
+  --color-animal-equino-foreground: #9a4f16;
+  --color-animal-avicola: #fdf6d8;
+  --color-animal-avicola-foreground: #7d6000;
+  --color-animal-otro: #e9f4f3;
+  --color-animal-otro-foreground: #2f6a63;
+
+  /* ── Crop categories: the chip next to a crop's name (soft fill, deep icon) ── */
+  --color-crop-cereales: #fdf6d8;
+  --color-crop-cereales-foreground: #7d6000;
+  --color-crop-leguminosas: #f6ebe6;
+  --color-crop-leguminosas-foreground: #83402a;
+  --color-crop-hortalizas: #e8f5e4;
+  --color-crop-hortalizas-foreground: #2f6b1f;
+  --color-crop-frutales: #fdeaea;
+  --color-crop-frutales-foreground: #a3333d;
+  --color-crop-raices: #fdeee3;
+  --color-crop-raices-foreground: #9a4a12;
+  --color-crop-oleaginosas: #f1f3df;
+  --color-crop-oleaginosas-foreground: #5d6417;
+  --color-crop-bebidas: #f1e9e3;
+  --color-crop-bebidas-foreground: #6b3f24;
+  --color-crop-azucareros: #fbe9f3;
+  --color-crop-azucareros-foreground: #a03673;
+  --color-crop-forrajeros: #e6f4ec;
+  --color-crop-forrajeros-foreground: #1f6a45;
+  --color-crop-fibra: #ebeff6;
+  --color-crop-fibra-foreground: #3f5578;
+  --color-crop-aromaticas: #e6f3f1;
+  --color-crop-aromaticas-foreground: #256a62;
+  --color-crop-ornamentales: #f3ebf8;
+  --color-crop-ornamentales-foreground: #7342a0;
+  --color-crop-otro: #e9f4f3;
+  --color-crop-otro-foreground: #2f6a63;
+
+  /* ── Supply types: the chip next to a supply's name (soft fill, deep icon) ── */
+  --color-supply-alimento: #fdf6d8;
+  --color-supply-alimento-foreground: #7d6000;
+  --color-supply-medicamento: #eaf0f7;
+  --color-supply-medicamento-foreground: #3f5f86;
+  --color-supply-vacuna: #e6f3f1;
+  --color-supply-vacuna-foreground: #256a62;
+  --color-supply-fertilizante: #e8f5e4;
+  --color-supply-fertilizante-foreground: #2f6b1f;
+  --color-supply-pesticida: #fdeaea;
+  --color-supply-pesticida-foreground: #a3333d;
+  --color-supply-combustible: #fdeee3;
+  --color-supply-combustible-foreground: #9a4a12;
+  --color-supply-forraje: #e6f4ec;
+  --color-supply-forraje-foreground: #1f6a45;
+  --color-supply-semillas: #f6ebe6;
+  --color-supply-semillas-foreground: #83402a;
+  --color-supply-limpieza: #ebeff6;
+  --color-supply-limpieza-foreground: #3f5578;
+  --color-supply-suplementos: #f3ebf8;
+  --color-supply-suplementos-foreground: #7342a0;
+  --color-supply-otro: #e9f4f3;
+  --color-supply-otro-foreground: #2f6a63;
+
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -167,11 +235,83 @@
   }
 }
 
+/* Modals (`ModalLayer`): the layer fades in and the card grows in from small, the same
+   soft motion as the module actions folding in and out. */
+@keyframes tc-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Growth from the card's own centre, no slide, with the timing of the module actions fold
+   (300ms ease-out); `ModalLayer` shrinks it back into that centre with the same scale. */
+@keyframes tc-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  /* The card is opaque halfway, before the dim behind it settles: a card still see-through
+     while the dim comes in lets the screen darken through it, a flicker. */
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tc-modal-layer {
+  animation: tc-backdrop-in 300ms ease-out backwards;
+}
+
+.tc-modal-layer > :first-child,
+.introjs-tooltip.tc-tour-tooltip {
+  transform-origin: center;
+  animation: tc-modal-in 300ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-modal-layer,
+  .tc-modal-layer > :first-child,
+  .introjs-tooltip.tc-tour-tooltip {
+    animation: none;
+  }
+}
+
+/* Loading placeholder: a gray block with a light sweep (`Skeleton`). */
+@keyframes tc-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.tc-skeleton {
+  background-color: var(--color-muted);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.55) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: tc-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-skeleton {
+    animation: none;
+  }
+}
+
 @theme {
   --animate-tc-fade-up: tc-fade-up 180ms cubic-bezier(0.2, 0, 0.1, 1) backwards;
   --animate-tc-float: tc-float 3.6s ease-in-out infinite;
-  --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out both;
-  --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out both;
+  --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out backwards;
+  --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out backwards;
 }
 
 /* ── Global resets ── */
@@ -302,7 +442,157 @@ select {
   scrollbar-color: var(--color-primary) transparent;
 }
 
-/* Sidebar — scrollbar en blanco suave sobre fondo oscuro */
+/* Room for the bottom menu (MobileNav) under <main>. Tailwind drops the `+` of a
+   calc() arbitrary value, so it lives here. From `lg` the sidebar replaces the
+   bottom menu and there is no gap. */
+.tc-main-pad {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .tc-main-pad {
+    padding-bottom: 0;
+  }
+}
+
+/* A module list on full screen (`useListFullscreen`, from `lg`): <main> covers the window
+   and only the page header, the page's section tabs (`PageTabs`) and the `ListPanel`
+   (`data-fs-keep`) stay visible, with the
+   wrappers that hold them, at the full width of the window (no 1600px cap, less padding);
+   summary cards, notices and the rest of the page are hidden. Inside the panel only the
+   part that holds the table scrolls, both ways: the bar above it (search, filters, tabs,
+   the toggle) and the one below it (pagination) stay put, and the sticky table header
+   stays on top. Modals and toasts are portaled to <body> and stay above it. */
+@media (min-width: 1024px) {
+  /* Concave fillets joining the centered tab ear to the ListPanel card below it. */
+  [data-list-tab-ear]::before,
+  [data-list-tab-ear]::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  [data-list-tab-ear]::before {
+    left: -12px;
+    background: radial-gradient(
+      circle at 0 0,
+      transparent 10.75px,
+      var(--color-border) 11.25px,
+      var(--color-border) 11.75px,
+      #ffffff 12.25px
+    );
+  }
+  [data-list-tab-ear]::after {
+    right: -12px;
+    background: radial-gradient(
+      circle at 12px 0,
+      transparent 10.75px,
+      var(--color-border) 11.25px,
+      var(--color-border) 11.75px,
+      #ffffff 12.25px
+    );
+  }
+
+  html[data-list-fullscreen] main {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 1.25rem 1.5rem;
+    background: var(--color-background);
+  }
+  html[data-list-fullscreen] main :not([data-fs-keep], [data-fs-keep] *):not(:has([data-fs-keep])) {
+    display: none !important;
+  }
+  html[data-list-fullscreen] main :has([data-fs-keep]):not([data-fs-keep], [data-fs-keep] *) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  html[data-list-fullscreen] main :has([data-fs-keep]):not([data-fs-keep], [data-fs-keep] *) > * {
+    margin: 0;
+  }
+  /* The panel's own parts (`ListPanel`: toolbar, `data-list-body`, `data-list-footer`):
+     the content is the one scroll box, both ways, so the toolbar above it and the
+     pagination below it stay put. Scroll boxes a module draws inside the content open
+     up, so the sticky table header sticks to the content box. */
+  html[data-list-fullscreen] [data-fs-keep='panel'] {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-list-fullscreen] [data-list-panel] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  html[data-list-fullscreen] [data-list-panel] > *,
+  html[data-list-fullscreen] [data-list-body] > * {
+    flex-shrink: 0;
+  }
+  html[data-list-fullscreen] [data-list-panel] > [data-list-body] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  html[data-list-fullscreen] [data-list-body] :is(.overflow-x-auto, .overflow-auto) {
+    overflow: visible;
+  }
+}
+
+/* Going in and out of full screen the table panel morphs between its two boxes
+   (`document.startViewTransition` in `useListFullscreen`) and the page header (title,
+   subtitle, actions) slides and widens to its new box as one piece (no cross-fade of
+   its two snapshots); the rest of the page cross-fades. */
+[data-list-panel] {
+  view-transition-name: tc-list-panel;
+}
+[data-fs-keep='header'] {
+  view-transition-name: tc-page-header;
+}
+[data-fs-keep='tabs'] {
+  view-transition-name: tc-page-tabs;
+}
+::view-transition-group(tc-list-panel),
+::view-transition-group(tc-page-header),
+::view-transition-group(tc-page-tabs),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(tc-list-panel),
+::view-transition-new(tc-list-panel) {
+  height: 100%;
+  animation-duration: 280ms;
+}
+::view-transition-new(tc-page-header),
+::view-transition-new(tc-page-tabs) {
+  animation: none;
+}
+::view-transition-old(tc-page-header),
+::view-transition-old(tc-page-tabs) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Sidebar scrollbar en blanco suave sobre fondo oscuro */
 aside ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);
 }
@@ -315,7 +605,7 @@ aside {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
-/* Summary card badge area — thumb color driven by --sb-thumb CSS var */
+/* Summary card badge area thumb color driven by --sb-thumb CSS var */
 .badges-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--sb-thumb, var(--color-primary)) rgba(0, 0, 0, 0.08);
@@ -332,205 +622,143 @@ aside {
   border-radius: 9999px;
 }
 
-/* ── Intro.js tour — TerraCore theme ───────────────────── */
-/* ── Tour tooltip ────────────────────────────────────────────── */
+/* ── Guided tour (intro.js) ───────────────────────────────────
+   The tooltip is drawn like the app's modals (ModalShell): a white card, the step's
+   icon in a tinted chip next to the title, and a footer row of the standard buttons
+   (TourFooter: Cerrar, Anterior outline, Siguiente primary). Both come from lib/tourDecor.ts. */
 .tc-tour-tooltip.introjs-tooltip {
-  background-color: #1b4332;
-  color: #f9f7f4;
-  border: 1px solid #285a44;
-  border-radius: 10px;
+  background-color: var(--color-card);
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
   font-family: 'Inter', sans-serif;
   font-size: 14px;
-  line-height: 1.55;
-  min-width: 280px;
-  max-width: 320px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  line-height: 1.6;
+  min-width: 380px;
+  max-width: 480px;
+  box-shadow:
+    0 20px 25px -5px rgba(0, 0, 0, 0.1),
+    0 8px 10px -6px rgba(0, 0, 0, 0.1);
   padding: 0;
   overflow: hidden;
+  transition: none;
 }
 
-/* Header: title only (skip is moved out by JS) */
 .tc-tour-tooltip .introjs-tooltip-header {
-  padding: 20px 20px 0;
+  padding: 28px 28px 0;
+  min-height: 0;
 }
 
 .tc-tour-tooltip .introjs-tooltip-title {
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
-  width: 100%;
-}
-
-/* Body text */
-.tc-tour-tooltip .introjs-tooltiptext {
-  color: rgba(249, 247, 244, 0.88);
-  padding: 8px 20px 0;
-  font-size: 13.5px;
-}
-
-/* Bullets */
-.tc-tour-tooltip .introjs-bullets {
-  padding: 10px 20px 0;
-}
-
-.tc-tour-tooltip .introjs-bullets ul li a {
-  background: rgba(249, 247, 244, 0.3);
-}
-
-.tc-tour-tooltip .introjs-bullets ul li a.active,
-.tc-tour-tooltip .introjs-bullets ul li a:hover {
-  background: #d97706;
-}
-
-/* Buttons row: 3 centered */
-.tc-tour-tooltip .introjs-tooltipbuttons {
   display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  color: var(--color-foreground);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.tc-tour-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 14px 20px 18px;
-  margin-top: 14px;
-  white-space: normal;
+  flex-shrink: 0;
+  background-color: var(--color-primary-50);
+  color: var(--color-primary);
 }
 
-/* Base button — reset inline + float from introjs defaults */
-.tc-tour-tooltip .introjs-button {
+.tc-tour-icon--logo {
+  background-color: var(--color-primary-50);
+  padding: 6px;
+}
+
+.tc-tour-icon--logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The welcome's line under the greeting. */
+.tc-tour-tagline {
   display: block;
-  float: none;
-  box-sizing: border-box;
-  min-width: 80px;
-  background-color: #d97706;
-  color: #ffffff;
-  border: none;
-  border-radius: 6px;
-  font-family: 'Inter', sans-serif;
-  font-size: 13px;
+  margin-bottom: 10px;
+  color: var(--color-primary);
+  font-size: 15px;
   font-weight: 600;
-  padding: 8px 6px;
-  cursor: pointer;
-  text-shadow: none;
-  text-align: center;
-  text-decoration: none;
-  line-height: 1.3;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
 }
 
-.tc-tour-tooltip .introjs-button:hover {
-  background-color: #b36110;
-  color: #ffffff;
+.tc-tour-tooltip .introjs-tooltiptext {
+  color: var(--color-muted-foreground);
+  padding: 16px 28px 0;
+  font-size: 15px;
 }
 
-/* Anterior: ghost */
-.tc-tour-tooltip .introjs-prevbutton {
-  background-color: transparent;
-  color: rgba(249, 247, 244, 0.7);
-  border: 1px solid rgba(249, 247, 244, 0.22);
+.tc-tour-tooltip .introjs-tooltiptext strong {
+  color: var(--color-foreground);
 }
 
-.tc-tour-tooltip .introjs-prevbutton:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #f9f7f4;
-}
-
-/* Disabled prev (first step) — keep grid slot but invisible */
-.tc-tour-tooltip .introjs-disabled,
-.tc-tour-tooltip .introjs-disabled:hover {
-  background-color: transparent;
-  border-color: transparent;
-  color: transparent;
-  cursor: default;
-  pointer-events: none;
-  box-shadow: none;
-}
-
-/* Skip button (moved into grid by JS) — reset absolute defaults */
-.tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton {
-  position: static;
-  top: auto;
-  right: auto;
-  min-width: 80px;
-  height: auto;
-  line-height: 1.3;
-  display: block;
-  float: none;
-  background-color: transparent;
-  color: rgba(249, 247, 244, 0.55);
-  font-family: 'Inter', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid rgba(249, 247, 244, 0.22);
-  border-radius: 6px;
-  padding: 8px 6px;
-  text-align: center;
-  cursor: pointer;
-  text-decoration: none;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
-}
-
-.tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #f9f7f4;
-}
-
-/* Hide skip while still in header (before JS moves it) */
-.tc-tour-tooltip .introjs-tooltip-header .introjs-skipbutton {
-  display: none;
-}
-
-.tc-tour-tooltip .introjs-bullets ul li a {
-  background: rgba(249, 247, 244, 0.3);
-}
-
-.tc-tour-tooltip .introjs-bullets ul li a.active,
-.tc-tour-tooltip .introjs-bullets ul li a:hover {
-  background: #d97706;
-}
-
-.introjs-overlay {
-  background-color: rgba(13, 42, 31, 0.6) !important;
-}
-
-.introjs-helperLayer {
-  border-radius: 8px;
-  box-shadow:
-    rgba(13, 42, 31, 0.7) 0 0 0 9999px,
-    0 0 0 3px #1b4332 !important;
-}
-
-/* Progress bar (replaces bullets: too many steps for one row) */
+/* Progress bar (no bullets: too many steps for one row) */
 .tc-tour-tooltip .introjs-progress {
   height: 4px;
-  margin: 14px 20px 0;
-  background-color: rgba(249, 247, 244, 0.15);
+  margin: 24px 28px 0;
+  background-color: var(--color-muted);
   border-radius: 9999px;
   overflow: hidden;
 }
 
 .tc-tour-tooltip .introjs-progressbar {
-  background-color: #d97706;
+  background-color: var(--color-primary);
   border-radius: 9999px;
   transition: width 200ms ease;
 }
 
-/* Offline step: highlighted as a feature */
-.tc-tour-tooltip--feature.introjs-tooltip {
-  border-color: #d97706;
+/* Footer: intro.js's own buttons stay hidden (TourFooter clicks them); the row only frames
+   TourFooter, the app's Buttons. */
+.tc-tour-tooltip .introjs-tooltipbuttons {
+  display: block;
+  border-top: 1px solid var(--color-border);
+  padding: 18px 28px 22px;
+  margin-top: 24px;
+  white-space: normal;
+}
+
+.tc-tour-tooltip .introjs-tooltipbuttons > .introjs-button,
+.tc-tour-tooltip .introjs-skipbutton {
+  display: none;
+}
+
+.introjs-overlay {
+  background-color: rgba(13, 42, 31, 0.55) !important;
+}
+
+.introjs-helperLayer {
+  border-radius: 10px;
   box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(217, 119, 6, 0.35);
+    rgba(13, 42, 31, 0.55) 0 0 0 9999px,
+    0 0 0 3px var(--color-primary-300) !important;
+}
+
+/* Offline step: highlighted as a feature */
+.tc-tour-tooltip--feature .tc-tour-icon {
+  background-color: var(--color-accent-50);
+  color: var(--color-accent);
 }
 
 .tc-tour-badge {
-  display: inline-block;
-  margin-bottom: 8px;
-  padding: 2px 8px;
+  /* Its own line: the step text starts below it, not next to it. */
+  display: block;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 2px 10px;
   border-radius: 9999px;
-  background-color: rgba(217, 119, 6, 0.18);
-  color: #fbbf24;
+  background-color: var(--color-accent-50);
+  color: var(--color-accent-700);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -539,17 +767,20 @@ aside {
 
 .tc-tour-legend {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
+  margin: 14px 0 0;
+  padding: 12px 14px;
   display: grid;
-  gap: 4px;
-  font-size: 12.5px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-foreground);
+  background-color: var(--color-muted);
+  border-radius: 10px;
 }
 
 .tc-tour-legend li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .tc-tour-dot {
@@ -573,7 +804,7 @@ aside {
 
 /* Outline, not box-shadow: the helper layer's shadow is the dimmed overlay */
 .introjs-helperLayer.tc-tour-highlight--feature {
-  outline: 2px solid #d97706;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   animation: tc-tour-pulse 1.6s ease-in-out infinite;
 }
@@ -600,6 +831,21 @@ aside {
   .tc-tour-tooltip.introjs-tooltip {
     min-width: 0;
     max-width: calc(100vw - 32px);
+  }
+  .tc-tour-tooltip .introjs-tooltip-header {
+    padding: 20px 16px 0;
+  }
+  .tc-tour-tooltip .introjs-tooltiptext {
+    padding: 12px 16px 0;
+  }
+  .tc-tour-tooltip .introjs-progress {
+    margin: 16px 16px 0;
+  }
+  .tc-tour-tooltip .introjs-tooltipbuttons {
+    padding: 14px 16px 18px;
+  }
+  .tc-tour-footer button {
+    flex: 1 1 auto;
   }
 }
 

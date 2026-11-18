@@ -3,50 +3,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
+  getStoredToken: () => localStorage.getItem('tc_access'),
 }))
 
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import {
   FacilityLimitError,
-  createFacility,
-  deleteFacility,
-  getFacilities,
+  facilityFromRow,
   getFacilityPermissions,
   grantFacilityAccess,
+  offlineFacilityLimitError,
   revokeFacilityAccess,
-  updateFacility,
+  toFacilityError,
 } from '@/features/facilities/facilitiesService'
-import type { Facility, FacilityDraft } from '@/features/facilities/types'
-
-const DRAFT: FacilityDraft = {
-  name: 'Finca La Esperanza',
-  type: 'farm',
-  address: 'Km 4',
-  is_active: true,
-}
-
-const FACILITY: Facility = {
-  id: 'f-1',
-  name: 'Finca La Esperanza',
-  type: 'farm',
-  address: 'Km 4',
-  is_active: true,
-  created_at: '2026-07-24T10:00:00Z',
-}
+import { ApiError } from '@/lib/apiError'
+import { writeStatusCache } from '@/lib/statusCache'
 
 function jsonResponse(status: number, body: unknown): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
-}
-
-async function captureError(run: () => Promise<unknown>): Promise<unknown> {
-  let caught: unknown
-  try {
-    await run()
-  } catch (e) {
-    caught = e
-  }
-  if (caught === undefined) throw new Error('expected the call to reject')
-  return caught
 }
 
 function lastCall() {
@@ -54,83 +28,91 @@ function lastCall() {
   return calls[calls.length - 1]
 }
 
-describe('facilitiesService', () => {
-  beforeEach(() => {
-    vi.mocked(fetchWithAuth).mockReset()
-    vi.mocked(fetchAllPages).mockReset()
-  })
+/** A `<tenant>:<user>` token so the saved status has an owner to belong to. */
+function saveStatus(status: Record<string, unknown>) {
+  const claims = btoa(JSON.stringify({ user_id: 'u-1', tenant_id: 't-1' }))
+  localStorage.setItem('tc_access', `h.${claims}.s`)
+  writeStatusCache(status)
+}
 
-  it('lists facilities through the paginated helper', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue([FACILITY])
-    await expect(getFacilities()).resolves.toEqual([FACILITY])
-    expect(fetchAllPages).toHaveBeenCalledWith('/api/v1/facilities/')
-  })
+function LIMIT(plan: string, limit: number | null, used: number) {
+  return {
+    limit,
+    used,
+    remaining: limit === null ? null : Math.max(0, limit - used),
+    reached: limit !== null && used >= limit,
+    next_plan: plan === 'semilla' ? 'profesional' : plan === 'profesional' ? 'enterprise' : null,
+  }
+}
 
-  it('creates a facility with the draft as body', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(201, FACILITY))
-    await expect(createFacility(DRAFT)).resolves.toEqual(FACILITY)
+describe('facility limit errors', () => {
+  beforeEach(() => localStorage.clear())
 
-    const [url, init] = lastCall()
-    expect(url).toBe('/api/v1/facilities/')
-    expect(init?.method).toBe('POST')
-    expect(JSON.parse(String(init?.body))).toEqual(DRAFT)
-  })
+  const LIMIT_BODY = {
+    detail: 'Alcanzaste el límite de 1 sede en tu plan SEMILLA. Mejora tu plan para agregar más.',
+    current_count: 1,
+    limit: 1,
+    plan: 'SEMILLA',
+    upgrade_url: 'https://terracoreapp.co/#precios',
+  }
 
-  it('turns the plan cap 400 into a FacilityLimitError carrying the upgrade url', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(
-      jsonResponse(400, {
-        detail:
-          'Alcanzaste el límite de 1 sede en tu plan SEMILLA. Mejora tu plan para agregar más.',
-        current_count: 1,
-        limit: 1,
-        plan: 'SEMILLA',
-        upgrade_url: 'https://terracoreapp.co/#precios',
-      }),
-    )
-
-    const error = (await captureError(() => createFacility(DRAFT))) as FacilityLimitError
+  it('turns the plan cap 400 into a FacilityLimitError carrying the upgrade url', () => {
+    const error = toFacilityError(new ApiError(400, LIMIT_BODY.detail, LIMIT_BODY))
     expect(error).toBeInstanceOf(FacilityLimitError)
-    expect(error.message).toContain('límite de 1 sede')
-    expect(error.currentCount).toBe(1)
-    expect(error.limit).toBe(1)
-    expect(error.plan).toBe('SEMILLA')
-    expect(error.upgradeUrl).toBe('https://terracoreapp.co/#precios')
+    const limit = error as FacilityLimitError
+    expect(limit.message).toContain('límite de 1 sede')
+    expect(limit.currentCount).toBe(1)
+    expect(limit.limit).toBe(1)
+    expect(limit.plan).toBe('SEMILLA')
+    expect(limit.upgradeUrl).toBe('https://terracoreapp.co/#precios')
   })
 
-  it('keeps a plain validation 400 as a plain Error', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(
-      jsonResponse(400, {
-        name: ['Ya existe una sede con este nombre.'],
+  it('keeps a plain validation 400 and any other error as they are', () => {
+    const plain = new ApiError(400, 'Ya existe una sede con este nombre.', {
+      name: ['Ya existe una sede con este nombre.'],
+    })
+    expect(toFacilityError(plain)).toBe(plain)
+    const other = new Error('x')
+    expect(toFacilityError(other)).toBe(other)
+  })
+
+  it('the cap of a creation made offline comes from the last known limits', () => {
+    saveStatus({ plan: 'semilla', limits: { facilities: LIMIT('semilla', 1, 1) } })
+    const blocked = offlineFacilityLimitError(1)
+    expect(blocked).toBeInstanceOf(FacilityLimitError)
+    expect(blocked?.limit).toBe(1)
+    expect(blocked?.nextPlan).toBe('profesional')
+  })
+
+  it('counts the facilities on this device, not the served count, when checking offline', () => {
+    saveStatus({ plan: 'profesional', limits: { facilities: LIMIT('profesional', 5, 2) } })
+    // The server said 2 used, but this device already holds 5 (3 created offline).
+    expect(offlineFacilityLimitError(5)).toBeInstanceOf(FacilityLimitError)
+    expect(offlineFacilityLimitError(2)).toBeNull()
+  })
+
+  it('does not block when the plan has no cap or nothing is known yet', () => {
+    expect(offlineFacilityLimitError(9)).toBeNull()
+    saveStatus({ plan: 'enterprise', limits: { facilities: LIMIT('enterprise', null, 9) } })
+    expect(offlineFacilityLimitError(9)).toBeNull()
+  })
+})
+
+describe('facilityFromRow', () => {
+  it('reads a Dexie row and flags the ones waiting to sync', () => {
+    expect(
+      facilityFromRow({
+        id: 'f-1',
+        name: 'La Esperanza',
+        type: 'farm',
+        address: null,
+        _dirty: true,
       }),
-    )
-
-    const error = (await captureError(() => createFacility(DRAFT))) as Error
-    expect(error).not.toBeInstanceOf(FacilityLimitError)
-    expect(error.message).toBe('Ya existe una sede con este nombre.')
-  })
-
-  it('falls back to the status code when the body is not json', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => {
-        throw new Error('not json')
-      },
-    } as unknown as Response)
-
-    await expect(createFacility(DRAFT)).rejects.toThrow('500')
-  })
-
-  it('patches and deletes by id', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, FACILITY))
-    await updateFacility('f-1', DRAFT)
-    expect(lastCall()[0]).toBe('/api/v1/facilities/f-1/')
-    expect(lastCall()[1]?.method).toBe('PATCH')
-
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(204, null))
-    await deleteFacility('f-1')
-    expect(lastCall()[0]).toBe('/api/v1/facilities/f-1/')
-    expect(lastCall()[1]?.method).toBe('DELETE')
+    ).toMatchObject({ id: 'f-1', address: '', is_active: true, _dirty: true })
+    expect(facilityFromRow({ id: 'f-2', name: 'x', is_active: false })).toMatchObject({
+      is_active: false,
+      _dirty: undefined,
+    })
   })
 })
 

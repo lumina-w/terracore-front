@@ -43,6 +43,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 function lote(uuid: string, code: string, producto: string): LoteProd {
@@ -79,7 +80,6 @@ function mockRole(role: 'admin' | 'operator') {
     canWrite: true,
     canDelete: isAdmin,
     canExport: true,
-    exportBlockedBy: null,
     canImport: isAdmin,
   })
 }
@@ -117,6 +117,7 @@ beforeEach(() => {
   vi.mocked(useTrialGuard).mockReturnValue({
     isBlocked: false,
     isReadOnly: false,
+    isExportBlocked: false,
     needsCard: false,
     status: null,
   })
@@ -131,6 +132,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete,
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,

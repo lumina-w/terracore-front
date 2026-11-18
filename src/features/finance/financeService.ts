@@ -17,7 +17,7 @@ import type {
   Supplier,
   SupplierDraft,
 } from './types'
-import { throwApiError } from '@/lib/apiError'
+import { ApiError, throwApiError } from '@/lib/apiError'
 import { hasLevel } from './tabs'
 
 const BASE = '/api/v1/finance'
@@ -72,26 +72,55 @@ export function statementFromBackend(b: BackendStatement): Statement {
     netProfit: num(b.net_profit),
     inventoryValue: num(b.inventory_value),
     toolsValue: num(b.tools_value),
+    toolsApplicable: b.tools_applicable ?? pro,
     livestockValue: num(b.livestock_value),
     estimatedEquity: num(b.estimated_equity),
-    supplyExpenses: pro ? optNum(b.supply_expenses) : null,
-    productionCosts: pro ? optNum(b.production_costs) : null,
+    // Statements saved before these categories existed show 0 in them.
+    animalExpenses: num(b.animal_expenses),
+    cropExpenses: num(b.crop_expenses),
+    animalSales: num(b.animal_sales),
+    // Supply and production costs are in every plan now; tools start at Profesional.
+    supplyExpenses: num(b.supply_expenses),
+    productionCosts: num(b.production_costs),
     toolExpenses: pro ? optNum(b.tool_expenses) : null,
+    personnelExpenses: num(b.personnel_expenses),
+    otherExpenses: num(b.other_expenses),
+    cashIn: num(b.cash_in),
+    cashOut: num(b.cash_out),
+    receivable: num(b.receivable),
+    payable: num(b.payable),
     fixedCosts: enterprise ? optNum(b.fixed_costs) : null,
     variableCosts: enterprise ? optNum(b.variable_costs) : null,
     lossTotal: enterprise ? optNum(b.loss_total) : null,
+    costStructure: enterprise ? (b.cost_structure ? mapValues(b.cost_structure) : {}) : null,
     isClosed: Boolean(b.is_closed),
     generatedAt: b.generated_at,
+    equityAsOf: b.equity_as_of === 'today' ? 'today' : null,
+    equityNote: b.equity_note ?? null,
   }
 }
 
 /**
- * Never takes a facility. The endpoint answers 400 when `?facility=` is sent:
- * the persisted history is written company-wide, and the backend points at
- * `/finance/summary/?facility=` for the per-facility figures instead.
+ * The saved history: the consolidated one, or the one of a facility with
+ * `?facility=` (two lists the server never mixes). The screen loads it through
+ * `loadStatements` (`localFinance.ts`), which also covers offline and a backend
+ * from before the history existed per facility.
  */
-export async function getStatements(): Promise<Statement[]> {
-  const raw = await fetchAllPages<BackendStatement>(`${BASE}/statements/`)
+export async function getStatements(facilityId: string | null = null): Promise<Statement[]> {
+  let raw: BackendStatement[]
+  try {
+    raw = await fetchAllPages<BackendStatement>(withFacility(`${BASE}/statements/`, facilityId))
+  } catch (e) {
+    // `fetchAllPages` reports a failed page as an Error whose message is the status.
+    const status = e instanceof Error && /^\d{3}$/.test(e.message) ? Number(e.message) : null
+    if (status === 403) {
+      throw new ApiError(403, 'Sin acceso al histórico de resultados.')
+    }
+    if (status !== null) {
+      throw new ApiError(status, `El servidor respondió ${status}. Intenta de nuevo más tarde.`)
+    }
+    throw e
+  }
   return raw.map(statementFromBackend)
 }
 
@@ -113,6 +142,8 @@ export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
     marginPct: b.margin_pct === null ? null : Number(b.margin_pct),
     isOverBudget: Boolean(b.is_over_budget),
     computedAt: b.computed_at,
+    quantity: b.quantity === undefined || b.quantity === null ? null : Number(b.quantity),
+    unitCost: b.unit_cost === undefined || b.unit_cost === null ? null : Number(b.unit_cost),
   }
 }
 
@@ -135,6 +166,7 @@ export function supplierFromBackend(b: BackendSupplier): Supplier {
     notes: b.notes ?? '',
     isActive: Boolean(b.is_active),
     createdAt: b.created_at,
+    pending: b._dirty === true ? true : undefined,
   }
 }
 
@@ -181,6 +213,10 @@ export async function deleteSupplier(id: string): Promise<void> {
 
 // ── Purchases ─────────────────────────────────────────────────────────────────
 
+function itemsTotal(items: BackendPurchase['items']): number {
+  return items.reduce((sum, i) => sum + num(i.quantity) * num(i.unit_cost), 0)
+}
+
 export function purchaseFromBackend(b: BackendPurchase): Purchase {
   return {
     id: b.id,
@@ -190,15 +226,24 @@ export function purchaseFromBackend(b: BackendPurchase): Purchase {
     date: b.date,
     invoiceNumber: b.invoice_number ?? '',
     status: b.status,
-    totalAmount: num(b.total_amount),
+    // Pending or edited offline, the row has no server total: it is the items'.
+    totalAmount:
+      b.total_amount === undefined || b.total_amount === null || b._dirty === true
+        ? itemsTotal(b.items ?? [])
+        : num(b.total_amount),
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     items: (b.items ?? []).map((i) => ({
       supply: i.supply,
       description: i.description ?? '',
       quantity: num(i.quantity),
       unitCost: num(i.unit_cost),
-      subtotal: num(i.subtotal),
+      subtotal:
+        i.subtotal === undefined || i.subtotal === null
+          ? num(i.quantity) * num(i.unit_cost)
+          : num(i.subtotal),
     })),
+    pending: b._dirty === true ? true : undefined,
   }
 }
 
@@ -276,6 +321,7 @@ export function lossFromBackend(b: BackendLossRecord): LossRecord {
     quantity: b.quantity === null ? null : Number(b.quantity),
     recordedByName: b.recorded_by_name ?? '',
     createdAt: b.created_at,
+    pending: b._dirty === true ? true : undefined,
   }
 }
 

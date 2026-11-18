@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Insumo, BackendSupply } from '@/features/insumos/types'
 import {
@@ -6,6 +7,7 @@ import {
   toBackend,
   toBackendUpdate,
   adjustStock,
+  queueStockAdjustment,
   type StockReason,
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
@@ -13,15 +15,19 @@ import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
+import { readLiveSupplies } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
 export function useInsumos() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
 
-  const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
+  // With the provisional stock effects of records still waiting to sync on top.
+  const rawSupplies = useLiveQuery(() => readLiveSupplies(), [])
 
   const insumos = useMemo(
     () =>
@@ -39,9 +45,10 @@ export function useInsumos() {
 
   const create = async (i: Insumo) => {
     const now = new Date().toISOString()
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    const scope = facilityId ? { facility: facilityId } : {}
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    const scope = { facility: resolveFacility(facilityId ? null : i.facility) }
 
     if (isOnline) {
       let created = false
@@ -84,6 +91,7 @@ export function useInsumos() {
   }
 
   const update = async (i: Insumo) => {
+    await assertFacilityAllows('supplies', i._uuid, 'edit')
     // Neither the PATCH nor the outbox carry quantity: stock only changes
     // through a stock movement. /sync/ turns a quantity it receives into an
     // "Ajuste manual" against the server's stock, so a stale local quantity
@@ -106,6 +114,7 @@ export function useInsumos() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('supplies', uuid, 'delete')
     await offlineMutation({
       model: 'supplies',
       operation: 'delete',
@@ -118,15 +127,20 @@ export function useInsumos() {
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
-      const res = await fetchWithAuth('/api/v1/inventory/supplies/bulk-delete/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: uuids }),
-      })
-      // The server answered: a rejection is shown, never queued for /sync/.
-      if (!res.ok) await throwApiError(res)
-      await db.supplies.bulkDelete(uuids)
-      return
+      try {
+        const res = await fetchWithAuth('/api/v1/inventory/supplies/bulk-delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: uuids }),
+        })
+        // The server answered: a rejection is shown, never queued for /sync/.
+        if (!res.ok) await throwApiError(res)
+        await db.supplies.bulkDelete(uuids)
+        return
+      } catch (e) {
+        // Only a connection that dropped falls through to the outbox.
+        if (!isNetworkError(e)) throw e
+      }
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {
@@ -161,10 +175,7 @@ export function useInsumos() {
     nota: string,
     reason?: StockReason,
   ) => {
-    const supply = await db.supplies.get(uuid)
-    const currentQty = Number((supply as unknown as Record<string, unknown>)?.quantity ?? 0)
-    const newQty = tipo === 'entrada' ? currentQty + cantidad : Math.max(0, currentQty - cantidad)
-
+    await assertFacilityAllows('supplies', uuid, 'edit')
     if (isOnline) {
       try {
         // adjustStock writes the stock the server answered into Dexie.
@@ -176,21 +187,8 @@ export function useInsumos() {
       }
     }
 
-    // Offline: update quantity locally + outbox. `quantity_base` is the stock
-    // this device knew before adjusting, so /sync/ applies the difference on
-    // top of the server's stock instead of overwriting what another device
-    // moved meanwhile (the outbox keeps the first base across adjustments).
-    // `adjustment_id` makes a retried push count once.
-    await db.supplies.update(uuid, { quantity: newQty, _dirty: true })
-    if (supply) {
-      await addToOutbox('supplies', 'update', uuid, {
-        ...(supply as unknown as Record<string, unknown>),
-        quantity: newQty,
-        quantity_base: currentQty,
-        adjustment_id: crypto.randomUUID(),
-        id: uuid,
-      })
-    }
+    // Offline: update quantity locally + outbox (see `queueStockAdjustment`).
+    await queueStockAdjustment(uuid, tipo, cantidad)
   }
 
   return {

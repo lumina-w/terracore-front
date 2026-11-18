@@ -22,7 +22,7 @@ export function Label({ htmlFor, required, optional, size, children, className }
     >
       {children}
       {required && (
-        <span aria-hidden="true" className="ml-0.5 text-accent">
+        <span aria-hidden="true" className="ml-0.5 text-destructive">
           *
         </span>
       )}

@@ -15,6 +15,9 @@ vi.hoisted(() => {
   vi.setSystemTime(new Date('2026-09-15T15:00:00Z'))
 })
 
+/** `exited_at` of Lucera, for the tests of an animal that left the herd. */
+const lucera = vi.hoisted(() => ({ exitedAt: null as string | null }))
+
 const net = vi.hoisted(() => ({
   /** What `useOnlineStatus` reports. */
   status: true,
@@ -44,6 +47,7 @@ vi.mock('@/context/facility-context', () => ({
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
+  fetchLive: vi.fn(),
   getAuthHeader: () => ({}),
   getStoredToken: () => null,
 }))
@@ -66,7 +70,6 @@ vi.mock('@/hooks/useRole', () => ({
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   }),
 }))
@@ -80,6 +83,7 @@ vi.mock('@/hooks/useAnimales', () => ({
         tipo: 'Bovino',
         raza: 'Holstein',
         salud: 'Saludable',
+        exited_at: lucera.exitedAt,
       },
     ],
     loading: false,
@@ -164,6 +168,7 @@ let server: FakeHealthServer
 
 beforeEach(async () => {
   resetFakeDb(fake)
+  lucera.exitedAt = null
   localStorage.clear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -185,6 +190,8 @@ beforeEach(async () => {
   vi.mocked(fetchWithAuth).mockImplementation(server.fetch)
   // The device starts in sync with the server: supplies in Dexie, a last_sync.
   await pullFromServer(fetchWithAuth)
+  // Registering needs at least one place on the farm, or the create button stays disabled.
+  await fake.locations.put({ id: 'loc-1', facility: 'f-1', name: 'Potrero 1' })
   // The veterinarians a device that went offline had already loaded.
   localStorage.setItem(
     'terracore_vets_cache',
@@ -208,27 +215,37 @@ function renderPage() {
 /** Opens CustomSelect by the text its trigger shows and picks an option. */
 async function pick(trigger: string, option: string) {
   await userEvent.click(screen.getByText(trigger))
-  const drop = document.querySelector('[data-csel-drop]') as HTMLElement
+  const drop = document.querySelector('[data-cs-drop]') as HTMLElement
   fireEvent.mouseDown(within(drop).getByText(option))
 }
 
 /** Registers a vaccination of Lucera with Aftosa, 2 ml, as a user would. */
-async function registerVaccination() {
+async function registerVaccination(doseText = '2') {
   renderPage()
-  await userEvent.click(await screen.findByText('Historial'))
-  await userEvent.click(screen.getAllByRole('button', { name: /Registrar vacuna/ })[0])
-  await screen.findByRole('heading', { name: 'Registrar vacuna' })
+  // Nueva vacuna lives in the page header of the Por animal tab, like Insumos.
+  await userEvent.click(await screen.findByText('Por animal'))
+  await userEvent.click(screen.getAllByRole('button', { name: /Agregar vacuna/ })[0])
+  await screen.findByRole('heading', { name: 'Nuevo evento de salud' })
 
-  await pick('— Seleccionar —', 'Ana Ruiz')
-  await pick('— Seleccionar vacuna —', 'Aftosa')
+  await pick('Seleccionar', 'Ana Ruiz')
+  // The vaccine comes from Insumos and the only one there is picked by default.
+  expect(screen.getByText('Aftosa')).toBeInTheDocument()
   const dose = screen.getByDisplayValue('5')
   await userEvent.clear(dose)
-  await userEvent.type(dose, '2')
+  await userEvent.type(dose, doseText)
   await userEvent.click(screen.getByText('DD/MM/AAAA'))
   const calendar = document.querySelector('[data-dp-drop]') as HTMLElement
   fireEvent.mouseDown(within(calendar).getByText('28'))
 
-  await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+  // What the dose takes from the vaccine's stock shows read-only, in its unit.
+  expect(screen.getByTestId('dose-discount')).toHaveTextContent(/de Aftosa/)
+
+  // The extra cost is required on create; 0 is a valid cost.
+  await userEvent.type(screen.getByPlaceholderText('0'), '0')
+  // So are the hours of work.
+  await userEvent.type(screen.getByPlaceholderText('Ej. 2,5'), '1')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 }
 
 function outboxOf(model: string) {
@@ -236,10 +253,29 @@ function outboxOf(model: string) {
 }
 
 describe('registering a vaccination without connection', () => {
+  it('takes a dose with up to 3 decimals and shows that discount provisionally', async () => {
+    net.status = false
+    net.reachable = false
+
+    await registerVaccination('0,125')
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Nuevo evento de salud' })).toBeNull(),
+    )
+    const [entry] = outboxOf('vaccine_records')
+    expect(entry).toMatchObject({
+      payload: { vaccine_name: 'Aftosa', dose: '0.125', dose_supply: 'vac-1' },
+    })
+    // The push discounts it on the server; until then it is a local effect.
+    const effects = await fake.local_effects.toArray()
+    expect(effects).toHaveLength(1)
+    expect(effects[0].lines).toEqual([{ supply_id: 'vac-1', delta: -0.125 }])
+  })
+
   it.each([
     ['the device is offline', { status: false, reachable: false }],
     ['the connection drops while the app thinks it is online', { status: true, reachable: false }],
-  ])('queues the record and its dose discount and closes the modal when %s', async (_, state) => {
+  ])('queues only the record, which carries its product, when %s', async (_, state) => {
     net.status = state.status
     net.reachable = state.reachable
 
@@ -247,59 +283,47 @@ describe('registering a vaccination without connection', () => {
 
     // The modal closes on success: no error, nothing left to save twice.
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
+      expect(screen.queryByRole('heading', { name: 'Nuevo evento de salud' })).toBeNull(),
     )
     expect(await screen.findByText(/Vacunación de Lucera guardada sin conexión/)).toBeVisible()
     expect(screen.queryByText(/Failed to fetch/)).toBeNull()
 
-    // The record and the dose discount wait in the outbox, one entry each.
+    // One entry: the server discounts `dose_supply` when it creates the record,
+    // so no separate stock adjustment travels with it.
     const records = outboxOf('vaccine_records')
     expect(records).toHaveLength(1)
     expect(records[0]).toMatchObject({
       operation: 'create',
-      payload: { vaccine_name: 'Aftosa', dose: '2', animal: 'ani-1' },
+      payload: { vaccine_name: 'Aftosa', dose: '2', animal: 'ani-1', dose_supply: 'vac-1' },
     })
-    const stock = outboxOf('supplies')
-    expect(stock).toHaveLength(1)
-    expect(stock[0]).toMatchObject({
-      operation: 'update',
-      record_id: 'vac-1',
-      payload: { quantity: 8, quantity_base: 10 },
-    })
-    expect(typeof (stock[0].payload as Row).adjustment_id).toBe('string')
-    expect(Number((await fake.supplies.get('vac-1'))?.quantity)).toBe(8)
+    expect(outboxOf('supplies')).toHaveLength(0)
     expect(server.vaccines.size).toBe(0)
 
-    // Back online, the sync empties the outbox: one record, one discount.
     net.status = true
     net.reachable = true
     renderHook(() => useSync())
 
     await waitFor(() => expect(fake.outbox.store.size).toBe(0))
     expect(server.vaccines.size).toBe(1)
-    expect([...server.vaccines.values()][0]).toMatchObject({ vaccine_name: 'Aftosa', dose: '2' })
-    expect(server.supplies.copy('vac-1').quantity).toBe('8.00')
-    await waitFor(async () =>
-      expect(await fake.supplies.get('vac-1')).toMatchObject({ quantity: '8.00', _dirty: false }),
-    )
+    expect([...server.vaccines.values()][0]).toMatchObject({
+      vaccine_name: 'Aftosa',
+      dose: '2',
+      dose_supply: 'vac-1',
+    })
   })
 })
 
 describe('registering a vaccination online', () => {
-  it('keeps the record once and closes the modal when the server refuses the dose discount', async () => {
-    server.refuseStock = 'Stock insuficiente. Disponible: 1.0.'
-
+  it('sends the product with the record and never calls decrease-stock', async () => {
     await registerVaccination()
 
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
+      expect(screen.queryByRole('heading', { name: 'Nuevo evento de salud' })).toBeNull(),
     )
-    expect(await screen.findByText(/Stock insuficiente\. Disponible: 1\.0\./)).toBeVisible()
     expect(server.requests.filter((r) => r === 'POST /api/v1/health/vaccines/')).toHaveLength(1)
-    expect(server.vaccines.size).toBe(1)
-    // A refusal is the server's answer: it is shown, never queued for /sync/.
+    expect(server.requests.some((r) => r.includes('decrease-stock'))).toBe(false)
+    expect([...server.vaccines.values()][0]).toMatchObject({ dose_supply: 'vac-1' })
     expect(fake.outbox.store.size).toBe(0)
-    expect(server.supplies.copy('vac-1').quantity).toBe('10.00')
   })
 })
 
@@ -308,7 +332,9 @@ describe('empty states speak to the user with tú', () => {
     renderPage()
     await userEvent.click(await screen.findByText('Historial'))
 
-    expect(await screen.findByText('Registra la primera vacunación para verla aquí.')).toBeVisible()
+    expect(
+      await screen.findByText('Agrega tu primer evento o impórtalos desde una plantilla.'),
+    ).toBeVisible()
     expect(screen.queryByText(/Registrá/)).toBeNull()
   })
 
@@ -320,8 +346,10 @@ describe('empty states speak to the user with tú', () => {
       'sin coincidencias',
     )
 
-    // Once in the mobile cards and once in the desktop table.
-    expect(await screen.findAllByText('Ajusta los filtros para ver animales.')).toHaveLength(2)
+    // The shared empty state is rendered once for both responsive layouts.
+    expect(
+      await screen.findAllByText('No hay registros que coincidan con los filtros.'),
+    ).toHaveLength(1)
     expect(screen.queryByText(/Ajustá/)).toBeNull()
   })
 })
@@ -377,5 +405,21 @@ describe('deleting a vaccination online', () => {
     expect(deleted).toBeGreaterThanOrEqual(0)
     expect(server.requests.indexOf('GET /api/v1/sync/', deleted)).toBeGreaterThan(deleted)
     expect(await fake.vaccine_records.get('rec-1')).toBeUndefined()
+  })
+})
+
+describe('an animal that left the herd', () => {
+  it('takes no event dated after the day it left', async () => {
+    lucera.exitedAt = '2026-09-10'
+    renderPage()
+    await userEvent.click(await screen.findByText('Por animal'))
+    await userEvent.click(screen.getAllByRole('button', { name: /Agregar vacuna/ })[0])
+    await screen.findByRole('heading', { name: 'Nuevo evento de salud' })
+
+    // The form opens on today, five days after the exit.
+    expect(
+      screen.getByText(/El animal salió del hato el 10\/09\/2026: la fecha no puede ser posterior/),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 })

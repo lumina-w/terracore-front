@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useModuleAccess, type ModuleAccess } from '@/hooks/useModuleAccess'
 import { ProtectedRoute } from './ProtectedRoute'
 
-export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan. Mejora a Profesional.'
+export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan.'
 
 interface PlanRouteProps {
   children: React.ReactNode
@@ -26,7 +26,11 @@ export function PlanRoute({ children, requiredModule }: PlanRouteProps) {
 function PlanGate({ children, requiredModule }: PlanRouteProps) {
   const moduleAccess = useModuleAccess()
 
-  if (!moduleAccess[requiredModule]) {
+  // The plan is not known yet (first request still out, or a first visit with
+  // no connection): do not send the user away on a guess. The menu stays closed
+  // to the plan modules until the plan is known, and the backend refuses the
+  // module's requests anyway.
+  if (moduleAccess.planKnown !== false && !moduleAccess[requiredModule]) {
     return <Navigate to="/panel" replace state={{ planBlockedMsg: PLAN_BLOCKED_MSG }} />
   }
   return <>{children}</>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { StatusScreen } from '@/components/molecules/status-screen'
 import { Icon } from '@/components/ui/icon'
 import { ActivateLicenseModal } from '@/components/shared/ActivateLicenseModal'
 import { useAuth } from '@/context/auth-context'
@@ -48,62 +49,48 @@ function TenantInactiveDialog() {
 
   return (
     <>
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="tenant-inactive-title"
-        aria-describedby="tenant-inactive-desc"
-        className="fixed inset-0 z-[400] flex items-center justify-center overflow-y-auto bg-background/95 backdrop-blur-sm md:p-4"
-      >
-        <div className="w-full max-w-[420px] bg-white p-6 text-center max-md:min-h-full max-md:max-w-none max-md:px-6 max-md:pt-16 md:rounded-[20px] md:border md:border-border md:p-8 md:shadow-[0_12px_32px_rgba(13,42,31,0.08)]">
-          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-destructive-100">
-            <Icon name="lock" size={26} className="text-destructive-900" />
-          </div>
-          <h2 id="tenant-inactive-title" className="text-xl font-bold text-foreground mb-2">
-            Tu cuenta está inactiva
-          </h2>
-          <p id="tenant-inactive-desc" className="text-sm text-muted-foreground mb-2">
-            {isAdmin
-              ? 'Mientras siga así no podrás consultar ni registrar datos. Ingresa un código de licencia para reactivarla o escríbenos para recuperar el acceso.'
-              : 'Mientras siga así no podrás consultar ni registrar datos. Pide a la persona administradora de tu cuenta que active una licencia, o escríbenos para recuperar el acceso.'}
-          </p>
-          <p className="text-sm text-muted-foreground mb-6">
-            Cuando tu cuenta esté activa, vuelve a iniciar sesión.
-          </p>
-          <div className="flex flex-col gap-3">
-            {isAdmin && (
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                className="h-12 rounded-xl"
-                iconLeft={<Icon name="key-round" size={16} />}
-                onClick={() => setActivating(true)}
-              >
-                Ingresar código de licencia
-              </Button>
-            )}
-            <a
-              href={SUPPORT_MAILTO}
-              className="inline-flex items-center justify-center gap-2 w-full h-12 px-5 text-base font-semibold rounded-xl bg-white text-foreground border border-border cursor-pointer transition-colors duration-[120ms] hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-            >
-              <Icon name="mail" size={16} />
-              Escribir al equipo
-            </a>
+      <StatusScreen
+        blocking
+        titleId="tenant-inactive-title"
+        descriptionId="tenant-inactive-desc"
+        icon={<Icon name="lock" size={26} />}
+        title="Tu cuenta está inactiva"
+        description={
+          isAdmin
+            ? 'Mientras siga así no podrás consultar ni registrar datos. Ingresa un código de licencia para reactivarla o escríbenos para recuperar el acceso.'
+            : 'Mientras siga así no podrás consultar ni registrar datos. Pide a la persona administradora de tu cuenta que active una licencia, o escríbenos para recuperar el acceso.'
+        }
+        actions={
+          <>
             <Button
-              variant="ghost"
-              size="lg"
-              fullWidth
-              className="h-12 rounded-xl"
+              variant="tertiary"
               loading={loggingOut}
               iconLeft={<Icon name="log-out" size={16} />}
               onClick={handleLogout}
             >
               Cerrar sesión
             </Button>
-          </div>
-        </div>
-      </div>
+            <Button
+              href={SUPPORT_MAILTO}
+              variant="outline"
+              iconLeft={<Icon name="mail" size={16} />}
+            >
+              Escribir al equipo
+            </Button>
+            {isAdmin && (
+              <Button
+                variant="primary"
+                iconLeft={<Icon name="key-round" size={16} />}
+                onClick={() => setActivating(true)}
+              >
+                Ingresar código de licencia
+              </Button>
+            )}
+          </>
+        }
+      >
+        <p className="m-0">Cuando tu cuenta esté activa, vuelve a iniciar sesión.</p>
+      </StatusScreen>
       {/* After the screen in the DOM, so it stacks above it at the same z-index. */}
       {activating && (
         <ActivateLicenseModal

@@ -1,8 +1,10 @@
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { removePaymentMethod } from '@/features/billing/billingService'
+import { useToast } from '@/hooks/useToast'
 
 interface Props {
   /** Closes the modal. Receives whether the card was actually removed. */
@@ -13,11 +15,16 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+  const showToast = useToast()
+
   const handleConfirm = async () => {
+    if (blockedOffline()) return
     setError(null)
     setLoading(true)
     try {
       await removePaymentMethod()
+      showToast('Tarjeta eliminada')
       onClose(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo quitar el método de pago.')
@@ -36,7 +43,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
       footer={
         <>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="arrow-left" size={16} />}
             onClick={() => onClose(false)}
             disabled={loading}
@@ -55,6 +62,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
       }
     >
       {error && <p className="text-xs text-destructive-900">{error}</p>}
+      {connectionModal}
     </DialogCard>
   )
 }

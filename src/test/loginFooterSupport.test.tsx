@@ -28,16 +28,12 @@ function renderLogin() {
 }
 
 describe('LoginPage footer', () => {
-  it('points "Soporte" at a channel the landing really has, not at a /soporte/ page', () => {
+  it('points "Soporte" at the support page of the landing', () => {
     renderLogin()
 
     const support = screen.getByRole('link', { name: 'Soporte' })
 
-    // terracoreapp.co has no /soporte/ page (its pages are the landing, terminos,
-    // privacidad, habeas-data and 404). The WhatsApp in the landing footer is
-    // the channel it does have.
-    expect(support).toHaveAttribute('href', 'https://wa.me/573108283088')
-    expect(support.getAttribute('href')).not.toContain('/soporte')
+    expect(support).toHaveAttribute('href', 'https://www.terracoreapp.co/soporte/')
     expect(support).toHaveAttribute('target', '_blank')
   })
 
@@ -60,7 +56,7 @@ describe('LoginPage sign-up copy', () => {
     const user = userEvent.setup()
     renderLogin()
 
-    await user.click(screen.getByRole('tab', { name: 'Crear cuenta' }))
+    await user.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
 
     expect(screen.getByPlaceholderText('Repite la contraseña')).toBeInTheDocument()
   })

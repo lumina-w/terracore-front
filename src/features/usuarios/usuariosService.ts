@@ -1,6 +1,11 @@
 import type { BackendUser, Usuario, UpdateMePayload } from './types'
+import { toDocumentType } from '@/lib/document'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { cacheMerge, wasQueued } from '@/lib/pendingActions'
+import { normalizeEmail } from '@/lib/email'
+import { removeLocalAvatar, saveLocalAvatar, type AvatarSender } from '@/lib/localAvatar'
+import { validateUploadFile } from '@/lib/fileValidation'
 
 const BASE = '/api/v1/auth/users'
 
@@ -34,6 +39,7 @@ export function fromBackend(b: BackendUser): Usuario {
     correo: b.email ?? '',
     telefono: b.phone ?? '',
     position: normalizePosition(b.position),
+    documentoTipo: toDocumentType(b.documento_tipo),
     documento: b.documento ?? '',
     company_direction: b.company_direction ?? '',
     farm_name: b.farm_name ?? '',
@@ -41,7 +47,11 @@ export function fromBackend(b: BackendUser): Usuario {
     avatar: b.avatar ?? null,
     activo: b.is_active ?? true,
     ultimoAcceso: b.last_login ?? '',
+    // `last_login: null` means "never signed in"; a missing key means the API does not share it.
+    ultimoAccesoVisible: 'last_login' in b,
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
+    createdAt: b.created_at ?? '',
+    pending: b._pending === true ? true : undefined,
   }
 }
 
@@ -59,9 +69,11 @@ export async function getMe(): Promise<Usuario> {
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   const body: Record<string, string> = {}
   if (payload.full_name !== undefined) body.full_name = payload.full_name.trim()
+  if (payload.email !== undefined) body.email = normalizeEmail(payload.email)
   if (payload.phone !== undefined) body.phone = payload.phone.trim()
   if (payload.position !== undefined) body.position = payload.position.trim()
   if (payload.documento !== undefined) body.documento = payload.documento.trim()
+  if (payload.documento_tipo !== undefined) body.documento_tipo = payload.documento_tipo
   if (payload.company_direction !== undefined)
     body.company_direction = payload.company_direction.trim()
   if (payload.nit !== undefined) body.nit = payload.nit.trim()
@@ -82,6 +94,8 @@ export type InvitationResult = {
   /** False when the user was created but the email with the access link failed. */
   invitationSent: boolean
   detail: string
+  /** True when there was no connection: the invitation is saved and the email goes out when it syncs. */
+  queued: boolean
 }
 
 export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
@@ -93,6 +107,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   // The backend accepts the joining date only on create (UserCreateSerializer).
   if (u.ingreso) body.date_joined = u.ingreso
   const res = await fetchWithAuth(`${BASE}/`, {
@@ -103,9 +118,11 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const invitationSent = data.invitation_sent !== false
+  window.dispatchEvent(new CustomEvent('tc:team-updated'))
   return {
     user: fromBackend(data.user ?? data),
     email: data.email ?? u.correo,
+    queued: wasQueued(res),
     invitationSent,
     detail:
       typeof data.detail === 'string' && data.detail
@@ -138,6 +155,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   if (!isSelf) {
     body.role = ROLE_MAP_INV[u.rol]
     body.is_active = u.activo
@@ -156,6 +174,7 @@ export async function deleteUsuario(uuid: string): Promise<void> {
     method: 'DELETE',
   })
   if (!res.ok) await throwApiError(res)
+  window.dispatchEvent(new CustomEvent('tc:team-updated'))
 }
 
 export async function sendResetPassword(uuid: string): Promise<void> {
@@ -163,4 +182,115 @@ export async function sendResetPassword(uuid: string): Promise<void> {
     method: 'POST',
   })
   if (!res.ok) await throwApiError(res)
+}
+
+/** The backend refuses a photo above this size (`POST auth/users/me/avatar/`). */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp'
+
+/**
+ * Checks a photo before sending it: the size and the real type, read from the first
+ * bytes (JPEG, PNG or WEBP), never from the name or the type the browser guesses. The
+ * backend checks the same and re-encodes the image, so this only saves a useless upload.
+ */
+export function avatarFileError(file: File): Promise<string | null> {
+  return validateUploadFile(file, {
+    accept: 'image',
+    maxBytes: AVATAR_MAX_BYTES,
+    maxBytesMessage: 'La foto pesa más de 2 MB.',
+    allowedLabel: 'JPG, PNG o WEBP',
+  })
+}
+
+/**
+ * Sends the photo change to the server (a Blob uploads it, null removes it) and
+ * answers the new url. A network failure rejects with the `TypeError` as is, so
+ * `flushLocalAvatar` keeps the change pending for the next connection.
+ */
+export const sendAvatar: AvatarSender = async (blob) => {
+  const init: RequestInit = { method: blob ? 'POST' : 'DELETE' }
+  if (blob) {
+    const form = new FormData()
+    form.append('avatar', blob, blob instanceof File ? blob.name : 'avatar')
+    init.body = form
+  }
+  const res = await fetchWithAuth(`${BASE}/me/avatar/`, init)
+  if (!res.ok) await throwApiError(res)
+  const me = (await res.json()) as BackendUser
+  const avatar = me.avatar ?? null
+  // The saved profile and team list must show the new photo on the next offline open.
+  await cacheMerge(`${BASE}/me/`, { avatar }).catch(() => {})
+  window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+  return avatar
+}
+
+/**
+ * Saves the signed-in user's own photo on this device and sends it now or, without a
+ * connection, as soon as there is one. It shows right away either way.
+ */
+export function uploadAvatar(file: File): Promise<void> {
+  return saveLocalAvatar(file, sendAvatar)
+}
+
+export function deleteAvatar(): Promise<void> {
+  return removeLocalAvatar(sendAvatar)
+}
+
+/** The backend refuses a verification document above this size. */
+export const VERIFICATION_MAX_BYTES = 5 * 1024 * 1024
+export const VERIFICATION_IMAGE_ACCEPT = AVATAR_ACCEPT
+export const VERIFICATION_RUT_ACCEPT = `${AVATAR_ACCEPT},application/pdf`
+
+/**
+ * Checks a document before sending it: at most 5 MB and, by its first bytes, a JPEG, PNG or
+ * WEBP photo (the RUT may also be a PDF).
+ */
+export function verificationFileError(file: File, allowPdf: boolean): Promise<string | null> {
+  return validateUploadFile(file, {
+    accept: allowPdf ? 'image-or-pdf' : 'image',
+    maxBytes: VERIFICATION_MAX_BYTES,
+    maxBytesMessage: 'El archivo pesa más de 5 MB.',
+    allowedLabel: allowPdf ? 'PDF, JPG, PNG o WEBP' : 'JPG, PNG o WEBP',
+  })
+}
+
+export type VerificationStatus = {
+  status: 'none' | 'pending' | 'approved' | 'rejected'
+  submitted_at: string | null
+  reviewed_at: string | null
+  rejection_reason: string
+  identity_verified: boolean
+  company_verified: boolean
+}
+
+const VERIFICATION_URL = '/api/v1/auth/verification/'
+
+export async function getVerification(): Promise<VerificationStatus> {
+  const res = await fetchWithAuth(VERIFICATION_URL)
+  if (!res.ok) await throwApiError(res)
+  return res.json()
+}
+
+/** Sends the documents for manual review. Not queued offline: the files would sit in IndexedDB. */
+export async function submitVerification(files: {
+  idFront: File
+  idBack: File
+  rut: File | null
+}): Promise<VerificationStatus> {
+  const form = new FormData()
+  form.append('id_front', files.idFront)
+  form.append('id_back', files.idBack)
+  if (files.rut) form.append('rut', files.rut)
+  form.append('consent', 'true')
+  let res: Response
+  try {
+    res = await fetchWithAuth(VERIFICATION_URL, { method: 'POST', body: form })
+  } catch (e) {
+    if (e instanceof TypeError) {
+      throw new Error('Necesitas conexión para enviar los documentos.', { cause: e })
+    }
+    throw e
+  }
+  if (!res.ok) await throwApiError(res)
+  return res.json()
 }

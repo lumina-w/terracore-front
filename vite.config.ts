@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import { devServiceWorkerReset } from './devServiceWorkerReset.ts'
 
 export default defineConfig({
   test: {
@@ -13,10 +14,15 @@ export default defineConfig({
     // .claude holds agent worktrees: running their copy of the suite against
     // this checkout's sources reports failures that belong to another branch.
     exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
+    // The multi-step forms (signup, Google onboarding, invite) type field by
+    // field with user-event: alone they take 1-2 s, but in the full parallel
+    // run (pre-push hook, CI) they crossed the 5 s default and failed at random.
+    testTimeout: 15_000,
   },
   plugins: [
     react(),
     tailwindcss(),
+    devServiceWorkerReset(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'logo.png', 'apple-touch-icon.png'],
@@ -67,30 +73,30 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/app\.terracoreapp\.co\/api\//,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              networkTimeoutSeconds: 10,
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
+        // The service worker precaches the app shell and nothing else. Do not add a
+        // `runtimeCaching` route for /api/: Cache Storage is keyed by URL, not by user, so the
+        // next account on a shared device would get the previous one's answers as a normal 200.
+        // The offline copy of the API is per user and lives in Dexie (`src/lib/apiCache.ts`);
+        // `src/lib/swCache.ts` deletes the cache that older builds left behind.
+        // webp: the login photos (public/login/) are served from here, not a CDN, so the
+        // login page looks the same offline.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
+        importScripts: ['/sw-push.js'],
       },
     }),
   ],
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: { '@': path.resolve(__dirname, './src') },
   },
   server: {
     proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8000",
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      // Profile photos: Django serves /media/ itself in DEBUG.
+      '/media': {
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },
@@ -101,11 +107,11 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('recharts')) return 'charts';
-            if (id.includes('react') || id.includes('react-router')) return 'vendor';
+            if (id.includes('recharts')) return 'charts'
+            if (id.includes('react') || id.includes('react-router')) return 'vendor'
           }
         },
       },
     },
   },
-});
+})

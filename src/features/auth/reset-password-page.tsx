@@ -1,18 +1,14 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Lock } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, KeyRound, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
-import { Button } from '@/components/ui/button'
+import { SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { TextAction } from '@/components/ui/text-action'
-import {
-  CARD_BUTTON_CLASS,
-  CARD_INPUT_CLASS,
-  AuthShell,
-  PasswordToggle,
-  PwRule,
-} from '@/features/auth/password-parts'
+import { ScreenHeader } from '@/components/molecules/screen-header'
+import { PasswordToggle } from '@/components/ui/password-toggle'
+import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthError, resetPassword } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 
@@ -54,47 +50,49 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title="Nueva contraseña" subtitle="Ingresa tu nueva contraseña para TerraCore.">
+    <AuthLayout>
       {done ? (
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-success-100 text-success-foreground">
-            <CheckCircle2 size={28} />
-          </span>
-          <p className="text-md font-semibold text-foreground">
-            ¡Contraseña actualizada! Redirigiendo…
-          </p>
-        </div>
+        <ScreenHeader
+          align="center"
+          icon={<CheckCircle2 size={22} />}
+          title="¡Contraseña actualizada!"
+          subtitle="Redirigiendo…"
+        />
       ) : (
+        <ScreenHeader
+          as="h1"
+          align="center"
+          icon={<KeyRound size={22} />}
+          title="Nueva contraseña"
+          subtitle="Ingresa tu nueva contraseña para TerraCore."
+        />
+      )}
+      {!done && (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {error && (
-            <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
-              {error}
-            </Notice>
-          )}
+          {error && <Notice tone="error">{error}</Notice>}
 
-          <div>
-            <InputGroup label="Nueva contraseña" required size="lg">
-              <Input
-                type={showPass ? 'text' : 'password'}
-                placeholder={PASSWORD_PLACEHOLDER}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                iconLeft={<Lock size={16} />}
-                iconRight={
-                  <PasswordToggle shown={showPass} onToggle={() => setShowPass((v) => !v)} />
-                }
-                className={CARD_INPUT_CLASS}
-              />
-            </InputGroup>
-            {password.length > 0 && (
-              <div className="mt-2 flex flex-col gap-1">
-                {passwordChecks(password).map(({ rule, ok }) => (
-                  <PwRule key={rule.key} ok={ok} label={rule.label} />
-                ))}
-              </div>
-            )}
-          </div>
+          <InputGroup
+            label="Nueva contraseña"
+            required
+            size="lg"
+            rules={
+              password.length > 0
+                ? passwordChecks(password).map(({ rule, ok }) => ({ ok, label: rule.label }))
+                : []
+            }
+          >
+            <Input
+              type={showPass ? 'text' : 'password'}
+              placeholder={PASSWORD_PLACEHOLDER}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              iconLeft={<Lock size={16} />}
+              iconRight={
+                <PasswordToggle shown={showPass} onToggle={() => setShowPass((v) => !v)} />
+              }
+            />
+          </InputGroup>
 
           <InputGroup
             label="Confirmar contraseña"
@@ -116,29 +114,23 @@ export function ResetPasswordPage() {
               iconRight={
                 <PasswordToggle shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
               }
-              className={CARD_INPUT_CLASS}
             />
           </InputGroup>
 
-          <Button
+          <SaveButton
             type="submit"
-            variant="primary"
             size="lg"
             fullWidth
             loading={loading}
             disabled={!isValid || loading}
-            iconLeft={<KeyRound size={16} />}
-            className={CARD_BUTTON_CLASS}
-          >
-            Guardar nueva contraseña
-          </Button>
+          />
         </form>
       )}
-      <div className="flex justify-center">
+      <div className="mt-5 flex justify-center">
         <TextAction onClick={() => navigate('/ingresar')} icon={<ArrowLeft size={14} />}>
-          Volver a ingresar
+          Volver al inicio de sesión
         </TextAction>
       </div>
-    </AuthShell>
+    </AuthLayout>
   )
 }

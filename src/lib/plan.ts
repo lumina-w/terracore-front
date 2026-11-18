@@ -1,23 +1,13 @@
+import { ApiError } from './apiError'
+import { readStatusCache } from './statusCache'
+
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
 /**
- * Shown when the export button is closed by the plan rather than by the role.
- * Same wording as `PLAN_BLOCKED_MSG` in PlanRoute, because it is the same
- * answer: the way out is an upgrade, not an administrator.
+ * Shown when a Colaborador taps export. Semilla never sees the button (no plan
+ * notice), so the only way out left is an administrator.
  */
-export const EXPORT_PLAN_BLOCKED_MSG =
-  'Exportar datos no está disponible en tu plan. Mejora a Profesional.'
-
-/** Shown when the blocked user is a Colaborador, whose way out is an admin. */
 export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitas permiso del administrador para exportar datos.'
-
-/**
- * Both rules used to answer with the role message, which reads as a lie to an
- * admin on Semilla: they hold every permission the message asks them to get.
- */
-export function exportBlockedMessage(blockedBy: 'role' | 'plan' | null): string {
-  return blockedBy === 'plan' ? EXPORT_PLAN_BLOCKED_MSG : EXPORT_ROLE_BLOCKED_MSG
-}
 
 /**
  * The API returns `tenant.plan` in lowercase (`semilla`, `profesional`,
@@ -98,4 +88,151 @@ export function facilityLimitBlockedMessage(plan: string): string {
   return plan.toUpperCase() === 'SEMILLA'
     ? 'Mejora a Profesional para hasta 5 sedes.'
     : 'Mejora a Enterprise para sedes ilimitadas.'
+}
+
+/**
+ * One cap as `GET /billing/status/` serves it in `limits`. `limit` and
+ * `remaining` are `null` when the plan sets no cap (Enterprise); `next_plan` is
+ * `null` when there is no plan above.
+ */
+export type PlanLimit = {
+  limit: number | null
+  used: number
+  remaining: number | null
+  reached: boolean
+  next_plan: string | null
+}
+
+export type PlanLimitResource = 'users' | 'facilities'
+
+export type PlanLimits = Record<PlanLimitResource, PlanLimit>
+
+/**
+ * The cap of one resource. The server's `limits` is the source of truth (it
+ * counts what the backend will count and knows the next plan). A status saved
+ * before the backend sent `limits` has none, so the plan table above answers
+ * with the count the caller has; `null` while the status is still loading,
+ * which leaves the button open and the decision to the backend.
+ */
+export function resolvePlanLimit(
+  status: { plan: string; limits?: Partial<PlanLimits> | null } | null,
+  resource: PlanLimitResource,
+  fallbackUsed: number,
+  /**
+   * Count with what is on this device instead of the server's `used`: offline,
+   * or with creations still waiting to sync, the served count is out of date
+   * (it does not know about them) and the cap is checked against the last known
+   * `limit` and the local count.
+   */
+  preferLocal = false,
+): PlanLimit | null {
+  if (status === null) return null
+  const served = status.limits?.[resource]
+  if (served && preferLocal && served.limit !== null) {
+    return {
+      ...served,
+      used: fallbackUsed,
+      remaining: Math.max(0, served.limit - fallbackUsed),
+      reached: fallbackUsed >= served.limit,
+    }
+  }
+  if (served) return served
+  const limit = resource === 'users' ? userLimitForPlan(status) : facilityLimitForPlan(status)
+  const next = nextPlanOf(status.plan)
+  return {
+    limit,
+    used: fallbackUsed,
+    remaining: limit === null ? null : Math.max(0, limit - fallbackUsed),
+    reached: limit !== null && fallbackUsed >= limit,
+    next_plan: next ? next.toLowerCase() : null,
+  }
+}
+
+/** The plan one step up, or `null` on Enterprise (and on a plan this table does not know). */
+/**
+ * Whether a plan can be activated today (`sellable_plans` of `/billing/status/`, the
+ * backend's `SELLABLE_PLANS`). Production opens only Semilla for now, so the offers
+ * to move up are hidden instead of sending the user to a plan they cannot get. A
+ * status from an older backend, with no list, keeps the offers.
+ */
+export function isPlanSellable(plan: string | null | undefined): boolean {
+  const sellable = readStatusCache<{ sellable_plans?: string[] }>()?.sellable_plans
+  if (!Array.isArray(sellable)) return true
+  return sellable.some((p) => p.toLowerCase() === (plan ?? '').toLowerCase())
+}
+
+/** The plan to offer as an upgrade: the next one, only while it can be activated. */
+export function upgradeOffer(next: string | null | undefined): string | null {
+  return next && isPlanSellable(next) ? next : null
+}
+
+export function nextPlanOf(plan: string | null | undefined): 'PROFESIONAL' | 'ENTERPRISE' | null {
+  switch ((plan ?? '').toUpperCase()) {
+    case 'SEMILLA':
+      return 'PROFESIONAL'
+    case 'PROFESIONAL':
+      return 'ENTERPRISE'
+    default:
+      return null
+  }
+}
+
+export const PLAN_DISPLAY_NAME: Record<string, string> = {
+  SEMILLA: 'Semilla',
+  PROFESIONAL: 'Profesional',
+  ENTERPRISE: 'Enterprise',
+}
+
+/** What the 400 `plan_limit_reached` of a create (sede, usuario) carries. */
+export type PlanLimitReached = {
+  resource: PlanLimitResource | null
+  nextPlan: string | null
+  plan: string | null
+  upgradeUrl: string | null
+}
+
+/**
+ * Reads the stable `code` of the backend's plan cap error, not its text. Null
+ * for any other error, so the caller falls back to its usual message.
+ */
+export function planLimitReached(error: unknown): PlanLimitReached | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null
+  const b = error.body
+  if (typeof b !== 'object' || b === null) return null
+  const body = b as Record<string, unknown>
+  if (body.code !== 'plan_limit_reached') return null
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  return {
+    resource: body.resource === 'users' || body.resource === 'facilities' ? body.resource : null,
+    nextPlan: str(body.next_plan),
+    plan: str(body.plan),
+    upgradeUrl: str(body.upgrade_url),
+  }
+}
+
+/**
+ * What each plan brings, in short, for the help tip next to the plan in the profile. Mirrors the
+ * caps of `core/plan_limits.py` and the gates of the backend (Herramientas, export, Finanzas tabs).
+ */
+export const PLAN_HIGHLIGHTS: Record<string, readonly string[]> = {
+  semilla: [
+    'Hasta 5 usuarios (Administrador y Operario)',
+    '1 sede',
+    'Animales, Cultivos, Insumos, Producción y Salud animal',
+    'Finanzas: ingresos, gastos y utilidad',
+    'Funciona sin conexión',
+  ],
+  profesional: [
+    'Todo lo de Semilla',
+    'Hasta 10 usuarios y el rol Colaborador',
+    'Hasta 5 sedes',
+    'Herramientas',
+    'Exportar a CSV (el administrador, sin aprobación)',
+    'Compras, proveedores y rentabilidad por lote, animal y cultivo',
+  ],
+  enterprise: [
+    'Todo lo de Profesional',
+    'Usuarios y sedes sin tope',
+    'Registro de pérdidas en Finanzas',
+  ],
 }

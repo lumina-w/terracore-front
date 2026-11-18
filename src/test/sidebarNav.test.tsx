@@ -36,6 +36,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 /** SidebarNav reads the role straight off the JWT payload in storage. */

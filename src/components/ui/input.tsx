@@ -1,23 +1,29 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { INPUT_SIZE, type InputSize } from './input-size'
+import { Tooltip } from './info-tip'
+
+export type { InputSize }
 
 export type InputProps = {
-  size?: 'sm' | 'md' | 'lg'
+  size?: InputSize
   invalid?: boolean
   iconLeft?: React.ReactNode
   iconRight?: React.ReactNode
   prefix?: string
   suffix?: string
+  /** Explanation shown whenever this input is disabled. */
+  disabledTip?: React.ReactNode
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
-  { size = 'md', invalid, iconLeft, iconRight, prefix, suffix, className, ...props },
+  { size = 'md', invalid, iconLeft, iconRight, prefix, suffix, disabledTip, className, ...props },
   ref,
 ) {
   const hasLeft = Boolean(iconLeft ?? prefix)
   const hasRight = Boolean(iconRight ?? suffix)
 
-  return (
+  const control = (
     <div className={cn('group relative flex items-center')}>
       {hasLeft && (
         <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none">
@@ -33,7 +39,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
           'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
           'disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed',
           'read-only:bg-muted',
-          size === 'sm' ? 'h-8 py-1' : size === 'lg' ? 'h-11 py-2 font-medium' : 'h-10 py-2',
+          INPUT_SIZE[size],
           hasLeft ? 'pl-[38px]' : size === 'lg' ? 'pl-3.5' : 'pl-3',
           hasRight ? 'pr-[38px]' : size === 'lg' ? 'pr-3.5' : 'pr-3',
           invalid &&
@@ -54,5 +60,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         </span>
       )}
     </div>
+  )
+
+  if (!props.disabled) return control
+  return (
+    <Tooltip
+      tip={disabledTip ?? 'Este campo no se puede editar.'}
+      hoverOnly
+      className="block w-full"
+    >
+      <div className="w-full">{control}</div>
+    </Tooltip>
   )
 })

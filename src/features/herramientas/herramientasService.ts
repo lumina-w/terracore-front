@@ -1,6 +1,11 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
+import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendTool, Herramienta } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { db } from '@/lib/db'
+import { isNetworkError } from '@/lib/offlineMutation'
+import { addToOutbox } from '@/lib/outbox'
 
 const BASE = '/api/v1/inventory/tools'
 
@@ -29,6 +34,7 @@ export function fromBackend(b: BackendTool): Herramienta {
     purchase_cost: b.purchase_cost != null ? Number(b.purchase_cost) : null,
     maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
     facility: b.facility ?? null,
+    createdAt: b.created_at ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -73,6 +79,33 @@ export async function deleteHerramienta(uuid: string): Promise<void> {
 }
 
 /**
+ * Deletes several tools in one request (`bulk-delete/`, admin only). Online, a refusal
+ * from the server is thrown and never queued; a connection that drops, or no
+ * connection at all, queues one delete per tool for `/sync/`.
+ */
+export async function bulkDeleteHerramientas(uuids: string[], isOnline: boolean): Promise<void> {
+  if (isOnline) {
+    try {
+      const res = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: uuids }),
+      })
+      if (!res.ok) await throwApiError(res)
+      await db.tools.bulkDelete(uuids)
+      return
+    } catch (e) {
+      if (!isNetworkError(e)) throw e
+    }
+  }
+  const now = new Date().toISOString()
+  for (const uuid of uuids) {
+    await addToOutbox('tools', 'delete', uuid, { id: uuid, deleted_at: now })
+    await db.tools.delete(uuid)
+  }
+}
+
+/**
  * `facilityId` stamps every imported row with the facility on screen, unless
  * the row already carries its own (a future CSV "sede" column, resolved to an
  * id before calling this). Without it, imported tools land unassigned and
@@ -82,16 +115,25 @@ export async function importHerramientas(
   records: Herramienta[],
   facilityId: string | null = null,
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetchWithAuth(`${BASE}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      records: records.map((r) => ({
-        ...toBackend(r),
-        facility: r.facility ?? facilityId ?? undefined,
-      })),
-    }),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+  const payloads = records.map((r) => ({
+    ...toBackend(r),
+    facility: r.facility ?? facilityId ?? undefined,
+  }))
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(payloads)
+  return importWithFallback(
+    async () => {
+      const res = await fetchWithAuth(`${BASE}/import/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: payloads }),
+      })
+      if (!res.ok) await throwApiError(res)
+      return res.json()
+    },
+    async () => {
+      await queueImportedRows('tools', payloads)
+      return { created: payloads.length, errors: [], total: payloads.length }
+    },
+  )
 }

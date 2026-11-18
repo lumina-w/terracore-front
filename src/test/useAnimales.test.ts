@@ -206,6 +206,37 @@ describe('applyAnimalFilters', () => {
     // A text sort would put "10.00" before "9.00".
     expect(applyAnimalFilters([w10, w9], p('ordering=weight_kg'))).toEqual([w9, w10])
   })
+
+  it('filters by the acquisition and exit columns, like the backend', () => {
+    const sold = animal({
+      code: 'A1',
+      acquired_at: '2024-01-01',
+      exit_reason: 'venta',
+      exited_at: '2026-03-01',
+      sale_value: '2000000.00',
+    })
+    const other = animal({
+      code: 'A2',
+      acquired_at: '2025-06-01',
+      exit_reason: 'otro',
+      exited_at: '2026-05-01',
+    })
+    expect(applyAnimalFilters([sold, other], p('acquired_at_min=2025-01-01'))).toEqual([other])
+    expect(applyAnimalFilters([sold, other], p('exited_at_max=2026-04-01'))).toEqual([sold])
+    expect(applyAnimalFilters([sold, other], p('sale_value_min=1000000'))).toEqual([sold])
+    expect(applyAnimalFilters([sold, other], p('exit_reason=otro'))).toEqual([other])
+    expect(applyAnimalFilters([other, sold], p('ordering=-sale_value'))).toEqual([sold, other])
+  })
+
+  it('orders by the mother name, the way the Madre column shows her', () => {
+    const zoe = animal({ id: 'm1', code: 'A-001', name: 'Zoe' })
+    const ana = animal({ id: 'm2', code: 'A-002', name: 'Ana' })
+    const calfOfZoe = animal({ id: 'c1', code: 'A-003', mother: 'm1' })
+    const calfOfAna = animal({ id: 'c2', code: 'A-004', mother: 'm2' })
+    const rows = [zoe, ana, calfOfZoe, calfOfAna]
+    const sorted = applyAnimalFilters(rows, p('ordering=mother__name')).filter((a) => a.mother)
+    expect(sorted).toEqual([calfOfAna, calfOfZoe])
+  })
 })
 
 // ── bulk-delete: the hook surfaces the server's deleted_count/message ─────
@@ -229,6 +260,8 @@ describe('patchAnimalNote', () => {
   it('writes the server response to Dexie so the list reflects it immediately', async () => {
     const serverRecord = animal({ id: 'a-1', note: 'Nota guardada' })
     vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, serverRecord))
+    // The row the list reads: Dexie holds the server's copy once the PATCH lands.
+    animals.get.mockResolvedValue(serverRecord)
 
     const result = await patchAnimalNote('a-1', 'Nota guardada')
 
@@ -247,5 +280,18 @@ describe('patchAnimalNote', () => {
       'No tienes permiso para realizar esta acción.',
     )
     expect(animals.put).not.toHaveBeenCalled()
+  })
+})
+
+describe('the Sede column filter', () => {
+  it('keeps only the animals of the chosen sedes', async () => {
+    const { applyAnimalFilters } = await import('@/hooks/useAnimales')
+    const rows = [
+      { id: 'a', facility: 'f-1' },
+      { id: 'b', facility: 'f-2' },
+      { id: 'c', facility: null },
+    ] as unknown as Parameters<typeof applyAnimalFilters>[0]
+    const out = applyAnimalFilters(rows, new URLSearchParams('facility_in=f-2'))
+    expect(out.map((r) => r.id)).toEqual(['b'])
   })
 })

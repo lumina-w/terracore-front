@@ -13,6 +13,16 @@ vi.mock('@/services/auth', () => ({
   getAuthHeader: () => ({}),
 }))
 
+// The card form asks Wompi for its two documents when it opens: no test here
+// is about them (see cardAcceptance.test.tsx), and none may reach the network.
+vi.mock('@/lib/wompi', () => ({
+  tokenizeCard: vi.fn(),
+  fetchAcceptanceTokens: vi.fn().mockResolvedValue({
+    terms: { token: 'terms-token', permalink: 'https://wompi.co/terminos.pdf' },
+    personalData: { token: 'personal-data-token', permalink: 'https://wompi.com/datos.pdf' },
+  }),
+}))
+
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
@@ -49,7 +59,6 @@ const asAdmin = (isAdmin: boolean) => {
     currentUserId: null,
     isAdmin,
     canWrite: true,
-    exportBlockedBy: null,
     canDelete: isAdmin,
     canExport: true,
     canImport: isAdmin,

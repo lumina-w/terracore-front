@@ -39,18 +39,17 @@ const ENTERPRISE: FinanceSummary = {
   perdidas: 80_000,
 }
 
-const INCLUDES_LOSSES = /Las pérdidas ya están incluidas en este total: no se suman otra vez/
+const INCLUDES_LOSSES =
+  /Las pérdidas ya están incluidas en el total de gastos: no se suman otra vez/
 
 describe('SummaryTab total expenses in Enterprise', () => {
-  it('says under "Total gastos" that the losses are already inside and how much they are', () => {
+  it('says under the result breakdown that the losses are already inside', () => {
     render(<SummaryTab summary={ENTERPRISE} />)
 
-    const total = screen.getByText('Total gastos').parentElement!
+    const total = screen.getAllByText('Total gastos')[0].parentElement!
     expect(total).toHaveTextContent('455.000')
 
     const hint = screen.getByText(INCLUDES_LOSSES)
-    expect(hint).toHaveTextContent('Suma las cuatro líneas de arriba más las pérdidas del período')
-    expect(hint).toHaveTextContent('80.000')
     // Same block as the total, so it reads as its caption.
     expect(hint.parentElement).toContainElement(total)
   })
@@ -67,14 +66,14 @@ describe('SummaryTab total expenses in Enterprise', () => {
 
   it('shows the note with $0 of losses too, since the total still includes that line', () => {
     render(<SummaryTab summary={{ ...ENTERPRISE, perdidas: 0 }} />)
-    expect(screen.getByText(INCLUDES_LOSSES)).toHaveTextContent('$ 0')
+    expect(screen.getByText(INCLUDES_LOSSES)).toBeInTheDocument()
   })
 
-  it('does not touch the fixed and variable costs "En desarrollo" notice', () => {
+  it('says fixed and variable split the total instead of adding to it', () => {
     render(<SummaryTab summary={ENTERPRISE} />)
-    expect(screen.getByText('Costos fijos').parentElement).toHaveTextContent('En desarrollo')
-    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('En desarrollo')
-    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
+    expect(screen.getByText('Costos fijos')).toBeInTheDocument()
+    expect(screen.getByText(/Fijos y variables reparten el total de gastos/)).toBeInTheDocument()
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
   })
 })
 
@@ -82,15 +81,15 @@ describe('SummaryTab total expenses below Enterprise', () => {
   it('profesional shows the total without any loss clarification', () => {
     render(<SummaryTab summary={PROFESIONAL} />)
 
-    expect(screen.getByText('Total gastos').parentElement).toHaveTextContent('375.000')
+    expect(screen.getAllByText('Total gastos')[0].parentElement).toHaveTextContent('375.000')
     expect(screen.queryByText(/pérdidas/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/no se suman otra vez/)).not.toBeInTheDocument()
   })
 
-  it('semilla has neither the total nor the clarification', () => {
+  it('semilla keeps the total but has no loss clarification', () => {
     render(<SummaryTab summary={SUMMARY} />)
 
-    expect(screen.queryByText('Total gastos')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Total gastos')[0].parentElement).toHaveTextContent('100.000')
     expect(screen.queryByText(/no se suman otra vez/)).not.toBeInTheDocument()
   })
 })

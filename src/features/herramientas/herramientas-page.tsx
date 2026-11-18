@@ -1,7 +1,27 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react'
-import { TextAction } from '@/components/ui/text-action'
+import { commaDecimal } from '@/components/shared/importCommon'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { PageSkeleton } from '@/components/ui/skeleton'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
+import { HerramientasImportModal } from './herramientasImport'
+import {
+  TOOL_FIELD_ORDER,
+  TOOL_IMPORT_HEADERS,
+  TOOL_NOTES_MAX,
+  DUPLICATE_TOOL_CODE_MSG,
+  type ToolFieldKey,
+} from './importSpecs'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { facilityFieldState } from '@/lib/facilityField'
+import { FormFacility, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import { useTakenCodes } from '@/hooks/useTakenCodes'
+import { matchesIdFormat } from '@/components/shared/importCommon'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity } from '@/services/csvActivity'
@@ -9,59 +29,89 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { KpiCard, KpiDistribution, KpiEmpty, KpiRowList } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Chip } from '@/components/ui/chip'
-import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { SearchField } from '@/components/molecules/search-field'
+import { NumberInput } from '@/components/ui/number-input'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { InputGroup } from '@/components/molecules/input-group'
-import { ModalFrame } from '@/components/molecules/modal-frame'
-import { NativeSelect } from '@/components/molecules/native-select'
-import { Notice } from '@/components/molecules/notice'
+import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ModuleActions } from '@/components/molecules/module-actions'
+import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { sanitizeDecimalTyping } from '@/features/herramientas/numbers'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { Facility } from '@/features/facilities/types'
+import {
+  ActionsCell,
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+  IdCell,
+  NameCell,
+  RowAction,
+  SelectAllTh,
+  SelectCell,
+  TD,
+} from '@/components/shared/DataTable'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
+import { ToolTypeIcon } from '@/components/ui/tool-type-icon'
+import { formatCreatedAt } from '@/components/molecules/created-at-field'
+import {
+  DetailModal,
+  DetailNote,
+  DetailSection,
+  InfoGrid,
+  InfoTile,
+} from '@/components/molecules/detail-modal'
+import { useToolMaintenances } from '@/hooks/useToolMaintenances'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 // ── Types ──────────────────────────────────────────────────────────────────
-interface DateRangeFilter {
-  from: string
-  to: string
-}
-type ColFilterVal = string | string[] | DateRangeFilter | null
-type FilterKind = 'text' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
+  | { kind: 'detail'; row: Herramienta }
   | { kind: 'edit'; row: Herramienta }
   | { kind: 'delete'; row: Herramienta }
+  | { kind: 'bulk-delete' }
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
-const CSV_HEADERS = ['ID', 'Nombre', 'Condicion', 'UltimoMantenimiento', 'Notas']
+const TOOL_DELETE_GUIDANCE =
+  'Úsala solo si la cargaste por error: también quita su valor y su mantenimiento del estado de resultados. Si la herramienta se dañó o ya no la usas, cambia su condición a «Fuera de servicio» en «Editar».'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function csvEscape(v: unknown) {
@@ -69,11 +119,23 @@ function csvEscape(v: unknown) {
   return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-function toCSV(rows: Herramienta[]) {
-  const head = CSV_HEADERS.join(',')
+/** Same columns as the import template, so an exported file imports back. */
+function toCSV(rows: Herramienta[], facilityName: (id?: string | null) => string) {
+  const head = TOOL_IMPORT_HEADERS.join(',')
   const body = rows
     .map((r) =>
-      [r.id, r.nombre, r.condicion, r.ultimoMantenimiento, r.notas].map(csvEscape).join(','),
+      [
+        r.id,
+        r.nombre,
+        r.condicion,
+        r.ultimoMantenimiento,
+        commaDecimal(r.purchase_cost),
+        commaDecimal(r.maintenance_cost),
+        facilityName(r.facility),
+        r.notas,
+      ]
+        .map(csvEscape)
+        .join(','),
     )
     .join('\n')
   return head + '\n' + body
@@ -88,50 +150,35 @@ function triggerDownload(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
-}
-
 // ── CondicionBadge ─────────────────────────────────────────────────────────
 const CONDICION_META: Record<
   Condicion,
-  { badge: 'success' | 'warning' | 'info' | 'error'; icon: string }
+  { badge: 'success' | 'warning' | 'info' | 'error'; icon: string; bar: string; chip: string }
 > = {
-  Bueno: { badge: 'success', icon: 'circle-check' },
-  Regular: { badge: 'warning', icon: 'triangle-alert' },
-  'En mantenimiento': { badge: 'info', icon: 'settings' },
-  'Fuera de servicio': { badge: 'error', icon: 'ban' },
+  Bueno: {
+    badge: 'success',
+    icon: 'circle-check',
+    bar: 'bg-success',
+    chip: 'bg-success-100 text-success-foreground',
+  },
+  Regular: {
+    badge: 'warning',
+    icon: 'triangle-alert',
+    bar: 'bg-warning-dot',
+    chip: 'bg-warning-100 text-warning-foreground',
+  },
+  'En mantenimiento': {
+    badge: 'info',
+    icon: 'settings',
+    bar: 'bg-info',
+    chip: 'bg-info-100 text-info-foreground',
+  },
+  'Fuera de servicio': {
+    badge: 'error',
+    icon: 'ban',
+    bar: 'bg-destructive',
+    chip: 'bg-destructive-100 text-destructive-900',
+  },
 }
 
 function CondicionBadge({ value }: { value: Condicion }) {
@@ -167,471 +214,13 @@ function MaintenanceDate({ iso, inline }: { iso: string; inline?: boolean }) {
   )
 }
 
-// Mobile: inputs are 48px high with a 12px radius.
-const MOBILE_FIELD = 'max-md:h-12 max-md:rounded-xl max-md:text-base'
-const TH_TEXT = 'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground'
-
-// ── FilterPopover ──────────────────────────────────────────────────────────
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-}) {
-  const foot = (onClear: () => void) => (
-    <div className="mt-1 flex justify-between border-t border-border pt-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        iconLeft={<Icon name="eraser" size={14} />}
-        onClick={onClear}
-        className="text-muted-foreground"
-      >
-        Limpiar
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        iconLeft={<Icon name="check" size={14} />}
-        onClick={onClose}
-        className="text-accent"
-      >
-        Listo
-      </Button>
-    </div>
-  )
-  const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5 normal-case tracking-normal'
-  const ttl = cn(TH_TEXT, 'px-1.5 pt-1 pb-0.5')
-
-  if (kind === 'text')
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Contiene</p>
-        <Input
-          className="h-8 text-sm"
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {foot(() => onChange(''))}
-      </div>
-    )
-
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <Input
-            className="h-8 text-sm"
-            type="date"
-            value={v.from}
-            onChange={(e) => onChange({ ...v, from: e.target.value })}
-          />
-          <Input
-            className="h-8 text-sm"
-            type="date"
-            value={v.to}
-            onChange={(e) => onChange({ ...v, to: e.target.value })}
-          />
-        </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
-    )
-  }
-
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={baseBox}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="flex max-h-60 flex-col overflow-y-auto">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="rounded-md px-2 py-1.5 hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
-    </div>
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  className?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
-
-  return (
-    <th className={cn('border-b border-border bg-background text-left', className)}>
-      <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap',
-            TH_TEXT,
-            'transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[8px] leading-none">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-
-        {filterKind && (
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn('size-6 rounded-md', hasFilter && 'bg-accent-100 text-accent')}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </IconButton>
-        )}
-
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
-          />
-        )}
-      </div>
-    </th>
-  )
-}
-
-// ── ImportCSVModal ─────────────────────────────────────────────────────────
-function ImportCSVModal({
-  existingIds,
-  facilities,
-  onCancel,
-  onImport,
-}: {
-  existingIds: string[]
-  facilities: Pick<Facility, 'id' | 'name'>[]
-  onCancel: () => void
-  onImport: (rows: Herramienta[]) => Promise<void>
-}) {
-  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<{
-    filename: string
-    valid: Herramienta[]
-    invalid: Array<Herramienta & { _error: string; _line: number }>
-    errors: string[]
-  } | null>(null)
-  const [drag, setDrag] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const fileRef = React.useRef<HTMLInputElement>(null)
-
-  const handleImport = async () => {
-    if (!parsed || parsed.valid.length === 0) return
-    setImporting(true)
-    try {
-      await onImport(parsed.valid)
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
-      const rows = parseCSV(text)
-      if (rows.length < 2) {
-        setParsed({
-          filename: file.name,
-          valid: [],
-          invalid: [],
-          errors: ['El archivo está vacío o sin datos.'],
-        })
-        setStage('preview')
-        return
-      }
-      const norm = (s: string) =>
-        s
-          .trim()
-          .toLowerCase()
-          .replace(
-            /[áéíóú]/g,
-            (m: string) =>
-              (({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }) as Record<string, string>)[m] || m,
-          )
-      const hdr = rows[0].map(norm)
-      const idx = (n: string) => hdr.indexOf(norm(n))
-      const cId = idx('id')
-      const cNom = idx('nombre')
-      const cCond = idx('condicion')
-      const cMant = idx('ultimomantenimiento')
-      const cNot = idx('notas')
-      const cSede = idx('sede')
-      const errors: string[] = []
-      if (cId < 0) errors.push("Falta columna 'ID'.")
-      if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-      if (cCond < 0) errors.push("Falta columna 'Condicion'.")
-      if (cMant < 0) errors.push("Falta columna 'UltimoMantenimiento'.")
-      const seen = new Set(existingIds)
-      const valid: Herramienta[] = []
-      const invalid: Array<Herramienta & { _error: string; _line: number }> = []
-      rows.slice(1).forEach((r, i) => {
-        const id = (r[cId] || '').trim()
-        const nombre = (r[cNom] || '').trim()
-        const rawCond = cCond >= 0 ? (r[cCond] || '').trim() : ''
-        const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
-        const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
-        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
-        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
-        const h: Herramienta = {
-          _uuid: '',
-          id,
-          nombre,
-          condicion,
-          ultimoMantenimiento,
-          notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
-          // Left undefined when the CSV has no "Sede" column or the cell is
-          // blank: the caller fills it with the active facility, same as a
-          // manual create (see importHerramientas in herramientasService.ts).
-          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
-        }
-        const rowErrors: string[] = []
-        if (!id) rowErrors.push('Columna ID: vacío — requerido')
-        else if (seen.has(id)) rowErrors.push('ID duplicado')
-        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
-        if (!rawCond) rowErrors.push('Columna Condicion: vacío — requerido')
-        else if (!CONDICIONES.includes(rawCond as Condicion))
-          rowErrors.push(
-            `Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`,
-          )
-        if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
-        if (sedeRaw && facilityId === null)
-          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
-        if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
-        else {
-          seen.add(id)
-          valid.push(h)
-        }
-      })
-      setParsed({ filename: file.name, valid, invalid, errors })
-      setStage('preview')
-    }
-    reader.readAsText(file)
-  }
-
-  const template =
-    CSV_HEADERS.join(',') + ',Sede' + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,,'
-
-  return (
-    <ModalFrame
-      icon={<Icon name="upload" size={18} />}
-      title="Importar herramientas desde CSV"
-      subtitle={
-        <>
-          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas, Sede
-          (nombre exacto de una sede existente; si se deja vacía se usa la sede activa).{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => triggerDownload('plantilla_herramientas.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
-        </>
-      }
-      onClose={onCancel}
-      className="md:max-w-2xl"
-      footer={
-        <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="upload" size={15} />}
-              disabled={importing}
-              onClick={handleImport}
-            >
-              {importing
-                ? 'Importando…'
-                : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
-            </Button>
-          )}
-        </>
-      }
-    >
-      {stage === 'drop' && (
-        <div
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDrag(true)
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDrag(false)
-            const f = e.dataTransfer.files?.[0]
-            if (f) handleFile(f)
-          }}
-          className={cn(
-            'cursor-pointer rounded-xl border-[1.5px] border-dashed px-5 py-10 text-center',
-            'transition-[border-color,background-color] duration-[120ms]',
-            drag
-              ? 'border-primary bg-primary-50'
-              : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
-          )}
-        >
-          <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
-          <p className="mb-0.5 text-md font-semibold">Arrastra tu CSV aquí</p>
-          <p className="text-sm text-muted-foreground">
-            o <span className="font-semibold text-accent">selecciona un archivo</span> desde tu
-            equipo
-          </p>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) handleFile(f)
-            }}
-          />
-        </div>
-      )}
-      {stage === 'preview' && parsed && (
-        <>
-          <div className="mb-3.5 rounded-lg border border-accent-100 bg-accent-50 px-3.5 py-3 text-xs text-accent-700">
-            Archivo: <strong className="text-accent-600">{parsed.filename}</strong> ·{' '}
-            <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas ·{' '}
-            <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-            {parsed.errors.map((e, i) => (
-              <div key={i} className="mt-1 flex items-center gap-1 text-destructive-900">
-                <Icon name="alert-triangle" size={12} />
-                {e}
-              </div>
-            ))}
-          </div>
-          <div className="max-h-72 overflow-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border bg-background">
-                  <th className={cn('px-2.5 py-2 text-left', TH_TEXT)}>#</th>
-                  <th className={cn('px-2.5 py-2 text-left', TH_TEXT)}>Estado</th>
-                  {CSV_HEADERS.map((h) => (
-                    <th key={h} className={cn('whitespace-nowrap px-2.5 py-2 text-left', TH_TEXT)}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: '', _line: 0 })),
-                  ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                ].map((r, i) => (
-                  <tr
-                    key={i}
-                    className={cn(
-                      'border-b border-muted last:border-0',
-                      !r._ok && 'bg-destructive-100 text-destructive-900',
-                    )}
-                  >
-                    <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                    <td className="whitespace-nowrap px-2.5 py-1.5">
-                      {r._ok ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-success-foreground">
-                          <Icon name="check" size={12} />
-                          OK
-                        </span>
-                      ) : (
-                        <span className="text-destructive-700">{r._error}</span>
-                      )}
-                    </td>
-                    <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                    <td className="px-2.5 py-1.5">{r.nombre}</td>
-                    <td className="px-2.5 py-1.5">{r.condicion}</td>
-                    <td className="px-2.5 py-1.5">{r.ultimoMantenimiento}</td>
-                    <td className="px-2.5 py-1.5">{r.notas}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </ModalFrame>
-  )
-}
-
 // ── HerramientaForm ────────────────────────────────────────────────────────
 type HerramientaDraft = {
   id: string
   nombre: string
   condicion: Condicion
   ultimoMantenimiento: string
+  facility: string
   notas: string
   purchase_cost: string
   maintenance_cost: string
@@ -641,19 +230,25 @@ function HerramientaForm({
   title,
   sub,
   initial,
+  takenCodes = [],
   onCancel,
   onSave,
 }: {
   title: string
   sub: string
   initial?: Herramienta
+  /** Every tool code already used (`useTakenCodes('tools')`): the server refuses a repeated one. */
+  takenCodes?: string[]
   onCancel: () => void
   onSave: (h: Herramienta) => void
 }) {
+  const { facilities } = useActiveFacility()
+  const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<HerramientaDraft>(() =>
     initial
       ? {
           ...initial,
+          facility: initial.facility ?? facilityState.defaultId,
           purchase_cost: String(initial.purchase_cost ?? ''),
           maintenance_cost: String(initial.maintenance_cost ?? ''),
         }
@@ -662,6 +257,7 @@ function HerramientaForm({
           nombre: '',
           condicion: 'Bueno',
           ultimoMantenimiento: '',
+          facility: facilityState.defaultId,
           notas: '',
           purchase_cost: '',
           maintenance_cost: '',
@@ -669,8 +265,19 @@ function HerramientaForm({
   )
   const initialRef = useRef(d)
   const set = (k: keyof HerramientaDraft, v: string) => setD((p) => ({ ...p, [k]: v }))
+  // An old tool keeps a code from before the rule until its ID is edited.
+  const idChanged = !initial || d.id !== initial.id
+  const idError =
+    !d.id.trim() || !idChanged
+      ? null
+      : !matchesIdFormat(d.id.trim(), 'HER')
+        ? 'Usa el formato HER-NNN (ej: HER-016)'
+        : takenCodes.includes(d.id.trim())
+          ? DUPLICATE_TOOL_CODE_MSG
+          : null
   const valid =
     d.id.trim() &&
+    !idError &&
     d.nombre.trim() &&
     d.ultimoMantenimiento &&
     d.purchase_cost !== '' &&
@@ -678,133 +285,349 @@ function HerramientaForm({
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   return (
-    <ModalFrame
-      icon={<Icon name="wrench" size={18} />}
+    <FormModal
+      icon={initial ? 'pencil' : 'wrench'}
       title={title}
       subtitle={sub}
       onClose={onCancel}
-      className="md:max-w-[600px]"
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid || (!!initial && !isDirty)}
             onClick={() =>
               valid &&
               onSave({
                 ...d,
                 _uuid: initial?._uuid ?? '',
+                facility: d.facility || undefined,
                 purchase_cost: d.purchase_cost === '' ? null : Number(d.purchase_cost),
                 maintenance_cost: d.maintenance_cost === '' ? null : Number(d.maintenance_cost),
               })
             }
-          >
-            Guardar
-          </Button>
+          />
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <InputGroup label="ID" required>
-          <Input
-            className={cn('font-mono', MOBILE_FIELD)}
-            placeholder="HER-016"
-            value={d.id}
-            onChange={(e) => set('id', e.target.value.toUpperCase())}
+      {orderFormFields<ToolFieldKey>(TOOL_FIELD_ORDER, {
+        id: (
+          <FormField id="tool-id" label="ID" required error={idError}>
+            <Input
+              id="tool-id"
+              className={cn('font-mono', INPUT_MOBILE)}
+              placeholder="HER-016"
+              value={d.id}
+              onChange={(e) => set('id', e.target.value.toUpperCase())}
+            />
+          </FormField>
+        ),
+        nombre: (
+          <FormField id="tool-nombre" label="Nombre" required>
+            <Input
+              id="tool-nombre"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Tractor John Deere"
+              value={d.nombre}
+              onChange={(e) => set('nombre', e.target.value)}
+            />
+          </FormField>
+        ),
+        condicion: (
+          <FormField id="tool-condicion" label="Condición" required>
+            <CustomSelect
+              id="tool-condicion"
+              value={d.condicion}
+              options={[...CONDICIONES]}
+              onChange={(v) => set('condicion', v as Condicion)}
+            />
+          </FormField>
+        ),
+        ultimoMantenimiento: (
+          <FormField id="tool-mantenimiento" label="Último mantenimiento" required>
+            <DatePickerInput
+              id="tool-mantenimiento"
+              value={d.ultimoMantenimiento}
+              onChange={(v) => set('ultimoMantenimiento', v)}
+              max={TODAY}
+            />
+          </FormField>
+        ),
+        purchase_cost: (
+          <FormField id="tool-costo" label="Costo de adquisición (COP)" required>
+            <NumberInput
+              id="tool-costo"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="Ej. 800000 o 800000,50"
+              value={d.purchase_cost}
+              onValueChange={(nv) => set('purchase_cost', nv)}
+            />
+          </FormField>
+        ),
+        maintenance_cost: (
+          <FormField id="tool-costo-mant" label="Costo último mant. (COP)" required>
+            <NumberInput
+              id="tool-costo-mant"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="Ej. 50000 o 50000,50"
+              value={d.maintenance_cost}
+              onValueChange={(nv) => set('maintenance_cost', nv)}
+            />
+          </FormField>
+        ),
+        sede: (
+          <FormFacility
+            id="tool-sede"
+            facilities={facilities}
+            state={facilityState}
+            hadFacility={!!initial?.facility}
+            value={d.facility}
+            onChange={(v) => set('facility', v)}
           />
-        </InputGroup>
-        <InputGroup label="Nombre" required>
-          <Input
-            className={MOBILE_FIELD}
-            placeholder="Ej. Tractor John Deere"
-            value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
-          />
-        </InputGroup>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="tool-condicion" required size="md" className="mb-0">
-            Condición
-          </Label>
-          <NativeSelect
-            id="tool-condicion"
-            value={d.condicion}
-            onChange={(e) => set('condicion', e.target.value as Condicion)}
-          >
-            {CONDICIONES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <InputGroup label="Último mantenimiento" required>
-          <Input
-            className={MOBILE_FIELD}
-            type="date"
-            max={TODAY}
-            value={d.ultimoMantenimiento}
-            onChange={(e) => set('ultimoMantenimiento', e.target.value)}
-          />
-        </InputGroup>
-        <InputGroup label="Costo de adquisición (COP)" required>
-          <Input
-            className={MOBILE_FIELD}
-            prefix="$"
-            type="text"
-            inputMode="decimal"
-            placeholder="Ej. 800000 o 800000,50"
-            value={d.purchase_cost}
-            onChange={(e) => set('purchase_cost', sanitizeDecimalTyping(e.target.value))}
-          />
-        </InputGroup>
-        <InputGroup label="Costo último mant. (COP)" required>
-          <Input
-            className={MOBILE_FIELD}
-            prefix="$"
-            type="text"
-            inputMode="decimal"
-            placeholder="Ej. 50000 o 50000,50"
-            value={d.maintenance_cost}
-            onChange={(e) => set('maintenance_cost', sanitizeDecimalTyping(e.target.value))}
-          />
-        </InputGroup>
-        <div className="flex flex-col gap-1.5 md:col-span-2">
-          <Label htmlFor="tool-notas" optional size="md" className="mb-0">
-            Notas
-          </Label>
-          <textarea
+        ),
+        notas: (
+          <NotesField
             id="tool-notas"
-            className={cn(
-              'min-h-[76px] w-full resize-none rounded-lg border border-border bg-white px-3 py-2.5 text-md text-foreground',
-              'placeholder:text-placeholder max-md:rounded-xl max-md:text-base',
-              'transition-[border-color,box-shadow] duration-[120ms]',
-              'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
-            )}
-            rows={2}
             placeholder="Observaciones opcionales…"
+            maxLength={TOOL_NOTES_MAX}
             value={d.notas}
-            onChange={(e) => set('notas', e.target.value)}
+            onChange={(v) => set('notas', v)}
           />
-        </div>
-      </div>
-      <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
-        <span className="font-medium text-accent">*</span> Los campos marcados con asterisco son
-        obligatorios.
-      </p>
-    </ModalFrame>
+        ),
+      })}
+    </FormModal>
   )
 }
 
-const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
+
+// ── ToolDetailModal ────────────────────────────────────────────────────────
+/** The info modal of a tool, on the shared `DetailModal` (same look as Insumos and Animales). */
+/** A new maintenance of a tool: date, cost and notes. */
+function MaintenanceForm({
+  toolName,
+  onCancel,
+  onSave,
+}: {
+  toolName: string
+  onCancel: () => void
+  onSave: (draft: { date: string; cost: number; notes: string }) => Promise<void>
+}) {
+  const [date, setDate] = useState(TODAY)
+  const [cost, setCost] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const valid = !!date && date <= TODAY && cost !== ''
+  return (
+    <FormModal
+      icon="wrench"
+      title="Registrar mantenimiento"
+      subtitle={toolName}
+      onClose={onCancel}
+      footer={
+        <>
+          <CancelButton onClick={onCancel} />
+          <SaveButton
+            disabled={!valid || busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await onSave({ date, cost: Number(cost), notes: notes.trim() })
+              } finally {
+                setBusy(false)
+              }
+            }}
+          />
+        </>
+      }
+    >
+      <FormField id="maint-date" label="Fecha" required>
+        <DatePickerInput id="maint-date" value={date} onChange={setDate} max={TODAY} />
+      </FormField>
+      <FormField id="maint-cost" label="Costo (COP)" required>
+        <NumberInput
+          id="maint-cost"
+          className={INPUT_MOBILE}
+          prefix="$"
+          placeholder="Ej. 50000 o 50000,50"
+          value={cost}
+          onValueChange={setCost}
+        />
+      </FormField>
+      <NotesField
+        id="maint-notes"
+        placeholder="Qué se le hizo…"
+        maxLength={TOOL_NOTES_MAX}
+        value={notes}
+        onChange={setNotes}
+      />
+    </FormModal>
+  )
+}
+
+/** Every maintenance of the tool, newest first, with Registrar and Eliminar. */
+function MaintenanceHistory({
+  tool,
+  canWrite,
+  canDelete,
+  guard,
+}: {
+  tool: Herramienta
+  canWrite: boolean
+  canDelete: boolean
+  guard: (action: () => void) => void
+}) {
+  const { maintenances, create, remove } = useToolMaintenances(tool._uuid)
+  const [adding, setAdding] = useState(false)
+  const showToast = useToast()
+  return (
+    <DetailSection
+      title={`Mantenimientos${maintenances.length > 0 ? ` (${maintenances.length})` : ''}`}
+    >
+      {maintenances.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Sin mantenimientos registrados.</p>
+      ) : (
+        <div
+          className={cn(
+            'flex flex-col rounded-xl border border-border',
+            maintenances.length > 5 && 'max-h-[280px] overflow-y-auto',
+          )}
+        >
+          {maintenances.map((m) => (
+            <div
+              key={m.id}
+              className="flex items-start justify-between gap-3 border-b border-muted px-3.5 py-3 last:border-0"
+            >
+              <div className="min-w-0">
+                <p className="inline-flex items-center text-sm font-medium tabular-nums text-foreground">
+                  {fmtDate(m.date)}
+                  <DirtyIndicator isDirty={m.pending} />
+                </p>
+                {m.notes && (
+                  <p className="mt-0.5 text-xs leading-tight text-foreground/70">{m.notes}</p>
+                )}
+                {m.createdByName && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">{m.createdByName}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="text-sm font-medium tabular-nums">{fmtCOP(m.cost)}</span>
+                {canDelete && (
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    title="Eliminar"
+                    aria-label={`Eliminar mantenimiento del ${fmtDate(m.date)}`}
+                    onClick={() =>
+                      guard(async () => {
+                        try {
+                          await remove(m.id)
+                          showToast(`Mantenimiento del ${fmtDate(m.date)} eliminado`)
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : String(e), 'error')
+                        }
+                      })
+                    }
+                  >
+                    <Icon name="trash-2" size={15} />
+                  </IconButton>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {canWrite && (
+        <Button
+          variant="outline"
+          size="sm"
+          iconLeft={<Icon name="plus" size={14} />}
+          className="self-start"
+          onClick={() => guard(() => setAdding(true))}
+        >
+          Registrar mantenimiento
+        </Button>
+      )}
+      {adding && (
+        <MaintenanceForm
+          toolName={tool.nombre}
+          onCancel={() => setAdding(false)}
+          onSave={async (draft) => {
+            try {
+              await create(draft)
+              setAdding(false)
+              showToast(`Mantenimiento de ${tool.nombre} registrado`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
+      )}
+    </DetailSection>
+  )
+}
+
+function ToolDetailModal({
+  tool,
+  facilityName,
+  onClose,
+  onEdit,
+  onDelete,
+  canWrite,
+  canDelete,
+  guard,
+}: {
+  tool: Herramienta
+  facilityName: string | null
+  onClose: () => void
+  onEdit?: () => void
+  onDelete?: () => void
+  canWrite: boolean
+  canDelete: boolean
+  guard: (action: () => void) => void
+}) {
+  return (
+    <DetailModal
+      icon={<ToolTypeIcon size={48} />}
+      title={tool.nombre}
+      meta={tool.id}
+      badge={<CondicionBadge value={tool.condicion} />}
+      onClose={onClose}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    >
+      <InfoGrid>
+        <InfoTile icon="activity" label="Condición" value={tool.condicion} />
+        <InfoTile
+          icon="calendar"
+          label="Último mantenimiento"
+          value={<MaintenanceDate iso={tool.ultimoMantenimiento} />}
+        />
+        <InfoTile icon="wallet" label="Costo de compra" value={fmtCOP(tool.purchase_cost)} />
+        <InfoTile icon="wrench" label="Costo último mant." value={fmtCOP(tool.maintenance_cost)} />
+        <InfoTile
+          icon="warehouse"
+          label="Sede"
+          value={tool.facility ? (facilityName ?? 'Sede no disponible') : 'Sin sede'}
+        />
+        <InfoTile
+          icon="clock"
+          label="Fecha de creación"
+          value={(tool.createdAt && formatCreatedAt(tool.createdAt)) || '-'}
+        />
+      </InfoGrid>
+      <MaintenanceHistory tool={tool} canWrite={canWrite} canDelete={canDelete} guard={guard} />
+      <DetailNote note={tool.notas} />
+    </DetailModal>
+  )
+}
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
   const { facilities, facilityId } = useActiveFacility()
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
+  const stampFacility = useStampImportFacility()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -830,621 +653,557 @@ function HerramientasContent() {
     create,
     update,
     remove,
+    bulkDelete,
     refetch,
   } = useHerramientas()
-  const [query, setQuery] = useState('')
-  const [condFilter, setCond] = useState('all')
-  const [costoMin, setCostoMin] = useState('')
-  const [costoMax, setCostoMax] = useState('')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
-  const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<string | null>('nombre')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [query, setQuery] = useInitialSearch()
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const headerCheckRef = useRef<HTMLInputElement>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
+  const showToast = useToast()
+  // Every code on the device, other facilities included: the list on screen is scoped.
+  const takenCodes = useTakenCodes('tools')
+  const importRows = useCsvImport<Herramienta>({
+    module: 'herramientas',
+    noun: { one: 'herramienta importada', many: 'herramientas importadas' },
+    run: (rows) => importHerramientas(stampFacility(rows), facilityId),
+    close: finishModal,
+    refresh: refetch,
+  })
 
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Herramienta) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
+
+  const clearAll = () => {
+    table.reset()
+    setQuery('')
   }
+
+  const columns = useMemo(
+    () =>
+      orderByFieldKeys(
+        [
+          col<Herramienta>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<Herramienta>({
+            key: 'nombre',
+            label: 'Herramienta',
+            filter: 'text',
+            value: (r) => r.nombre,
+          }),
+          col<Herramienta>({
+            key: 'condicion',
+            label: 'Condición',
+            filter: 'list',
+            options: CONDICIONES,
+            value: (r) => r.condicion,
+          }),
+          col<Herramienta>({
+            key: 'ultimoMantenimiento',
+            label: 'Último mant.',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (r) => r.ultimoMantenimiento,
+          }),
+          col<Herramienta>({
+            key: 'purchase_cost',
+            label: 'Costo compra',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.purchase_cost ?? null,
+          }),
+          col<Herramienta>({
+            key: 'maintenance_cost',
+            label: 'Costo mant.',
+            filter: 'number',
+            format: 'money',
+            value: (r) => r.maintenance_cost ?? null,
+          }),
+          col<Herramienta>({
+            key: 'sede',
+            label: 'Sede',
+            filter: 'list',
+            value: (r) =>
+              r.facility ? (facilities.find((f) => f.id === r.facility)?.name ?? '') : '',
+          }),
+          col<Herramienta>({
+            key: 'created_at',
+            label: 'Fecha creación',
+            filter: 'text',
+            value: (r) => r.createdAt ?? '',
+          }),
+          plainCol<Herramienta>('notas', 'Notas'),
+          plainCol<Herramienta>('acciones', 'Acciones', 'right'),
+        ],
+        TOOL_FIELD_ORDER,
+        (c) => c.key,
+      ),
+    [facilities],
+  )
+  const searched = useMemo(() => {
+    const text = columnSearchText(columns)
+    return searchRows(data, query, (r) => [...text(r), r.notas])
+  }, [data, query, columns])
+  const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
+  const { sortKey, sortDir, rows: filtered } = table
+  const pager = usePagination(filtered, [query, table.filters, sortKey, sortDir])
+  const paginated = pager.rows
+
+  const hasFilter = !!(query || table.isDirty)
+
+  const allPageUuids = paginated.map((r) => r._uuid)
+  const allSelectedOnPage =
+    allPageUuids.length > 0 && allPageUuids.every((uuid) => selectedIds.has(uuid))
+  const someSelectedOnPage = allPageUuids.some((uuid) => selectedIds.has(uuid))
+  const headerIndeterminate = someSelectedOnPage && !allSelectedOnPage
 
   useEffect(() => {
-    setPage(1)
-  }, [query, condFilter, costoMin, costoMax])
+    if (headerCheckRef.current) headerCheckRef.current.indeterminate = headerIndeterminate
+  }, [headerIndeterminate])
 
-  const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
-  const clearAll = () => {
-    setCols({})
-    setQuery('')
-    setCond('all')
-    setCostoMin('')
-    setCostoMax('')
-  }
-
-  const filtered = useMemo(() => {
-    let rows = [...data]
-    const q = query.trim().toLowerCase()
-    if (q)
-      rows = rows.filter((r) =>
-        [r.id, r.nombre, r.condicion, fmtDate(r.ultimoMantenimiento), r.notas].some((v) =>
-          v.toLowerCase().includes(q),
-        ),
-      )
-    if (condFilter !== 'all') rows = rows.filter((r) => r.condicion === condFilter)
-
-    Object.entries(colFilters).forEach(([col, val]) => {
-      if (val === null || val === '' || (Array.isArray(val) && !val.length)) return
-      if (col === 'nombre') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) => r.nombre.toLowerCase().includes(v))
-      } else if (col === 'condicion') {
-        if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.condicion))
-      } else if (col === 'ultimoMantenimiento') {
-        const df = val as DateRangeFilter
-        rows = rows.filter((r) => {
-          const d = r.ultimoMantenimiento || ''
-          if (df.from && d < df.from) return false
-          if (df.to && d > df.to) return false
-          return true
-        })
-      }
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      allPageUuids.forEach((uuid) => (allSelectedOnPage ? next.delete(uuid) : next.add(uuid)))
+      return next
     })
+  }
 
-    if (sortKey) {
-      rows = [...rows].sort((a, b) => {
-        const r = a as unknown as Record<string, unknown>
-        const s = b as unknown as Record<string, unknown>
-        const isNum = ['purchase_cost', 'maintenance_cost'].includes(sortKey)
-        const av = isNum ? Number(r[sortKey] ?? 0) : String(r[sortKey] || '').toLowerCase()
-        const bv = isNum ? Number(s[sortKey] ?? 0) : String(s[sortKey] || '').toLowerCase()
-        if (av < bv) return sortDir === 'asc' ? -1 : 1
-        if (av > bv) return sortDir === 'asc' ? 1 : -1
-        return 0
-      })
-    }
-    if (costoMin !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) >= Number(costoMin))
-    if (costoMax !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) <= Number(costoMax))
-    return rows
-  }, [data, query, condFilter, colFilters, sortKey, sortDir, costoMin, costoMax])
+  const toggleSelect = (uuid: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(uuid)) next.delete(uuid)
+      else next.add(uuid)
+      return next
+    })
+  }
 
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
-
-  const onSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSortKey(key)
-      setSortDir('asc')
+  const confirmBulkDelete = async () => {
+    const ids = [...selectedIds]
+    setBulkDeleting(true)
+    try {
+      await bulkDelete(ids)
+      setSelectedIds(new Set())
+      finishModal()
+      showToast(
+        `${ids.length} ${ids.length === 1 ? 'herramienta eliminada' : 'herramientas eliminadas'}`,
+      )
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+    } finally {
+      setBulkDeleting(false)
     }
   }
 
-  const hasFilter = !!(
-    query ||
-    condFilter !== 'all' ||
-    costoMin !== '' ||
-    costoMax !== '' ||
-    Object.values(colFilters).some(
-      (v) =>
-        v &&
-        (Array.isArray(v)
-          ? v.length
-          : typeof v === 'object'
-            ? (v as DateRangeFilter).from || (v as DateRangeFilter).to
-            : v),
-    )
-  )
-
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter: setOpenFilt,
-  }
-
-  if (loading)
-    return <div className="p-6 text-sm text-muted-foreground">Cargando herramientas…</div>
+  if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const countOf = (c: Condicion) => data.filter((r) => r.condicion === c).length
-  const toggleCond = (c: Condicion) => setCond(condFilter === c ? 'all' : c)
 
   const newTool = () => guard(() => setModal({ kind: 'new' }))
 
-  const staleTools = data.filter(
+  const staleTools = filtered.filter(
     (r) => r.ultimoMantenimiento && (daysSince(r.ultimoMantenimiento) ?? 0) > STALE_DAYS,
   )
   const totalValue = filtered.reduce((sum, r) => sum + (r.purchase_cost ?? 0), 0)
   const totalMaintenance = filtered.reduce((sum, r) => sum + (r.maintenance_cost ?? 0), 0)
+  const outOfUse = countOf('En mantenimiento') + countOf('Fuera de servicio')
+  const sumCost = (rows: Herramienta[], c: Condicion) =>
+    rows.filter((r) => r.condicion === c).reduce((sum, r) => sum + (r.purchase_cost ?? 0), 0)
+  const valueOf = (c: Condicion) => sumCost(data, c)
+  const filteredValueOf = (c: Condicion) => sumCost(filtered, c)
   const facilityName = (id?: string | null) =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
 
+  const onExportClick = async () => {
+    if (isBlocked) {
+      setBlockModal(true)
+      return
+    }
+    if (isReadOnly) {
+      setPastDueModal(true)
+      return
+    }
+    if (!canExport) {
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+      return
+    }
+    const doExport = async () => {
+      setExportBusy(true)
+      try {
+        triggerDownload(
+          `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+          toCSV(filtered, (id) => facilityName(id) ?? ''),
+        )
+        showToast(
+          `${filtered.length} ${filtered.length === 1 ? 'herramienta exportada' : 'herramientas exportadas'} a CSV`,
+        )
+        logCsvActivity('exportacion', 'herramientas', filtered.length)
+      } finally {
+        setExportBusy(false)
+      }
+    }
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
+    setExportBusy(true)
+    const { approved, id } = await checkExportApproval('herramientas')
+    setExportBusy(false)
+    if (!approved) {
+      setShowExportReq(true)
+      return
+    }
+    await doExport()
+    if (id) consumeExportApproval(id)
+  }
+
   const emptyState = (
     <EmptyState
-      icon={<Icon name="wrench" size={22} />}
-      action={
-        hasFilter && (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconLeft={<Icon name="x" size={14} />}
-            className="mt-1"
-            onClick={clearAll}
-          >
-            Limpiar filtros
-          </Button>
-        )
+      icon="wrench"
+      title="Sin herramientas registradas"
+      description={
+        hasFilter
+          ? 'No hay herramientas que coincidan con los filtros actuales.'
+          : 'Agrega tu primera herramienta o impórtalas desde una plantilla.'
       }
-    >
-      <p className="text-base font-semibold text-foreground">Sin resultados</p>
-      <p>No hay herramientas que coincidan con los filtros actuales.</p>
-    </EmptyState>
+      filtered={hasFilter}
+    />
   )
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6 lg:p-8">
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
-
       <PageHeader
-        title="Herramientas"
-        subtitle="Gestiona el estado y mantenimiento del equipo agrícola."
+        title="Herramientas y equipos"
+        subtitle="El equipo agrícola de tu finca con su condición, sede y costo de compra. Abre una herramienta para registrar cada mantenimiento con su fecha y costo."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ScopeBadge />
-            {canImport && canImportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="upload" size={15} />}
-                onClick={() => guard(() => setModal({ kind: 'import' }))}
-              >
-                Importar CSV
-              </Button>
-            )}
-            {canExportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="download" size={15} />}
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    } finally {
-                      setExportBusy(false)
-                    }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: an admin auto-approving their own request
-                  // skipped the backend's actual approval gate (audit 2.13
-                  // follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('herramientas')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              >
-                Exportar CSV
-              </Button>
-            )}
-            {canWrite && (
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="plus" size={15} />}
-                className="max-md:hidden"
-                onClick={newTool}
-              >
-                Nueva herramienta
-              </Button>
-            )}
-          </div>
+          <ModuleActions
+            selectedCount={selectedIds.size}
+            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
+            itemLabel={['herramienta', 'herramientas']}
+            onClearFilters={clearAll}
+            hasActiveFilter={hasFilter}
+            onImport={
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
+            }
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={filtered.length === 0 || exportBusy}
+            createLabel="Agregar herramienta"
+            createIcon="wrench"
+            onCreate={canWrite ? newTool : undefined}
+          />
         }
       />
 
-      {/* Condition cards act as filters (desktop) */}
-      <div className="hidden grid-cols-4 gap-4 md:grid">
-        {CONDICIONES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={condFilter === c}
-            onClick={() => toggleCond(c)}
-            className={cn(
-              'flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-white px-[18px] py-4 text-left',
-              'transition-[border-color,box-shadow] duration-[120ms]',
-              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-              condFilter === c
-                ? 'border-primary shadow-[0_0_0_3px_rgba(27,67,50,0.12)]'
-                : 'border-border hover:border-border-strong',
-            )}
-          >
-            <span className="flex w-full items-center justify-between">
-              <Badge tone={CONDICION_META[c].badge}>{c}</Badge>
-              <span className="text-muted-foreground">
-                <Icon name={CONDICION_META[c].icon} size={18} />
-              </span>
-            </span>
-            <span className="tc-kpi text-foreground">{countOf(c)}</span>
-          </button>
-        ))}
+      <SummaryCards
+        columns={3}
+        tiles={[
+          { value: data.length, label: 'Herramientas' },
+          { value: outOfUse, label: 'Sin uso', tone: 'error' },
+          { value: staleTools.length, label: 'Sin mant.', tone: 'accent' },
+        ]}
+      >
+        {(open) => (
+          <>
+            <KpiCard
+              label="Herramientas"
+              icon={<Icon name="wrench" size={20} />}
+              value={data.length}
+              sub={`${countOf('Bueno')} en buen estado · ${outOfUse} sin poder usarse`}
+            >
+              <KpiDistribution
+                label="Distribución por condición"
+                open={open}
+                empty={<KpiEmpty>No hay herramientas registradas</KpiEmpty>}
+                note="Condición actual de cada herramienta de la sede. No sigue los filtros de la lista."
+                items={CONDICIONES.map((c) => ({
+                  key: c,
+                  label: c,
+                  count: countOf(c),
+                  barClass: CONDICION_META[c].bar,
+                  chipClass: CONDICION_META[c].chip,
+                  icon: <Icon name={CONDICION_META[c].icon} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={c}
+                      rows={[
+                        { label: 'Herramientas', value: String(countOf(c)) },
+                        { label: 'Costo de compra', value: fmtCOP(valueOf(c)) },
+                      ]}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Valor del equipo"
+              icon={<Icon name="banknote" size={20} />}
+              value={fmtCOP(totalValue)}
+              sub={`costo de compra · ${fmtCOP(totalMaintenance)} en mantenimiento`}
+            >
+              <KpiDistribution
+                label="Valor por condición"
+                open={open}
+                empty={<KpiEmpty>Sin costos de compra registrados</KpiEmpty>}
+                note="Suma el costo de compra de las herramientas que muestra la lista, con sus filtros."
+                items={CONDICIONES.map((c) => ({
+                  key: c,
+                  label: c,
+                  count: fmtCOP(filteredValueOf(c)),
+                  value: filteredValueOf(c),
+                  barClass: CONDICION_META[c].bar,
+                  chipClass: CONDICION_META[c].chip,
+                  icon: <Icon name={CONDICION_META[c].icon} size={15} />,
+                }))}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Mantenimiento vencido"
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: staleTools.length }}
+              value={staleTools.length}
+              sub="más de 6 meses sin mantenimiento"
+            >
+              <KpiRowList
+                open={open}
+                empty={<KpiEmpty>Todas las herramientas tienen el mantenimiento al día</KpiEmpty>}
+                note="Cuenta desde el último mantenimiento registrado, de las herramientas que muestra la lista, con sus filtros."
+                rows={staleTools.map((r) => ({
+                  key: r._uuid,
+                  label: r.nombre,
+                  detail: fmtDate(r.ultimoMantenimiento),
+                }))}
+              />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
+
+      {/* Condition and sorting (mobile) */}
+      <div className="lg:hidden">
+        <MobileListFilters
+          columns={columns}
+          controls={table}
+          filters={['condicion']}
+          sorts={['nombre', 'ultimoMantenimiento']}
+        />
       </div>
 
-      {/* Condition chips (mobile) */}
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden">
-        <Chip active={condFilter === 'all'} count={data.length} onClick={() => setCond('all')}>
-          Todas
-        </Chip>
-        {CONDICIONES.map((c) => (
-          <Chip key={c} active={condFilter === c} count={countOf(c)} onClick={() => toggleCond(c)}>
-            {c}
-          </Chip>
-        ))}
-      </div>
-
-      {staleTools.length > 0 && (
-        <Notice tone="warning" icon={<Icon name="clock" size={16} />}>
-          <strong>
-            {staleTools.length}{' '}
-            {staleTools.length === 1 ? 'herramienta lleva' : 'herramientas llevan'}
-          </strong>{' '}
-          más de 6 meses sin mantenimiento: {staleTools.map((r) => r.nombre).join(', ')}.
-        </Notice>
-      )}
-
-      <section className="md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
-        {/* Totals + search + cost range */}
-        <div className="flex flex-col gap-3 pb-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:border-b md:border-border md:p-4">
-          <p className="text-sm text-muted-foreground max-md:hidden">
-            Valor total del equipo{' '}
-            <strong className="font-semibold text-foreground">{fmtCOP(totalValue)}</strong> · costo
-            de mantenimiento{' '}
-            <strong className="font-semibold text-foreground">{fmtCOP(totalMaintenance)}</strong>
-          </p>
-          <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
-            <div className="min-w-0 md:w-80">
-              <Input
-                className={MOBILE_FIELD}
-                iconLeft={<Icon name="search" size={16} />}
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchField
+                variant="toolbar"
                 placeholder="Buscar herramienta, condición o notas…"
                 value={query}
-                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+                onChange={(e) => setQuery(e.target.value)}
               />
+              {selectedIds.size > 0 && (
+                <Badge tone="info" dot={false}>
+                  {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                </Badge>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="whitespace-nowrap text-sm text-muted-foreground">Costo adq.:</span>
-              <Input
-                className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                type="text"
-                inputMode="decimal"
-                placeholder="Mín"
-                value={costoMin}
-                onChange={(e) => {
-                  setCostoMin(sanitizeDecimalTyping(e.target.value))
-                  setPage(1)
-                }}
-              />
-              <span className="text-xs text-muted-foreground">—</span>
-              <Input
-                className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                type="text"
-                inputMode="decimal"
-                placeholder="Máx"
-                value={costoMax}
-                onChange={(e) => {
-                  setCostoMax(sanitizeDecimalTyping(e.target.value))
-                  setPage(1)
-                }}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              iconLeft={<Icon name="x" size={15} />}
-              disabled={!hasFilter}
-              onClick={clearAll}
-            >
-              Limpiar filtros
-            </Button>
-          </div>
-        </div>
+          </ListPanelHeader>
+        }
+        footer={filtered.length > 0 && <Pagination {...pager.props} />}
+      >
+        {filtered.length === 0 && emptyState}
 
         {/* Mobile card list */}
-        <div className="space-y-3 md:hidden">
-          {filtered.length === 0 && emptyState}
-          {paginated.map((r) => (
-            <div
-              key={r._uuid}
-              className={cn(
-                'rounded-[14px] border border-border bg-white p-4',
-                r.condicion === 'Fuera de servicio' &&
-                  'border-destructive-300 bg-destructive-100/30',
-              )}
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex size-[42px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <Icon name="wrench" size={18} />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="inline-flex items-center gap-0 text-md font-semibold leading-snug text-foreground">
-                    {r.nombre}
-                    <DirtyIndicator isDirty={r._dirty} />
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <CondicionBadge value={r.condicion} />
-                    <MaintenanceDate iso={r.ultimoMantenimiento} inline />
-                  </div>
-                </div>
-              </div>
-              {hasActions && (
-                <div className="mt-3 flex gap-2 border-t border-muted pt-3">
-                  {canWrite && (
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="pencil" size={14} />}
-                      className="flex-1"
-                      onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                    >
-                      Editar
-                    </Button>
-                  )}
-                  {canDelete && (
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={14} />}
-                      className="flex-1"
-                      onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                    >
-                      Eliminar
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          <Pagination
-            total={filtered.length}
-            pageSize={pageSize}
-            page={page}
-            onPage={setPage}
-            onPageSize={(s) => {
-              setPageSize(s)
-              setPage(1)
-            }}
-          />
-        </div>
-
-        {/* Table — hidden on mobile */}
-        <div className="hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
-                  <ThSortable
-                    col="nombre"
-                    label="Herramienta"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['nombre'] ?? null}
-                  />
-                  <ThSortable
-                    col="condicion"
-                    label="Condición"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={CONDICIONES}
-                    filterValue={colFilters['condicion'] ?? null}
-                  />
-                  <ThSortable
-                    col="ultimoMantenimiento"
-                    label="Último mant."
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['ultimoMantenimiento'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <ThSortable
-                    col="purchase_cost"
-                    label="Costo compra"
-                    {...thProps}
-                    className="hidden lg:table-cell"
-                    filterValue={null}
-                  />
-                  <ThSortable
-                    col="maintenance_cost"
-                    label="Costo mant."
-                    {...thProps}
-                    className="hidden xl:table-cell"
-                    filterValue={null}
-                  />
-                  <th
-                    className={cn(
-                      'hidden border-b border-border bg-background px-5 py-2.5 text-left lg:table-cell',
-                      TH_TEXT,
-                    )}
-                  >
-                    Notas
-                  </th>
-                  {hasActions && (
-                    <th
-                      className={cn(
-                        'whitespace-nowrap border-b border-border bg-background px-5 py-2.5 text-right',
-                        TH_TEXT,
-                      )}
-                    >
-                      Acciones
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={7}>{emptyState}</td>
-                  </tr>
+        {filtered.length > 0 && (
+          <div className="flex flex-col gap-2 lg:hidden">
+            {paginated.map((r) => (
+              <div
+                key={r._uuid}
+                {...lockedRowProps(rowLock(r))}
+                className={cn(
+                  'rounded-xl border border-border bg-white p-3.5',
+                  r.condicion === 'Fuera de servicio' &&
+                    'border-destructive-300 bg-destructive-100/30',
+                  rowLock(r) && LOCKED_ROW_CLASS,
                 )}
-                {paginated.map((r) => (
-                  <tr
-                    key={r._uuid}
-                    className={cn(
-                      'border-b border-muted transition-colors duration-[120ms] last:border-0',
-                      r.condicion === 'Fuera de servicio'
-                        ? 'bg-destructive-100/30 hover:bg-destructive-100/60'
-                        : 'hover:bg-background',
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ToolTypeIcon size={40} className="size-11 rounded-xl" />
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setModal({ kind: 'detail', row: r })}
+                        className="inline-flex cursor-pointer items-center gap-0 truncate text-left text-base font-semibold text-foreground"
+                      >
+                        {r.nombre}
+                        <DirtyIndicator isDirty={r._dirty} />
+                      </button>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                    {fmtCOP(r.purchase_cost)}
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-center gap-2.5">
+                  <CondicionBadge value={r.condicion} />
+                  <MaintenanceDate iso={r.ultimoMantenimiento} inline />
+                </div>
+                {hasActions && (
+                  <div className="mt-3 flex gap-2 border-t border-muted pt-3">
+                    {canWrite && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="max-md:min-h-10 flex-1"
+                        iconLeft={<Icon name="pencil" size={13} />}
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      >
+                        Editar
+                      </Button>
                     )}
-                  >
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
-                          <Icon name="wrench" size={16} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="inline-flex items-center gap-0 text-sm font-semibold text-foreground">
-                            {r.nombre}
-                            <DirtyIndicator isDirty={r._dirty} />
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                            {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <CondicionBadge value={r.condicion} />
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 lg:table-cell">
-                      <MaintenanceDate iso={r.ultimoMantenimiento} />
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 text-sm font-medium tabular-nums lg:table-cell">
-                      {fmtCOP(r.purchase_cost)}
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 text-sm tabular-nums text-muted-foreground xl:table-cell">
-                      {fmtCOP(r.maintenance_cost)}
-                    </td>
-                    <td className="hidden max-w-[320px] px-5 py-3 lg:table-cell">
-                      <ExpandableNote note={r.notas || null} />
-                    </td>
-                    {hasActions && (
-                      <td className="whitespace-nowrap px-5 py-3 text-right">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            title="Editar"
-                            aria-label="Editar"
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={15} />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            title="Eliminar"
-                            aria-label="Eliminar"
-                            className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={15} />
-                          </IconButton>
-                        )}
-                      </td>
+                    {canDelete && (
+                      <DeleteButton
+                        size="sm"
+                        className="max-md:min-h-10 flex-1"
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
-          <Pagination
-            total={filtered.length}
-            pageSize={pageSize}
-            page={page}
-            onPage={setPage}
-            onPageSize={(s) => {
-              setPageSize(s)
-              setPage(1)
-            }}
-          />
-        </div>
-      </section>
+        )}
 
-      {/* Mobile FAB */}
-      {canWrite && (
-        <Button
-          variant="primary"
-          size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
-          className="fixed bottom-[102px] right-4 z-20 md:hidden"
-          onClick={newTool}
-        >
-          Nueva herramienta
-        </Button>
-      )}
+        {/* Table: hidden on mobile */}
+        <DataTable className="hidden lg:block" isEmpty={filtered.length === 0} emptyState={null}>
+          <DataHead>
+            {canDelete && (
+              <SelectAllTh
+                checkRef={headerCheckRef}
+                checked={allSelectedOnPage}
+                onChange={toggleSelectAll}
+              />
+            )}
+            <ColumnHeads columns={columns} controls={table} skip={hasActions ? [] : ['acciones']} />
+          </DataHead>
+          <tbody>
+            {paginated.map((r) => (
+              <DataRow
+                key={r._uuid}
+                selected={selectedIds.has(r._uuid)}
+                lock={rowLock(r)}
+                className={cn(
+                  r.condicion === 'Fuera de servicio' &&
+                    'bg-destructive-100/30 hover:bg-destructive-100/60',
+                )}
+              >
+                {canDelete && (
+                  <SelectCell
+                    label={r.nombre}
+                    checked={selectedIds.has(r._uuid)}
+                    onChange={() => toggleSelect(r._uuid)}
+                  />
+                )}
+                <IdCell>{r.id}</IdCell>
+                <NameCell
+                  icon={<ToolTypeIcon />}
+                  name={r.nombre}
+                  dirty={r._dirty}
+                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                />
+                <td className={TD}>
+                  <CondicionBadge value={r.condicion} />
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap')}>
+                  <MaintenanceDate iso={r.ultimoMantenimiento} />
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
+                  {fmtCOP(r.purchase_cost)}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'whitespace-nowrap text-right tabular-nums text-muted-foreground',
+                  )}
+                >
+                  {fmtCOP(r.maintenance_cost)}
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                  {facilityName(r.facility) ?? '-'}
+                </td>
+                <CreatedAtCell value={r.createdAt} />
+                <td className={cn(TD, 'max-w-[320px]')}>
+                  <ExpandableNote note={r.notas || null} />
+                </td>
+                {hasActions && (
+                  <ActionsCell>
+                    {canWrite && (
+                      <RowAction
+                        icon="pencil"
+                        label={`Editar ${r.nombre}`}
+                        title="Editar"
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      />
+                    )}
+                    {canDelete && (
+                      <RowAction
+                        icon="trash-2"
+                        label={`Eliminar ${r.nombre}`}
+                        title="Eliminar"
+                        danger
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
+                    )}
+                  </ActionsCell>
+                )}
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
+      </ListPanel>
 
       {/* Modals */}
+      {modal?.kind === 'detail' && (
+        <ToolDetailModal
+          tool={data.find((h) => h._uuid === modal.row._uuid) ?? modal.row}
+          facilityName={facilityName(modal.row.facility)}
+          onClose={() => setModal(null)}
+          onEdit={
+            canWrite ? () => guard(() => setModal({ kind: 'edit', row: modal.row })) : undefined
+          }
+          onDelete={
+            canDelete ? () => guard(() => setModal({ kind: 'delete', row: modal.row })) : undefined
+          }
+          canWrite={canWrite}
+          canDelete={canDelete}
+          guard={guard}
+        />
+      )}
       {modal?.kind === 'import' && (
-        <ImportCSVModal
-          existingIds={data.map((r) => r.id)}
+        <HerramientasImportModal
+          existingIds={takenCodes}
           facilities={facilities}
           onCancel={() => setModal(null)}
-          onImport={async (rows) => {
-            try {
-              const result = await importHerramientas(rows, facilityId)
-              setModal(null)
-              refetch()
-              if (result.errors.length > 0) {
-                showToast(
-                  `${result.created} importados · ${result.errors.length} con error`,
-                  result.created > 0 ? 'ok' : 'error',
-                )
-              } else {
-                showToast(
-                  `${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`,
-                )
-              }
-              logCsvActivity('importacion', 'herramientas', result.created)
-            } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-            }
-          }}
+          onImport={importRows}
         />
       )}
       {modal?.kind === 'new' && (
         <HerramientaForm
           title="Nueva herramienta"
           sub="Completa los datos de la herramienta a registrar."
+          takenCodes={takenCodes}
           onCancel={() => setModal(null)}
           onSave={async (h) => {
             try {
               await create(h)
-              setModal(null)
-              showToast(`${h.nombre} agregada`)
+              finishModal()
+              showToast(`Herramienta ${h.nombre} agregada`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -1453,15 +1212,16 @@ function HerramientasContent() {
       )}
       {modal?.kind === 'edit' && (
         <HerramientaForm
-          title={`Editar — ${modal.row.nombre}`}
+          title={`Editar ${modal.row.nombre}`}
           sub="Modifica los campos y guarda los cambios."
           initial={modal.row}
+          takenCodes={takenCodes}
           onCancel={() => setModal(null)}
           onSave={async (h) => {
             try {
               await update(h)
-              setModal(null)
-              showToast(`${h.nombre} actualizada`)
+              finishModal()
+              showToast(`Herramienta ${h.nombre} actualizada`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -1469,46 +1229,42 @@ function HerramientasContent() {
         />
       )}
       {modal?.kind === 'delete' && (
-        <ModalFrame
-          mobile="dialog"
-          size="sm"
-          icon={<Icon name="trash-2" size={18} />}
-          iconTone="danger"
+        <DeleteConfirmModal
           title="Eliminar herramienta"
-          subtitle="Esta acción no se puede deshacer."
-          onClose={() => setModal(null)}
-          footer={
+          question={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={15} />}
-                onClick={async () => {
-                  try {
-                    await remove(modal.row._uuid)
-                    setModal(null)
-                    showToast(`${modal.row.nombre} eliminada`)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : String(e), 'error')
-                  }
-                }}
-              >
-                Eliminar
-              </Button>
+              ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del
+              registro?
             </>
           }
-        >
-          <p className="text-md">
-            ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del
-            registro?
-          </p>
-        </ModalFrame>
+          guidance={TOOL_DELETE_GUIDANCE}
+          onCancel={() => setModal(null)}
+          onConfirm={async () => {
+            try {
+              await remove(modal.row._uuid)
+              finishModal()
+              showToast(`Herramienta ${modal.row.nombre} eliminada`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
+      )}
+
+      {modal?.kind === 'bulk-delete' && (
+        <DeleteConfirmModal
+          title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'herramienta' : 'herramientas'}`}
+          question={
+            <>
+              ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+              {selectedIds.size === 1 ? 'herramienta' : 'herramientas'} del registro?
+            </>
+          }
+          guidance={TOOL_DELETE_GUIDANCE}
+          busy={bulkDeleting}
+          onCancel={() => setModal(null)}
+          onConfirm={confirmBulkDelete}
+        />
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
@@ -1519,21 +1275,6 @@ function HerramientasContent() {
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* Toast */}
-      {toast && (
-        <div className="pointer-events-none fixed right-6 top-6 z-[200]">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-white shadow-lg',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

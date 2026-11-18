@@ -1,12 +1,15 @@
 // Shared date helpers for SaludAnimal calendar components
+import { localToday } from '@/features/salud-animal/doseStatus'
 
-export const TODAY = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')
-export const TODAY_ISO = new Date().toISOString().slice(0, 10)
+// The local calendar date, not UTC: after 7 pm in Colombia the UTC date is already tomorrow.
+// Read on every call so a tab left open past midnight moves to the new day.
+export const todayISO = (): string => localToday()
+export const todayDate = (): Date => new Date(localToday() + 'T00:00:00')
 
 export type CalBadge = 'overdue' | 'today' | 'soon' | 'future'
 
 export function parseISO(s: string): Date | null {
-  if (!s || s === '—') return null
+  if (!s || s === '-') return null
   if (s.includes('T')) {
     const d = new Date(s)
     return isNaN(d.getTime()) ? null : d
@@ -17,15 +20,15 @@ export function parseISO(s: string): Date | null {
 }
 
 export function fmtDate(iso: string): string {
-  if (!iso || iso === '—') return '—'
+  if (!iso || iso === '-') return '-'
   const d = parseISO(iso)
-  if (!d) return '—'
+  if (!d) return '-'
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
 
 export function fmtShort(iso: string): string {
   const dt = parseISO(iso)
-  if (!dt) return '—'
+  if (!dt) return '-'
   const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
   return `${dt.getDate()} ${meses[dt.getMonth()]}`
 }
@@ -33,7 +36,7 @@ export function fmtShort(iso: string): string {
 export function daysBetween(iso: string): number | null {
   const dt = parseISO(iso)
   if (!dt) return null
-  return Math.round((dt.getTime() - TODAY.getTime()) / 86_400_000)
+  return Math.round((dt.getTime() - todayDate().getTime()) / 86_400_000)
 }
 
 export function calBadge(iso: string): CalBadge {
@@ -59,8 +62,9 @@ export function addDays(d: Date, n: number): Date {
   return r
 }
 
+/** Local calendar date of `d`; `toISOString` would give the UTC one. */
 export function isoDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10)
+  return localToday(d)
 }
 
 export const MONTH_NAMES_ES = [

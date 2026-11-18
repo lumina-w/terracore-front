@@ -37,6 +37,8 @@ function setAuth(token: string | null) {
     authReady: true,
     mustChangePassword: false,
     clearMustChangePassword: vi.fn(),
+    termsRequired: false,
+    clearTermsRequired: vi.fn(),
   })
 }
 
@@ -178,7 +180,7 @@ describe('TenantInactiveScreen', () => {
   })
 
   it('appears when a request made through fetchWithAuth is refused with tenant_inactive', async () => {
-    saveTokens('access-1', 'refresh-1', true)
+    saveTokens('access-1', 'refresh-1')
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -202,7 +204,7 @@ describe('TenantInactiveScreen', () => {
   })
 
   it('does not appear for any other 403', async () => {
-    saveTokens('access-1', 'refresh-1', true)
+    saveTokens('access-1', 'refresh-1')
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(

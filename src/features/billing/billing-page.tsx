@@ -1,23 +1,28 @@
 import { useState } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
+import { COL_MIN_W } from '@/lib/tableWidths'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
+import { ReferralCodeSection } from '@/components/billing/ReferralCodeSection'
 import { PaymentHistorySection } from '@/components/billing/PaymentHistorySection'
 import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SectionCard } from '@/components/molecules/section-card'
 import { CancelSubscriptionSection } from '@/components/billing/CancelSubscriptionSection'
+import { PlanStatusSection } from '@/components/billing/PlanStatusSection'
 import { cn } from '@/lib/utils'
 import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 import { useRole } from '@/hooks/useRole'
-import { PLAN_COLOR, STATUS_LABEL, STATUS_COLOR, PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
+import { PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
 import {
   OPERATION_TYPES,
   OPERATION_TYPE_HINT,
   OPERATION_TYPE_LABEL,
   type OperationType,
 } from '@/lib/operation'
+import { useToast } from '@/hooks/useToast'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 
@@ -55,8 +60,8 @@ function Badge({
 
 export function PaymentRow({ payment }: { payment: Payment }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3 border-b border-muted last:border-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 border-b border-muted last:border-0">
+      <div className={cn('flex items-center gap-3', COL_MIN_W.short)}>
         <div className="size-8 rounded-pill bg-muted flex items-center justify-center shrink-0">
           <Icon name="receipt" size={14} className="text-muted-foreground" />
         </div>
@@ -96,6 +101,7 @@ function OperationTypeSection({
 }) {
   const { isAdmin } = useRole()
   const [busy, setBusy] = useState<OperationType | null>(null)
+  const showToast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   const pick = async (next: OperationType) => {
@@ -104,6 +110,7 @@ function OperationTypeSection({
     setError(null)
     try {
       await onChange(next)
+      showToast(`Tipo de operación cambiado a ${OPERATION_TYPE_LABEL[next]}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -165,20 +172,28 @@ function OperationTypeSection({
 
 export function BillingPage() {
   const { data, loading, refetch, updateOperationType } = useBilling()
+  // The card and the payments belong to the administrator: the backend answers
+  // 403 to any other role on `payment-method/` and `payments/`, and sends them
+  // `/billing/status/` without the card. The menu hides this screen from them,
+  // but the url still opens it, so those two sections are simply not drawn (and
+  // the payment history is never requested).
+  const { isAdmin } = useRole()
 
-  if (loading)
+  // A refetch with a status already on screen keeps the page (and the state of
+  // its sections, like a just-saved referral code) instead of blanking it.
+  if (loading && !data)
     return (
       <AppLayout activeNav="billing">
-        <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
+        <PageSkeleton label="Cargando facturación…" cards={2} />
       </AppLayout>
     )
 
   return (
     <AppLayout activeNav="billing">
-      <div className="p-4 md:p-6 lg:p-8 space-y-5 max-w-[820px] mx-auto">
+      <div className="p-4 md:p-6 lg:p-8 space-y-5">
         <PageHeader
-          title="Suscripción"
-          subtitle="Gestiona tu plan, método de pago e historial de facturación."
+          title="Tu suscripción"
+          subtitle="Consulta tu plan actual y lo que incluye, cámbialo cuando lo necesites, actualiza el método de pago y revisa el historial de facturación."
         />
 
         {!data && (
@@ -188,59 +203,25 @@ export function BillingPage() {
         )}
 
         {data && (
-          <div className="space-y-5">
-            {/* ── Plan Status ─────────────────────────────────────────── */}
-            <SectionCard title="Estado del plan">
-              <div className="flex flex-col gap-3 p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    label={data.plan}
-                    colorClass={
-                      PLAN_COLOR[data.plan] ?? 'bg-muted text-muted-foreground border-border'
-                    }
-                    className="uppercase tracking-[0.08em] font-bold"
-                  />
-                  <Badge
-                    label={STATUS_LABEL[data.billing_status] ?? data.billing_status}
-                    colorClass={
-                      STATUS_COLOR[data.billing_status] ??
-                      'bg-muted text-muted-foreground border-border'
-                    }
-                  />
-                </div>
-                {data.is_trial && data.trial_ends_at && (
-                  <p className="text-sm text-muted-foreground">
-                    Tu prueba vence el{' '}
-                    <span className="font-medium text-foreground">
-                      {fmtDate(data.trial_ends_at)}
-                    </span>
-                  </p>
-                )}
-                {/* A scheduled cancellation stops the charges but leaves
-                    next_billing_date set, so announcing it would be a lie. */}
-                {data.billing_status === 'active' &&
-                  data.next_billing_date &&
-                  !data.cancellation_effective_at && (
-                    <p className="text-sm text-muted-foreground">
-                      Próximo cobro:{' '}
-                      <span className="font-medium text-foreground">
-                        {fmtDate(data.next_billing_date)}
-                      </span>
-                    </p>
-                  )}
-              </div>
-            </SectionCard>
+          // Desktop: the plan and the account settings on the left, payment and
+          // cancellation on the right. Each column stacks on its own so a tall
+          // card does not stretch its neighbour.
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="space-y-5 min-w-0">
+              <PlanStatusSection status={data} />
 
-            <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
+              <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
+            </div>
 
-            {/* ── Payment Method ───────────────────────────────────────── */}
-            <PaymentMethodSection status={data} onChange={refetch} />
+            <div className="space-y-5 min-w-0">
+              {isAdmin && <PaymentMethodSection status={data} onChange={refetch} />}
 
-            {/* ── Payment History ──────────────────────────────────────── */}
-            <PaymentHistorySection />
+              <ReferralCodeSection status={data} onChange={refetch} />
 
-            {/* ── Cancellation ─────────────────────────────────────────── */}
-            <CancelSubscriptionSection status={data} onChange={refetch} />
+              {isAdmin && <PaymentHistorySection />}
+
+              <CancelSubscriptionSection status={data} onChange={refetch} />
+            </div>
           </div>
         )}
       </div>

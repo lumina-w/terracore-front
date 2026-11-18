@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
 
 // ── Audit (ronda 2 seguimiento): the "Cantidad"/"Mínimo"/"Costo unit." range
-// filters (Insumos) and the "Costo adq." range filter (Herramientas) stripped
+// filters (Insumos) and the "Costo compra" column filter (Herramientas) stripped
 // every non-digit character while typing, so a decimal boundary (the backend
 // stores DecimalField(decimal_places=2) quantities and costs) could never be
 // entered, and rows just above/below a decimal threshold could not be told
@@ -31,7 +31,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/services/exportRequest', () => ({
@@ -107,7 +113,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
 })
@@ -131,6 +136,19 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
     })
   })
 
+  it('renders one cell per column header, Fecha creación included', async () => {
+    renderPage(<InsumosPage />)
+    await screen.findAllByRole('button', { name: 'Bajo el corte' })
+    const table = screen
+      .getAllByRole('table')
+      .find((t) => within(t).queryByRole('columnheader', { name: /Fecha creación/ }))
+    expect(table).toBeDefined()
+    const headers = within(table!).getAllByRole('columnheader').length
+    const rows = within(table!).getAllByRole('row').slice(1)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(within(row).getAllByRole('cell')).toHaveLength(headers)
+  })
+
   it('a decimal minimum (comma separator) excludes the row just below it', async () => {
     renderPage(<InsumosPage />)
     // Mobile cards and the desktop table both mount at once (only CSS hides
@@ -142,7 +160,7 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
     await userEvent.click(screen.getByLabelText('Filtrar Cantidad'))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '10,5')
-    expect(min).toHaveValue('10.5')
+    expect(min).toHaveValue('10,5')
     await userEvent.click(screen.getByText('Listo'))
 
     expect(screen.queryAllByRole('button', { name: 'Bajo el corte' })).toHaveLength(0)
@@ -150,7 +168,7 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
   })
 })
 
-describe('Herramientas: the "Costo adq." range filter keeps decimals', () => {
+describe('Herramientas: the "Costo compra" column filter keeps decimals', () => {
   beforeEach(() => {
     vi.mocked(useHerramientas).mockReturnValue({
       herramientas: [
@@ -163,6 +181,7 @@ describe('Herramientas: the "Costo adq." range filter keeps decimals', () => {
       create: noop,
       update: noop,
       remove: noop,
+      bulkDelete: noop,
     })
   })
 
@@ -171,9 +190,11 @@ describe('Herramientas: the "Costo adq." range filter keeps decimals', () => {
     await screen.findAllByText('Bajo el corte')
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)
 
+    await userEvent.click(screen.getByLabelText('Filtrar Costo compra'))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '100,5')
-    expect(min).toHaveValue('100.5')
+    expect(min).toHaveValue('100,5')
+    await userEvent.click(screen.getByRole('button', { name: /Listo/ }))
 
     expect(screen.queryAllByText('Bajo el corte')).toHaveLength(0)
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)

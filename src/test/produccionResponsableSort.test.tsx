@@ -47,6 +47,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 // UUIDs in reverse alphabetical order compared to names
@@ -113,12 +114,12 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(useTrialGuard).mockReturnValue({
     isBlocked: false,
     isReadOnly: false,
+    isExportBlocked: false,
     needsCard: false,
     status: null,
   })
@@ -133,6 +134,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete: vi.fn(),
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,

@@ -30,6 +30,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 function LocationCapture({
@@ -87,6 +88,8 @@ beforeEach(() => {
     authReady: true,
     mustChangePassword: false,
     clearMustChangePassword: vi.fn(),
+    termsRequired: false,
+    clearTermsRequired: vi.fn(),
   })
 })
 
@@ -126,6 +129,8 @@ describe('OperationRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     renderAt('/cultivos', 'crops', { ...ALL_ACCESS, crops: false })
     expect(screen.getByText('login')).toBeInTheDocument()

@@ -1,4 +1,6 @@
 import { db } from './db'
+import { dropLegacyApiCache } from './swCache'
+import { clearLocalAvatar } from './localAvatar'
 
 const OWNER_ROW = 'owner'
 
@@ -9,19 +11,44 @@ function localTables() {
     db.tools,
     db.production_batches,
     db.vaccine_records,
+    db.crops,
+    db.facilities,
+    db.suppliers,
+    db.purchases,
+    db.losses,
+    db.workers,
+    db.sales,
+    db.expenses,
+    db.work_logs,
+    db.payments,
+    db.batch_movements,
+    db.tool_maintenances,
+    db.locations,
+    db.pending_actions,
     db.outbox,
     db.sync_meta,
     db.sync_rejections,
+    db.api_cache,
+    db.local_effects,
   ]
 }
 
 /**
- * Empties the offline database: the five data tables, the outbox, the sync
+ * Empties the offline database: the data tables of every module, the outbox, the queue of deferred actions, the sync
  * refusals kept for the user and `sync_meta`. The `last_sync` marker has to go with the rows: left behind on
  * an empty database, the next login would ask only for changes and never get
  * back the records that were wiped.
  */
+/** Changes that have not reached the server: outbox entries plus deferred actions. */
+export async function pendingCount(): Promise<number> {
+  return (await db.outbox.count()) + (await db.pending_actions.count())
+}
+
 export async function clearLocalData(): Promise<void> {
+  // The API answers an older service worker kept in Cache Storage go with the rest
+  // (`swCache.ts`). Not awaited: it never rejects, and the wipe must not wait on it.
+  void dropLegacyApiCache()
+  await clearLocalAvatar().catch(() => {})
   const tables = localTables()
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))
@@ -52,6 +79,20 @@ export function ownerFromToken(token: string | null): string | null {
 }
 
 /**
+ * How many unsynced changes this device still holds from a different account
+ * than `owner`, who is about to sign in. Signing in as someone else wipes the
+ * local database (`claimLocalData`), pending changes included, so the login asks
+ * before it does. Zero when it is the same account, a database with no owner yet,
+ * or nothing waiting.
+ */
+export async function foreignPendingCount(owner: string | null): Promise<number> {
+  if (!owner) return 0
+  const stored = (await db.sync_meta.get(OWNER_ROW))?.owner ?? null
+  if (stored === null || stored === owner) return 0
+  return pendingCount()
+}
+
+/**
  * Makes the local database belong to `owner` before anything reads it or
  * pushes its outbox.
  *
@@ -69,7 +110,7 @@ export async function claimLocalData(owner: string | null): Promise<void> {
   const stored = (await db.sync_meta.get(OWNER_ROW))?.owner ?? null
   if (stored === owner) return
 
-  if (stored !== null || (await db.outbox.count()) === 0) {
+  if (stored !== null || (await pendingCount()) === 0) {
     await clearLocalData()
   }
   await db.sync_meta.put({ id: OWNER_ROW, last_sync: null, owner })

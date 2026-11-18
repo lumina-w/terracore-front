@@ -1,59 +1,94 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { ModalLayer } from '@/components/molecules/modal-layer'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
+import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+} from '@/components/molecules/form-validity'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
+import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useTour } from '@/hooks/useTour'
+import {
+  clearPrerequisiteTour,
+  getPrerequisiteTour,
+  startPrerequisiteTour,
+} from '@/lib/prerequisiteTour'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip } from '@/components/molecules/tones'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { KpiCard, KpiDistribution, KpiEmpty, KpiNote } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
-import { Avatar } from '@/components/ui/avatar'
+import { UserPhoto } from '@/components/ui/user-photo'
+import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Chip } from '@/components/ui/chip'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
+import { DocumentField } from '@/components/shared/document-field'
+import { documentError, type DocumentType } from '@/lib/document'
+import { phoneError } from '@/lib/phone'
+import { filteredInput, filterJobTitle, filterPersonName } from '@/lib/textRules'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import { useFacilities } from '@/hooks/useFacilities'
+import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
+import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
-import { allowsCollaboratorRole, userLimitForPlan } from '@/lib/plan'
+import { allowsCollaboratorRole, planLimitReached, resolvePlanLimit } from '@/lib/plan'
+import { TENANT_STATUS_CHANGED } from '@/lib/operation'
+import { useToast } from '@/hooks/useToast'
+import { useModalHistory } from '@/hooks/useModalHistory'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
+import { Popover } from '@/components/ui/popover'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
-
-interface DateRangeFilter {
-  from: string
-  to: string
-}
-type ColFilterVal = string | string[] | DateRangeFilter | null
-type FilterKind = 'text' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
   | { kind: 'edit'; row: Usuario }
   | { kind: 'rol'; row: Usuario }
+  | { kind: 'access'; row: Usuario }
   | { kind: 'delete'; row: Usuario }
   | { kind: 'deactivate'; row: Usuario }
-  | { kind: 'invited'; email: string; invitationSent: boolean; detail: string }
+  | {
+      kind: 'invited'
+      uuid: string
+      email: string
+      invitationSent: boolean
+      detail: string
+      queued: boolean
+    }
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = todayInBogota()
+const SIN_CARGO = 'Sin cargo'
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
-
-// The design's danger action is a solid red button; Button's danger variant is the outlined one.
-const DANGER_SOLID = 'border-transparent bg-[#b91c1c] text-white enabled:hover:bg-destructive-900'
 
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
   Administrador: 'Acceso total a inventarios, operaciones y administración.',
@@ -68,44 +103,10 @@ const INVITE_ROLE_DESCRIPTIONS: Record<Rol, string> = {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-function initialsFrom(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '??'
-  const a = parts[0][0] ?? ''
-  const b = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : ''
-  return (a + b).toUpperCase()
-}
-
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
-}
-
-function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | null {
-  if (!iso) return null
-  const dt = new Date(iso)
-  if (isNaN(dt.getTime())) return null
-  const diffMs = now.getTime() - dt.getTime()
-  const diffMin = Math.floor(diffMs / 60000)
-  const diffH = diffMs / 3600000
-  const day = String(dt.getDate()).padStart(2, '0')
-  const mo = String(dt.getMonth() + 1).padStart(2, '0')
-  const yr = dt.getFullYear()
-  const hh = String(dt.getHours()).padStart(2, '0')
-  const mm = String(dt.getMinutes()).padStart(2, '0')
-  const abs = `${day}/${mo}/${yr} · ${hh}:${mm}`
-  const rel =
-    diffMin < 1
-      ? 'ahora mismo'
-      : diffMin < 60
-        ? `hace ${diffMin} min`
-        : diffH < 24
-          ? `hace ${Math.floor(diffH)} h`
-          : diffH < 720
-            ? `hace ${Math.floor(diffH / 24)} d`
-            : 'hace meses'
-  return { abs, rel }
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function nextUsrId(existingIds: string[]) {
@@ -136,17 +137,17 @@ const ROLE_CHIP_TONE: Record<Rol, 'primary' | 'accent' | 'neutral'> = {
   Colaborador: 'neutral',
 }
 
+const ROLE_BAR: Record<Rol, string> = {
+  Administrador: 'bg-primary',
+  Operario: 'bg-accent',
+  Colaborador: 'bg-muted-foreground',
+}
+
 const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
   Administrador:
     'Acceso total: usuarios, sedes, finanzas, suscripción y aprobación de exportaciones.',
   Operario: 'Crea y edita animales, insumos, lotes y vacunas. Pide aprobación para exportar CSV.',
   Colaborador: 'Consulta la información sin modificarla. Útil para contadores y asesores.',
-}
-
-const ROLE_SHORT: Record<Rol, string> = {
-  Administrador: 'Todo, incluida facturación',
-  Operario: 'Registra y edita',
-  Colaborador: 'Solo lectura',
 }
 
 function RolePill({ value }: { value: Rol }) {
@@ -163,12 +164,13 @@ function StateBadge({ active }: { active: boolean }) {
 }
 
 // ── UserAvatar ─────────────────────────────────────────────────────────────
-function UserAvatar({ nombre, rol }: { nombre: string; rol: Rol }) {
+function UserAvatar({ u, size = 40 }: { u: Usuario; size?: number }) {
   return (
-    <Avatar
-      initials={initialsFrom(nombre)}
-      shape="round"
-      tone={rol === 'Administrador' ? 'brand' : 'light'}
+    <UserPhoto
+      src={u.avatar}
+      name={u.nombre}
+      size={size}
+      tone={u.rol === 'Administrador' ? 'brand' : 'light'}
     />
   )
 }
@@ -206,20 +208,19 @@ function RowMenu({
   const isSelf = row._uuid === getCurrentUserUuid()
   const isOtherAdmin = !isSelf && row.rol === 'Administrador' && getCurrentUserRole() === 'admin'
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, right: 0 })
+  // Below md the actions open as a bottom sheet; from md, as a `Popover` menu.
+  const [sheet, setSheet] = useState(false)
   const btnRef = useRef<HTMLSpanElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
 
   const handleOpen = () => {
-    if (btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, right: window.innerWidth - r.right })
-    }
+    setSheet(window.matchMedia?.('(max-width: 767px)').matches ?? false)
     setOpen((o) => !o)
   }
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !sheet) return
     const onDown = (e: MouseEvent) => {
       if (
         btnRef.current &&
@@ -231,7 +232,7 @@ function RowMenu({
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  }, [open, sheet])
 
   const fire = (kind: RowAction) => {
     setOpen(false)
@@ -275,31 +276,15 @@ function RowMenu({
         </IconButton>
       </span>
 
-      {open && (
-        <>
-          <div aria-hidden="true" className="fixed inset-0 z-[199] bg-primary-900/40 md:hidden" />
+      {open && sheet && (
+        <ModalLayer className="z-[200] items-end bg-primary-900/40">
           <div
             ref={menuRef}
-            className={cn(
-              'fixed z-[200] overflow-hidden border border-border bg-white p-1.5 shadow-lg',
-              'max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-3xl max-md:px-3 max-md:pt-2.5 max-md:pb-[30px]',
-              'md:top-(--menu-top) md:right-(--menu-right) md:w-[230px] md:rounded-xl',
-            )}
-            style={
-              {
-                '--menu-top': `${pos.top}px`,
-                '--menu-right': `${pos.right}px`,
-              } as React.CSSProperties
-            }
+            className="w-full overflow-hidden rounded-t-3xl border border-border bg-white px-3 pt-2.5 pb-[30px] shadow-lg"
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border md:hidden" />
-            <div className="mb-2 flex items-center gap-3 px-1 md:hidden">
-              <Avatar
-                initials={initialsFrom(row.nombre)}
-                shape="round"
-                size={40}
-                tone={row.rol === 'Administrador' ? 'brand' : 'light'}
-              />
+            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border" />
+            <div className="mb-2 flex items-center gap-3 px-1">
+              <UserAvatar u={row} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
                 <span className="truncate text-xs text-muted-foreground">{row.correo}</span>
@@ -328,14 +313,47 @@ function RowMenu({
               <Icon name="trash-2" size={16} /> Eliminar usuario
             </button>
           </div>
-        </>
+        </ModalLayer>
       )}
+      <Popover
+        open={open && !sheet}
+        anchor={btnRef}
+        onClose={close}
+        align="end"
+        width={230}
+        role="menu"
+        ariaLabel="Acciones"
+        className="rounded-xl p-1.5"
+      >
+        <button className={itemCls} onClick={() => fire('edit')}>
+          <Icon name="pencil" size={16} /> Editar usuario
+        </button>
+        <button className={itemCls} onClick={() => fire('rol')}>
+          <Icon name="shield" size={16} /> Cambiar rol
+        </button>
+        <button className={itemCls} onClick={() => fire('password')}>
+          <Icon name="key-round" size={16} /> Restablecer contraseña
+        </button>
+        <button className={itemCls} onClick={() => fire('access')}>
+          <Icon name="map-pin" size={16} /> Accesos por sede
+        </button>
+        <button className={itemCls} onClick={() => fire('toggle')}>
+          <Icon name="power" size={16} /> {row.activo ? 'Desactivar' : 'Activar'}
+        </button>
+        <div className="my-1 border-t border-muted" />
+        <button
+          className={cn(itemCls, 'text-destructive-900 hover:bg-destructive-100')}
+          onClick={() => fire('delete')}
+        >
+          <Icon name="trash-2" size={16} /> Eliminar usuario
+        </button>
+      </Popover>
     </>
   )
 }
 
 // ── Field ──────────────────────────────────────────────────────────────────
-// For controls that are not a plain Input (DropSelect, DatePickerInput, RolePicker).
+// For controls that are not a plain Input (CustomSelect, DatePickerInput, RolePicker).
 const mobileField = 'max-md:h-12 max-md:rounded-xl'
 
 function Field({
@@ -347,6 +365,8 @@ function Field({
   children: React.ReactNode
   required?: boolean
 }) {
+  const fieldId = React.useId()
+  useReportRequiredField(fieldId, required, controlledFieldIsFilled(children))
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-foreground">
@@ -369,8 +389,8 @@ const REQUIRED_NOTE = (
   </p>
 )
 
-// ── RolePicker ─────────────────────────────────────────────────────────────
-function RolePicker({
+// ── RoleSelect ─────────────────────────────────────────────────────────────
+function RoleSelect({
   value,
   roles,
   descriptions,
@@ -383,33 +403,31 @@ function RolePicker({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div
-        role="radiogroup"
-        aria-label="Rol"
-        className={cn('grid gap-2', roles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}
-      >
-        {roles.map((r) => (
-          <button
-            key={r}
-            type="button"
-            role="radio"
-            aria-checked={value === r}
-            onClick={() => onChange(r)}
-            className={cn(
-              'flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2.5 text-left max-md:min-h-12',
-              'transition-[border-color,background-color] duration-[120ms]',
-              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-              value === r
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-white hover:bg-background',
-            )}
-          >
-            <span className="text-sm font-semibold text-foreground">{r}</span>
-            <span className="text-2xs text-muted-foreground">{ROLE_SHORT[r]}</span>
-          </button>
-        ))}
-      </div>
+      <CustomSelect
+        ariaLabel="Rol"
+        value={value}
+        onChange={(v) => onChange(v as Rol)}
+        options={roles.map((r) => ({ value: r, label: r }))}
+      />
       <span className="text-xs text-muted-foreground">{descriptions[value]}</span>
+    </div>
+  )
+}
+
+/** Photo, name and role of the user a modal is about. */
+function UserHeader({ u }: { u: Usuario }) {
+  return (
+    <div className="mb-5 flex items-center gap-4 rounded-xl border border-border bg-background px-4 py-3.5">
+      <UserAvatar u={u} size={64} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-base font-semibold text-foreground">{u.nombre}</span>
+          <RolePill value={u.rol} />
+        </div>
+        <span className="truncate text-xs text-muted-foreground">
+          {[u.position, u.correo].filter(Boolean).join(' · ') || u.id}
+        </span>
+      </div>
     </div>
   )
 }
@@ -458,7 +476,37 @@ function UsuarioForm({
   )
   const set = (k: keyof UsuarioDraft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const valid = d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol
+  // A phone or document saved before the dial code and the type existed is not rechecked until
+  // it is edited, so opening an old profile does not block the other fields.
+  // Phone, job title and document are required, but an old user saved without
+  // them stays editable until someone fills them (lib/requiredFields.ts).
+  const phoneMissing = isMissing(d.telefono, initial?.telefono, !!initial)
+  const positionMissing = isMissing(d.position, initial?.position, !!initial)
+  const docMissing = isMissing(d.documento, initial?.documento, !!initial)
+  const phoneMsg =
+    d.telefono !== (initial?.telefono ?? '')
+      ? isBlank(d.telefono)
+        ? REQUIRED_MSG
+        : phoneError(d.telefono)
+      : null
+  const docChanged =
+    d.documento !== (initial?.documento ?? '') ||
+    (d.documentoTipo ?? '') !== (initial?.documentoTipo ?? '')
+  const docMsg = docChanged
+    ? isBlank(d.documento)
+      ? REQUIRED_MSG
+      : documentError(d.documentoTipo, d.documento)
+    : null
+  const valid =
+    d.id.trim() &&
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    d.rol &&
+    !phoneMsg &&
+    !docMsg &&
+    !phoneMissing &&
+    !positionMissing &&
+    !docMissing
   const isDirty =
     !initial ||
     d.nombre !== initial.nombre ||
@@ -467,9 +515,10 @@ function UsuarioForm({
     d.position !== initial.position ||
     d.rol !== initial.rol ||
     d.activo !== initial.activo ||
-    d.documento !== initial.documento
+    d.documento !== initial.documento ||
+    (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '')
 
-  const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
+  const ua = formatLastAccess(d.ultimoAcceso, now)
 
   return (
     <ModalFrame
@@ -479,27 +528,30 @@ function UsuarioForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid || !isDirty}
             onClick={() => valid && isDirty && onSave({ ...d, rol: d.rol as Rol })}
-          >
-            Guardar cambios
-          </Button>
+          />
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-        <InputGroup label="Nombre completo" required className="md:col-span-2">
+      {initial && <UserHeader u={initial} />}
+      <FormGrid>
+        <InputGroup label="Nombre completo" required>
           <Input
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
+            {...filteredInput(filterPersonName, (v) => set('nombre', v))}
+          />
+        </InputGroup>
+        <InputGroup label="Cargo en la finca" required>
+          <Input
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente General"
+            value={d.position}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
 
@@ -510,58 +562,66 @@ function UsuarioForm({
         >
           <Input
             className={mobileField}
-            iconLeft={<Icon name="mail" size={15} />}
             type="email"
             placeholder="usuario@terracore.co"
             value={d.correo}
             onChange={(e) => set('correo', e.target.value)}
           />
         </InputGroup>
-        <InputGroup label="Teléfono">
-          <Input
-            className={mobileField}
-            placeholder="+57 300 000 0000"
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
+          <PhoneInput
             value={d.telefono}
-            onChange={(e) => set('telefono', e.target.value)}
+            onChange={(v) => set('telefono', v)}
+            invalid={Boolean(phoneMsg)}
+            className={cn('h-10', mobileField)}
           />
-        </InputGroup>
-
-        <InputGroup label="Cargo en la finca">
-          <Input
-            className={mobileField}
-            placeholder="Ej. Veterinario, Gerente General"
-            value={d.position}
-            onChange={(e) => set('position', e.target.value)}
-          />
-        </InputGroup>
-        <InputGroup label="Documento de identidad">
-          <Input
-            className={mobileField}
-            placeholder="Ej. 1.032.000.000"
-            value={d.documento}
-            onChange={(e) => set('documento', e.target.value)}
-          />
-        </InputGroup>
-
-        <div className="md:col-span-2">
-          <Field label="Rol" required>
-            {isSelf ? (
-              <div className="flex flex-col gap-1.5">
-                <Input className={mobileField} value={d.rol} disabled readOnly />
-                <span className="text-xs text-muted-foreground">
-                  No puedes cambiar tu propio rol.
-                </span>
-              </div>
-            ) : (
-              <RolePicker
-                value={d.rol as Rol}
-                roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-                descriptions={ROLE_DESCRIPTIONS}
-                onChange={(r) => set('rol', r)}
-              />
-            )}
-          </Field>
+          {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
         </div>
+
+        <FormGridWide>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-foreground">
+              Documento de identidad
+              <span aria-hidden="true" className="ml-0.5 text-accent">
+                *
+              </span>
+            </span>
+            <DocumentField
+              sideBySide
+              type={d.documentoTipo ?? ''}
+              number={d.documento}
+              onType={(t) => set('documentoTipo', t)}
+              onNumber={(n) => set('documento', n)}
+              invalid={Boolean(docMsg)}
+              className={cn('h-10', mobileField)}
+            />
+            {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
+          </div>
+        </FormGridWide>
+
+        <Field label="Rol" required>
+          {isSelf ? (
+            <div className="flex flex-col gap-1.5">
+              <Input className={mobileField} value={d.rol} disabled readOnly />
+              <span className="text-xs text-muted-foreground">
+                No puedes cambiar tu propio rol.
+              </span>
+            </div>
+          ) : (
+            <RoleSelect
+              value={d.rol as Rol}
+              roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+              descriptions={ROLE_DESCRIPTIONS}
+              onChange={(r) => set('rol', r)}
+            />
+          )}
+        </Field>
 
         <Field label="Estado" required>
           {isSelf ? (
@@ -572,7 +632,7 @@ function UsuarioForm({
               readOnly
             />
           ) : (
-            <DropSelect
+            <CustomSelect
               value={d.activo ? '1' : '0'}
               onChange={(v) => set('activo', v === '1')}
               options={[
@@ -592,14 +652,19 @@ function UsuarioForm({
           <Input
             className={mobileField}
             disabled
-            value={d.ingreso ? fmtDate(d.ingreso) : '—'}
+            value={d.ingreso ? fmtDate(d.ingreso) : '-'}
             readOnly
           />
         </InputGroup>
         <InputGroup label="Último acceso">
-          <Input className={mobileField} disabled value={ua ? ua.abs : '—'} readOnly />
+          <Input
+            className={mobileField}
+            disabled
+            value={ua ? `${ua.abs} (${ua.rel})` : noAccessText(d.ultimoAccesoVisible !== false)}
+            readOnly
+          />
         </InputGroup>
-      </div>
+      </FormGrid>
       {REQUIRED_NOTE}
     </ModalFrame>
   )
@@ -614,21 +679,35 @@ function InviteForm({
 }: {
   existingIds: string[]
   onCancel: () => void
-  onSave: (u: Usuario) => void
+  /** Rejects with the message to show when the invitation was not created: the form stays open. */
+  onSave: (u: Usuario) => void | Promise<void>
   noColaborador?: boolean
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds])
+  const [busy, setBusy] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [d, setD] = useState({
     nombre: '',
     rol: 'Operario' as Rol,
     correo: '',
     telefono: '',
     position: '',
+    documentoTipo: '' as DocumentType | '',
+    documento: '',
     ingreso: todayInBogota(),
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const valid = d.nombre.trim().length >= 2 && emailOk
+  const phoneMsg = isBlank(d.telefono) ? null : phoneError(d.telefono)
+  const docMsg = documentError(d.documentoTipo, d.documento, true)
+  // Every field but the notes is required; the invitation has no notes.
+  const valid =
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    !phoneMsg &&
+    !isBlank(d.telefono) &&
+    !isBlank(d.position) &&
+    !docMsg
 
   return (
     <ModalFrame
@@ -638,46 +717,62 @@ function InviteForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
             iconLeft={<Icon name="send" size={15} />}
-            disabled={!valid}
-            onClick={() =>
-              valid &&
-              onSave({
-                _uuid: '',
-                id: autoId,
-                nombre: d.nombre,
-                rol: d.rol,
-                correo: d.correo,
-                telefono: d.telefono,
-                position: d.position,
-                activo: true,
-                ultimoAcceso: '',
-                ingreso: d.ingreso,
-                farm_name: '',
-                nit: '',
-                documento: '',
-                company_direction: '',
-                avatar: null,
-              })
-            }
+            disabled={!valid || busy}
+            onClick={async () => {
+              if (!valid || busy) return
+              setBusy(true)
+              setSubmitError(null)
+              try {
+                await onSave({
+                  _uuid: '',
+                  id: autoId,
+                  nombre: d.nombre,
+                  rol: d.rol,
+                  correo: d.correo,
+                  telefono: d.telefono,
+                  position: d.position,
+                  activo: true,
+                  ultimoAcceso: '',
+                  ingreso: d.ingreso,
+                  farm_name: '',
+                  nit: '',
+                  documento: d.documento,
+                  documentoTipo: d.documentoTipo,
+                  company_direction: '',
+                  avatar: null,
+                })
+              } catch (e) {
+                setSubmitError(e instanceof Error ? e.message : String(e))
+              } finally {
+                setBusy(false)
+              }
+            }}
           >
             Enviar invitación
           </Button>
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-        <InputGroup label="Nombre completo" required className="md:col-span-2">
+      <FormGrid>
+        <InputGroup label="Nombre completo" required>
           <Input
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
+            {...filteredInput(filterPersonName, (v) => set('nombre', v))}
+          />
+        </InputGroup>
+        <InputGroup label="Cargo en la finca" required>
+          <Input
+            data-tour="invite-position-input"
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente"
+            value={d.position}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
 
@@ -688,54 +783,76 @@ function InviteForm({
         >
           <Input
             className={mobileField}
-            iconLeft={<Icon name="mail" size={15} />}
             type="email"
             placeholder="usuario@terracore.co"
             value={d.correo}
             onChange={(e) => set('correo', e.target.value)}
           />
         </InputGroup>
-        <InputGroup label="Teléfono">
-          <Input
-            className={mobileField}
-            placeholder="+57 300 000 0000"
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
+          <PhoneInput
             value={d.telefono}
-            onChange={(e) => set('telefono', e.target.value)}
+            onChange={(v) => set('telefono', v)}
+            invalid={Boolean(phoneMsg)}
+            className={cn('h-10', mobileField)}
           />
-        </InputGroup>
+          {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
+        </div>
+
+        <FormGridWide>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-foreground">
+              Documento de identidad
+              <span aria-hidden="true" className="ml-0.5 text-accent">
+                *
+              </span>
+            </span>
+            <DocumentField
+              sideBySide
+              type={d.documentoTipo}
+              number={d.documento}
+              onType={(t) => set('documentoTipo', t)}
+              onNumber={(n) => set('documento', n)}
+              invalid={Boolean(docMsg)}
+              className={cn('h-10', mobileField)}
+            />
+            {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
+          </div>
+        </FormGridWide>
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
-        <InputGroup label="Cargo en la finca">
-          <Input
-            className={mobileField}
-            placeholder="Ej. Veterinario, Gerente"
-            value={d.position}
-            onChange={(e) => set('position', e.target.value)}
-          />
-        </InputGroup>
         <Field label="Fecha de ingreso">
           <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
         </Field>
 
-        <div className="md:col-span-2">
-          <Field label="Rol" required>
-            <RolePicker
-              value={d.rol}
-              roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-              descriptions={INVITE_ROLE_DESCRIPTIONS}
-              onChange={(r) => set('rol', r)}
-            />
-          </Field>
-        </div>
+        <Field label="Rol" required>
+          <RoleSelect
+            value={d.rol}
+            roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+            descriptions={INVITE_ROLE_DESCRIPTIONS}
+            onChange={(r) => set('rol', r)}
+          />
+        </Field>
 
         <InputGroup label="ID" required>
           <Input className={cn(mobileField, 'font-mono')} value={autoId} disabled readOnly />
         </InputGroup>
         <InputGroup label="Último acceso">
-          <Input className={mobileField} disabled value="—" readOnly />
+          <Input className={mobileField} disabled value="-" readOnly />
         </InputGroup>
-      </div>
+      </FormGrid>
+      {submitError && (
+        <p role="alert" className="mt-3.5 text-sm font-medium text-destructive-900">
+          {submitError}
+        </p>
+      )}
       {REQUIRED_NOTE}
     </ModalFrame>
   )
@@ -759,7 +876,7 @@ function ChangeRoleForm({
   return (
     <ModalFrame
       icon={<Icon name="shield" size={20} />}
-      title={`Cambiar rol — ${row.nombre}`}
+      title={`Cambiar rol de ${row.nombre}`}
       subtitle={
         <>
           Rol actual: <strong>{row.rol}</strong>
@@ -768,9 +885,7 @@ function ChangeRoleForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
             iconLeft={<Icon name="shield-check" size={15} />}
@@ -782,471 +897,153 @@ function ChangeRoleForm({
         </>
       }
     >
-      <RolePicker
-        value={rol}
-        roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-        descriptions={ROLE_DESCRIPTIONS}
-        onChange={setRol}
-      />
+      <UserHeader u={row} />
+      <Field label="Nuevo rol" required>
+        <RoleSelect
+          value={rol}
+          roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+          descriptions={ROLE_DESCRIPTIONS}
+          onChange={setRol}
+        />
+      </Field>
     </ModalFrame>
   )
 }
 
-// ── DatePickerInput ────────────────────────────────────────────────────────
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
+const SORT_OPTIONS = [
+  { value: '', label: 'Sin orden' },
+  { value: 'nombre', label: 'Nombre' },
+  { value: 'id', label: 'ID' },
+  { value: 'position', label: 'Cargo' },
+  { value: 'correo', label: 'Correo' },
+  { value: 'telefono', label: 'Teléfono' },
+  { value: 'rol', label: 'Rol' },
+  { value: 'activo', label: 'Estado' },
+  { value: 'ingreso', label: 'Fecha de ingreso' },
+  { value: 'ultimoAcceso', label: 'Último acceso' },
 ]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
 
-function DatePickerInput({
-  value,
-  onChange,
-  max,
+// ── AccessForm ─────────────────────────────────────────────────────────────
+// Facility access and role of one user, without leaving Usuarios.
+function AccessForm({
+  row,
+  noColaborador,
+  onCancel,
+  onSaveRole,
+  onDone,
 }: {
-  value: string
-  onChange: (v: string) => void
-  max?: string
+  row: Usuario
+  noColaborador: boolean
+  onCancel: () => void
+  onSaveRole: (u: Usuario) => Promise<void>
+  onDone: (msg: string, kind?: 'ok' | 'error') => void
 }) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const maxDate = max ? new Date(max + 'T12:00:00') : null
-  const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
+  const { facilities } = useFacilities()
+  const { permissions, loading, error, grant, revoke } = useFacilityPermissions()
+  const [rol, setRol] = useState<Rol>(row.rol)
+  const [selected, setSelected] = useState<Set<string> | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setViewYear(parsed.getFullYear())
-      setViewMonth(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
+  const own = useMemo(() => permissions.filter((p) => p.user === row._uuid), [permissions, row])
   useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-dp-drop]') &&
-        !(e.target as Element)?.closest('[data-dp-trigger]')
-      )
-        setOpen(false)
+    if (!loading && selected === null) setSelected(new Set(own.map((p) => p.facility)))
+  }, [loading, own, selected])
+
+  const isAdminRole = rol === 'Administrador'
+  const initialIds = new Set(own.map((p) => p.facility))
+  const chosen = selected ?? initialIds
+  const toGrant = isAdminRole ? [] : [...chosen].filter((id) => !initialIds.has(id))
+  const toRevoke = isAdminRole ? [] : own.filter((p) => !chosen.has(p.facility))
+  const roleChanged = rol !== row.rol
+  const dirty = roleChanged || toGrant.length > 0 || toRevoke.length > 0
+
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev ?? initialIds)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      if (roleChanged) await onSaveRole({ ...row, rol })
+      for (const id of toGrant) await grant(row._uuid, id)
+      for (const p of toRevoke) await revoke(p.id)
+      setSelected(null)
+      onDone(`Accesos de ${row.nombre} actualizados`)
+    } catch (e) {
+      onDone(e instanceof Error ? e.message : String(e), 'error')
+    } finally {
+      setBusy(false)
     }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const prevMonth = () =>
-    viewMonth === 0 ? (setViewYear((y) => y - 1), setViewMonth(11)) : setViewMonth((m) => m - 1)
-  const nextMonth = () =>
-    viewMonth === 11 ? (setViewYear((y) => y + 1), setViewMonth(0)) : setViewMonth((m) => m + 1)
-
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
   }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isToday = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
-
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between',
-          mobileField,
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-        )}
-      >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: 280,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
-                <Icon name="chevron-left" size={16} />
-              </button>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
-                <Icon name="chevron-right" size={16} />
-              </button>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
+    <ModalFrame
+      icon={<Icon name="map-pin" size={20} />}
+      title={`Accesos de ${row.nombre}`}
+      subtitle="Elige su rol y a qué sedes entra."
+      onClose={onCancel}
+      footer={
+        <>
+          <CancelButton onClick={onCancel} />
+          <SaveButton disabled={!dirty || busy || loading} loading={busy} onClick={save} />
+        </>
+      }
+    >
+      <UserHeader u={row} />
+      <div className="flex flex-col gap-5">
+        <Field label="Rol" required>
+          <RoleSelect
+            value={rol}
+            roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+            descriptions={ROLE_DESCRIPTIONS}
+            onChange={setRol}
+          />
+        </Field>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold text-foreground">Sedes</span>
+          {isAdminRole ? (
+            <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
+              Un administrador entra a todas las sedes, también a las nuevas.
+            </Notice>
+          ) : loading ? (
+            <ListSkeleton rows={3} label="Cargando accesos…" />
+          ) : error ? (
+            <Notice tone="error" icon={<Icon name="circle-alert" size={14} className="shrink-0" />}>
+              {error}
+            </Notice>
+          ) : facilities.length === 0 ? (
+            <p className="m-0 text-sm text-muted-foreground">
+              Aún no hay sedes. Créalas en el módulo Sedes.
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col divide-y divide-muted rounded-xl border border-border p-0">
+              {facilities.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="break-words text-sm font-semibold text-foreground">
+                      {f.name}
+                    </span>
+                    <span className="break-words text-xs text-muted-foreground">
+                      {FACILITY_TYPE_LABEL[f.type]}
+                      {f.is_active ? '' : ' · Inactiva'}
+                    </span>
+                  </span>
+                  <Switch
+                    checked={chosen.has(f.id)}
+                    onCheckedChange={(on) => toggle(f.id, on)}
+                    label={<span className="sr-only">Acceso a {f.name}</span>}
+                  />
+                </li>
               ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
-                      !isSelected(day) &&
-                        isToday(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isToday(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── DropSelect ─────────────────────────────────────────────────────────────
-function DropSelect({
-  value,
-  onChange,
-  options,
-}: {
-  value: string
-  onChange: (v: string) => void
-  options: Array<{ value: string; label: string }>
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const selected = options.find((o) => o.value === value)
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-ds-drop]') &&
-        !(e.target as Element)?.closest('[data-ds-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-ds-trigger=""
-        onClick={() => {
-          setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-          setOpen((v) => !v)
-        }}
-        className={cn(
-          'h-10 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
-          mobileField,
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-        )}
-      >
-        <span className="text-foreground">{selected?.label ?? '—'}</span>
-        <Icon name="chevron-down" size={14} className="text-muted-foreground shrink-0" />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-ds-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: Math.min(rect.left, window.innerWidth - rect.width - 8),
-              width: rect.width,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up p-1"
-          >
-            {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                onMouseDown={() => {
-                  onChange(o.value)
-                  setOpen(false)
-                }}
-                className={cn(
-                  'w-full text-left px-3 py-2 text-md rounded-lg transition-colors duration-[80ms] cursor-pointer',
-                  o.value === value
-                    ? 'bg-primary text-primary-foreground font-semibold'
-                    : 'text-foreground hover:bg-muted',
-                )}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── FilterPopover ──────────────────────────────────────────────────────────
-const inputPopCls =
-  'w-full h-8 px-2.5 text-xs border border-border rounded-md bg-white focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-}) {
-  const foot = (onClear: () => void) => (
-    <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={onClear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={onClose}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Listo
-      </button>
-    </div>
-  )
-  const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5'
-  const ttl =
-    'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
-
-  if (kind === 'text')
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Contiene</p>
-        <input
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputPopCls}
-        />
-        {foot(() => onChange(''))}
-      </div>
-    )
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <input
-            type="date"
-            value={v.from}
-            onChange={(e) => onChange({ ...v, from: e.target.value })}
-            className={inputPopCls}
-          />
-          <input
-            type="date"
-            value={v.to}
-            onChange={(e) => onChange({ ...v, to: e.target.value })}
-            className={inputPopCls}
-          />
-        </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
-    )
-  }
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={baseBox}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="px-2 py-1.5 rounded-md hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
-    </div>
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  className?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
-  return (
-    <th className={cn('bg-background border-b border-border text-left', className)}>
-      <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+            </ul>
           )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-        {filterKind && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn(
-              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-              hasFilter
-                ? 'text-accent bg-accent-100'
-                : 'text-muted-foreground hover:bg-border hover:text-foreground',
-            )}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </button>
-        )}
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
-          />
-        )}
+        </div>
       </div>
-    </th>
+    </ModalFrame>
   )
 }
 
@@ -1254,23 +1051,55 @@ function ThSortable({
 // POST auth/users/ never returns a password: it emails the user a link to
 // create one (the same /reset-password flow as a recovery) and says whether
 // that email went out.
-function InvitationSent({
+export function InvitationSent({
   email,
   invitationSent,
   detail,
+  queued = false,
+  onRetry,
   onClose,
 }: {
   email: string
   invitationSent: boolean
   detail: string
+  /** The invitation was saved without a connection: the email goes out when it syncs. */
+  queued?: boolean
+  /** Sends the access link again; only offered when the first email failed. */
+  onRetry?: () => Promise<void>
   onClose: () => void
 }) {
+  const [sent, setSent] = useState(invitationSent)
+  const showToast = useToast()
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
+  const retry = async () => {
+    if (!onRetry) return
+    setRetrying(true)
+    setRetryError(null)
+    try {
+      await onRetry()
+      setSent(true)
+      showToast(`Correo de acceso reenviado a ${email}`)
+    } catch (e) {
+      setRetryError(e instanceof Error ? e.message : 'No se pudo enviar el correo.')
+    } finally {
+      setRetrying(false)
+    }
+  }
   return (
     <ModalFrame
-      icon={<Icon name={invitationSent ? 'mail-check' : 'triangle-alert'} size={20} />}
-      iconTone={invitationSent ? 'success' : 'warning'}
-      title={invitationSent ? 'Invitación enviada' : 'Usuario creado sin invitación'}
-      subtitle={email}
+      icon={
+        <Icon name={queued ? 'cloud-upload' : sent ? 'mail-check' : 'triangle-alert'} size={20} />
+      }
+      iconTone={sent ? (queued ? 'warning' : 'success') : 'warning'}
+      title={
+        queued
+          ? `Invitación guardada para ${email}`
+          : sent
+            ? `Invitación enviada a ${email}`
+            : 'No se pudo enviar la invitación'
+      }
+      subtitle={sent ? undefined : email}
       mobile="dialog"
       size="sm"
       dismissible={false}
@@ -1282,12 +1111,37 @@ function InvitationSent({
       }
     >
       <div className="space-y-4">
-        <p className="m-0 text-md text-foreground">{detail}</p>
-        <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
-          {invitationSent
-            ? 'El enlace vence en 1 hora. Si expira, usa "Restablecer contraseña" en el menú del usuario para enviar uno nuevo.'
-            : 'Usa "Restablecer contraseña" en el menú del usuario para reenviar el enlace de acceso.'}
-        </Notice>
+        <p className="m-0 text-md text-foreground">
+          {queued
+            ? detail
+            : sent
+              ? `Enviamos a ${email} un enlace para crear su contraseña.`
+              : detail}
+        </p>
+        {queued ? (
+          <Notice tone="info" icon={<Icon name="cloud-upload" size={14} className="shrink-0" />}>
+            Aparece como pendiente en la lista hasta que se sincronice.
+          </Notice>
+        ) : sent ? (
+          <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
+            El enlace vence en 7 días.
+          </Notice>
+        ) : (
+          <>
+            <Notice
+              tone="warning"
+              icon={<Icon name="triangle-alert" size={14} className="shrink-0" />}
+            >
+              El usuario quedó creado, pero el correo no salió. Puedes reintentar el envío ahora.
+            </Notice>
+            {retryError && <p className="m-0 text-sm text-destructive-900">{retryError}</p>}
+            {onRetry && (
+              <Button variant="outline" disabled={retrying} onClick={retry}>
+                {retrying ? 'Enviando…' : 'Reintentar envío'}
+              </Button>
+            )}
+          </>
+        )}
       </div>
     </ModalFrame>
   )
@@ -1295,12 +1149,13 @@ function InvitationSent({
 
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
-  const navigate = useNavigate()
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const planStatus = useTenantStatus()
   const noColaborador = !allowsCollaboratorRole(planStatus)
   const [blockModal, setBlockModal] = useState(false)
+  // `undefined`: closed. Otherwise the plan to upgrade to, `null` when there is none.
+  const [planLimit, setPlanLimit] = useState<{ nextPlan: string | null } | undefined>(undefined)
   const [pastDueModal, setPastDueModal] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -1324,30 +1179,35 @@ function UsuariosContent() {
   } = useUsuarios()
   // Two independent rules that used to share one flag: how many users the plan
   // sells, and whether it sells the Colaborador role at all.
-  const userLimit = userLimitForPlan(planStatus)
-  const atUserLimit = userLimit !== null && data.length >= userLimit
+  // `limits.users` of /billing/status/ (cap, use, next plan), the same count the
+  // backend rejects on. A status saved before it existed falls back to the plan
+  // table and the rows on screen.
+  const userCap = resolvePlanLimit(
+    planStatus,
+    'users',
+    data.length,
+    !navigator.onLine || data.some((u) => u.pending),
+  )
+  const userLimit = userCap?.limit ?? null
+  const atUserLimit = userCap?.reached === true
   const [query, setQuery] = useState('')
   const [rolFilter, setRolFilter] = useState('all')
   const [estadoFilter, setEstado] = useState('all')
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
-  const [modal, setModal] = useState<ModalState | null>(null)
-  const [toast, setToast] = useState<{
-    text: string
-    kind: 'ok' | 'error'
-  } | null>(null)
+  const [modal, setModal, finishModal] = useModalHistory<ModalState>()
+  // `/usuarios?invitar=1` (from the first-login guide) opens the invite form once.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const wantsInvite = searchParams.get('invitar') === '1'
+  const wantsVetTour = searchParams.get('tour') === 'veterinario'
+  const { startSpotlight, stopTour } = useTour()
+  const showToast = useToast()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000)
     return () => clearInterval(id)
   }, [])
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const filtered = useMemo(() => {
     let rows = [...data]
@@ -1360,42 +1220,56 @@ function UsuariosContent() {
     if (estadoFilter !== 'all') rows = rows.filter((r) => r.activo === (estadoFilter === 'activo'))
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return
-      if (col === 'id' || col === 'nombre' || col === 'correo' || col === 'position') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) =>
-          String(r[col as keyof Usuario] ?? '')
-            .toLowerCase()
-            .includes(v),
-        )
+      if (col === 'id' || col === 'nombre' || col === 'correo') {
+        if (Array.isArray(val)) {
+          rows = rows.filter((r) => val.includes(String(r[col as keyof Usuario] ?? '')))
+        } else {
+          const v = String(val).toLowerCase()
+          rows = rows.filter((r) =>
+            String(r[col as keyof Usuario] ?? '')
+              .toLowerCase()
+              .includes(v),
+          )
+        }
+      } else if (col === 'telefono') {
+        if (Array.isArray(val)) {
+          rows = rows.filter((r) => val.includes(r.telefono))
+        } else {
+          const v = String(val).replace(/\D/g, '')
+          if (v) rows = rows.filter((r) => r.telefono.replace(/\D/g, '').includes(v))
+        }
+      } else if (col === 'position') {
+        if (Array.isArray(val)) rows = rows.filter((r) => val.includes(r.position || SIN_CARGO))
       } else if (col === 'rol') {
         if (Array.isArray(val)) rows = rows.filter((r) => val.includes(r.rol))
       } else if (col === 'activo') {
         if (Array.isArray(val))
           rows = rows.filter((r) => val.includes(r.activo ? 'Activo' : 'Inactivo'))
       } else if (col === 'ingreso') {
-        const rf = val as DateRangeFilter
-        if (rf.from) rows = rows.filter((r) => !r.ingreso || r.ingreso >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.to)
+        const rf = val as RangeFilter
+        if (rf.min) rows = rows.filter((r) => !r.ingreso || r.ingreso >= rf.min)
+        if (rf.max) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.max)
       } else if (col === 'ultimoAcceso') {
-        const rf = val as DateRangeFilter
-        if (rf.from) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso <= rf.to)
+        const rf = val as RangeFilter
+        // A user with no access has no date to compare, so a range leaves them out.
+        if (rf.min)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) >= rf.min)
+        if (rf.max)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) <= rf.max)
       }
     })
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av =
+        const sortVal = (u: Usuario) =>
           sortKey === 'activo'
-            ? a.activo
+            ? u.activo
               ? 1
               : 0
-            : String(a[sortKey as keyof Usuario] ?? '').toLowerCase()
-        const bv =
-          sortKey === 'activo'
-            ? b.activo
-              ? 1
-              : 0
-            : String(b[sortKey as keyof Usuario] ?? '').toLowerCase()
+            : sortKey === 'ultimoAcceso'
+              ? accessTime(u.ultimoAcceso)
+              : String(u[sortKey as keyof Usuario] ?? '').toLowerCase()
+        const av = sortVal(a)
+        const bv = sortVal(b)
         if (av < bv) return sortDir === 'asc' ? -1 : 1
         if (av > bv) return sortDir === 'asc' ? 1 : -1
         return 0
@@ -1415,30 +1289,139 @@ function UsuariosContent() {
   const setColFilter = (col: string, val: ColFilterVal) =>
     setColFilters((f) => ({ ...f, [col]: val }))
 
+  // The Cargo filter lists the job titles the team actually has, like Ubicación in Animales.
+  const positions = useMemo(() => {
+    const set = new Set(data.map((r) => r.position || SIN_CARGO))
+    return [...set].sort((a, b) =>
+      a === SIN_CARGO ? 1 : b === SIN_CARGO ? -1 : a.localeCompare(b, 'es'),
+    )
+  }, [data])
+
+  const idOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.id).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true }),
+      ),
+    [data],
+  )
+  const nombreOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.nombre).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [data],
+  )
+  const correoOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.correo).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [data],
+  )
+  const telefonoOptions = useMemo(
+    () =>
+      [...new Set(data.map((r) => r.telefono).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true }),
+      ),
+    [data],
+  )
+
   const kpis = useMemo(
     () => ({
       total: data.length,
       admin: data.filter((r) => r.rol === 'Administrador').length,
       oper: data.filter((r) => r.rol === 'Operario').length,
       lect: data.filter((r) => r.rol === 'Colaborador').length,
+      active: data.filter((r) => r.activo).length,
+      pending: data.filter((r) => r.pending).length,
     }),
     [data],
   )
 
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando usuarios…</div>
+  useEffect(() => {
+    if (!wantsInvite || loading) return
+    setSearchParams({}, { replace: true })
+    if (!isAdmin) return
+    guard(() =>
+      atUserLimit
+        ? setPlanLimit({ nextPlan: userCap?.next_plan ?? null })
+        : setModal({ kind: 'new' }),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsInvite, loading, isAdmin])
+
+  const hasVet = useMemo(
+    () => data.some((u) => u.position.trim().toLowerCase() === 'veterinario'),
+    [data],
+  )
+
+  useEffect(() => {
+    if (wantsVetTour) {
+      setSearchParams({}, { replace: true })
+      if (!getPrerequisiteTour()) {
+        startPrerequisiteTour({ needLocation: false, needVet: true })
+      }
+    }
+    if (loading || !isAdmin) return
+    const flow = getPrerequisiteTour()
+    if (!flow?.needVet) return
+
+    if (hasVet) {
+      clearPrerequisiteTour()
+      stopTour?.()
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      if (modal?.kind === 'new') {
+        if (!document.querySelector('[data-tour="invite-position-input"]')) return
+        startSpotlight?.([
+          {
+            element: '[data-tour="invite-position-input"]',
+            title: 'Asigna el cargo Veterinario',
+            icon: 'user-plus',
+            position: 'bottom',
+            intro:
+              'Escribe <strong>Veterinario</strong> en el cargo en la finca y completa los demás datos para enviar la invitación.',
+          },
+        ])
+        return
+      }
+      if (modal) return
+      if (!document.querySelector('[data-tour="invite-user-btn"]')) return
+      startSpotlight?.([
+        {
+          element: '[data-tour="invite-user-btn"]',
+          title: 'Agrega un veterinario',
+          icon: 'user-plus',
+          position: 'bottom',
+          intro:
+            'Haz clic en <strong>Invitar usuario</strong> y asígnale el cargo <strong>Veterinario</strong> para poder registrar en Salud Animal.',
+        },
+      ])
+    }, 120)
+    return () => {
+      window.clearTimeout(timer)
+      stopTour?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsVetTour, loading, isAdmin, hasVet, modal])
+
+  if (loading) return <PageSkeleton label="Cargando usuarios…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const hasFilter = !!(
     query ||
     rolFilter !== 'all' ||
     estadoFilter !== 'all' ||
+    sortKey !== null ||
     Object.values(colFilters).some(
       (v) =>
         v &&
         (Array.isArray(v)
           ? v.length > 0
           : typeof v === 'object'
-            ? (v as DateRangeFilter).from || (v as DateRangeFilter).to
+            ? (v as RangeFilter).min || (v as RangeFilter).max
             : String(v) !== ''),
     )
   )
@@ -1446,6 +1429,8 @@ function UsuariosContent() {
     setQuery('')
     setRolFilter('all')
     setEstado('all')
+    setSortKey(null)
+    setSortDir('asc')
     setColFilters({})
   }
 
@@ -1458,7 +1443,7 @@ function UsuariosContent() {
       return guard(() => setModal({ kind: 'edit', row }))
     }
     if (kind === 'rol') return guard(() => setModal({ kind: 'rol', row }))
-    if (kind === 'access') return navigate('/sedes/permisos')
+    if (kind === 'access') return guard(() => setModal({ kind: 'access', row }))
     if (kind === 'delete') return guard(() => setModal({ kind: 'delete', row }))
     if (kind === 'toggle') {
       if (row.activo) {
@@ -1466,7 +1451,7 @@ function UsuariosContent() {
       }
       try {
         await update({ ...row, activo: true })
-        showToast(`${row.nombre} reactivado`)
+        showToast(`Usuario ${row.nombre} reactivado`)
       } catch (e) {
         showToast(e instanceof Error ? e.message : String(e), 'error')
       }
@@ -1481,61 +1466,30 @@ function UsuariosContent() {
     }
   }
 
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter,
-  }
-
   const roleCards = ROLES.filter((r) => !noColaborador || r !== 'Colaborador')
   const roleCount: Record<Rol, number> = {
     Administrador: kpis.admin,
     Operario: kpis.oper,
     Colaborador: kpis.lect,
   }
+  const activeByRole = (r: Rol) => data.filter((u) => u.rol === r && u.activo).length
+  const usedSeats = userCap?.used ?? data.length
   const planName = planStatus?.plan
     ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
     : ''
   const currentUuid = getCurrentUserUuid()
 
-  const filterChips = [
-    {
-      label: 'Todos',
-      count: kpis.total,
-      active: rolFilter === 'all' && estadoFilter === 'all',
-      onClick: () => {
-        setRolFilter('all')
-        setEstado('all')
-      },
-    },
-    ...roleCards.map((r) => ({
-      label: r,
-      count: roleCount[r],
-      active: rolFilter === r,
-      onClick: () => setRolFilter(rolFilter === r ? 'all' : r),
-    })),
-  ]
-
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
 
       <PageHeader
-        title="Usuarios"
-        subtitle="Gestiona el equipo que accede a TerraCore y su rol."
+        title="Equipo y accesos"
+        subtitle="Invita a las personas que trabajan contigo, asigna su rol y cargo, y activa o desactiva su acceso. El rol define qué módulos puede ver y modificar cada una."
         className="max-md:flex-col max-md:items-stretch"
         actions={
           <>
-            {userLimit !== null && (
-              <span className="flex items-center gap-1.5 self-center text-xs text-muted-foreground max-md:w-full max-md:rounded-xl max-md:border max-md:border-border max-md:bg-white max-md:px-3.5 max-md:py-3">
-                <Icon name="users" size={14} />
-                {data.length} de {userLimit} usuarios del plan {planName}
-              </span>
-            )}
+            <ClearFiltersButton onClick={clearAll} disabled={!hasFilter} />
             <Button
               variant="secondary"
               size="md"
@@ -1548,335 +1502,416 @@ function UsuariosContent() {
               <Button
                 variant="primary"
                 size="md"
+                data-tour="invite-user-btn"
                 iconLeft={<Icon name="user-plus" size={15} className="max-md:size-5" />}
                 className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
-                onClick={() => !atUserLimit && guard(() => setModal({ kind: 'new' }))}
-                disabled={atUserLimit}
+                onClick={() => {
+                  stopTour?.()
+                  guard(() =>
+                    atUserLimit
+                      ? setPlanLimit({ nextPlan: userCap?.next_plan ?? null })
+                      : setModal({ kind: 'new' }),
+                  )
+                }}
               >
                 <span className="md:hidden">Invitar</span>
                 <span className="max-md:hidden">Invitar usuario</span>
               </Button>
-              {atUserLimit && (
-                <span className="pointer-events-none absolute right-0 bottom-full z-50 mb-1.5 rounded bg-foreground px-2 py-1 text-2xs leading-tight whitespace-nowrap text-background opacity-0 transition-opacity duration-150 group-hover/tip:opacity-100 max-md:hidden">
-                  Mejora tu plan para invitar más usuarios
-                </span>
-              )}
             </span>
           </>
         }
       />
 
-      {/* Role cards */}
-      <div
-        className={cn(
-          'hidden gap-4 md:grid',
-          roleCards.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2',
-        )}
+      <SummaryCards
+        columns={userLimit !== null ? 3 : 2}
+        tiles={[
+          { value: kpis.total, label: 'Usuarios' },
+          { value: kpis.active, label: 'Activos' },
+          userLimit !== null
+            ? { value: `${usedSeats}/${userLimit}`, label: 'Cupo del plan', tone: 'accent' }
+            : { value: kpis.total - kpis.active, label: 'Inactivos', tone: 'error' },
+        ]}
       >
-        {roleCards.map((r) => (
-          <div
-            key={r}
-            className="flex items-start gap-3.5 rounded-xl border border-border bg-white px-[18px] py-4"
-          >
-            <span
-              className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-[11px]',
-                toneChip[ROLE_CHIP_TONE[r]],
-              )}
+        {(open) => (
+          <>
+            <KpiCard
+              label="Equipo"
+              icon={<Icon name="users" size={20} />}
+              value={kpis.total}
+              sub={`${kpis.admin} ${kpis.admin === 1 ? 'administrador' : 'administradores'} · ${kpis.oper} ${kpis.oper === 1 ? 'operario' : 'operarios'}`}
             >
-              <Icon name={ROLE_ICON[r]} size={20} />
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex items-baseline gap-2">
-                <h3 className="m-0 text-md font-semibold text-foreground">{r}</h3>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {roleCount[r]} {roleCount[r] === 1 ? 'usuario' : 'usuarios'}
-                </span>
-              </div>
-              <p className="m-0 text-xs leading-normal text-muted-foreground">
-                {ROLE_CARD_DESCRIPTIONS[r]}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Chips + search + list ─────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 md:gap-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:border-b md:border-border md:px-4 md:py-3.5">
-          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5">
-            {filterChips.map((chip) => (
-              <Chip
-                key={chip.label}
-                active={chip.active}
-                count={chip.count}
-                onClick={chip.onClick}
-                className="max-md:h-9"
+              <KpiDistribution
+                label="Usuarios por rol"
+                open={open}
+                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
+                items={roleCards.map((r) => ({
+                  key: r,
+                  label: r,
+                  count: roleCount[r],
+                  barClass: ROLE_BAR[r],
+                  chipClass: toneChip[ROLE_CHIP_TONE[r]],
+                  icon: <Icon name={ROLE_ICON[r]} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={r}
+                      rows={[
+                        { label: 'Activos', value: String(activeByRole(r)) },
+                        { label: 'Inactivos', value: String(roleCount[r] - activeByRole(r)) },
+                      ]}
+                    />
+                  ),
+                }))}
               >
-                {chip.label}
-              </Chip>
-            ))}
-          </div>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {roleCards.map((r) => (
+                    <li key={r}>
+                      <KpiNote>
+                        <strong className="font-semibold text-foreground">{r}:</strong>{' '}
+                        {ROLE_CARD_DESCRIPTIONS[r]}
+                      </KpiNote>
+                    </li>
+                  ))}
+                </ul>
+              </KpiDistribution>
+            </KpiCard>
+
+            <KpiCard
+              label="Acceso a la app"
+              icon={<Icon name="power" size={20} />}
+              status={{ kind: 'good', count: kpis.active }}
+              value={kpis.active}
+              sub={`con acceso · ${kpis.total - kpis.active} sin acceso`}
+            >
+              <KpiDistribution
+                label="Usuarios por estado"
+                open={open}
+                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
+                note="Un usuario inactivo no puede entrar hasta que un administrador lo active."
+                items={[
+                  {
+                    key: 'activo',
+                    label: 'Activos',
+                    count: kpis.active,
+                    barClass: 'bg-success',
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    icon: <Icon name="circle-check" size={15} />,
+                  },
+                  {
+                    key: 'inactivo',
+                    label: 'Inactivos',
+                    count: kpis.total - kpis.active,
+                    barClass: 'bg-muted-foreground',
+                    chipClass: 'bg-muted text-muted-foreground',
+                    icon: <Icon name="circle-off" size={15} />,
+                  },
+                  {
+                    key: 'pendiente',
+                    label: 'Sin enviar',
+                    count: kpis.pending,
+                    barClass: 'bg-warning-dot',
+                    chipClass: 'bg-warning-100 text-warning-foreground',
+                    icon: <Icon name="cloud-off" size={15} />,
+                  },
+                ]}
+              />
+            </KpiCard>
+
+            {userLimit !== null && (
+              <KpiCard
+                label="Cupo del plan"
+                icon={<Icon name="user-plus" size={20} />}
+                status={{ kind: 'warn', count: atUserLimit ? 1 : 0 }}
+                value={`${usedSeats} de ${userLimit}`}
+                sub={
+                  atUserLimit
+                    ? `cupo lleno en el plan ${planName}`
+                    : `usuarios del plan ${planName} · ${Math.max(userLimit - usedSeats, 0)} disponibles`
+                }
+              >
+                <KpiDistribution
+                  label="Cupo de usuarios del plan"
+                  open={open}
+                  empty={<KpiEmpty>Sin usuarios en el plan</KpiEmpty>}
+                  note="Cuenta todos los usuarios de la empresa, activos e inactivos."
+                  items={[
+                    {
+                      key: 'usados',
+                      label: 'Usados',
+                      count: usedSeats,
+                      barClass: 'bg-primary',
+                      chipClass: toneChip.primary,
+                    },
+                    {
+                      key: 'libres',
+                      label: 'Disponibles',
+                      count: Math.max(userLimit - usedSeats, 0),
+                      barClass: 'bg-border-strong',
+                      chipClass: 'bg-muted text-foreground',
+                    },
+                  ]}
+                />
+              </KpiCard>
+            )}
+          </>
+        )}
+      </SummaryCards>
+
+      {/* ── Search, chips, filters and sort ───────────────────────────────── */}
+      <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <SearchField
-            className="w-full max-md:h-12 max-md:rounded-xl md:w-[280px]"
+            variant="toolbar"
             placeholder="Buscar por nombre, correo, rol…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <ChipGroup
+            className="md:gap-2"
+            all={{
+              active: rolFilter === 'all' && estadoFilter === 'all',
+              count: kpis.total,
+              onClick: () => {
+                setRolFilter('all')
+                setEstado('all')
+              },
+            }}
+          >
+            {roleCards.map((r) => (
+              <Chip
+                key={r}
+                active={rolFilter === r}
+                count={roleCount[r]}
+                onClick={() => setRolFilter(rolFilter === r ? 'all' : r)}
+                className="max-md:h-9"
+              >
+                {r}
+              </Chip>
+            ))}
+          </ChipGroup>
         </div>
-
-        {/* Mobile card list */}
-        <div className="space-y-3 md:hidden">
-          {filtered.length === 0 && (
-            <div className="rounded-xl border border-border bg-white">
-              <EmptyState icon={<Icon name="search" size={22} />}>
-                <p className="m-0 text-base font-semibold">Sin resultados</p>
-                <p className="m-0 text-center">
-                  No hay usuarios que coincidan con los filtros actuales.
-                </p>
-                {hasFilter && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    iconLeft={<Icon name="x" size={14} />}
-                    onClick={clearAll}
-                  >
-                    Limpiar filtros
-                  </Button>
-                )}
-              </EmptyState>
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
+          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
+            <FilterButton
+              label="ID"
+              kind="list"
+              options={idOptions}
+              value={colFilters['id'] ?? null}
+              onChange={(v) => setColFilter('id', v)}
+            />
+            <FilterButton
+              label="Nombre"
+              kind="list"
+              options={nombreOptions}
+              value={colFilters['nombre'] ?? null}
+              onChange={(v) => setColFilter('nombre', v)}
+            />
+            <FilterButton
+              label="Cargo"
+              kind="list"
+              options={positions}
+              value={colFilters['position'] ?? null}
+              onChange={(v) => setColFilter('position', v)}
+            />
+            <FilterButton
+              label="Correo"
+              kind="list"
+              options={correoOptions}
+              value={colFilters['correo'] ?? null}
+              onChange={(v) => setColFilter('correo', v)}
+            />
+            <FilterButton
+              label="Teléfono"
+              kind="list"
+              options={telefonoOptions}
+              value={colFilters['telefono'] ?? null}
+              onChange={(v) => setColFilter('telefono', v)}
+            />
+            <FilterButton
+              label="Rol"
+              kind="list"
+              options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
+              value={colFilters['rol'] ?? null}
+              onChange={(v) => setColFilter('rol', v)}
+            />
+            <FilterButton
+              label="Estado"
+              kind="list"
+              options={['Activo', 'Inactivo']}
+              value={colFilters['activo'] ?? null}
+              onChange={(v) => setColFilter('activo', v)}
+            />
+            <FilterButton
+              label="Fecha de ingreso"
+              kind="date"
+              value={colFilters['ingreso'] ?? null}
+              maxDate={TODAY}
+              onChange={(v) => setColFilter('ingreso', v)}
+            />
+            <FilterButton
+              label="Último acceso"
+              kind="date"
+              value={colFilters['ultimoAcceso'] ?? null}
+              maxDate={TODAY}
+              onChange={(v) => setColFilter('ultimoAcceso', v)}
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Ordenar</span>
+            <div className="w-[170px]">
+              <CustomSelect
+                ariaLabel="Ordenar por"
+                className="h-8 text-sm"
+                value={sortKey ?? ''}
+                onChange={(v) => {
+                  setSortKey(v || null)
+                  setSortDir('asc')
+                }}
+                options={SORT_OPTIONS}
+              />
             </div>
-          )}
-          {filtered.map((r) => {
-            const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
-            return (
-              <div
-                key={r._uuid}
-                className={cn(
-                  'rounded-xl border border-border bg-white p-4',
-                  !r.activo && 'opacity-60',
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <UserAvatar nombre={r.nombre} rol={r.rol} />
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="m-0 text-base font-semibold text-foreground">{r.nombre}</p>
-                        <RolePill value={r.rol} />
-                      </div>
-                      <p className="m-0 text-xs text-muted-foreground">
-                        <span className="font-mono">{r.id}</span>
-                        {r.position ? ` · ${r.position}` : ''} · {r.activo ? 'Activo' : 'Inactivo'}
-                      </p>
-                    </div>
-                  </div>
-                  {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
-                </div>
-                <div className="mt-3 text-xs">
-                  <span className="font-medium text-foreground">{r.correo}</span>
-                  {r.telefono && <span className="ml-2 text-muted-foreground">{r.telefono}</span>}
-                </div>
-                {ua && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Último acceso: {ua.abs} <span className="opacity-60">({ua.rel})</span>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-          <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
-            <span>
-              {filtered.length === data.length
-                ? `${data.length} usuarios en total`
-                : `Mostrando ${filtered.length} de ${data.length}`}
-            </span>
-            {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconLeft={<Icon name="x" size={13} />}
-                onClick={clearAll}
-              >
-                Limpiar
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Desktop table */}
-        <div className="hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
-                  <ThSortable
-                    col="id"
-                    label="ID"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['id'] ?? null}
-                  />
-                  <ThSortable
-                    col="nombre"
-                    label="Nombre completo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['nombre'] ?? null}
-                  />
-                  <ThSortable
-                    col="position"
-                    label="Cargo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['position'] ?? null}
-                  />
-                  <ThSortable
-                    col="correo"
-                    label="Correo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['correo'] ?? null}
-                  />
-                  <ThSortable col="telefono" label="Teléfono" {...thProps} filterValue={null} />
-                  <ThSortable
-                    col="rol"
-                    label="Rol"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
-                    filterValue={colFilters['rol'] ?? null}
-                  />
-                  <ThSortable
-                    col="activo"
-                    label="Estado"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={['Activo', 'Inactivo']}
-                    filterValue={colFilters['activo'] ?? null}
-                  />
-                  <ThSortable
-                    col="ingreso"
-                    label="Fecha de ingreso"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['ingreso'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <ThSortable
-                    col="ultimoAcceso"
-                    label="Último acceso"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['ultimoAcceso'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <th className="border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={10}>
-                      <EmptyState icon={<Icon name="search" size={22} />} className="py-12">
-                        <p className="m-0 text-base font-semibold">Sin resultados</p>
-                        <p className="m-0">
-                          No hay usuarios que coincidan con los filtros actuales.
-                        </p>
-                        {hasFilter && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            iconLeft={<Icon name="x" size={14} />}
-                            onClick={clearAll}
-                          >
-                            Limpiar filtros
-                          </Button>
-                        )}
-                      </EmptyState>
-                    </td>
-                  </tr>
-                )}
-                {filtered.map((r) => {
-                  const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
-                  return (
-                    <tr
-                      key={r._uuid}
-                      className={cn(
-                        'border-b border-muted transition-colors duration-[120ms] last:border-0 hover:bg-background',
-                        !r.activo && 'opacity-60',
-                      )}
-                    >
-                      <td className="px-5 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                        {r.id}
-                      </td>
-                      <td className="px-5 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar nombre={r.nombre} rol={r.rol} />
-                          <span className="text-sm font-semibold text-foreground">{r.nombre}</span>
-                          {r._uuid === currentUuid && (
-                            <span className="rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
-                              Tú
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 text-sm whitespace-nowrap text-muted-foreground">
-                        {r.position || '—'}
-                      </td>
-                      <td className="px-5 py-3 text-sm text-foreground">{r.correo}</td>
-                      <td className="px-5 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                        {r.telefono || '—'}
-                      </td>
-                      <td className="px-5 py-3">
-                        <RolePill value={r.rol} />
-                      </td>
-                      <td className="px-5 py-3">
-                        <StateBadge active={r.activo} />
-                      </td>
-                      <td className="hidden px-5 py-3 text-sm text-muted-foreground tabular-nums lg:table-cell">
-                        {fmtDate(r.ingreso)}
-                      </td>
-                      <td className="hidden px-5 py-3 lg:table-cell">
-                        {ua ? (
-                          <>
-                            <p className="m-0 text-xs text-foreground tabular-nums">{ua.abs}</p>
-                            <p className="m-0 text-xs text-muted-foreground">{ua.rel}</p>
-                          </>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Nunca</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-border px-5 py-3 text-sm text-muted-foreground">
-            <span>
-              {filtered.length === data.length
-                ? `${data.length} usuarios en total`
-                : `Mostrando ${filtered.length} de ${data.length} usuarios`}
-            </span>
-            {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconLeft={<Icon name="x" size={13} />}
-                onClick={clearAll}
-              >
-                Limpiar todos los filtros
-              </Button>
-            )}
+            <IconButton
+              variant="ghost"
+              disabled={!sortKey}
+              aria-label={sortDir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
+              title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
+              onClick={() => sortKey && onSort(sortKey)}
+            >
+              <Icon
+                name={sortDir === 'asc' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow'}
+                size={16}
+              />
+            </IconButton>
           </div>
         </div>
       </div>
+
+      {/* ── User cards ────────────────────────────────────────────────────── */}
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState
+            icon="users"
+            title="Sin usuarios"
+            description="No hay usuarios que coincidan con los filtros actuales."
+            filtered
+            action={hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
+          />
+        </div>
+      ) : (
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
+          {filtered.map((r) => {
+            const ua = formatLastAccess(r.ultimoAcceso, now)
+            return (
+              <li
+                key={r._uuid}
+                className={cn(
+                  'flex flex-col rounded-xl border bg-white p-6 transition-shadow duration-[120ms] hover:shadow-md',
+                  // An administrator stands out from the rest of the team.
+                  r.rol === 'Administrador'
+                    ? 'border-primary-100 bg-primary-50 ring-1 ring-primary-100'
+                    : 'border-border',
+                  !r.activo && 'opacity-60',
+                )}
+              >
+                <div className="flex items-start gap-4">
+                  <UserAvatar u={r} size={64} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-col">
+                        <p className="m-0 flex flex-wrap items-center gap-1.5 text-lg leading-snug font-semibold text-foreground">
+                          <span className="break-words">{r.nombre}</span>
+                          <DirtyIndicator isDirty={r.pending} />
+                          {r._uuid === currentUuid && (
+                            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
+                              Tú
+                            </span>
+                          )}
+                        </p>
+                        <p
+                          className={cn(
+                            'm-0 mt-0.5 flex items-start gap-1.5 text-sm font-semibold',
+                            r.position ? 'text-primary' : 'text-muted-foreground italic',
+                          )}
+                        >
+                          <Icon name="briefcase" size={14} className="mt-0.5 shrink-0" />
+                          <span className="break-words">{r.position || SIN_CARGO}</span>
+                        </p>
+                      </div>
+                      {isAdmin && (
+                        <div className="-mt-1 -mr-1.5 shrink-0">
+                          <RowMenu row={r} onAction={handleRowAction} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <RolePill value={r.rol} />
+                      <StateBadge active={r.activo} />
+                    </div>
+                  </div>
+                </div>
+                <dl className="m-0 mt-5 grid gap-3 border-t border-muted pt-4 text-sm">
+                  {(r.correo || r.telefono) && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex min-w-0 items-start gap-2 text-foreground">
+                        <dt className="sr-only">Correo</dt>
+                        <Icon
+                          name="mail"
+                          size={15}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                        <dd className="m-0 min-w-0 break-all" title={r.correo}>
+                          {r.correo || '-'}
+                        </dd>
+                      </div>
+                      <div className="flex min-w-0 items-start gap-2 text-foreground">
+                        <dt className="sr-only">Teléfono</dt>
+                        <Icon
+                          name="phone"
+                          size={15}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                        <dd className="m-0 min-w-0 break-words tabular-nums">
+                          {r.telefono || '-'}
+                        </dd>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                    <dt>ID</dt>
+                    <dd className="m-0 font-mono text-foreground">{r.id}</dd>
+                  </div>
+                  {r.ingreso && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                      <dt>Ingreso</dt>
+                      <dd className="m-0 tabular-nums text-foreground">{fmtDate(r.ingreso)}</dd>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                    <dt>Último acceso</dt>
+                    <dd className="m-0 text-right tabular-nums text-foreground">
+                      {ua ? (
+                        <>
+                          {ua.abs} <span className="text-muted-foreground">({ua.rel})</span>
+                        </>
+                      ) : (
+                        noAccessText(r.ultimoAccesoVisible !== false)
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {hasFilter && (
+        <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
+          <span>
+            {filtered.length < data.length &&
+              `Mostrando ${filtered.length} de ${data.length} usuarios`}
+          </span>
+          <ClearFiltersButton size="sm" onClick={clearAll} />
+        </div>
+      )}
 
       {/* Modals */}
       {modal?.kind === 'new' && (
@@ -1889,13 +1924,35 @@ function UsuariosContent() {
               const result = await invite(u)
               setModal({
                 kind: 'invited',
+                uuid: result.user._uuid,
                 email: result.email,
                 invitationSent: result.invitationSent,
                 detail: result.detail,
+                queued: result.queued,
               })
-              showToast(`${u.nombre} creado`)
+              showToast(
+                result.queued
+                  ? `Invitación de ${u.nombre} guardada sin conexión`
+                  : result.invitationSent
+                    ? `Invitación enviada a ${u.nombre}`
+                    : `Usuario ${u.nombre} creado, pero no se pudo enviar la invitación`,
+                result.queued || result.invitationSent ? 'ok' : 'error',
+              )
             } catch (e) {
-              showToast(e instanceof Error ? e.message : String(e), 'error')
+              // 400 `plan_limit_reached`: the cap was hit between the status
+              // and the click (another admin invited first). Same modal as the
+              // button, with the `next_plan` the backend sent.
+              const limit = planLimitReached(e)
+              if (limit) {
+                finishModal()
+                setPlanLimit({ nextPlan: limit.nextPlan })
+                window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
+                return
+              }
+              // Anything else (the invitation email could not be sent and the
+              // backend created nobody, a 5xx): the form stays open with the
+              // message so the user can retry. The form shows what we throw.
+              throw e
             }
           }}
         />
@@ -1912,8 +1969,8 @@ function UsuariosContent() {
           onSave={async (u) => {
             try {
               await update(u)
-              setModal(null)
-              showToast(`${u.nombre} actualizado`)
+              finishModal()
+              showToast(`Usuario ${u.nombre} actualizado`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -1928,11 +1985,23 @@ function UsuariosContent() {
           onSave={async (u) => {
             try {
               await update(u)
-              setModal(null)
-              showToast(`${u.nombre} ahora es ${u.rol}`)
+              finishModal()
+              showToast(`Rol de ${u.nombre} cambiado a ${u.rol}`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
+          }}
+        />
+      )}
+      {modal?.kind === 'access' && (
+        <AccessForm
+          row={modal.row}
+          noColaborador={noColaborador}
+          onCancel={() => setModal(null)}
+          onSaveRole={update}
+          onDone={(msg, kind) => {
+            if (kind !== 'error') setModal(null)
+            showToast(msg, kind)
           }}
         />
       )}
@@ -1941,6 +2010,8 @@ function UsuariosContent() {
           email={modal.email}
           invitationSent={modal.invitationSent}
           detail={modal.detail}
+          queued={modal.queued}
+          onRetry={() => sendResetPassword(modal.uuid)}
           onClose={() => setModal(null)}
         />
       )}
@@ -1949,28 +2020,20 @@ function UsuariosContent() {
           icon={<Icon name="power" size={20} />}
           iconTone="danger"
           title="Desactivar usuario"
-          subtitle={modal.row.nombre}
           mobile="dialog"
           size="sm"
           onClose={() => setModal(null)}
           footer={
             <>
+              <CancelButton onClick={() => setModal(null)} />
               <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                className={DANGER_SOLID}
+                variant="danger-solid"
                 iconLeft={<Icon name="power" size={15} />}
                 onClick={async () => {
                   try {
                     await update({ ...modal.row, activo: false })
-                    setModal(null)
-                    showToast(`${modal.row.nombre} desactivado`)
+                    finishModal()
+                    showToast(`Usuario ${modal.row.nombre} desactivado`)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
@@ -1982,14 +2045,15 @@ function UsuariosContent() {
           }
         >
           <div className="space-y-3.5">
+            <UserHeader u={modal.row} />
             <p className="m-0 text-md leading-normal text-foreground">
               ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
             </p>
-            <div className="space-y-2 rounded-xl bg-background px-3.5 py-3 text-xs text-muted-foreground">
+            <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
               <p className="m-0 font-semibold text-foreground">
                 ¿Qué significa desactivar un usuario?
               </p>
-              <ul className="m-0 list-none space-y-1.5 p-0">
+              <ul className="m-0 list-none space-y-2.5 p-0">
                 <li className="flex items-start gap-2">
                   <Icon name="x-circle" size={14} className="mt-0.5 shrink-0 text-destructive" />
                   No podrá iniciar sesión ni acceder a TerraCore.
@@ -2008,66 +2072,55 @@ function UsuariosContent() {
         </ModalFrame>
       )}
       {modal?.kind === 'delete' && (
-        <ModalFrame
-          icon={<Icon name="trash-2" size={20} />}
-          iconTone="danger"
+        <DeleteConfirmModal
           title="Eliminar usuario"
-          subtitle="Esta acción no se puede deshacer."
-          mobile="dialog"
-          size="sm"
-          onClose={() => setModal(null)}
-          footer={
+          question={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                className={DANGER_SOLID}
-                iconLeft={<Icon name="trash-2" size={15} />}
-                onClick={async () => {
-                  try {
-                    await remove(modal.row._uuid)
-                    setModal(null)
-                    showToast(`${modal.row.nombre} eliminado`)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : String(e), 'error')
-                  }
-                }}
-              >
-                Eliminar
-              </Button>
+              ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo}
+              ) del sistema? Perderá acceso inmediatamente.
             </>
           }
+          guidance="Úsalo solo si lo invitaste por error o ya no trabaja contigo. Si solo quieres quitarle el acceso, desactívalo: así no pierdes nada."
+          onCancel={() => setModal(null)}
+          onConfirm={async () => {
+            try {
+              await remove(modal.row._uuid)
+              finishModal()
+              showToast(`Usuario ${modal.row.nombre} eliminado`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
         >
-          <p className="m-0 text-md leading-normal text-foreground">
-            ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo})
-            del sistema? Perderá acceso inmediatamente.
-          </p>
-        </ModalFrame>
+          <UserHeader u={modal.row} />
+          <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
+            <p className="m-0 font-semibold text-foreground">Qué se elimina y qué se conserva</p>
+            <ul className="m-0 list-none space-y-2.5 p-0">
+              <li className="flex items-start gap-2">
+                <Icon name="trash-2" size={14} className="mt-0.5 shrink-0 text-destructive" />
+                Se eliminan su cuenta y sus relaciones con los módulos: accesos a sedes,
+                notificaciones y solicitudes de exportación.
+              </li>
+              <li className="flex items-start gap-2">
+                <Icon name="unlink" size={14} className="mt-0.5 shrink-0" />
+                Los registros donde figura (vacunas, lotes, compras, pérdidas y movimientos de
+                insumos) se conservan, pero quedan sin responsable.
+              </li>
+            </ul>
+          </div>
+        </DeleteConfirmModal>
       )}
 
+      {planLimit && planStatus && (
+        <PlanLimitModal
+          kind="users"
+          plan={planStatus.plan}
+          nextPlan={planLimit.nextPlan}
+          onClose={() => setPlanLimit(undefined)}
+        />
+      )}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

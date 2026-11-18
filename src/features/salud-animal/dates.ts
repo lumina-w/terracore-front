@@ -11,7 +11,7 @@
  * - `2026-01-20`, a plain date, read as local midnight instead of UTC midnight.
  */
 export function parseISO(s: string): Date | null {
-  if (!s || s === '—') return null
+  if (!s || s === '-') return null
   if (s.includes('T')) {
     const d = new Date(s)
     return isNaN(d.getTime()) ? null : d
@@ -22,9 +22,9 @@ export function parseISO(s: string): Date | null {
 }
 
 export function fmtDateTime(iso: string): string {
-  if (!iso || iso === '—') return '—'
+  if (!iso || iso === '-') return '-'
   const d = parseISO(iso)
-  if (!d) return '—'
+  if (!d) return '-'
   const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
   if (!iso.includes('T')) return date
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`

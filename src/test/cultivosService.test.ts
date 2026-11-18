@@ -1,23 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('@/services/auth', () => ({
-  fetchWithAuth: vi.fn(),
-  fetchAllPages: vi.fn(),
-}))
+vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn() }))
 
-import { fetchWithAuth, fetchAllPages } from '@/services/auth'
-import { getCrops, importCrops } from '@/features/cultivos/cultivosService'
+import { fetchWithAuth } from '@/services/auth'
+import { cropFromRow, cropToPayload, importCrops } from '@/features/cultivos/cultivosService'
 import type { CropDraft } from '@/features/cultivos/types'
+import { db } from '@/lib/db'
+import { resetFakeDb, type FakeDb } from './fakeDexie'
 
 const RECORDS: CropDraft[] = [
   {
     code: 'CUL-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
-    status: 'activo',
-    facility: null,
+    facility: 'f-1',
     note: '',
   },
 ]
@@ -88,39 +89,79 @@ describe('importCrops', () => {
   })
 })
 
-describe('getCrops', () => {
+describe('cropFromRow / cropToPayload', () => {
+  it('maps a Dexie row to the shape the screen uses, keeping the area as the server sent it', () => {
+    const crop = cropFromRow({
+      id: 'c-1',
+      code: 'PLA-001',
+      type: 'frutales',
+      name: 'Plátano',
+      location: 'Lote 1',
+      variety: null,
+      area_hectares: '2.50',
+      planting_date: '2026-01-15',
+      status: 'activo',
+      facility: undefined,
+      note: null,
+      created_at: '2026-02-01T10:00:00Z',
+      _dirty: true,
+    })
+    expect(crop).toMatchObject({
+      id: 'c-1',
+      variety: '',
+      area_hectares: '2.50',
+      facility: null,
+      note: '',
+      _dirty: true,
+    })
+  })
+
+  it('sends only the fields the server accepts', () => {
+    expect(cropToPayload({ ...RECORDS[0], facility: 'f-1' })).toEqual({
+      code: 'CUL-001',
+      type: 'frutales',
+      name: 'Plátano',
+      location: 'Lote 1',
+      variety: 'Hartón',
+      area_hectares: '2.50',
+      planting_date: '2026-01-15',
+      facility: 'f-1',
+      note: '',
+    })
+  })
+})
+
+describe('importCrops offline', () => {
   beforeEach(() => {
-    vi.mocked(fetchAllPages).mockReset()
-    vi.mocked(fetchAllPages).mockResolvedValue([])
+    vi.mocked(fetchWithAuth).mockReset()
+    resetFakeDb(db as unknown as FakeDb)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
-  it('requests the unfiltered list with no filters', async () => {
-    await getCrops(null)
+  it('saves every row as a pending creation and tells the caller it was queued', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 
-    expect(fetchAllPages).toHaveBeenCalledWith('/api/v1/crops/')
+    const result = await importCrops([...RECORDS, { ...RECORDS[0], code: 'CUL-002' }])
+
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ status: 'SUCCESS', created: 2, activity_logged: true })
+    const fake = db as unknown as FakeDb
+    const rows = await fake.crops.toArray()
+    expect(rows.map((r) => r.code).sort()).toEqual(['CUL-001', 'CUL-002'])
+    expect(rows.every((r) => r._dirty === true)).toBe(true)
+    const queued = await fake.outbox.toArray()
+    expect(queued).toHaveLength(2)
+    expect(queued.every((e) => e.model === 'crops' && e.operation === 'create')).toBe(true)
   })
 
-  it('sends search, type and status as query params, resolved server-side', async () => {
-    await getCrops(null, { search: 'lote norte', type: 'cacao', status: 'activo' })
+  it('falls back to the device when the connection drops during the request', async () => {
+    vi.mocked(fetchWithAuth).mockRejectedValue(new TypeError('Failed to fetch'))
 
-    const url = vi.mocked(fetchAllPages).mock.calls[0][0]
-    const params = new URL(url, 'http://x').searchParams
-    expect(params.get('search')).toBe('lote norte')
-    expect(params.get('type')).toBe('cacao')
-    expect(params.get('status')).toBe('activo')
-  })
+    const result = await importCrops(RECORDS)
 
-  it('trims search and omits "all" type/status instead of sending them', async () => {
-    await getCrops(null, { search: '  ', type: 'all', status: 'all' })
-
-    expect(fetchAllPages).toHaveBeenCalledWith('/api/v1/crops/')
-  })
-
-  it('combines filters with the facility param', async () => {
-    await getCrops('fac-1', { search: 'nota' })
-
-    const url = vi.mocked(fetchAllPages).mock.calls[0][0]
-    expect(url).toContain('facility=fac-1')
-    expect(url).toContain('search=nota')
+    expect(result).toMatchObject({ status: 'SUCCESS', created: 1 })
+    expect(await (db as unknown as FakeDb).outbox.count()).toBe(1)
   })
 })

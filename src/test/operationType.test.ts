@@ -110,23 +110,15 @@ describe('useModuleAccess and the operation type', () => {
 })
 
 describe('isInCategoryGroup', () => {
-  it('splits the livestock product types', () => {
-    expect(isInCategoryGroup('leche', 'ganaderia')).toBe(true)
-    expect(isInCategoryGroup('huevo', 'ganaderia')).toBe(true)
-    expect(isInCategoryGroup('leche', 'cultivos')).toBe(false)
+  it('maps each half of the business to its branch', () => {
+    expect(isInCategoryGroup('pecuaria', 'ganaderia')).toBe(true)
+    expect(isInCategoryGroup('pecuaria', 'cultivos')).toBe(false)
+    expect(isInCategoryGroup('agricola', 'cultivos')).toBe(true)
+    expect(isInCategoryGroup('agricola', 'ganaderia')).toBe(false)
   })
 
-  it('splits the crop product types', () => {
-    expect(isInCategoryGroup('cultivo', 'cultivos')).toBe(true)
-    expect(isInCategoryGroup('cafe', 'cultivos')).toBe(true)
-    expect(isInCategoryGroup('hortalizas', 'ganaderia')).toBe(false)
-  })
-
-  it('keeps "otro" in both halves, mirroring the backend', () => {
-    // The catch-all bucket: dropping it from either side would hide batches
-    // from every filtered list.
-    expect(isInCategoryGroup('otro', 'ganaderia')).toBe(true)
-    expect(isInCategoryGroup('otro', 'cultivos')).toBe(true)
+  it('reads a batch with no branch yet as livestock', () => {
+    expect(isInCategoryGroup(undefined, 'ganaderia')).toBe(true)
   })
 })
 

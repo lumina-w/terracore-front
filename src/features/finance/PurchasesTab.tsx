@@ -1,30 +1,63 @@
-import { SectionCard } from '@/components/molecules/section-card'
-import { useMemo, useState } from 'react'
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { TableSkeleton } from '@/components/ui/skeleton'
+import { useFacilityLock } from '@/hooks/useFacilityLock'
+import { blocks } from '@/lib/facilityLock'
+import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
+import { QTY_DECIMALS } from '@/lib/quantity'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
+import { NumberValueInput } from '@/components/ui/number-input'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { db } from '@/lib/db'
 import { usePurchases, useSuppliers } from '@/hooks/useFinance'
+import { usePayments } from '@/hooks/useMoneyRecords'
+import { outstandingFor } from './moneyService'
+import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
 import { useRole } from '@/hooks/useRole'
 import { FacilityField } from './FacilityField'
 import { purchaseItemsTotal } from './financeService'
+import { CalcExplainer } from './CalcExplainer'
+import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import {
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  SelectNative,
-  StateMessage,
-  inputCls,
-  tdCls,
-  thCls,
-} from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
+import { PurchasesCharts } from './PurchasesCharts'
 
 const STATUS_LABELS: Record<PurchaseStatus, string> = {
   pendiente: 'Pendiente',
@@ -90,12 +123,16 @@ function useSupplyOptions() {
 function PurchaseForm({
   initial,
   title,
+  isNew = false,
+  createdAt,
   suppliers,
   onClose,
   onSave,
 }: {
   initial: PurchaseDraft
   title: string
+  isNew?: boolean
+  createdAt?: string
   suppliers: Supplier[]
   onClose: () => void
   onSave: (draft: PurchaseDraft) => Promise<void>
@@ -141,6 +178,19 @@ function PurchaseForm({
       setError('La fecha de la compra es obligatoria.')
       return
     }
+    if (isMissing(draft.invoiceNumber, initial.invoiceNumber, !isNew)) {
+      setError(requiredMessage('Número de factura'))
+      return
+    }
+    // The description is required unless the item is linked to a supply (which names it).
+    if (
+      draft.items.some(
+        (i, n) => !i.supply && isMissing(i.description, initial.items[n]?.description, !isNew),
+      )
+    ) {
+      setError(requiredMessage('Descripción del ítem'))
+      return
+    }
     if (draft.items.some((i) => i.quantity <= 0 || i.unitCost < 0)) {
       setError('Cada ítem necesita una cantidad mayor a cero y un costo unitario válido.')
       return
@@ -163,13 +213,12 @@ function PurchaseForm({
       icon="shopping-cart"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="purchase-supplier" label="Proveedor" required>
-          <SelectNative
+          <CustomSelect
             id="purchase-supplier"
             value={draft.supplier}
             onChange={(v) => set('supplier', v)}
@@ -185,7 +234,7 @@ function PurchaseForm({
             onChange={(e) => set('date', e.target.value)}
           />
         </Field>
-        <Field id="purchase-invoice" label="Número de factura" optional>
+        <Field id="purchase-invoice" label="Número de factura" required>
           <input
             id="purchase-invoice"
             className={inputCls}
@@ -194,131 +243,254 @@ function PurchaseForm({
           />
         </Field>
         <Field id="purchase-status" label="Estado">
-          <SelectNative
+          <CustomSelect
             id="purchase-status"
             value={draft.status}
             onChange={(v) => set('status', v as PurchaseStatus)}
             options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
           />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Recibida o pagada, cada línea con insumo entra al inventario a su costo y ya no se puede
+            cambiar. Pagada registra el pago de lo que falte, con fecha de hoy.
+          </p>
         </Field>
         <FacilityField
           id="purchase-facility"
           value={draft.facility}
           initial={initial.facility}
+          isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
-      </div>
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-semibold text-foreground">Ítems de la compra</p>
+            <Button
+              size="sm"
+              variant="outline"
+              iconLeft={<Icon name="plus" size={13} />}
+              onClick={addItem}
+            >
+              Agregar ítem
+            </Button>
+          </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-xs font-semibold text-foreground">Ítems de la compra</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            iconLeft={<Icon name="plus" size={13} />}
-            onClick={addItem}
-          >
-            Agregar ítem
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          {draft.items.map((item, index) => (
-            <div key={index} className="border border-border rounded-lg p-3 flex flex-col gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field id={`item-desc-${index}`} label="Descripción" optional>
-                  <input
-                    id={`item-desc-${index}`}
-                    className={inputCls}
-                    value={item.description}
-                    onChange={(e) => setItem(index, { description: e.target.value })}
-                  />
-                </Field>
-                <Field id={`item-supply-${index}`} label="Insumo vinculado" optional>
-                  <SelectNative
-                    id={`item-supply-${index}`}
-                    value={item.supply ?? ''}
-                    onChange={(v) => setItem(index, { supply: v || null })}
-                    options={supplyOptions}
-                  />
-                </Field>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-                <Field id={`item-qty-${index}`} label="Cantidad" required>
-                  <input
-                    id={`item-qty-${index}`}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputCls}
-                    value={item.quantity || ''}
-                    onChange={(e) => setItem(index, { quantity: Number(e.target.value) })}
-                  />
-                </Field>
-                <Field id={`item-cost-${index}`} label="Costo unitario" required>
-                  <input
-                    id={`item-cost-${index}`}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={inputCls}
-                    value={item.unitCost || ''}
-                    onChange={(e) => setItem(index, { unitCost: Number(e.target.value) })}
-                  />
-                </Field>
-                <div>
-                  <p className="text-xs font-semibold text-foreground mb-1">Subtotal</p>
-                  <p className="h-9 flex items-center text-sm font-semibold text-foreground tabular-nums">
-                    {fmtMoney(item.quantity * item.unitCost)}
-                  </p>
+          <div className="flex flex-col gap-3">
+            {draft.items.map((item, index) => (
+              <div key={index} className="border border-border rounded-lg p-3 flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Field id={`item-desc-${index}`} label="Descripción" required={!item.supply}>
+                    <input
+                      id={`item-desc-${index}`}
+                      className={inputCls}
+                      value={item.description}
+                      onChange={(e) => setItem(index, { description: e.target.value })}
+                    />
+                  </Field>
+                  <Field id={`item-supply-${index}`} label="Insumo vinculado" optional>
+                    <CustomSelect
+                      id={`item-supply-${index}`}
+                      value={item.supply ?? ''}
+                      onChange={(v) => setItem(index, { supply: v || null })}
+                      options={supplyOptions}
+                    />
+                  </Field>
                 </div>
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={draft.items.length === 1}
-                    iconLeft={<Icon name="trash-2" size={13} />}
-                    onClick={() => removeItem(index)}
-                  >
-                    Quitar
-                  </Button>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+                  <Field id={`item-qty-${index}`} label="Cantidad" required>
+                    <NumberValueInput
+                      bare
+                      id={`item-qty-${index}`}
+                      className={inputCls}
+                      decimals={QTY_DECIMALS}
+                      value={item.quantity || null}
+                      onValueChange={(n) => setItem(index, { quantity: n ?? 0 })}
+                    />
+                  </Field>
+                  <Field id={`item-cost-${index}`} label="Costo unitario" required>
+                    <NumberValueInput
+                      bare
+                      id={`item-cost-${index}`}
+                      className={inputCls}
+                      value={item.unitCost || null}
+                      onValueChange={(n) => setItem(index, { unitCost: n ?? 0 })}
+                    />
+                  </Field>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground mb-1">Subtotal</p>
+                    <p className="h-9 flex items-center text-sm font-semibold text-foreground tabular-nums">
+                      {fmtMoney(item.quantity * item.unitCost)}
+                    </p>
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={draft.items.length === 1}
+                      iconLeft={<Icon name="trash-2" size={13} />}
+                      onClick={() => removeItem(index)}
+                    >
+                      Quitar
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
+            <span className="text-sm font-bold text-foreground">Total de la compra</span>
+            <span className="text-sm font-bold text-foreground tabular-nums">
+              {fmtMoney(purchaseItemsTotal(draft.items))}
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
-          <span className="text-sm font-bold text-foreground">Total de la compra</span>
-          <span className="text-sm font-bold text-foreground tabular-nums">
-            {fmtMoney(purchaseItemsTotal(draft.items))}
-          </span>
-        </div>
-      </div>
-
-      <Field id="purchase-notes" label="Notas" optional>
-        <textarea
-          id="purchase-notes"
-          rows={3}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
+        <Field id="purchase-created-at" label="Fecha de creación">
+          <CreatedAtValue id="purchase-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="purchase-notes" label="Notas" optional>
+          <NotesInput
+            id="purchase-notes"
+            rows={3}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
+      </FormGrid>
     </ModalShell>
   )
 }
 
-export function PurchasesTab() {
+export function PurchasesTab({
+  focusId,
+  onFocused,
+  onFocusClosed,
+  creating,
+  onCreatingChange,
+}: TabCreateProps & {
+  focusId?: string | null
+  onFocused?: () => void
+  /** The record opened by `focusId` was closed: back to where it was opened from. */
+  onFocusClosed?: () => void
+}) {
   const { purchases, loading, error, create, update, remove } = usePurchases()
+  const showToast = useToast()
   const { suppliers, loading: suppliersLoading } = useSuppliers()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
-  const [creating, setCreating] = useState(false)
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
+  // Every line of the purchase: what was bought, how much and at what unit cost.
+  const itemsText = (p: Purchase) =>
+    p.items
+      .map((i) => `${i.description} ${fmtNumber(i.quantity)} x ${fmtMoney(i.unitCost)}`)
+      .join('; ')
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
+  const [paying, setPaying] = useState<Purchase | null>(null)
+  const openedByFocus = useRef(false)
+  const closePaying = () => {
+    setPaying(null)
+    if (openedByFocus.current) {
+      openedByFocus.current = false
+      onFocusClosed?.()
+    }
+  }
+
+  // Opened from a figure of the summary: show that record's balance and payments.
+  useEffect(() => {
+    if (!focusId) return
+    const row = purchases.find((r) => r.id === focusId)
+    if (row) {
+      setPaying(row)
+      openedByFocus.current = true
+      onFocused?.()
+    }
+  }, [focusId, purchases, onFocused])
+  const { payments } = usePayments()
+  // A cancelled purchase owes nothing.
+  const owedOf = (p: Purchase) =>
+    p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id)
+  const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'date', value: (p) => p.date }),
+      col<Purchase>({
+        key: 'supplier',
+        label: 'Proveedor',
+        filter: 'list',
+        value: (p) => p.supplierName,
+      }),
+      col<Purchase>({
+        key: 'invoice',
+        label: 'Factura',
+        filter: 'text',
+        value: (p) => p.invoiceNumber,
+      }),
+      col<Purchase>({
+        key: 'items',
+        label: 'Ítems',
+        filter: 'number',
+        value: (p) => p.items.length,
+      }),
+      col<Purchase>({ key: 'detail', label: 'Detalle', filter: 'text', value: itemsText }),
+      col<Purchase>({
+        key: 'total',
+        label: 'Total',
+        filter: 'number',
+        format: 'money',
+        value: (p) => p.totalAmount,
+      }),
+      col<Purchase>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'list',
+        options: Object.keys(STATUS_LABELS),
+        optionLabels: STATUS_LABELS,
+        value: (p) => p.status,
+      }),
+      col<Purchase>({
+        key: 'owed',
+        label: 'Por pagar',
+        filter: 'number',
+        format: 'money',
+        value: (p) =>
+          p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id),
+      }),
+      col<Purchase>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (p) => facilityNameOf(p.facility),
+      }),
+      col<Purchase>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (p) => p.createdAt ?? '',
+      }),
+      plainCol<Purchase>('notas', 'Notas'),
+      plainCol<Purchase>('acciones', 'Acciones', 'right'),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [payments, facilities],
+  )
+  const periodFilter = useFinancePeriod('month')
+  const filteredPurchases = useMemo(
+    () => filterByDateRange(purchases, (p) => p.date, periodFilter.range),
+    [purchases, periodFilter.range],
+  )
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(filteredPurchases, query, columnSearchText(columns)),
+    [filteredPurchases, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -327,6 +499,7 @@ export function PurchasesTab() {
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Compra a ${deleting.supplierName || 'proveedor'} eliminada`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -334,90 +507,246 @@ export function PurchasesTab() {
     }
   }
 
-  if (loading || suppliersLoading) return <StateMessage>Cargando compras…</StateMessage>
+  if (loading || suppliersLoading) return <TableSkeleton rows={5} label="Cargando compras…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar las compras: {error}</StateMessage>
 
   const canCreate = canWrite && suppliers.some((s) => s.isActive)
 
+  const supplierNameOf = (id: string | null | undefined) =>
+    suppliers.find((x) => x.id === id)?.name ?? 'proveedor'
+  const { suffix, inPeriod } = periodFilter
+  const live = filteredPurchases.filter((p) => p.status !== 'cancelada')
+  const bought = live.reduce((sum, p) => sum + p.totalAmount, 0)
+  const owed = live.reduce((sum, p) => sum + owedOf(p), 0)
+  const paid = Math.max(0, bought - owed)
+  const owingCount = live.filter((p) => owedOf(p) > 0).length
+  const bySupplier = [
+    ...live
+      .reduce(
+        (acc, p) =>
+          acc.set(p.supplierName || '-', (acc.get(p.supplierName || '-') ?? 0) + p.totalAmount),
+        new Map<string, number>(),
+      )
+      .entries(),
+  ].sort((a, b) => b[1] - a[1])
+  const noPurchases = <KpiEmpty>Sin compras {inPeriod}</KpiEmpty>
+
   return (
-    <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Compras"
-        subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
-              disabled={!canCreate}
-              onClick={() => setCreating(true)}
+    <div className="space-y-6">
+      <FinancePeriodBar ariaLabel="Período de compras" {...periodFilter.barProps} />
+      <SummaryCards columns={3}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label={`Total comprado ${suffix}`}
+              value={fmtMoney(bought)}
+              sub={live.length ? `${live.length} compra(s) ${inPeriod}` : `Sin compras ${inPeriod}`}
+              icon={<Icon name="shopping-cart" size={20} />}
+              status={{ kind: 'info', count: bought }}
             >
-              Nueva compra
-            </Button>
-          )
-        }
-      >
-        {purchases.length === 0 ? (
-          <EmptyState
-            icon="shopping-cart"
-            message={
-              canCreate
-                ? 'Todavía no hay compras registradas.'
-                : 'Registra primero un proveedor activo para poder cargar compras.'
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={thCls}>Fecha</th>
-                  <th className={thCls}>Proveedor</th>
-                  <th className={thCls}>Factura</th>
-                  <th className={cn(thCls, 'text-right')}>Ítems</th>
-                  <th className={cn(thCls, 'text-right')}>Total</th>
-                  <th className={thCls}>Estado</th>
-                  <th className={cn(thCls, 'text-right')} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {purchases.map((p) => (
-                  <tr key={p.id} className="hover:bg-background transition-colors duration-[120ms]">
-                    <td className={tdCls}>{fmtDate(p.date)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>{p.supplierName || '—'}</td>
-                    <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '—'}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtNumber(p.items.length)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                      {fmtMoney(p.totalAmount)}
-                    </td>
-                    <td className={tdCls}>
-                      <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
-                    </td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={canWrite ? () => setEditing(p) : undefined}
-                        onDelete={canDelete ? () => setDeleting(p) : undefined}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <KpiDistribution
+                open={openCards}
+                label="Compras por proveedor"
+                max={4}
+                empty={noPurchases}
+                items={bySupplier.map(([supplier, amount]) => ({
+                  key: supplier,
+                  label: supplier,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="truck" size={15} />,
+                  chipClass: 'bg-info-100 text-info-foreground',
+                  barClass: 'bg-info',
+                }))}
+              />
+              <CalcExplainer items={explainAll(['compra-total'], 'profesional')} />
+            </KpiCard>
+            <KpiCard
+              label={`Pagado ${suffix}`}
+              value={fmtMoney(paid)}
+              sub={
+                bought > 0
+                  ? `${Math.round((paid / bought) * 100)}% del total comprado`
+                  : `Sin compras ${inPeriod}`
+              }
+              icon={<Icon name="circle-check" size={20} />}
+              status={{ kind: 'good', count: paid }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Estado de pago"
+                empty={noPurchases}
+                items={[
+                  {
+                    key: 'paid',
+                    label: 'Pagado',
+                    count: fmtMoney(paid),
+                    value: paid,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'owed',
+                    label: 'Por pagar',
+                    count: fmtMoney(owed),
+                    value: owed,
+                    icon: <Icon name="clock" size={15} />,
+                    chipClass: 'bg-warning-100 text-warning-foreground',
+                    barClass: 'bg-warning',
+                  },
+                ]}
+              />
+              <CalcExplainer items={explainAll(['compra-estado'], 'profesional')} />
+            </KpiCard>
+            <KpiCard
+              label={`Por pagar ${suffix}`}
+              value={fmtMoney(owed)}
+              sub={owingCount ? `${owingCount} compra(s) con saldo` : 'Sin saldos pendientes'}
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: owed }}
+            />
+          </>
         )}
-      </SectionCard>
+      </SummaryCards>
+      <PurchasesCharts
+        purchases={filteredPurchases}
+        payments={payments}
+        {...periodFilter.chartProps}
+      />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title={`Compras ${suffix}`}
+          subtitle={
+            filteredPurchases.length
+              ? `${filteredPurchases.length} compra(s) ${inPeriod} · Las compras no canceladas alimentan el gasto en insumos`
+              : `Sin compras ${inPeriod}. Las compras no canceladas alimentan el gasto en insumos.`
+          }
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar compras…"
+                aria-label="Buscar compras"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {(query || table.isDirty) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          {filteredPurchases.length === 0 ? (
+            <EmptyState
+              icon="shopping-cart"
+              title={`Sin compras ${inPeriod}`}
+              description={
+                !canCreate
+                  ? 'Registra primero un proveedor activo para poder cargar compras.'
+                  : purchases.length === 0
+                    ? 'Agrega tu primera compra para comenzar.'
+                    : 'No hay compras registradas para el período seleccionado.'
+              }
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((p) => (
+                    <DataRow key={p.id} lock={lockOf(p.facility)}>
+                      <td className={tdCls}>{fmtDate(p.date)}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {p.supplierName || '-'}
+                        <DirtyIndicator isDirty={p.pending} />
+                      </td>
+                      <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '-'}</td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>
+                        {fmtNumber(p.items.length)}
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
+                        {itemsText(p) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                        {fmtMoney(p.totalAmount)}
+                      </td>
+                      <td className={tdCls}>
+                        <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
+                      </td>
+                      <td className={cn(tdCls, 'text-right')}>
+                        {p.status === 'cancelada' ? (
+                          '-'
+                        ) : (
+                          <BalanceCell
+                            owed={owedOf(p)}
+                            settled="Pagada"
+                            onOpen={() => setPaying(p)}
+                          />
+                        )}
+                      </td>
+                      <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
+                      <CreatedAtCell value={p.createdAt} />
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{p.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(p.facility), 'edit')
+                              ? () => setEditing(p)
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(p.facility), 'delete')
+                              ? () => setDeleting(p)
+                              : undefined
+                          }
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <PurchaseForm
           initial={emptyDraft(facilityId)}
           title="Nueva compra"
+          isNew
+          createdAt={undefined}
           suppliers={suppliers}
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast(`Compra a ${supplierNameOf(draft.supplier)} registrada`)
+          }}
+        />
+      )}
+
+      {paying && (
+        <PaymentsPanel
+          target="purchase"
+          targetId={paying.id}
+          label={`Compra ${paying.invoiceNumber || paying.supplierName}`}
+          amount={paying.totalAmount}
+          facility={paying.facility}
+          onClose={closePaying}
         />
       )}
 
@@ -426,20 +755,27 @@ export function PurchasesTab() {
           initial={toDraft(editing)}
           title="Editar compra"
           suppliers={suppliers}
+          createdAt={editing.createdAt}
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast(`Compra a ${supplierNameOf(draft.supplier)} actualizada`)
+          }}
         />
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar compra"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará la compra de ${deleting.supplierName || 'este proveedor'} por ${fmtMoney(deleting.totalAmount)}.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar la compra de{' '}
+              <strong>{deleting.supplierName || 'este proveedor'}</strong> por{' '}
+              <strong>{fmtMoney(deleting.totalAmount)}</strong>?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si la registraste por error: también quita su gasto del estado de resultados."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)
@@ -448,6 +784,6 @@ export function PurchasesTab() {
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

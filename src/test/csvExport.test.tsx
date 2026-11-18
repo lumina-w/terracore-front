@@ -29,6 +29,7 @@ import { HerramientasPage } from '@/features/herramientas/herramientas-page'
 import { InsumosPage } from '@/features/insumos/insumos-page'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import { AnimalesPage } from '@/features/animales/animales-page'
+import { openImportExport } from './importExportMenu'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,
@@ -42,6 +43,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 /**
@@ -66,6 +68,7 @@ beforeEach(() => {
   vi.mocked(useTrialGuard).mockReturnValue({
     isBlocked: false,
     isReadOnly: false,
+    isExportBlocked: false,
     needsCard: false,
     status: null,
   })
@@ -77,7 +80,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   const crud = { refetch: noop, create: noop, update: noop, remove: noop }
@@ -86,6 +88,7 @@ beforeEach(() => {
     loading: false,
     error: null,
     ...crud,
+    bulkDelete: noop,
   })
   vi.mocked(useInsumos).mockReturnValue({
     insumos: [],
@@ -104,6 +107,7 @@ beforeEach(() => {
     error: null,
     ...crud,
     bulkDelete: noop,
+    voidBatch: noop,
   })
   vi.mocked(useAnimales).mockReturnValue({
     animals: [],
@@ -112,11 +116,13 @@ beforeEach(() => {
     error: null,
     load: noop,
     ...crud,
+    registerExit: noop,
+    revertExit: noop,
     bulkDelete: noop,
   })
 })
 
-describe('CSV export is gated by plan, CSV import is not', () => {
+describe('CSV export button follows the plan: Semilla does not see it', () => {
   for (const page of PAGES) {
     it(`${page.name}: the export button is hidden when the plan does not sell it`, () => {
       vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, csvExport: false })
@@ -124,17 +130,19 @@ describe('CSV export is gated by plan, CSV import is not', () => {
       expect(screen.queryByText('Exportar CSV')).not.toBeInTheDocument()
     })
 
-    it(`${page.name}: the export button shows when the plan sells it`, () => {
+    it(`${page.name}: with no rows the export button is disabled`, async () => {
       vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
       renderPage(page.render())
-      expect(screen.getByText('Exportar CSV')).toBeInTheDocument()
+      await openImportExport()
+      expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
     })
 
-    it(`${page.name}: hiding export leaves import alone, Semilla still imports`, () => {
+    it(`${page.name}: Semilla still imports, without the export button`, async () => {
       vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, csvExport: false })
       renderPage(page.render())
+      await openImportExport()
+      expect(screen.getByText('Importar CSV o Excel')).toBeInTheDocument()
       expect(screen.queryByText('Exportar CSV')).not.toBeInTheDocument()
-      expect(screen.getByText('Importar CSV')).toBeInTheDocument()
     })
   }
 })

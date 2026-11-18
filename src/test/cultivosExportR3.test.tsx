@@ -33,7 +33,13 @@ vi.mock('@/hooks/useModuleAccess', () => ({
   }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
-  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+  useTrialGuard: () => ({
+    isBlocked: false,
+    isReadOnly: false,
+    isExportBlocked: false,
+    needsCard: false,
+    status: null,
+  }),
 }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
@@ -63,6 +69,7 @@ import {
 } from '@/services/exportRequest'
 import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
+import { openImportExport } from './importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 
@@ -72,11 +79,18 @@ function crop(overrides: Partial<Crop> = {}): Crop {
   return {
     id: 'c1',
     code: 'PLA-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
     status: 'activo',
+    close_reason: null,
+    closed_at: null,
+    loss_cause: '',
+    close_note: '',
+    partial_losses: [],
     facility: null,
     note: '',
     ...overrides,
@@ -100,6 +114,10 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkRemove: noop,
+    closeCycle: noop,
+    reopenCycle: noop,
+    savePartialLosses: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',
@@ -109,7 +127,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(checkExportApproval).mockReset()
@@ -122,7 +139,8 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('opens the export-request modal when not yet approved, instead of downloading straight away', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: false, id: null })
     renderPage()
-    await userEvent.click(await screen.findByText('Exportar'))
+    await openImportExport()
+    await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('cultivos'))
     await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
     expect(requestExport).not.toHaveBeenCalled()
@@ -132,7 +150,8 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('downloads and consumes the approval once the backend approved it, without self-approving', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: true, id: 'exp-1' })
     renderPage()
-    await userEvent.click(await screen.findByText('Exportar'))
+    await openImportExport()
+    await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('cultivos'))
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
     expect(requestExport).not.toHaveBeenCalled()

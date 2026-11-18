@@ -1,3 +1,5 @@
+import type { DocumentType } from '@/lib/document'
+
 export type BackendUser = {
   id: string
   code: string
@@ -8,22 +10,30 @@ export type BackendUser = {
   email?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   farm_name?: string
   nit?: string
   avatar?: string | null
   is_active: boolean
+  created_at?: string
   date_joined?: string
   last_login?: string | null
   must_change_password?: boolean
+  /** False for an account created with Google that never set a password; absent on an older backend. */
+  has_usable_password?: boolean
+  /** Set by the offline queue on a user whose invitation or edit has not been sent. */
+  _pending?: boolean
 }
 
 /** Payload enviado a PATCH /auth/users/me/ */
 export type UpdateMePayload = {
   full_name?: string
+  email?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   nit?: string
@@ -37,6 +47,7 @@ export type ProfileDraft = {
   rol: string
   phone: string
   position: string
+  documento_tipo: DocumentType | ''
   documento: string
   company_direction: string
   nit: string
@@ -51,6 +62,8 @@ export type Usuario = {
   correo: string
   telefono: string
   position: string
+  /** `CC` or `CE`; empty for a document saved before types existed. */
+  documentoTipo?: DocumentType | ''
   documento: string
   company_direction: string
   farm_name: string
@@ -58,5 +71,10 @@ export type Usuario = {
   avatar: string | null
   activo: boolean
   ultimoAcceso: string
+  /** False when the API sent no `last_login` at all (reduced directory of non-admins). */
+  ultimoAccesoVisible?: boolean
   ingreso: string
+  createdAt?: string
+  /** True while a change of this user waits in the queue of deferred actions. */
+  pending?: boolean
 }

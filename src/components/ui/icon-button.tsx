@@ -2,7 +2,8 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import React from 'react'
 import { cn } from '@/lib/utils'
 
-const iconButtonVariants = cva(
+// eslint-disable-next-line react-refresh/only-export-components
+export const iconButtonVariants = cva(
   [
     'inline-flex shrink-0 items-center justify-center cursor-pointer',
     'transition-colors duration-[120ms] ease-standard',
@@ -15,6 +16,11 @@ const iconButtonVariants = cva(
         subtle: 'bg-muted text-foreground enabled:hover:bg-primary-100',
         ghost:
           'bg-transparent text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground',
+        // Same box as `Button variant="outline"`, for an icon alone among bordered buttons.
+        outline: 'bg-white text-foreground border border-border enabled:hover:bg-muted',
+        // An icon over the dark green of the sidebar.
+        inverse:
+          'bg-transparent text-white/60 enabled:hover:bg-white/[.06] enabled:hover:text-white',
       },
       size: {
         sm: 'size-8 rounded-md',

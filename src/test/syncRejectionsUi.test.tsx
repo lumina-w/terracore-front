@@ -79,7 +79,7 @@ describe('SyncRejectionsList', () => {
   it('says so when there is nothing', () => {
     render(<SyncRejectionsList rejections={[]} onDismiss={vi.fn()} />)
 
-    expect(screen.getByText('No hay cambios rechazados.')).toBeInTheDocument()
+    expect(screen.getByText('Sin cambios rechazados')).toBeInTheDocument()
   })
 })
 

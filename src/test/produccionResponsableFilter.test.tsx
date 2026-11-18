@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -48,6 +48,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 const ANA = {
@@ -113,12 +114,12 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(useTrialGuard).mockReturnValue({
     isBlocked: false,
     isReadOnly: false,
+    isExportBlocked: false,
     needsCard: false,
     status: null,
   })
@@ -133,6 +134,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete: vi.fn(),
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,
@@ -147,14 +149,16 @@ beforeEach(() => {
 // `paginated` rows, and jsdom applies no media query, so every batch code
 // shows up twice: assertions count occurrences instead of assuming one.
 describe('Responsable filter compares by name, not UUID (ronda 3)', () => {
-  it('the chip narrows the table to that responsible only', async () => {
+  it('the mobile Responsable filter narrows the table to that responsible only', async () => {
     renderPage()
     await waitFor(() => expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0))
     expect(screen.getAllByText('HUE-2026-05-04-001').length).toBeGreaterThan(0)
 
-    // Chips only render once teamUsers has loaded.
-    const chip = await screen.findByRole('button', { name: 'Ana Pérez' })
-    await userEvent.click(chip)
+    // The mobile filters are built from the table columns: Responsable is a list filter.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Filtrar Responsable' })[0])
+    const dialog = screen.getByRole('dialog', { name: 'Filtrar Responsable' })
+    await userEvent.click(within(dialog).getByText('Ana Pérez'))
+    await userEvent.click(within(dialog).getByRole('button', { name: /Listo/ }))
 
     await waitFor(() => expect(screen.queryAllByText('HUE-2026-05-04-001')).toHaveLength(0))
     expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0)

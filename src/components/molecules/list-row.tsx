@@ -13,22 +13,25 @@ type ListRowProps = {
   trailing?: React.ReactNode
   onClick?: () => void
   className?: string
+  'data-testid'?: string
 }
 
 export function ListRow({
   leading,
   icon,
-  iconTone = 'primary',
+  iconTone = 'accent',
   title,
   meta,
   trailing,
   onClick,
   className,
+  'data-testid': testId,
 }: ListRowProps) {
   const Root = onClick ? 'button' : 'div'
   return (
     <Root
       {...(onClick ? { type: 'button' as const, onClick } : {})}
+      data-testid={testId}
       className={cn(
         'flex w-full items-center gap-3 border-b border-muted bg-white px-5 py-3 text-left',
         onClick && 'cursor-pointer hover:bg-background',
