@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -75,7 +75,7 @@ import { useRole } from '@/hooks/useRole'
 import { parseQuantityText } from '@/lib/quantity'
 import { parsePesoCSV, parsePrecioAdqCSV } from '@/features/animales/animalesService'
 import { AnimalesPage } from '@/features/animales/animales-page'
-import { buildXlsx, type Cell } from './xlsxFixture'
+import { buildXlsx, type Cell, XLSX_PARSE_TIMEOUT } from './xlsxFixture'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
 import { openImportExport } from './importExportMenu'
 
@@ -340,6 +340,12 @@ describe('Animales import from a CSV', () => {
 })
 
 describe('Animales import from an Excel workbook', () => {
+  // `readImportFile` loads the parser on demand; loading it here keeps that cold
+  // import out of the time the assertions wait for.
+  beforeAll(async () => {
+    await import('read-excel-file/browser')
+  })
+
   it('reads a numeric cell and a text cell alike, and reports the ones it cannot read', async () => {
     await upload(
       xlsxFile([
@@ -353,13 +359,14 @@ describe('Animales import from an Excel workbook', () => {
       ]),
     )
 
+    // The workbook is unzipped and parsed before any row error shows up, which on the
+    // single shared CI runner, under a full parallel run, took longer than the default second.
     for (const bad of ['1.500', 'sin pesar']) {
       expect(
         await screen.findByText(
           `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
-          {
-            exact: false,
-          },
+          { exact: false },
+          { timeout: XLSX_PARSE_TIMEOUT },
         ),
       ).toBeInTheDocument()
     }

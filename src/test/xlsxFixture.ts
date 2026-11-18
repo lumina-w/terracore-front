@@ -1,5 +1,11 @@
 import { strToU8, zipSync } from 'fflate'
 
+/**
+ * How long a test waits for what an uploaded workbook puts on screen. The parse is
+ * fast alone but took over 5 s on the shared CI runner under a full parallel run.
+ */
+export const XLSX_PARSE_TIMEOUT = 10_000
+
 export type Cell = string | number | boolean | null | { date: number }
 
 function colName(i: number) {

@@ -1,5 +1,5 @@
-import { buildXlsx } from './xlsxFixture'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { buildXlsx, XLSX_PARSE_TIMEOUT } from './xlsxFixture'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -672,6 +672,12 @@ describe('Cultivos bulk delete', () => {
 })
 
 describe('Cultivos CSV import', async () => {
+  // `readImportFile` loads the parser on demand; loading it here keeps that cold
+  // import out of the time the .xlsx assertions wait for.
+  beforeAll(async () => {
+    await import('read-excel-file/browser')
+  })
+
   const FILE =
     'ID,Nombre,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Ubicación\n' +
     'CER-001,Maíz,Cereales,Amarillo,4,2026-02-01,0,0,Activo,Lote 1\n' +
@@ -807,7 +813,9 @@ describe('Cultivos CSV import', async () => {
       }),
     )
 
-    expect(await screen.findByText('cultivos.xlsx')).toBeInTheDocument()
+    expect(
+      await screen.findByText('cultivos.xlsx', {}, { timeout: XLSX_PARSE_TIMEOUT }),
+    ).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
     await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
     expect(importCrops).toHaveBeenCalledWith([
