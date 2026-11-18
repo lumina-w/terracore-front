@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
+import { FormField } from '@/components/molecules/form-modal'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -7,7 +8,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
-import { Label } from '@/components/ui/label'
 import { CalcExplainer } from './CalcExplainer'
 import type { Explanation } from './calculationGuide'
 
@@ -141,12 +141,9 @@ export function Field({
   children: React.ReactNode
 }) {
   return (
-    <div>
-      <Label htmlFor={id} required={required} optional={optional ?? !required}>
-        {label}
-      </Label>
+    <FormField id={id} label={label} required={required} optional={optional}>
       {children}
-    </div>
+    </FormField>
   )
 }
 

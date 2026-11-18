@@ -55,6 +55,16 @@ export function cropSharedColumns(facilityNames: readonly string[] = []): Shared
 export function cropOwnSpecs(): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
+      col: 'Fecha creación',
+      type: 'date',
+      desc: 'Fecha en que se creó el registro',
+      ex: '2026-11-17',
+      rule: {
+        format: 'YYYY-MM-DD',
+        rules: ['La asigna el sistema al importar. No la edites ni la llenes manualmente.'],
+      },
+    },
+    {
       col: 'Nombre',
       type: 'text',
       desc: 'Nombre del cultivo',
@@ -168,7 +178,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       col: 'CausaPerdida',
       type: 'option',
       desc: 'Causa de una pérdida total',
-      ex: '',
+      ex: 'Plaga o enfermedad',
       exEmpty: 'Vacía: solo se llena cuando el motivo es Pérdida total',
       rule: optionsRule(
         LOSS_CAUSES.map((c) => LOSS_CAUSE_LABEL[c]),

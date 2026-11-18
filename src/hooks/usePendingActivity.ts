@@ -13,6 +13,7 @@ const NOUN: Record<OutboxEntry['model'], { module: string; noun: string }> = {
   animals: { module: 'Animales', noun: 'un animal' },
   supplies: { module: 'Insumos', noun: 'un insumo' },
   tools: { module: 'Herramientas', noun: 'una herramienta' },
+  tool_maintenances: { module: 'Herramientas', noun: 'un mantenimiento' },
   production_batches: { module: 'Producción', noun: 'un lote' },
   vaccine_records: { module: 'Salud animal', noun: 'un registro de vacuna' },
   crops: { module: 'Cultivos', noun: 'un cultivo' },

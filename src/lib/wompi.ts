@@ -7,7 +7,8 @@
  */
 const WOMPI_PUBLIC_KEY = import.meta.env.VITE_WOMPI_PUBLIC_KEY as string
 const WOMPI_BASE_URL: string =
-  (import.meta.env.VITE_WOMPI_BASE_URL as string) ?? 'https://sandbox.wompi.co/v1'
+  // `||`: an empty build arg arrives as "", which `??` would keep.
+  (import.meta.env.VITE_WOMPI_BASE_URL as string) || 'https://sandbox.wompi.co/v1'
 
 const NO_CONNECTION = 'Sin conexión. Verifica tu red.'
 

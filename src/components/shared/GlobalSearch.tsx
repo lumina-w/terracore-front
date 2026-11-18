@@ -33,7 +33,9 @@ function normalize(value: string): string {
 }
 
 function savedPlanLevel(): FinancePlanLevel {
-  const level = readStatusCache<{ plan_level?: string }>()?.plan_level
+  // `/billing/status/` sends `plan`; `plan_level` only exists on finance payloads.
+  const status = readStatusCache<{ plan?: string; plan_level?: string }>()
+  const level = (status?.plan ?? status?.plan_level ?? '').toLowerCase()
   if (level === 'profesional' || level === 'enterprise') return level
   return 'semilla'
 }

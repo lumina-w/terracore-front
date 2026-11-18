@@ -69,14 +69,19 @@ const baseUsuario: Usuario = {
   id: 'USR-001',
   nombre: 'Ana Gómez',
   correo: 'ana@finca.co',
-  rol: 'operador',
+  rol: 'Operario',
   activo: true,
   telefono: '',
   documento: '',
   ultimoAcceso: '2026-11-15T10:00:00Z',
   ultimoAccesoVisible: true,
-  creadoEn: '2026-01-01T00:00:00Z',
-  sedes: ['f1'],
+  position: '',
+  company_direction: '',
+  farm_name: '',
+  nit: '',
+  avatar: null,
+  ingreso: '2026-01-01',
+  createdAt: '2026-01-01T00:00:00Z',
 }
 
 const baseWorker: Worker = {
@@ -318,10 +323,10 @@ describe('ExpenseForm validación de horas en Producción o Salud Animal', () =>
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
-    expect(
-      await screen.findByText('Para un gasto de personal debes seleccionar el trabajador.'),
-    ).toBeInTheDocument()
+    // Trabajador is a required field, so the form keeps Guardar disabled until it is chosen.
+    const save = screen.getByRole('button', { name: /guardar/i })
+    expect(save).toBeDisabled()
+    fireEvent.click(save)
     expect(onSave).not.toHaveBeenCalled()
     first.unmount()
 

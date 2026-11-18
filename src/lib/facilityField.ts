@@ -4,18 +4,20 @@ export type FacilityOption = Pick<Facility, 'id' | 'name'> & { is_active?: boole
 
 /**
  * When the Sede field shows and what it starts with. A tenant with exactly one
- * active facility (Semilla) creates there and cannot change it (`locked`). With
+ * active facility (Semilla) always uses it and cannot change it (`locked`). With
  * several, a new record takes the header's facility (`useWriteFacility`), so the
- * field only shows on edit. Call it once per form, before the draft state.
+ * dropdown only shows on edit; on a create `FormFacility` copies the header's
+ * facility into the draft, or asks for one when the header is on "all". Call it
+ * once per form, before the draft state.
  */
 export function facilityFieldState(
   facilities: FacilityOption[],
-  initialFacility: string | null | undefined,
+  _initialFacility: string | null | undefined,
   isEdit: boolean,
 ) {
   const active = facilities.filter((f) => f.is_active !== false)
   const only = active.length === 1 ? active[0] : null
-  const locked = !!only && (!isEdit || initialFacility === only.id)
+  const locked = !!only
   return {
     only,
     locked,

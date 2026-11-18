@@ -31,7 +31,7 @@ import {
 import { FinancePeriodBar } from './FinancePeriodBar'
 import { useFinancePeriod } from './useFinancePeriod'
 import { hasLevel } from './tabs'
-import { AmountRow, CardNote, NotComputedRow, StateMessage } from './ui'
+import { AmountRow, CardNote, StateMessage } from './ui'
 import type { FinanceSummary } from './types'
 
 /** Colours of the two sides of a balance, the same as the Panel's finance card. */
@@ -609,6 +609,7 @@ function SummaryBody({
                     <AmountRow
                       label="Mantenimiento de herramientas"
                       value={fmtMoney(gastos.herramientas)}
+                      onDetail={open('herramientas')}
                     />
                   )}
                 </>
@@ -689,27 +690,34 @@ function SummaryBody({
       {isEnterprise && (
         <SectionCard
           title="Estructura de costos y pérdidas"
-          subtitle="Pérdidas registradas del período"
+          subtitle="Cómo se reparten los gastos del período y las pérdidas registradas"
         >
-          {/* The backend has no source for fixed and variable costs yet and
-              always sends 0 for both, so they are flagged instead of shown as a
-              real $0. Show the amounts once the backend computes them. */}
-          <CardNote>
-            Los costos fijos y variables están en desarrollo: todavía no se calculan ni se suman en
-            los gastos del período.
-          </CardNote>
           <div className="divide-y divide-muted">
-            <NotComputedRow
-              label="Costos fijos"
-              explain={explain('costos-desarrollo', plan, calculo)}
-            />
-            <NotComputedRow label="Costos variables" />
+            <div>
+              <AmountRow
+                label="Costos fijos"
+                value={fmtMoney(summary.costos_fijos ?? 0)}
+                explain={explain('costos-fijos', plan, calculo)}
+              />
+              <RowHint>Salarios, gastos generales y mantenimiento de herramientas.</RowHint>
+            </div>
+            <div>
+              <AmountRow
+                label="Costos variables"
+                value={fmtMoney(summary.costos_variables ?? 0)}
+                explain={explain('costos-variables', plan, calculo)}
+              />
+              <RowHint>
+                Fijos y variables reparten el total de gastos de arriba: no se suman otra vez.
+              </RowHint>
+            </div>
             <div>
               <AmountRow
                 label="Pérdidas"
                 value={fmtMoney(perdidas)}
                 negative={perdidas > 0}
                 explain={explain('perdidas', plan, calculo)}
+                onDetail={open('perdidas')}
               />
               <RowHint>
                 Ya están incluidas en el total de gastos de arriba: no se suman otra vez.

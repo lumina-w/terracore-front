@@ -85,3 +85,8 @@ export const NEXT_DOSE_LABEL: Record<NextDoseState, string> = {
   pendiente: 'Pendiente',
   'sin-fecha': '-',
 }
+
+/** The next dose still needs attention: overdue, or due within `days`. An applied one never does. */
+export function isNextDoseAlert(r: DoseLike, days = 30, today: string = localToday()): boolean {
+  return isNextDoseExpired(r, today) || isNextDoseDueWithin(r, days, today)
+}

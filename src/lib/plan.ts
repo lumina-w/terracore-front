@@ -1,4 +1,5 @@
 import { ApiError } from './apiError'
+import { readStatusCache } from './statusCache'
 
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
@@ -148,6 +149,23 @@ export function resolvePlanLimit(
 }
 
 /** The plan one step up, or `null` on Enterprise (and on a plan this table does not know). */
+/**
+ * Whether a plan can be activated today (`sellable_plans` of `/billing/status/`, the
+ * backend's `SELLABLE_PLANS`). Production opens only Semilla for now, so the offers
+ * to move up are hidden instead of sending the user to a plan they cannot get. A
+ * status from an older backend, with no list, keeps the offers.
+ */
+export function isPlanSellable(plan: string | null | undefined): boolean {
+  const sellable = readStatusCache<{ sellable_plans?: string[] }>()?.sellable_plans
+  if (!Array.isArray(sellable)) return true
+  return sellable.some((p) => p.toLowerCase() === (plan ?? '').toLowerCase())
+}
+
+/** The plan to offer as an upgrade: the next one, only while it can be activated. */
+export function upgradeOffer(next: string | null | undefined): string | null {
+  return next && isPlanSellable(next) ? next : null
+}
+
 export function nextPlanOf(plan: string | null | undefined): 'PROFESIONAL' | 'ENTERPRISE' | null {
   switch ((plan ?? '').toUpperCase()) {
     case 'SEMILLA':
@@ -209,8 +227,8 @@ export const PLAN_HIGHLIGHTS: Record<string, readonly string[]> = {
     'Hasta 10 usuarios y el rol Colaborador',
     'Hasta 5 sedes',
     'Herramientas',
-    'Exportar a CSV con aprobación del administrador',
-    'Compras, proveedores y rentabilidad por lote',
+    'Exportar a CSV (el administrador, sin aprobación)',
+    'Compras, proveedores y rentabilidad por lote, animal y cultivo',
   ],
   enterprise: [
     'Todo lo de Profesional',

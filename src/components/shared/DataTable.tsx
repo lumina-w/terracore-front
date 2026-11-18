@@ -2,6 +2,7 @@ import React from 'react'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { formatCreatedAt } from '@/components/molecules/created-at-field'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { ThSortable } from '@/components/shared/SortableTh'
 import type { ColumnDef, HeadControls } from '@/components/shared/useTableControls'
@@ -249,6 +250,15 @@ export function NameCell({
           <DirtyIndicator isDirty={dirty} />
         </span>
       </span>
+    </td>
+  )
+}
+
+/** The Fecha creación column: the system timestamp as a date, `-` when the record has none yet. */
+export function CreatedAtCell({ value }: { value?: string | null }) {
+  return (
+    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+      {(value && formatCreatedAt(value)) || '-'}
     </td>
   )
 }

@@ -167,11 +167,21 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     minLevel: 'enterprise',
   },
   {
-    key: 'costos-desarrollo',
+    key: 'costos-fijos',
     field: 'costos_fijos',
-    label: 'Costos fijos y variables',
-    how: 'Todavía no se calculan, por eso no se muestran como $0 ni se suman en los gastos.',
-    sources: 'Sin fuente de datos todavía',
+    label: 'Costos fijos',
+    how: 'Lo que pagas aunque la producción cambie: salarios, gastos generales y mantenimiento de herramientas del mes. Es una parte del total de gastos: no se suma otra vez.',
+    sources: 'Finanzas > Personal, Gastos y Herramientas',
+    formula: 'salarios + gastos generales + mantenimiento de herramientas del mes',
+    minLevel: 'enterprise',
+  },
+  {
+    key: 'costos-variables',
+    field: 'costos_variables',
+    label: 'Costos variables',
+    how: 'El resto de los gastos del mes, los que suben o bajan con la producción (animales, cultivos, salud, insumos, lotes, jornales y servicios), sin las pérdidas. Es una parte del total de gastos: no se suma otra vez.',
+    sources: 'Finanzas > Resumen',
+    formula: 'total de gastos - costos fijos - pérdidas',
     minLevel: 'enterprise',
   },
   {
@@ -328,9 +338,9 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'horas-trabajadas',
     field: 'horas_trabajadas',
     label: 'Horas registradas',
-    how: 'Suma de las horas trabajadas registradas en lotes de producción del período. Es un dato informativo: no suma aparte en gastos.',
-    sources: 'Producción',
-    formula: 'suma de horas trabajadas de los lotes del período',
+    how: 'Suma de las horas trabajadas registradas en Producción y Salud Animal durante el período. Es un dato informativo: no suma aparte en gastos.',
+    sources: 'Producción y Salud Animal',
+    formula: 'horas de los lotes de producción + horas de los eventos de salud del período',
     minLevel: 'semilla',
   },
   {
@@ -440,6 +450,25 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     sources: 'Finanzas > Ventas, Producción, Insumos y Finanzas > Gastos',
     formula: 'costo total mayor que ingreso',
     minLevel: 'semilla',
+  },
+  // Rentabilidad por animal y por cultivo.
+  {
+    key: 'animal-utilidad',
+    label: 'Utilidad por animal vendido',
+    how: 'Solo aparecen los animales que salieron por venta. A su valor de venta se le resta lo que costó comprarlo y el costo directo de sus eventos de salud: insumos aplicados, costo extra y la parte de los gastos ligados a esos eventos. No incluye alimentación ni producción, que no se ligan a un animal.',
+    sources: 'Animales, Salud animal y Finanzas > Gastos',
+    formula:
+      'utilidad = valor de venta - precio de compra - costo de salud; margen % = utilidad / valor de venta x 100',
+    minLevel: 'profesional',
+  },
+  {
+    key: 'cultivo-utilidad',
+    label: 'Utilidad por cultivo',
+    how: 'De toda la vida del cultivo: lo que vendiste de sus lotes menos el costo de siembra, el de mantenimiento y los insumos que usaron sus lotes.',
+    sources: 'Cultivos, Producción, Insumos y Finanzas > Ventas',
+    formula:
+      'utilidad = ventas de sus lotes - siembra - mantenimiento - insumos; margen % = utilidad / ventas x 100',
+    minLevel: 'profesional',
   },
   // Compras.
   {

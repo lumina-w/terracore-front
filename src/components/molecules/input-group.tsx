@@ -5,6 +5,7 @@ import { CircleAlert } from 'lucide-react'
 import type { InputProps } from '@/components/ui/input'
 import { FieldRule, type FieldRuleItem } from '@/components/ui/field-rule'
 import { InfoTip, Tooltip } from '@/components/ui/info-tip'
+import { controlledFieldIsFilled, useReportRequiredField } from './form-validity'
 
 const DEFAULT_ID_DISABLED_TIP =
   'Se calcula automáticamente con el prefijo del tipo o módulo y el siguiente consecutivo disponible (ej. PREFIJO-001).'
@@ -47,6 +48,8 @@ export function InputGroup({
 }: InputGroupProps) {
   const uid = React.useId()
   const fieldId = id ?? uid
+  const effectiveRequired = label === 'ID' ? true : Boolean(required)
+  useReportRequiredField(fieldId, effectiveRequired, controlledFieldIsFilled(children))
   const helpId = `${fieldId}-help`
   const hasError = Boolean(error)
   const isReadOnlyOrDisabled = Boolean(children.props.readOnly || children.props.disabled)

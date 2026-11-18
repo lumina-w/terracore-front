@@ -66,11 +66,18 @@ describe('Producción import parser', () => {
       'Cantidad',
       'Unidad',
       'Área cosechada',
+      'Disponible',
+      'Estado',
+      'Fecha anulación',
+      'Motivo anulación',
       'Insumos',
       'Costo extra',
+      'Costo total',
+      'Costo/u',
       'Precio venta',
       'Responsable',
       'Horas',
+      'Fecha creación',
       'Notas',
     ])
     for (const r of exampleRowsForOperation('mixta')) expect(r).toHaveLength(IMPORT_HEADERS.length)

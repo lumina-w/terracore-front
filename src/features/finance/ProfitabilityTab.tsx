@@ -1,17 +1,16 @@
 import { FinancePeriodBar } from './FinancePeriodBar'
 import { useFinancePeriod } from './useFinancePeriod'
 import { LoteCostsTab } from './LoteCostsTab'
-import { hasLevel } from './tabs'
-import { StateMessage } from './ui'
-import type { FinancePlanLevel } from './types'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
+import { EntityProfitabilityTab } from './EntityProfitabilityTab'
 
 /**
- * The Rentabilidad tab: calculated per production batch (`batch-costs/`) from
- * Profesional, the plan the backend opens that endpoint to.
+ * The Rentabilidad tab. `tabs.ts` only shows it from Profesional, the plan the
+ * backend opens `batch-costs/` and the animal and crop endpoints to.
  */
-export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel }) {
+export function ProfitabilityTab() {
   const periodFilter = useFinancePeriod('month')
-  const showLotes = hasLevel(planLevel, 'profesional')
+  const access = useModuleAccess()
 
   return (
     <div className="space-y-6">
@@ -23,17 +22,14 @@ export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel })
         onCustomChange={periodFilter.setCustom}
         today={periodFilter.today}
       />
-      {showLotes ? (
-        <LoteCostsTab
-          periodRange={periodFilter.range}
-          period={periodFilter.period}
-          custom={periodFilter.custom}
-        />
-      ) : (
-        <StateMessage>
-          La rentabilidad por lote está disponible a partir del plan Profesional.
-        </StateMessage>
-      )}
+      <LoteCostsTab
+        periodRange={periodFilter.range}
+        period={periodFilter.period}
+        custom={periodFilter.custom}
+      />
+      {/* Below the batch list and out of the period: the backend answers these per
+          animal and per crop over its whole life, with no date range. */}
+      <EntityProfitabilityTab animals={access.animals} crops={access.crops} />
     </div>
   )
 }

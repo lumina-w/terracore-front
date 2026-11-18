@@ -54,6 +54,7 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { checkExportApproval } from '@/services/exportRequest'
 import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
+import { openImportExport } from './importExportMenu'
 
 const noop = vi.fn()
 
@@ -124,6 +125,7 @@ describe('exporting from a read-only account', () => {
   for (const state of ['pastDue', 'cancelled'] as const) {
     it(`${state}: the export goes on to its request flow, with no billing modal`, async () => {
       renderAs(state)
+      await openImportExport()
       await userEvent.click(await screen.findByText('Exportar CSV'))
 
       await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('cultivos'))
@@ -135,6 +137,7 @@ describe('exporting from a read-only account', () => {
 
   it('trialOver: the export is stopped and the plan modal opens', async () => {
     renderAs('trialOver')
+    await openImportExport()
     await userEvent.click(await screen.findByText('Exportar CSV'))
 
     expect(await screen.findByText('Plan requerido')).toBeInTheDocument()

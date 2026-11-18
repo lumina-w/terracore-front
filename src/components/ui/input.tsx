@@ -1,6 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
 import { INPUT_SIZE, type InputSize } from './input-size'
+import { Tooltip } from './info-tip'
 
 export type { InputSize }
 
@@ -11,16 +12,18 @@ export type InputProps = {
   iconRight?: React.ReactNode
   prefix?: string
   suffix?: string
+  /** Explanation shown whenever this input is disabled. */
+  disabledTip?: React.ReactNode
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
-  { size = 'md', invalid, iconLeft, iconRight, prefix, suffix, className, ...props },
+  { size = 'md', invalid, iconLeft, iconRight, prefix, suffix, disabledTip, className, ...props },
   ref,
 ) {
   const hasLeft = Boolean(iconLeft ?? prefix)
   const hasRight = Boolean(iconRight ?? suffix)
 
-  return (
+  const control = (
     <div className={cn('group relative flex items-center')}>
       {hasLeft && (
         <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none">
@@ -57,5 +60,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         </span>
       )}
     </div>
+  )
+
+  if (!props.disabled) return control
+  return (
+    <Tooltip
+      tip={disabledTip ?? 'Este campo no se puede editar.'}
+      hoverOnly
+      className="block w-full"
+    >
+      <div className="w-full">{control}</div>
+    </Tooltip>
   )
 })

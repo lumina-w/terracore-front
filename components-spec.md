@@ -7,41 +7,41 @@
 
 ## 1. `<Button>`
 
-Acción primaria del producto. Siempre lleva un verbo en imperativo (*Entrar*, *Guardar*, *+ Nuevo animal*).
+Acción primaria del producto. Siempre lleva un verbo en imperativo (_Entrar_, _Guardar_, _+ Nuevo animal_).
 
 ### Props
 
 ```ts
 type ButtonProps = {
-  variant?: "primary" | "secondary" | "accent" | "ghost" | "danger";  // default "primary"
-  size?: "sm" | "md" | "lg";                                          // default "md"
-  iconLeft?: ReactNode;       // <Icon name="plus" />
-  iconRight?: ReactNode;
-  loading?: boolean;          // muestra spinner, deshabilita
-  disabled?: boolean;
-  fullWidth?: boolean;        // para forms (login)
-  asChild?: boolean;          // shadcn-style polymorphism
-  type?: "button" | "submit"; // default "button"
-} & ButtonHTMLAttributes<HTMLButtonElement>;
+  variant?: 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger' // default "primary"
+  size?: 'sm' | 'md' | 'lg' // default "md"
+  iconLeft?: ReactNode // <Icon name="plus" />
+  iconRight?: ReactNode
+  loading?: boolean // muestra spinner, deshabilita
+  disabled?: boolean
+  fullWidth?: boolean // para forms (login)
+  asChild?: boolean // shadcn-style polymorphism
+  type?: 'button' | 'submit' // default "button"
+} & ButtonHTMLAttributes<HTMLButtonElement>
 ```
 
 ### Variantes
 
-| Variante | Uso | bg / fg / border |
-|---|---|---|
-| `primary` | acción principal de la pantalla (*Entrar*, *Guardar*) | `--color-primary` / blanco / — |
-| `accent` | acciones de creación destacadas (*+ Registrar vacuna*) | `--color-accent` / blanco / — |
-| `secondary` | acciones secundarias (*Cancelar*, *⬇ CSV*) | blanco / `--color-text` / `--color-border` |
-| `ghost` | terciario, en menús y links de footer | transparente / `--color-text` / — |
-| `danger` | eliminar, revocar | blanco / `--color-error` / `--color-error-border` |
+| Variante    | Uso                                                    | bg / fg / border                                  |
+| ----------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `primary`   | acción principal de la pantalla (_Entrar_, _Guardar_)  | `--color-primary` / blanco / —                    |
+| `accent`    | acciones de creación destacadas (_+ Registrar vacuna_) | `--color-accent` / blanco / —                     |
+| `secondary` | acciones secundarias (_Cancelar_, _⬇ CSV_)             | blanco / `--color-text` / `--color-border`        |
+| `ghost`     | terciario, en menús y links de footer                  | transparente / `--color-text` / —                 |
+| `danger`    | eliminar, revocar                                      | blanco / `--color-error` / `--color-error-border` |
 
 ### Tamaños
 
-| Size | padding | font-size | height | radius |
-|---|---|---|---|---|
-| `sm` | 5×10 px | 12 px | 28 px | `--radius-sm` (6) |
-| `md` | 8×14 px | 13 px | 36 px | `--radius-sm` (6) |
-| `lg` | 10×18 px | 14 px | 44 px | `--radius-md` (8) |
+| Size | padding  | font-size | height | radius            |
+| ---- | -------- | --------- | ------ | ----------------- |
+| `sm` | 5×10 px  | 12 px     | 28 px  | `--radius-sm` (6) |
+| `md` | 8×14 px  | 13 px     | 36 px  | `--radius-sm` (6) |
+| `lg` | 10×18 px | 14 px     | 44 px  | `--radius-md` (8) |
 
 ### Estados
 
@@ -86,6 +86,7 @@ type InputProps = {
   iconRight?: ReactNode;           // password → eye toggle
   prefix?: string;                 // "$"
   suffix?: string;                 // "kg", "L", "ml"
+  disabledTip?: ReactNode;         // tooltip si está deshabilitado (default "Este campo no se puede editar.")
   ...InputHTMLAttributes
 };
 
@@ -102,7 +103,7 @@ type TextareaProps = {
 - **text / email**: comportamiento estándar, `autocomplete` apropiado.
 - **password**: ocultación + opcional ojo a la derecha (`iconRight`).
 - **number**: `inputMode="numeric"`, `font-variant-numeric: tabular-nums`, sufijo de unidad típicamente (`kg`, `L`, `ml`, `unidades`).
-- **search**: `iconLeft` con lupa, placeholder *"Buscar nombre, ID o raza..."*.
+- **search**: `iconLeft` con lupa, placeholder _"Buscar nombre, ID o raza..."_.
 - **textarea**: 3 filas por defecto, `resize: vertical`.
 
 ### Estilo base
@@ -141,12 +142,12 @@ Etiqueta para un campo. Se muestra **encima** del control, nunca al lado.
 
 ```ts
 type LabelProps = {
-  htmlFor: string;
-  required?: boolean;        // añade asterisco ámbar
-  optional?: boolean;        // añade " (opcional)" en muted
-  size?: "sm" | "md";        // default "md"
-  children: ReactNode;
-};
+  htmlFor: string
+  required?: boolean // añade asterisco ámbar
+  optional?: boolean // añade " (opcional)" en muted
+  size?: 'sm' | 'md' // default "md"
+  children: ReactNode
+}
 ```
 
 ### Estilo
@@ -173,23 +174,23 @@ Pill de estado. Compacto, sin foco, no interactivo (use `<Button>` si lo es).
 
 ```ts
 type BadgeProps = {
-  variant?: "neutral" | "success" | "warning" | "error" | "info" | "accent";
-  size?: "sm" | "md";        // default "md"
-  iconLeft?: ReactNode;
-  children: ReactNode;
-};
+  variant?: 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'accent'
+  size?: 'sm' | 'md' // default "md"
+  iconLeft?: ReactNode
+  children: ReactNode
+}
 ```
 
 ### Variantes (bg / border / fg)
 
-| Variante | Background | Border | Foreground | Ejemplo |
-|---|---|---|---|---|
-| `success` | `#E8F5E9` | `#A5D6A7` | `#1B5E20` | *Saludable* · *Bueno* |
-| `warning` | `#FFF8E1` | `#FFE082` | `#7A4F01` | *En tratamiento* · *Regular* |
-| `error` | `#FFEBEE` | `#EF9A9A` | `#7F1D1D` | *Enfermo* · *Fuera de servicio* · *Venció hace 26 días* |
-| `info` | `#E3F2FD` | `#90CAF9` | `#0D47A1` | *En cuarentena* |
-| `neutral` | `#F4F2EE` | `#E5E7E1` | `--color-text-secondary` | *Bovino* · categorías |
-| `accent` | `--color-accent` | — | blanco | fechas próximas en lista de vacunas |
+| Variante  | Background       | Border    | Foreground               | Ejemplo                                                 |
+| --------- | ---------------- | --------- | ------------------------ | ------------------------------------------------------- |
+| `success` | `#E8F5E9`        | `#A5D6A7` | `#1B5E20`                | _Saludable_ · _Bueno_                                   |
+| `warning` | `#FFF8E1`        | `#FFE082` | `#7A4F01`                | _En tratamiento_ · _Regular_                            |
+| `error`   | `#FFEBEE`        | `#EF9A9A` | `#7F1D1D`                | _Enfermo_ · _Fuera de servicio_ · _Venció hace 26 días_ |
+| `info`    | `#E3F2FD`        | `#90CAF9` | `#0D47A1`                | _En cuarentena_                                         |
+| `neutral` | `#F4F2EE`        | `#E5E7E1` | `--color-text-secondary` | _Bovino_ · categorías                                   |
+| `accent`  | `--color-accent` | —         | blanco                   | fechas próximas en lista de vacunas                     |
 
 ### Estilo
 
@@ -216,13 +217,13 @@ Wrapper sobre **Lucide**. Todo icono del producto se renderiza por aquí — nun
 
 ```ts
 type IconProps = {
-  name: LucideIconName;          // "plus" | "trash-2" | "leaf" | ...
-  size?: 12 | 14 | 16 | 18 | 20 | 24;  // default 16
-  strokeWidth?: number;          // default 1.75
-  color?: string;                // default "currentColor"
-  decorative?: boolean;          // default true → aria-hidden
-  label?: string;                // si no es decorativo: aria-label
-};
+  name: LucideIconName // "plus" | "trash-2" | "leaf" | ...
+  size?: 12 | 14 | 16 | 18 | 20 | 24 // default 16
+  strokeWidth?: number // default 1.75
+  color?: string // default "currentColor"
+  decorative?: boolean // default true → aria-hidden
+  label?: string // si no es decorativo: aria-label
+}
 ```
 
 ### Reglas
@@ -232,7 +233,7 @@ type IconProps = {
 - **Tamaños canónicos**:
   - `12 px` — sufijos en pills muy pequeñas
   - `14 px` — botones `sm`
-  - `16 px` — botones `md`, sidebar, acciones de tabla *(canon del producto)*
+  - `16 px` — botones `md`, sidebar, acciones de tabla _(canon del producto)_
   - `18–20 px` — KPI chips
   - `24 px` — empty-state, tabs grandes
 - **Decorativo por defecto** (`aria-hidden`); si el icono es la única información del botón (icon-only), pasa `label` y se aplica `aria-label`.
@@ -255,29 +256,29 @@ Selección múltiple. Para "Recordarme", filtros multi-select, selección de fil
 
 ```ts
 type CheckboxProps = {
-  checked?: boolean;
-  defaultChecked?: boolean;
-  indeterminate?: boolean;       // header de tabla cuando hay selección parcial
-  onCheckedChange?: (v: boolean) => void;
-  disabled?: boolean;
-  label?: ReactNode;             // si va inline (sin <Label> separado)
-  description?: ReactNode;       // sub-texto en muted
-  size?: "sm" | "md";            // default "md"
-  invalid?: boolean;
-};
+  checked?: boolean
+  defaultChecked?: boolean
+  indeterminate?: boolean // header de tabla cuando hay selección parcial
+  onCheckedChange?: (v: boolean) => void
+  disabled?: boolean
+  label?: ReactNode // si va inline (sin <Label> separado)
+  description?: ReactNode // sub-texto en muted
+  size?: 'sm' | 'md' // default "md"
+  invalid?: boolean
+}
 ```
 
 ### Estados visuales
 
-| Estado | Visual |
-|---|---|
-| `unchecked` | caja blanca, borde `--color-border-strong` |
-| `hover` | borde `--color-primary` |
-| `checked` | bg `--color-primary`, check blanco |
-| `indeterminate` | bg `--color-primary`, dash blanco |
-| `focus-visible` | anillo `--shadow-focus` |
-| `disabled` | opacidad 0.45 |
-| `invalid` | borde `--color-error` |
+| Estado          | Visual                                     |
+| --------------- | ------------------------------------------ |
+| `unchecked`     | caja blanca, borde `--color-border-strong` |
+| `hover`         | borde `--color-primary`                    |
+| `checked`       | bg `--color-primary`, check blanco         |
+| `indeterminate` | bg `--color-primary`, dash blanco          |
+| `focus-visible` | anillo `--shadow-focus`                    |
+| `disabled`      | opacidad 0.45                              |
+| `invalid`       | borde `--color-error`                      |
 
 ### Estilo
 
@@ -300,37 +301,37 @@ type CheckboxProps = {
 
 ## 7. `<Radio>` y `<RadioGroup>`
 
-Selección única dentro de un grupo. *Tipo de animal* (Bovino / Porcino / Equino), *Stock* (Todos / Bajo / Crítico).
+Selección única dentro de un grupo. _Tipo de animal_ (Bovino / Porcino / Equino), _Stock_ (Todos / Bajo / Crítico).
 
 ### Props
 
 ```ts
 type RadioGroupProps = {
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (v: string) => void;
-  name: string;
-  orientation?: "horizontal" | "vertical";  // default "vertical"
-  disabled?: boolean;
-};
+  value?: string
+  defaultValue?: string
+  onValueChange?: (v: string) => void
+  name: string
+  orientation?: 'horizontal' | 'vertical' // default "vertical"
+  disabled?: boolean
+}
 
 type RadioProps = {
-  value: string;
-  label?: ReactNode;
-  description?: ReactNode;
-  disabled?: boolean;
-};
+  value: string
+  label?: ReactNode
+  description?: ReactNode
+  disabled?: boolean
+}
 ```
 
 ### Estados visuales
 
-| Estado | Visual |
-|---|---|
-| `unchecked` | círculo 16 px, borde `--color-border-strong`, bg blanco |
-| `checked` | borde `--color-primary` 5 px (anillo) + dot interno blanco/primary |
-| `hover` | borde `--color-primary` |
-| `focus-visible` | anillo `--shadow-focus` |
-| `disabled` | opacidad 0.45 |
+| Estado          | Visual                                                             |
+| --------------- | ------------------------------------------------------------------ |
+| `unchecked`     | círculo 16 px, borde `--color-border-strong`, bg blanco            |
+| `checked`       | borde `--color-primary` 5 px (anillo) + dot interno blanco/primary |
+| `hover`         | borde `--color-primary`                                            |
+| `focus-visible` | anillo `--shadow-focus`                                            |
+| `disabled`      | opacidad 0.45                                                      |
 
 ### Ejemplo
 
@@ -348,20 +349,20 @@ type RadioProps = {
 
 ## 8. `<Toggle>` (Switch)
 
-Encendido/apagado de una preferencia. Ej: *Enviar alertas por correo*, *Mostrar columnas archivadas*. **No** se usa para filtros de listas (usar `Checkbox`).
+Encendido/apagado de una preferencia. Ej: _Enviar alertas por correo_, _Mostrar columnas archivadas_. **No** se usa para filtros de listas (usar `Checkbox`).
 
 ### Props
 
 ```ts
 type ToggleProps = {
-  checked?: boolean;
-  defaultChecked?: boolean;
-  onCheckedChange?: (v: boolean) => void;
-  disabled?: boolean;
-  size?: "sm" | "md";          // default "md"
-  label?: ReactNode;           // typically right-side
-  description?: ReactNode;
-};
+  checked?: boolean
+  defaultChecked?: boolean
+  onCheckedChange?: (v: boolean) => void
+  disabled?: boolean
+  size?: 'sm' | 'md' // default "md"
+  label?: ReactNode // typically right-side
+  description?: ReactNode
+}
 ```
 
 ### Estilo

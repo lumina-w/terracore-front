@@ -88,6 +88,7 @@ import { importInsumos } from '@/features/insumos/insumosService'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { InsumosPage } from '@/features/insumos/insumos-page'
 import { HerramientasPage } from '@/features/herramientas/herramientas-page'
+import { openImportExport } from './importExportMenu'
 
 const noop = vi.fn()
 
@@ -96,6 +97,7 @@ function renderPage(ui: React.ReactNode) {
 }
 
 async function uploadCsv(csv: string) {
+  await openImportExport()
   await userEvent.click(await screen.findByText('Importar CSV o Excel'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   const file = new File([csv], 'plantilla.csv', { type: 'text/csv' })
@@ -123,6 +125,7 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkDelete: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',

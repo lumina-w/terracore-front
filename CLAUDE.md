@@ -114,7 +114,7 @@ TypeScript errors from `npm run type-check`.
 
 **Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7, Dexie (IndexedDB) for offline-first data, Vitest + Testing Library for tests.
 
-**API proxy:** Dev `/api` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+**API proxy:** Dev `/api` and `/media` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
 
 ### Folder structure
 
@@ -262,7 +262,7 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 
 1. Create `src/features/<name>/` with page, service, types
 2. Add `src/hooks/use<Name>.ts` for state + CRUD
-3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
+3. Add route in `App.tsx` inside the `AuthenticatedShell` group (it wraps `AppLayout` and `ProtectedRoute`), with a Spanish path
 4. Add nav link in `src/components/layout/navigation.ts` (it shows in both menus: the sidebar and the bottom menu) and add its tour step in `tourService.ts`
 
 **Suggested codes.** The read-only code of a new animal or crop is the highest `PREFIX-NNN` plus one over
@@ -322,9 +322,10 @@ connection returns**. The one physical exception is paying with a card (Wompi).
 Full detail in `docs/ARCHITECTURE.md § Offline`.
 
 **Dexie + outbox + `/sync/`** (`lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`,
-`lib/sync.ts`): the seventeen models `backend/sync/` carries, in push order: `facilities`
+`lib/sync.ts`): the eighteen models `backend/sync/` carries, in push order: `facilities`
 (Sedes), `locations` (the places of each sede, `hooks/useLocations.ts`), `crops` (Cultivos),
-`suppliers`, `animals`, `supplies`, `tools`, `production_batches`, `batch_movements` (exits
+`suppliers`, `animals`, `supplies`, `tools`, `tool_maintenances` (the maintenance history of a tool,
+`hooks/useToolMaintenances.ts`), `production_batches`, `batch_movements` (exits
 and adjustments of a batch, `hooks/useBatchMovements.ts`), `vaccine_records`, `purchases` (with their `items`, each line
 with a client-made id), the money records of Finanzas (`workers`, `sales`, `expenses`,
 `work_logs`, `payments`; hooks in `hooks/useMoneyRecords.ts`) and `losses`. A record is pushed after what it points at, the
@@ -450,8 +451,9 @@ a synced model's REST route (its outbox handles it) nor a payment.
 `/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
 backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
 (`RULES` in `pendingActions.ts`, declared before the `notifications/<id>/` rule, which would
-otherwise read "preferences" as an id). Device (push) notifications of the installed PWA do not
-exist yet: the service worker is the generated Workbox one, with no `push` handler.
+otherwise read "preferences" as an id). The same modal turns on Web Push for this device: `lib/webPush.ts`
+subscribes the browser and POSTs it to `/notifications/webpush/subscribe/` (`unsubscribe/` to turn it off), and
+`public/sw-push.js`, imported into the Workbox service worker (`importScripts` in `vite.config.ts`), shows the push.
 
 **Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
 (Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
@@ -720,14 +722,13 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   opening its source. Ventas, Gastos and Personal are Semilla tabs; Compras and Proveedores start at
   Profesional (`tabs.ts`, and the backend answers 403 and `/sync/` refuses them below it); a sale, expense or
   purchase settles through `PaymentsPanel` (partial payments, never past the balance), and a sale of a batch
-  cannot pass what it has left (`availableToSell`). Rentabilidad has a per-crop section in every plan
-  (`/finance/crop-profitability/`, `cropProfitability`), a per-sold-animal one in every plan
-  (`/finance/animal-profitability/`, `animalProfitability`: sale - purchase - health treatment cost; no
-  production or feed, nothing links them to an animal), each shown only where the operation type has that
-  module, and the per-batch one (`/finance/batch-costs/`, with labor and cost per unit) from Profesional only.
-- **Recursos tab** (Finanzas): the PDF guides of `features/finance/resources.ts`, each tied to the plans it
-  describes; the tab only shows when the plan has one (today only Semilla, `public/recursos/finanzas-plan-semilla.pdf`).
-  PDFs are in `workbox.globPatterns`, so a guide opens offline.
+  cannot pass what it has left (`availableToSell`). Rentabilidad is a Profesional tab (`tabs.ts`; Semilla, trial included, never
+  has it, and the backend answers 403 there) and shows cost and margin per production batch (`LoteCostsTab`,
+  `/finance/batch-costs/`, with labor and cost per unit), per sold animal and per crop (`EntityProfitabilityTab`,
+  `useAnimalProfitability` / `useCropProfitability` on `/finance/animal-profitability/` and
+  `/finance/crop-profitability/`).
+- **Recursos tab** (Finanzas, every plan): `ResourcesTab.tsx` explains how Finanzas works for the tenant's plan,
+  which module feeds each figure and the formula of each one (`calculationGuide.ts`), filtered by `planLevel`.
 - **Histórico periods**: "Mensual" (default) is the persisted monthly list, picked month by month in a
   `CustomSelect` labelled with the month alone; 7 días, 90 días, 180 días and Personalizado (both dates,
   end >= start, end <= today, max 366 days; same labels as Producción's windows) call
@@ -788,6 +789,10 @@ one standard, and there is no em-dash anywhere (`src/test/noEmDash.test.ts`).
 ### Active facility
 
 `FacilityProvider` (mounted in `App.tsx`) holds the facility picked in the header.
+From `lg` the facility is picked from the farm card of the side menu (`SidebarFacilitySwitcher`); below `lg`,
+from the header (`FacilitySelector`). On Profesional and Enterprise `AppLayout` opens on the first facility when none is
+picked, unless the user chose "Todas las sedes" on purpose (`consolidatedChosen`), and module headers show no
+`ScopeBadge` (`inModule`).
 `useActiveFacility()` returns `{ facilityId, activeFacility, facilities }`, where
 `facilityId === null` means consolidated, every facility.
 
@@ -852,7 +857,7 @@ offer "Sin sede" only to a record that already had none. A new creation hook mus
 `danger` and `danger-solid` delete or sign out. A text link that acts is `TextAction` (`components/ui/text-action`),
 an icon alone is `IconButton` with an `aria-label`. A raw `<button>` is only for things that are not a button
 on screen: nav items, tabs, table rows and sort headers, menu items, pagination and calendar cells.
-"Importar CSV o Excel" is `ImportButton` (file-up icon) and "Agregar tarjeta" carries the credit-card icon.
+"Importar CSV o Excel" is `ImportButton` (file-up icon); with export too, `ModuleActions` folds both into one orange `ImportExportButton` menu (green `outline-primary` options) and "Agregar tarjeta" carries the credit-card icon.
 
 **Every CSV/Excel import uses `CsvImportModal`** (`components/shared/CsvImportModal.tsx`), and its `onImport`
 is always `useCsvImport` (`hooks/useCsvImport.ts`): the page only gives the service call, the noun of the toast,

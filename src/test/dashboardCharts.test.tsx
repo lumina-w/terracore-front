@@ -20,9 +20,9 @@ describe('Panel charts', () => {
     const { container } = render(<AnimalDonut animals={[]} />)
     expect(screen.getByText('Sin animales registrados')).toBeInTheDocument()
     expect(container.querySelector('svg[aria-hidden="true"] circle')).not.toBeNull()
-    // The module icon sits on the title's line, before the text.
+    // The module icon (in its tone chip) sits on the title's line, before the text.
     const title = screen.getByText('Sin animales registrados')
-    expect(title.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+    expect(title.firstElementChild?.firstElementChild?.tagName.toLowerCase()).toBe('svg')
   })
 
   it('the donut counts the herd by type, with its share', () => {

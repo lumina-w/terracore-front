@@ -63,7 +63,13 @@ describe('animalProfitability (offline mirror of /finance/animal-profitability/)
       },
     ],
     vaccines: [
-      { id: 'v1', animal: 'a1', treatment_cost: '25000' },
+      {
+        id: 'v1',
+        animal: 'a1',
+        treatment_cost: '25000',
+        dose_quantity: '2',
+        dose_unit_cost: '5000',
+      },
       { id: 'v2', animal: 'a1', treatment_cost: '15000.00' },
       { id: 'v3', animal: 'a3', treatment_cost: '9000' },
     ],
@@ -77,10 +83,10 @@ describe('animalProfitability (offline mirror of /finance/animal-profitability/)
     expect(lucera).toMatchObject({
       ingresos: 700000,
       costo_compra: 400000,
-      costo_salud: 40000,
-      costos_total: 440000,
-      utilidad: 260000,
-      margen_pct: 37.14,
+      costo_salud: 50000,
+      costos_total: 450000,
+      utilidad: 250000,
+      margen_pct: 35.71,
     })
     expect(results[0]).toMatchObject({ ingresos: 0, utilidad: -200000, margen_pct: null })
   })
@@ -138,7 +144,7 @@ describe('Rentabilidad por animal', () => {
         margen_pct: 37.14,
       },
     ])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
 
     const row = (await screen.findByText('BOV-001')).closest('tr') as HTMLElement
     expect(screen.getByText('Rentabilidad por animal')).toBeInTheDocument()
@@ -153,7 +159,7 @@ describe('Rentabilidad por animal', () => {
 
   it('explains the empty state when nothing was sold', async () => {
     serve([])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
     expect(await screen.findByText(/Sin animales vendidos/)).toBeInTheDocument()
   })
 
@@ -161,7 +167,7 @@ describe('Rentabilidad por animal', () => {
     access.animals = false
     access.crops = true
     serve([])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
     expect(await screen.findByText('Rentabilidad por cultivo')).toBeInTheDocument()
     expect(screen.queryByText('Rentabilidad por animal')).toBeNull()
   })

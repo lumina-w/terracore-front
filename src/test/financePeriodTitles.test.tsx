@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('@/hooks/useFinance', () => ({
@@ -96,11 +96,23 @@ describe('summaryPeriod helpers', () => {
 describe('SummaryTab títulos según el filtro de tiempo', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // The default custom range ends today, so pin the clock for the asserted dates.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-16T12:00:00-05:00'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   const baseSummary = {
+    mes: '2026-11',
+    period_start: '2026-11-01',
+    period_end: '2026-11-16',
+    valor_inventario: 0,
+    valor_herramientas: 0,
+    valor_hato: 0,
     plan_level: 'semilla' as const,
-    calculo: 'estimado' as const,
     ingresos_mes: 120000,
     ingresos_produccion: 120000,
     ingresos_animales: 0,

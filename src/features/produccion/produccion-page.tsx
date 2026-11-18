@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import {
   ActionsCell,
+  CreatedAtCell,
   ColumnHeads,
   DataHead,
   DataRow,
@@ -334,7 +335,7 @@ function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -721,6 +722,12 @@ function ProduccionContent() {
           rangeDecimals: 2,
           value: (r) => r.horas,
         }),
+        col<LoteProd>({
+          key: 'created_at',
+          label: 'Fecha creación',
+          filter: 'text',
+          value: (r) => r.createdAt ?? '',
+        }),
         plainCol<LoteProd>('notas', 'Notas'),
         plainCol<LoteProd>('acciones', 'Acciones', 'right'),
       ],
@@ -1007,12 +1014,9 @@ function ProduccionContent() {
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const onExportClick = async () => {
-    if (isBlocked) {
+    // Not the write guard: an overdue or cancelled account still exports.
+    if (isExportBlocked) {
       setBlockModal(true)
-      return
-    }
-    if (isReadOnly) {
-      setPastDueModal(true)
       return
     }
     if (!canExport) {
@@ -1034,10 +1038,8 @@ function ProduccionContent() {
         setExportBusy(false)
       }
     }
-    // Same request/check/consume flow for every role, admin
-    // included: skipping it for admins meant an admin's
-    // export never touched the backend at all (audit 2.13
-    // follow-up).
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
     const { approved, id } = await checkExportApproval('produccion')
     setExportBusy(false)
@@ -1188,7 +1190,7 @@ function ProduccionContent() {
         <SectionCard
           divided={false}
           className="min-w-0"
-          title="Producción por semana"
+          title={granularity === 'month' ? 'Producción por mes' : 'Producción por semana'}
           subtitle={`${fmtFecha(range.from)} a ${fmtFecha(range.to)} · ${productosEnRango.length} ${
             productosEnRango.length === 1 ? 'producto' : 'productos'
           }`}
@@ -1553,7 +1555,7 @@ function ProduccionContent() {
                     </div>
                     {hasActions && (
                       <div className="flex gap-2 border-t border-muted pt-3">
-                        {canWrite && (
+                        {canWrite && r.estado !== 'anulado' && (
                           <Button
                             variant="outline"
                             size="md"
@@ -1687,12 +1689,13 @@ function ProduccionContent() {
                       <td className={cn(TD, 'text-right tabular-nums')}>
                         {r.horas == null ? '-' : r.horas}
                       </td>
+                      <CreatedAtCell value={r.createdAt} />
                       <td className={cn(TD, 'max-w-[200px]')}>
                         <ExpandableNote note={r.notas || null} />
                       </td>
                       {hasActions && (
                         <ActionsCell>
-                          {canWrite && (
+                          {canWrite && r.estado !== 'anulado' && (
                             <RowAction
                               icon="pencil"
                               label="Editar"
@@ -1924,11 +1927,16 @@ function ProduccionContent() {
           onDeleteMovement={
             canDelete
               ? async (m) => {
+                  if (isBlocked || isReadOnly) {
+                    guard(() => {})
+                    return
+                  }
                   try {
                     await removeMovement(m.id)
                     showToast(m.kind === 'ajuste' ? 'Ajuste eliminado' : 'Salida eliminada')
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
+                    throw e
                   }
                 }
               : undefined

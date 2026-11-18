@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { type FacilityOption, type facilityFieldState } from '@/lib/facilityField'
 import { FormGrid } from './form-grid'
+import { controlledFieldIsFilled, useReportRequiredField } from './form-validity'
 import { ModalShell } from './modal-shell'
 import { useActiveFacility } from '@/context/facility-context'
 
@@ -74,6 +75,7 @@ export function FormField({
   const effectiveRequired = isId ? true : required
   const effectiveOptional = isId ? false : (optional ?? !required)
   const effectiveTip = disabledTip ?? (isId ? DEFAULT_ID_DISABLED_TIP : undefined)
+  useReportRequiredField(id, effectiveRequired, controlledFieldIsFilled(children))
   const control = effectiveTip ? (
     <Tooltip tip={effectiveTip} hoverOnly className="block w-full">
       <div className="w-full">{children}</div>
@@ -129,7 +131,16 @@ export function IdField({
 }
 
 export const TEXTAREA_CLS =
-  'w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base'
+  'w-full h-10 max-md:h-12 px-3 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none max-md:rounded-xl max-md:text-base'
+
+/** Shared notes control: always keeps the same height as a standard input. */
+export function NotesInput({
+  className,
+  rows = 1,
+  ...props
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} rows={rows} className={cn(className, TEXTAREA_CLS)} />
+}
 
 /** The optional Notas of a form: a textarea that grows with its text, and its counter. */
 export function NotesField({
@@ -150,7 +161,7 @@ export function NotesField({
       <Label htmlFor={id} optional className="mb-0 max-md:text-sm">
         Notas
       </Label>
-      <textarea
+      <NotesInput
         id={id}
         className={TEXTAREA_CLS}
         rows={1}
@@ -234,6 +245,11 @@ export function FacilityField({
  * record's facility can be picked, otherwise a read-only box with the facility
  * the new record goes to (the one picked in the header), so every column of the
  * module shows in the form even when it cannot be changed.
+ *
+ * On a create with several facilities the draft starts without one, so the header's
+ * facility is copied into it: fields that depend on it (Ubicación lists the places
+ * of that facility) work before saving. With the header on "all" there is none to
+ * copy, so the new record's facility is picked here.
  */
 export function FormFacility({
   id,
@@ -251,6 +267,12 @@ export function FormFacility({
   onChange: (facilityId: string) => void
 }) {
   const { activeFacility } = useActiveFacility()
+  const headerId = !state.shown && activeFacility?.is_active !== false ? activeFacility?.id : null
+  React.useEffect(() => {
+    const defaultId = state.only?.id ?? headerId
+    if (defaultId && value !== defaultId) onChange(defaultId)
+  }, [state.only?.id, headerId, value, onChange])
+  const pickable = facilities.filter((f) => f.is_active !== false)
   if (state.shown)
     return (
       <FacilityField
@@ -261,6 +283,18 @@ export function FormFacility({
         value={value}
         onChange={onChange}
       />
+    )
+  if (!activeFacility && pickable.length > 1)
+    return (
+      <FormField id={id} label="Sede" required>
+        <CustomSelect
+          id={id}
+          value={value}
+          placeholder="Seleccionar sede"
+          options={pickable.map((f) => ({ value: f.id, label: f.name }))}
+          onChange={onChange}
+        />
+      </FormField>
     )
   const name =
     facilities.find((f) => f.id === value)?.name ??

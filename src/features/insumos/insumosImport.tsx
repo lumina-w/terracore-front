@@ -93,8 +93,10 @@ export function parseInsumosCsv(
   const cProv = headerIndex(hdr, 'Proveedor')
   const cFecha = headerIndex(hdr, 'Última compra', 'UltimaCompra')
   const cCosto = headerIndex(hdr, 'Costo unit.', 'CostoUnitario')
+  const cCreatedAt = headerIndex(hdr, 'Fecha creación')
   const cNota = headerIndex(hdr, 'Notas', 'Nota')
   const cSede = headerIndex(hdr, 'Sede')
+  const cStock = headerIndex(hdr, 'Stock')
   const cUbi = headerIndex(hdr, 'Ubicación')
 
   const errors: string[] = []
@@ -132,8 +134,12 @@ export function parseInsumosCsv(
     const proveedor = cell(r, cProv)
     const ultimaCompra = cell(r, cFecha)
     const rawCosto = cell(r, cCosto)
+    // Es informativa: al crear por CSV el backend fija la fecha real de creación.
+    const createdAt = cell(r, cCreatedAt)
     const nota = cell(r, cNota)
     const sedeRaw = cell(r, cSede)
+    // Es calculado según Cantidad y Mínimo; el backend no recibe este valor.
+    const stock = cell(r, cStock)
     const ubicacion = cell(r, cUbi)
     const sede = checkFacilityCell(sedeRaw, facilities, 'la del insumo')
     const unidad = INSUMO_UNIDADES.find((u) => u.toLowerCase() === rawUni.toLowerCase())
@@ -242,8 +248,10 @@ export function parseInsumosCsv(
         rawMin,
         ubicacion,
         sede.label,
+        stock,
         ultimaCompra,
         rawCosto,
+        createdAt,
         nota,
       ],
       data: ok
@@ -284,16 +292,18 @@ export function insumoCsvTemplate(facilityNames: string[], suppliers?: readonly 
         'ALI-001',
         'Concentrado lechero 18%',
         'Alimento',
-        suppliers ? (suppliers[0] ?? '') : 'Solla',
+        suppliers?.[0] ?? 'Solla',
         commaDecimal(1250.5),
         'kg',
-        '',
-        '',
+        '200',
+        'ml',
         '500',
         'Bodega 1',
-        facilityNames[0] ?? '',
+        facilityNames[0] ?? 'Sede Principal',
+        'Suficiente',
         '2025-01-15',
         '15000',
+        '2026-11-17',
         'Guardar en lugar seco',
       ],
     ],

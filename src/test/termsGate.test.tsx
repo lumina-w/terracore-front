@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // The real router, auth provider, guards, acceptance screen, fetchWithAuth and
@@ -10,8 +10,18 @@ vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 vi.mock('@/hooks/useDBInit', () => ({ useDBInit: () => ({ status: 'ready', error: null }) }))
 vi.mock('@/context/SyncContext', () => ({
   SyncProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useSyncContext: () => ({
+    isSyncing: false,
+    pendingCount: 0,
+    isOnline: true,
+    lastSync: null,
+    lastError: null,
+    readOnly: false,
+    sync: () => {},
+  }),
 }))
-vi.mock('@/context/facility-context', () => ({
+vi.mock('@/context/facility-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/context/facility-context')>()),
   FacilityProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock('@/features/dashboard/dashboard-page', () => ({
@@ -128,14 +138,17 @@ describe('an account with no acceptance stored', () => {
 
     visit('/panel')
 
-    expect(await checkbox()).not.toBeChecked()
+    const box = await checkbox()
+    expect(box).not.toBeChecked()
     expect(window.location.pathname).toBe('/aceptar-terminos')
     expect(screen.queryByText('panel central')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Términos' })).toHaveAttribute(
+    // The auth layout footer has its own Términos link: check the ones in the checkbox label.
+    const label = within(box.closest('label') as HTMLElement)
+    expect(label.getByRole('link', { name: 'Términos' })).toHaveAttribute(
       'href',
       'https://terracoreapp.co/terminos/',
     )
-    expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute(
+    expect(label.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute(
       'href',
       'https://terracoreapp.co/privacidad/',
     )

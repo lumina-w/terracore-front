@@ -10,9 +10,16 @@ import { cn } from '@/lib/utils'
 
 /**
  * Header picker for the active facility. Hidden while there is nothing to
- * choose from, on the shared criterion of `useFacilityChoice`.
+ * choose from, on the shared criterion of `useFacilityChoice`. Without
+ * `allowAll` (Profesional and Enterprise) it only switches between facilities: no "Todas las sedes".
  */
-export function FacilitySelector({ className }: { className?: string }) {
+export function FacilitySelector({
+  className,
+  allowAll = true,
+}: {
+  className?: string
+  allowAll?: boolean
+}) {
   const { facilityId, setFacilityId, facilities } = useActiveFacility()
   const hasChoice = useFacilityChoice()
 
@@ -35,7 +42,7 @@ export function FacilitySelector({ className }: { className?: string }) {
         )}
         title="Sede activa"
       >
-        <option value="">Todas las sedes</option>
+        {(allowAll || !facilityId) && <option value="">Todas las sedes</option>}
         {pickableFacilities(facilities).map((f) => (
           <option key={f.id} value={f.id}>
             {f.name} ({FACILITY_TYPE_LABEL[f.type]})

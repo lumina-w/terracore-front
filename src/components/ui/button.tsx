@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
  * - `secondary`: a second strong action, such as create or import (orange, white text and icon).
  * - `tertiary`: a light action, a link-like button (orange text and icon, no fill).
  * - `outline`: a neutral action next to a primary one, such as Cancelar (white, gray border).
+ * - `outline-primary`: an option inside a menu of strong actions (white, green border and text).
  * - `ghost`: a quiet action inside a toolbar or popover (no fill, dark text).
  * - `danger`: a destructive action offered next to others (white, red border and text).
  * - `danger-solid`: the confirm button of a destructive dialog (red, white text).
@@ -31,6 +32,8 @@ const buttonVariants = cva(
         tertiary:
           'bg-transparent text-accent enabled:hover:bg-accent-50 enabled:hover:text-accent-700',
         outline: 'bg-white text-foreground border border-border enabled:hover:bg-muted',
+        'outline-primary':
+          'bg-white text-primary border border-primary enabled:hover:bg-primary-50',
         ghost: 'bg-transparent text-foreground enabled:hover:bg-muted',
         danger:
           'bg-white text-destructive-900 border border-destructive-300 enabled:hover:bg-destructive-100',

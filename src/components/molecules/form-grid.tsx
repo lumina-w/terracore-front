@@ -24,11 +24,10 @@ export function FormGridWide({ children }: { children: React.ReactNode }) {
 
 /**
  * The field layout of every create, edit and exit modal: two columns from md (one on a phone),
- * fields paired in order. Only parity decides the width: a field left alone on
- * its row (the last of an odd run, or the one right before a `FormGridWide`)
- * takes the whole row, otherwise every field is one column, notes and chip
- * groups included. Fields that render nothing (conditional ones) are not
- * counted, so the rule follows what is on screen.
+ * fields paired in order. Only the last field takes the whole row when the
+ * rendered field count is odd. `FormGridWide` is the explicit exception for a
+ * compound control that must use a complete row. Fields that render nothing
+ * (conditional ones) are not counted, so the rule follows what is on screen.
  */
 export function FormGrid({
   children,
@@ -39,19 +38,9 @@ export function FormGrid({
 }) {
   const items = flatten(children)
   const isWide = (el: React.ReactElement) => el.type === FormGridWide
-  const spans = items.map(() => false)
-  let run: number[] = []
-  const closeRun = () => {
-    if (run.length % 2 === 1) spans[run[run.length - 1]] = true
-    run = []
-  }
-  items.forEach((el, i) => {
-    if (isWide(el)) {
-      closeRun()
-      spans[i] = true
-    } else run.push(i)
-  })
-  closeRun()
+  const spans = items.map(isWide)
+  const last = items.length - 1
+  if (items.length % 2 === 1 && last >= 0 && !isWide(items[last])) spans[last] = true
 
   return (
     // One column on a phone (two squeeze placeholders, labels and chip groups at

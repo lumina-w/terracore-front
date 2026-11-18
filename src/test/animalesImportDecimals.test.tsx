@@ -77,6 +77,7 @@ import { parsePesoCSV, parsePrecioAdqCSV } from '@/features/animales/animalesSer
 import { AnimalesPage } from '@/features/animales/animales-page'
 import { buildXlsx, type Cell } from './xlsxFixture'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { openImportExport } from './importExportMenu'
 
 const fake = db as unknown as FakeDb
 const noop = vi.fn()
@@ -144,6 +145,7 @@ async function upload(file: File) {
       <AnimalesPage />
     </MemoryRouter>,
   )
+  await openImportExport()
   await userEvent.click(await screen.findByText('Importar CSV o Excel'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   await userEvent.upload(input, file)
@@ -283,13 +285,14 @@ describe('Animales import from a CSV', () => {
       ]),
     )
 
+    // The first upload of the file also loads the page and the import modal, which
+    // under a full parallel run can take longer than the default second.
     for (const bad of ['1.500', '445 kg', 'pesado']) {
       expect(
         await screen.findByText(
           `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
-          {
-            exact: false,
-          },
+          { exact: false },
+          { timeout: 5000 },
         ),
       ).toBeInTheDocument()
     }

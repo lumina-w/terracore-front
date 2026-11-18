@@ -54,6 +54,7 @@ export const CROP_FIELD_ORDER = [
   'loss_cause',
   'close_note',
   'partial_losses',
+  'created_at',
   'note',
   'acciones',
 ] as const
@@ -78,6 +79,7 @@ const CROP_CSV_BY_KEY: Partial<Record<CropFieldKey, string>> = {
   close_note: 'NotasCierre',
   partial_losses: 'PerdidasParciales',
   note: 'Notas',
+  created_at: 'Fecha creación',
 }
 
 /**
@@ -91,6 +93,7 @@ export const CSV_HEADERS: readonly string[] = deriveCsvOrder(CROP_FIELD_ORDER, C
  * the cycle/loss columns, and Notas.
  */
 export const CROP_OPTIONAL_COLS = [
+  'Fecha creación',
   'Estado',
   'MotivoCierre',
   'FechaCierre',
@@ -197,6 +200,7 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
         '',
         '',
         '2026-03-02|0,25|Plaga o enfermedad|Sigatoka en la orilla',
+        '2026-11-17',
         'Lote de la ladera norte',
       ],
       [
@@ -216,6 +220,7 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
         '',
         '',
         '',
+        '2026-11-17',
         '',
       ],
     ],
@@ -542,6 +547,7 @@ export function cropsToCsv(rows: Crop[], facilityNameById?: Map<string, string>)
         r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '',
         r.close_note,
         lossesToCell(r.partial_losses),
+        r.created_at ?? '',
         r.note,
       ]
         .map(csvEscape)

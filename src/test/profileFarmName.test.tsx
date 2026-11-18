@@ -46,6 +46,17 @@ beforeEach(() => {
 })
 
 describe('ProfileModal company name', () => {
+  it('does not save personal changes from the business tab', async () => {
+    render(<ProfileModal onClose={() => {}} onSave={() => {}} />)
+    const name = await screen.findByLabelText(/^Nombre completo/)
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ana María Gómez')
+    await userEvent.click(screen.getByRole('button', { name: /Empresarial/ }))
+
+    expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeDisabled()
+    expect(patches).toHaveLength(0)
+  })
+
   it('shows it empty (not the user name, not the placeholder as a value) and saves with it empty', async () => {
     render(<ProfileModal onClose={() => {}} onSave={() => {}} />)
     await screen.findByDisplayValue('Gerente')

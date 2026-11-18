@@ -58,6 +58,7 @@ describe('the models that joined /sync/', () => {
       'animals',
       'supplies',
       'tools',
+      'tool_maintenances',
       'production_batches',
       'batch_movements',
       'vaccine_records',
@@ -78,6 +79,7 @@ describe('the models that joined /sync/', () => {
     expect(SYNC_MODELS.indexOf('facilities')).toBeLessThan(SYNC_MODELS.indexOf('animals'))
     expect(SYNC_MODELS.indexOf('suppliers')).toBeLessThan(SYNC_MODELS.indexOf('purchases'))
     expect(SYNC_MODELS.indexOf('supplies')).toBeLessThan(SYNC_MODELS.indexOf('losses'))
+    expect(SYNC_MODELS.indexOf('tools')).toBeLessThan(SYNC_MODELS.indexOf('tool_maintenances'))
   })
 
   it('a pull fills the five new tables, a purchase with its lines, and applies deletions', async () => {

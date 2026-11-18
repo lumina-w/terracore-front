@@ -1,6 +1,6 @@
-# Testing — TerraCore Frontend
+# Testing: TerraCore Frontend
 
-Última actualización: 2026-10-04
+Última actualización: 2026-11-17
 
 ## Stack
 
@@ -22,6 +22,8 @@ test: {
   css: false,
   // .claude guarda worktrees de agentes: su copia de la suite no corre contra este checkout
   exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
+  // Los formularios de varios pasos tecleados con user-event pasaban los 5 s por defecto en la corrida paralela
+  testTimeout: 15_000,
 }
 ```
 
@@ -31,20 +33,21 @@ test: {
 
 ```bash
 npm run test            # Corre todos los tests una vez (CI mode)
-npm run test:watch      # Modo watch — re-corre al guardar
+npm run test:watch      # Modo watch: re-corre al guardar
 npm run test:coverage   # Genera reporte de cobertura en coverage/
 ```
 
 ## Tamaño de la suite
 
-Al 2026-10-04: **133 archivos de test y 1545 tests** (`npm run test`). Viven todos en
-`src/test/`, junto a los ayudantes que no son tests (`setup.ts`, `fakeDexie.ts`, `liveQuery.ts`,
-`fakeSupplyServer.ts`, `xlsxFixture.ts`). Regenera el conteo con `npm run test`: la tabla de abajo
-lista los archivos por tema, no cada uno.
+**289 archivos de test y 2718 tests**. 285 viven en `src/test/`, junto a
+los ayudantes que no son tests (`setup.ts`, `fakeDexie.ts`, `liveQuery.ts`, `fakeSupplyServer.ts`,
+`xlsxFixture.ts`); los otros 4 van junto a su componente (`components/dashboard/*.test.ts`,
+`components/molecules/page-header.test.tsx`). Regenera el conteo con `npm run test`: la tabla de
+abajo lista los archivos por tema, no cada uno.
 
 ## Archivos de test
 
-Los tests viven en `src/test/`:
+Los de `src/test/`:
 
 | Archivo                                                                         | Qué prueba                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,7 +75,7 @@ Los tests viven en `src/test/`:
 | `cultivosCsv.test.ts`, `cropView.test.ts`                                       | Importación CSV y vista de Cultivos, incluido el tipo Hortalizas (`HOR`)                                                                                                                                                             |
 | `apiCache.test.ts`                                                              | Lectura sin conexión desde la caché de la API, errores sin conexión, Cultivos offline                                                                                                                                                |
 | `subscriptionCancel.test.tsx`                                                   | Cancelación y reactivación de la suscripción                                                                                                                                                                                         |
-| `trial-ui.test.tsx`                                                             | UI del período de prueba (TrialBanner, guards)                                                                                                                                                                                       |
+| `trial-ui.test.tsx`                                                             | UI del período de prueba (modal de recomendación de plan, campana, guards)                                                                                                                                                           |
 | `useModuleAccess.test.ts`                                                       | Hook `useModuleAccess`                                                                                                                                                                                                               |
 | `useRole.test.ts`                                                               | Hook `useRole` y el gate de exportación por rol (el plan va en `useModuleAccess`)                                                                                                                                                    |
 | `useTrialGuard.test.ts`                                                         | Hook `useTrialGuard`                                                                                                                                                                                                                 |
@@ -107,16 +110,23 @@ módulo. Ver `src/test/useModuleAccess.test.ts` para el `BASE` completo.
 
 ```tsx
 import { render, screen } from '@testing-library/react'
-import { TrialBanner } from '@/components/shared/TrialBanner'
+import { MemoryRouter } from 'react-router-dom'
+import { AccountBanner } from '@/components/billing/AccountBanner'
 
 it('muestra los días restantes', () => {
-  render(<TrialBanner status={{ ...BASE, is_trial: true, days_remaining: 5 }} />)
-  expect(screen.getByText(/5 días/i)).toBeInTheDocument()
+  render(
+    <MemoryRouter>
+      <AccountBanner status={{ ...TRIAL, days_remaining: 5 }} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText(/en 5 días/i)).toBeInTheDocument()
 })
 ```
 
-`TrialBanner` recibe el `TenantStatus` entero, no los días sueltos: decide con
-`is_trial` y `trial_expired` si se pinta y cuál de los dos mensajes muestra.
+`AccountBanner` recibe el estado de facturación entero, no los días sueltos: `accountBanner()`
+(`src/lib/accountBanner.ts`) decide con `billing_status`, `is_trial`, `trial_expired` y
+`has_payment_method` si se pinta y cuál de los avisos muestra. Sus acciones son enlaces, por eso
+va dentro de un `MemoryRouter`. Ver `src/test/accountBanner.test.tsx` para el `TRIAL` completo.
 
 ## Cobertura
 
@@ -131,5 +141,5 @@ El reporte se genera en `coverage/` (excluido por `.gitignore`).
 
 - No hay tests E2E configurados (Playwright/Cypress no están instalados).
 - Dexie se simula con `src/test/fakeDexie.ts` y `useLiveQuery` con `src/test/liveQuery.ts`: una tabla nueva de Dexie también va en `fakeDexie.ts`.
-- Los tests de componentes no requieren CSS — `css: false` en la config de Vitest.
+- Los tests de componentes no requieren CSS: `css: false` en la config de Vitest.
 - `globals: true` habilita `describe`, `it`, `expect` sin importar explícitamente de vitest.

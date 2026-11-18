@@ -96,7 +96,7 @@ licencia, la cuenta sigue `active=true` con `billing_status: "trial"`: el backen
 `200` a las lecturas y `403` con `billing_status: "trial"` a las escrituras
 (`TrialExpiredMiddleware`). El frontend no la trata como cuenta inactiva: `isTrialReadOnly()`
 (`src/lib/trial.ts`) reconoce el estado y lo usan `useTrialGuard` (bloquea las escrituras en
-pantalla con el modal "Plan requerido" en vez de encolarlas), `TrialBanner` y `AppLayout`.
+pantalla con el modal "Plan requerido" en vez de encolarlas), `accountBanner` (`src/lib/accountBanner.ts`, el aviso `AccountBanner`) y `AppLayout`.
 Al admin le muestran un aviso con "Agregar tarjeta" hacia `/suscripcion` y los datos siguen a
 la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se puede leer.
 
@@ -107,11 +107,11 @@ Una suscripción cuyo último cobro falló (`billing_status: "past_due"`) o que 
 `billing_status` a las escrituras. `useTrialGuard` (`src/hooks/useTrialGuard.ts`) da tres
 respuestas separadas y cada página las consulta antes de escribir:
 
-| Estado | `isBlocked` | `isReadOnly` | `isExportBlocked` | Qué ve quien intenta escribir |
-| --- | --- | --- | --- | --- |
-| Prueba vencida sin plan | sí | no | sí | `TrialBlockModal`, "Plan requerido" |
-| `past_due` | no | sí | no | `PastDueModal`, "Acceso de solo lectura", con "Actualizar pago" |
-| `cancelled` | sí | no | no | `TrialBlockModal`, "Plan requerido" |
+| Estado                  | `isBlocked` | `isReadOnly` | `isExportBlocked` | Qué ve quien intenta escribir                                   |
+| ----------------------- | ----------- | ------------ | ----------------- | --------------------------------------------------------------- |
+| Prueba vencida sin plan | sí          | no           | sí                | `TrialBlockModal`, "Plan requerido"                             |
+| `past_due`              | no          | sí           | no                | `PastDueModal`, "Acceso de solo lectura", con "Actualizar pago" |
+| `cancelled`             | sí          | no           | no                | `TrialBlockModal`, "Plan requerido"                             |
 
 `isBlocked` y `isReadOnly` nunca son ciertos a la vez: las páginas preguntan primero por
 `isBlocked`, así que mientras `past_due` también lo encendía el modal de mora no se abría
@@ -348,7 +348,9 @@ teléfono válido `+<indicativo> <número>` en el perfil y es un opt-in explíci
 defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesModal`
 (abierto desde Notificaciones, `/actividad?preferencias=1`) lo muestra. Guardar es una escritura encolada: la regla va en
 `RULES` de `lib/pendingActions.ts`, declarada antes de la de `notifications/<id>/`. El envío
-lo hace el backend; las notificaciones push del dispositivo (PWA) todavía no existen.
+lo hace el backend. Las notificaciones push del dispositivo usan `POST /notifications/webpush/subscribe/` y
+`POST /notifications/webpush/unsubscribe/` (`useNotificationPreferences`, `lib/webPush.ts`); el `PATCH` de
+preferencias acepta también `webpush_enabled` y `webpush_categories`.
 
 ## Tarjeta y cobro con Wompi
 
@@ -390,7 +392,7 @@ y `payment_method_needs_update`: `true` para una tarjeta guardada antes de este 
 no se puede cobrar. `PaymentMethodSection` muestra entonces "Vuelve a ingresar tu tarjeta" con
 la marca y los últimos cuatro dígitos, y el botón "Ingresar tarjeta de nuevo" (solo admin), que
 abre el mismo formulario y la reemplaza. Como `has_payment_method` llega en `false`, el resto
-de la app la trata como sin tarjeta (`trialNeedsCard`, `TrialBanner`).
+de la app la trata como sin tarjeta (`trialNeedsCard`, `accountBanner`).
 
 Las dos peticiones a Wompi van al host de `VITE_WOMPI_BASE_URL`; el CSP de nginx (repo
 `terracore-back`, `connect-src`) permite `sandbox.wompi.co` y `production.wompi.co`. El service

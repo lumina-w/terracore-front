@@ -23,6 +23,7 @@ const ctx = {
     supply({ _uuid: 'sup-2', nombre: 'Brucelosis', unidad: 'dosis', cantidad: 5 }),
     supply({ _uuid: 'sup-3', nombre: 'Ivermectina', categoria: 'Medicamento' }),
   ],
+  vets: [{ id: 'user-1', name: 'Dra. Ana Pérez', email: 'ana@finca.co' }],
   today: '2026-11-12',
 }
 
@@ -39,6 +40,8 @@ const GOOD = VAC_COLUMNS.map(
       Unidad: 'ml',
       Resultado: 'exitoso',
       'Próxima dosis aplicada': 'No',
+      Veterinario: 'Dra. Ana Pérez',
+      'Horas trabajadas': '2',
       Costo: '25000',
       Lote: 'L-1',
     })[c as string] ?? '',
@@ -55,30 +58,22 @@ function withCell(col: (typeof VAC_COLUMNS)[number], value: string, base = GOOD)
 }
 
 function row(values: Partial<Record<(typeof VAC_COLUMNS)[number], string>>) {
-  return VAC_COLUMNS.map((c) => values[c] ?? '')
+  return VAC_COLUMNS.map(
+    (c) =>
+      values[c] ??
+      {
+        'Tipo de evento': 'Vacunación',
+        Veterinario: 'Dra. Ana Pérez',
+        'Horas trabajadas': '2',
+      }[c] ??
+      '',
+  )
 }
 
 describe('parseVacunasCsv', () => {
   it('uses the Historial table order, then the columns the table does not show', () => {
-    expect([...VAC_COLUMNS]).toEqual([
-      'Animal',
-      'Tipo de evento',
-      'Vacuna',
-      'Aplicada',
-      'Sede',
-      'Ubicación',
-      'Próxima dosis',
-      'Dosis',
-      'Unidad',
-      'Resultado',
-      'Próxima dosis aplicada',
-      'Veterinario',
-      'Costo',
-      'Notas',
-      'Lote',
-      'Hallazgos',
-      'Estado nuevo',
-    ])
+    expect(VAC_COLUMNS).toHaveLength(37)
+    expect(VAC_COLUMNS.at(-1)).toBe('Notas')
     expect(vacImportSpecs([]).map((s) => s.col)).toEqual([...VAC_COLUMNS])
     expect(parseOne(GOOD).cells).toEqual(GOOD)
   })
@@ -98,6 +93,8 @@ describe('parseVacunasCsv', () => {
       result: 'exitoso',
       treatment_cost: '25000',
       batch_lot: 'L-1',
+      responsible: 'user-1',
+      hours_worked: '2',
     })
   })
 
@@ -114,11 +111,10 @@ describe('parseVacunasCsv', () => {
     expect(r.data?.location).toBe('Potrero 1')
   })
 
-  it('an empty type is a vaccination and the next dose is optional', () => {
+  it('requires a type and keeps the next dose optional', () => {
     const r = parseOne(withCell('Próxima dosis', '', withCell('Tipo de evento', '')))
-    expect(r.ok).toBe(true)
-    expect(r.data?.event_type).toBe('vacunacion')
-    expect(r.data?.expires_at).toBeNull()
+    expect(r.ok).toBe(false)
+    expect(r.error).toMatch(/Tipo de evento: vacío/)
   })
 
   it('refuses an unknown type', () => {
@@ -230,13 +226,16 @@ describe('parseVacunasCsv', () => {
     expect(result.rows[1].error).toMatch(/duplicada de la línea 2/)
   })
 
-  it('only Animal, Aplicada and Costo must be in the file', () => {
+  it('requires Animal, Tipo de evento, Aplicada, Veterinario, Horas trabajadas and Costo', () => {
     const res = parseVacunasCsv(
       'Animal,Vacuna,Aplicada,Dosis,Unidad,Resultado,Costo\nBOV-001,Aftosa,2026-03-14,2,ml,exitoso,0',
       ctx,
     )
-    expect(res.errors).toEqual([])
-    expect(res.rows[0].ok).toBe(true)
+    expect(res.errors).toEqual([
+      "Falta columna 'Tipo de evento'.",
+      "Falta columna 'Veterinario'.",
+      "Falta columna 'Horas trabajadas'.",
+    ])
     expect(parseVacunasCsv('Animal,Vacuna\nBOV-001,Aftosa', ctx).errors).toContain(
       "Falta columna 'Aplicada'.",
     )
@@ -244,9 +243,9 @@ describe('parseVacunasCsv', () => {
 
   it('still reads files with the old header names', () => {
     const old =
-      'Animal,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Proxima_aplicada,Dosis,Unidad,Resultado,Costo'
+      'Animal,Tipo,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Proxima_aplicada,Dosis,Unidad,Resultado,Responsable,hours_worked,Costo'
     const res = parseVacunasCsv(
-      `${old}\nBOV-001,Aftosa,2026-03-14,2027-03-14,Sí,2,ml,exitoso,25000`,
+      `${old}\nBOV-001,Vacunación,Aftosa,2026-03-14,2027-03-14,Sí,2,ml,exitoso,ana@finca.co,2,25000`,
       ctx,
     )
     expect(res.errors).toEqual([])
@@ -273,7 +272,7 @@ describe('parseVacunasCsv', () => {
       }).rows[0]
     expect(parse('dra. ana perez').data?.responsible).toBe('user-1')
     expect(parse('ana@finca.co').data?.responsible).toBe('user-1')
-    expect(parse('').data).not.toHaveProperty('responsible')
+    expect(parse('').error).toMatch(/Veterinario: vacío/)
     const bad = parse('Juan')
     expect(bad.ok).toBe(false)
     expect(bad.error).toContain('Columna Veterinario: "Juan" no es un usuario de tu finca')

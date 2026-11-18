@@ -66,6 +66,8 @@ const HEADER_NAMES: Record<Column, string[]> = {
   'Próxima dosis aplicada': ['Próxima dosis aplicada', 'Proxima_aplicada', 'next_dose_applied'],
   Notas: ['Notas', 'Nota', 'notes'],
   Veterinario: ['Veterinario', 'Responsable', 'responsible'],
+  'Horas trabajadas': ['Horas trabajadas', 'hours_worked'],
+  'Fecha creación': ['Fecha creación', 'created_at'],
 }
 
 const RESULT_TO_API: Record<string, 'exitoso' | 'reaccion'> = {
@@ -75,7 +77,6 @@ const RESULT_TO_API: Record<string, 'exitoso' | 'reaccion'> = {
 }
 
 const TYPE_TO_API: Record<string, VacunaImportRow['event_type']> = {
-  '': 'vacunacion',
   vacunacion: 'vacunacion',
   vacuna: 'vacunacion',
   tratamiento: 'tratamiento',
@@ -153,7 +154,7 @@ export function parseVacunasCsv(
 
   const header = table[0]
   const idx = Object.fromEntries(
-    VAC_COLUMNS.map((c) => [c, headerIndex(header, ...HEADER_NAMES[c])]),
+    VAC_COLUMNS.map((c) => [c, headerIndex(header, ...(HEADER_NAMES[c] ?? [c]))]),
   ) as Record<Column, number>
   const errors = VAC_COLUMNS.filter((c) => VAC_REQUIRED_COLS.includes(c) && idx[c] < 0).map(
     (c) => `Falta columna '${c}'.`,
@@ -190,12 +191,14 @@ export function parseVacunasCsv(
     const statusRaw = cell('Estado nuevo')
     const notes = cell('Notas')
     const vetRaw = cell('Veterinario')
+    const hoursRaw = cell('Horas trabajadas')
 
     const problems: string[] = []
     const hints: string[] = VAC_COLUMNS.map(() => '')
 
     const eventType = TYPE_TO_API[norm(typeRaw)]
-    if (!eventType)
+    if (!typeRaw) problems.push('Columna Tipo de evento: vacío (requerido)')
+    else if (!eventType)
       problems.push(
         `Columna Tipo de evento: "${typeRaw}" no reconocido: esperado: ${VAC_TYPE_OPTIONS.join(', ')}`,
       )
@@ -303,6 +306,14 @@ export function parseVacunasCsv(
       )
     else if (vetRaw && !vet)
       problems.push(`Columna Veterinario: "${vetRaw}" no es un usuario de tu finca`)
+    else if (!vetRaw) problems.push('Columna Veterinario: vacío (requerido)')
+
+    const hours = hoursRaw ? parseCommaDecimal(hoursRaw, 2) : null
+    if (!hoursRaw) problems.push('Columna Horas trabajadas: vacío (requerido)')
+    else if (hours === null || hours < 0)
+      problems.push(
+        'Columna Horas trabajadas: debe ser un número mayor o igual a 0 con máximo 2 decimales',
+      )
 
     if (notes.length > NOTES_MAX) problems.push(`Columna Notas: máximo ${NOTES_MAX} caracteres`)
 
@@ -316,7 +327,7 @@ export function parseVacunasCsv(
 
     const ok = problems.length === 0
     let data: VacunaImportRow | undefined
-    if (ok && animal && eventType && 'value' in cost) {
+    if (ok && animal && eventType && vet && hours !== null && 'value' in cost) {
       data = {
         animal_code: animal.code,
         event_type: eventType,
@@ -325,6 +336,8 @@ export function parseVacunasCsv(
         expires_at: withProduct && expires ? expires : null,
         next_dose_applied: YES.includes(nextAppliedKey),
         treatment_cost: String(cost.value),
+        responsible: vet.id,
+        hours_worked: toQtyString(hours),
       }
       if (withProduct && dose !== null) data.dose = toQtyString(dose)
       if (withProduct && unitRaw) data.unit = unitRaw.toLowerCase()
@@ -335,32 +348,13 @@ export function parseVacunasCsv(
       if (eventType === 'revision') data.findings = findings
       if (eventType === 'cambio_estado' && status) data.health_status_after = status
       if (notes) data.notes = notes
-      if (vet) data.responsible = vet.id
     }
 
     rows.push({
       line,
       ok,
       error: problems.join('; '),
-      cells: [
-        animalRaw,
-        typeRaw,
-        vaccineRaw,
-        applied,
-        sedeRaw,
-        locationRaw,
-        expires,
-        doseRaw,
-        unitRaw,
-        resultRaw,
-        nextAppliedRaw,
-        vetRaw,
-        costRaw,
-        notes,
-        loteRaw,
-        findings,
-        statusRaw,
-      ],
+      cells: VAC_COLUMNS.map((column) => cell(column as Column)),
       hints,
       data,
     })
@@ -373,7 +367,6 @@ export function parseVacunasCsv(
 function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): string[][] {
   const animal = animals[0]?.name || animals[0]?.code || 'Lola'
   const vaccine = vaccineNames[0] ?? 'Aftosa'
-  // Sede and Ubicación are left empty: TerraCore takes them from the animal's history.
   const ex = (v: Partial<Record<Column, string>>) => VAC_COLUMNS.map((c) => v[c] ?? '')
   return [
     ex({
@@ -381,12 +374,36 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       'Tipo de evento': 'Vacunación',
       Vacuna: vaccine,
       Aplicada: '2025-03-14',
+      Sede: 'Finca principal',
+      Ubicación: 'Potrero 1',
       'Próxima dosis': '2026-03-14',
       Dosis: '2',
       Unidad: 'ml',
       Resultado: 'exitoso',
       'Próxima dosis aplicada': 'No',
+      Veterinario: 'Ana Gómez',
       Costo: '25000',
+      'Fecha creación': '2026-11-17',
+      Código: 'VAC-001',
+      'Hora próxima dosis': '08:30',
+      'Horas trabajadas': '2',
+      'Aplicada por': 'Ana Gómez',
+      'Insumo usado': 'Ivermectina',
+      'Cantidad descontada': '2',
+      'Insumo de dosis': 'Aftosa',
+      'Costo total': '50000',
+      'Fecha próxima aplicada': '2026-03-14',
+      'Registro próxima dosis': 'VAC-002',
+      'Cantidad usada dosis': '2',
+      'Cantidad dosis': '2',
+      'Unidad insumo dosis': 'ml',
+      'Costo/u dosis': '12500',
+      'Movimiento dosis': 'MOV-001',
+      'Costo producto': '25000',
+      'Estado anterior': 'Saludable',
+      'Próxima vencida': 'No',
+      'Próxima por vencer': 'No',
+      Notas: 'Sin novedad',
       Lote: 'L-2025-03',
     }),
     ex({
@@ -397,7 +414,10 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       Dosis: '10',
       Unidad: 'ml',
       Resultado: 'exitoso',
+      Veterinario: 'Ana Gómez',
+      'Horas trabajadas': '1',
       Costo: '0',
+      'Fecha creación': '2026-11-17',
       Notas: 'Desparasitación',
     }),
     ex({
@@ -405,6 +425,9 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       'Tipo de evento': 'Revisión',
       Aplicada: '2025-07-10',
       Costo: '0',
+      Veterinario: 'Ana Gómez',
+      'Horas trabajadas': '0,5',
+      'Fecha creación': '2026-11-17',
       Hallazgos: 'Cojera leve',
     }),
     ex({
@@ -412,6 +435,9 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       'Tipo de evento': 'Cambio de estado',
       Aplicada: '2025-07-10',
       Costo: '0',
+      Veterinario: 'Ana Gómez',
+      'Horas trabajadas': '0,5',
+      'Fecha creación': '2026-11-17',
       'Estado nuevo': 'En tratamiento',
     }),
   ]

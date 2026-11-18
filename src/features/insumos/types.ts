@@ -27,6 +27,7 @@ export interface BackendSupply {
   facility?: string | null
   content_per_unit?: string | null
   content_unit?: string
+  created_at?: string
 }
 
 export interface BackendStockMovement {
@@ -98,4 +99,5 @@ export interface Insumo {
   /** Presentation equivalence: one `unidad` holds this much of `contenidoUnidad` (1 caja = 200 ml). */
   contenidoPorUnidad?: number | null
   contenidoUnidad?: string
+  createdAt?: string
 }

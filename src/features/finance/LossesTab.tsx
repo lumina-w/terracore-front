@@ -5,7 +5,13 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -18,6 +24,8 @@ import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { blocks } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { NumberValueInput } from '@/components/ui/number-input'
@@ -32,6 +40,9 @@ import { FinancePeriodBar } from './FinancePeriodBar'
 import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
 import { FacilityField } from './FacilityField'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
@@ -112,12 +123,14 @@ function LossForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   onClose,
   onSave,
 }: {
   initial: LossDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   onClose: () => void
   onSave: (draft: LossDraft) => Promise<void>
 }) {
@@ -231,17 +244,19 @@ function LossForm({
             options={links.supplies}
           />
         </Field>
+        <Field id="loss-created-at" label="Fecha de creación">
+          <CreatedAtValue id="loss-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="loss-description" label="Descripción" optional>
+          <NotesInput
+            id="loss-description"
+            rows={3}
+            className={inputCls}
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </Field>
       </FormGrid>
-
-      <Field id="loss-description" label="Descripción" optional>
-        <textarea
-          id="loss-description"
-          rows={3}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.description}
-          onChange={(e) => set('description', e.target.value)}
-        />
-      </Field>
     </ModalShell>
   )
 }
@@ -331,6 +346,12 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'list',
         value: (l) => facilityNameOf(l.facility),
       }),
+      col<LossRecord>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (l) => l.createdAt,
+      }),
       plainCol<LossRecord>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -358,7 +379,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
     try {
       await remove(deleting.id)
       setDeleting(null)
-      showToast('Pérdida eliminada')
+      showToast(`Pérdida por ${CAUSE_LABELS[deleting.cause].toLowerCase()} eliminada`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -371,10 +392,62 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
     return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
 
   const { suffix, inPeriod } = periodFilter
+  const byCause = [
+    ...filteredLosses
+      .reduce(
+        (acc, l) => acc.set(l.cause, (acc.get(l.cause) ?? 0) + l.estimatedValue),
+        new Map<LossCause, number>(),
+      )
+      .entries(),
+  ].sort((x, y) => y[1] - x[1])
 
   return (
     <div className="space-y-6">
       <FinancePeriodBar ariaLabel="Período de pérdidas" {...periodFilter.barProps} />
+      <SummaryCards columns={2}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label={`Pérdidas ${suffix}`}
+              value={fmtMoney(total)}
+              sub={
+                filteredLosses.length
+                  ? `${filteredLosses.length} registro(s) ${inPeriod}`
+                  : `Sin pérdidas ${inPeriod}`
+              }
+              icon={<Icon name="triangle-alert" size={20} />}
+              status={{ kind: 'alert', count: total }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Pérdidas por causa"
+                empty={<KpiEmpty>Sin pérdidas {inPeriod}</KpiEmpty>}
+                items={byCause.map(([cause, amount]) => ({
+                  key: cause,
+                  label: CAUSE_LABELS[cause] ?? cause,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="triangle-alert" size={15} />,
+                  chipClass: 'bg-danger-100 text-danger-foreground',
+                  barClass: 'bg-danger',
+                }))}
+              />
+              <CalcExplainer items={explainAll(['perdida-valor'], 'enterprise')} />
+            </KpiCard>
+            <KpiCard
+              label={`Registros ${suffix}`}
+              value={fmtNumber(filteredLosses.length)}
+              sub={
+                filteredLosses.length
+                  ? `Promedio ${fmtMoney(total / filteredLosses.length)} por registro`
+                  : `Sin pérdidas ${inPeriod}`
+              }
+              icon={<Icon name="list" size={20} />}
+              status={{ kind: 'info' }}
+            />
+          </>
+        )}
+      </SummaryCards>
       <LossesCharts losses={filteredLosses} {...periodFilter.chartProps} />
       <div className="space-y-3">
         <ListPanelTitle
@@ -409,10 +482,6 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
           }
           footer={table.rows.length > 0 && <Pagination {...pager.props} />}
         >
-          <CalcExplainer
-            items={explainAll(['perdida-valor'], 'enterprise')}
-            className="border-b border-border px-5 py-2"
-          />
           {filteredLosses.length === 0 ? (
             <EmptyState
               icon="trending-down"
@@ -456,6 +525,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       </td>
                       <td className={tdCls}>{l.recordedByName || '-'}</td>
                       <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
+                      <CreatedAtCell value={l.createdAt} />
                       <td className={tdCls}>
                         <RowActions
                           onEdit={
@@ -484,10 +554,11 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
           initial={emptyDraft(facilityId)}
           title="Nueva pérdida"
           isNew
+          createdAt={undefined}
           onClose={() => setCreating(false)}
           onSave={async (draft) => {
             await create(draft)
-            showToast('Pérdida registrada')
+            showToast(`Pérdida por ${CAUSE_LABELS[draft.cause].toLowerCase()} registrada`)
           }}
         />
       )}
@@ -496,10 +567,11 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         <LossForm
           initial={toDraft(editing)}
           title="Editar pérdida"
+          createdAt={editing.createdAt}
           onClose={() => setEditing(null)}
           onSave={async (draft) => {
             await update(editing.id, draft)
-            showToast('Pérdida actualizada')
+            showToast(`Pérdida por ${CAUSE_LABELS[draft.cause].toLowerCase()} actualizada`)
           }}
         />
       )}

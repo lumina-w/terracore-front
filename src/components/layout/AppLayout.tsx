@@ -21,6 +21,8 @@ import { ProfileModal } from '@/components/shared/ProfileModal'
 import { FacilityRequiredModal } from '@/components/shared/FacilityRequiredModal'
 import { FacilityLockTooltip } from '@/components/shared/FacilityLockTooltip'
 import { useBilling } from '@/hooks/useBilling'
+import { isProfessionalOrEnterprise } from '@/lib/plan'
+import { pickableFacilities, useActiveFacility } from '@/context/facility-context'
 import { computeModuleAccess } from '@/hooks/useModuleAccess'
 import { AccountBanner } from '@/components/billing/AccountBanner'
 import { BlockedScreen } from '@/components/billing/BlockedScreen'
@@ -31,6 +33,7 @@ import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { GlobalSearch } from '@/components/shared/GlobalSearch'
 import { useNavSession } from './useNavSession'
 import { FacilitySelector } from './FacilitySelector'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { cn } from '@/lib/utils'
 import { isTrialReadOnly } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
@@ -209,6 +212,22 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
   // The same rule the route guards use (`useModuleAccess`), so the menu and the
   // routes cannot disagree. Offline it reads the last known plan.
   const moduleAccess = useMemo(() => computeModuleAccess(tenantStatus), [tenantStatus])
+  // Profesional and Enterprise open on one facility: with none picked yet the first one
+  // becomes active. "Todas las sedes" stays in the picker, and once the user picks it
+  // on purpose it is kept.
+  const facilityFirst = !!tenantStatus && isProfessionalOrEnterprise(tenantStatus.plan)
+  const {
+    facilityId,
+    setFacilityId,
+    consolidatedChosen,
+    facilities,
+    loading: facilitiesLoading,
+  } = useActiveFacility()
+  useEffect(() => {
+    if (!facilityFirst || facilitiesLoading || facilityId !== null || consolidatedChosen) return
+    const pickable = pickableFacilities(facilities)
+    if (pickable.length >= 2) setFacilityId(pickable[0].id)
+  }, [facilityFirst, facilitiesLoading, facilities, facilityId, consolidatedChosen, setFacilityId])
 
   const [activateOpen, setActivateOpen] = useState(false)
 
@@ -275,7 +294,9 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <FacilitySelector className="mr-1" />
+            <FacilitySelector className="mr-1 lg:hidden" />
+            {/* From lg the picker is in the side menu; the header still says where the user is. */}
+            <ScopeBadge className="mr-1 max-lg:hidden" />
             <SyncBoundary>
               <SyncIndicator />
             </SyncBoundary>
@@ -403,7 +424,7 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
       <FacilityRequiredModal />
       <FacilityLockTooltip />
 
-      <Tooltip tip="Soporte por WhatsApp" side="left" hoverOnly>
+      <Tooltip tip="Soporte por WhatsApp" side="auto-top" hoverOnly>
         <a
           href={whatsappHref}
           target="_blank"

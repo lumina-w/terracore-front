@@ -41,8 +41,19 @@ vi.mock('@/context/facility-context', () => ({
     facilityId: null,
     setFacilityId: vi.fn(),
     activeFacility: null,
-    facilities: [],
+    // One active facility: with none the page disables "Agregar herramienta".
+    facilities: [{ id: 'f-1', name: 'Finca norte', is_active: true }],
     loading: false,
+  }),
+}))
+vi.mock('@/hooks/useLocations', () => ({
+  useLocations: () => ({
+    locations: [{ id: 'l-1', facility: 'f-1', name: 'Bodega' }],
+    all: [{ id: 'l-1', facility: 'f-1', name: 'Bodega' }],
+    loading: false,
+    ensure: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
   }),
 }))
 
@@ -83,6 +94,7 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkDelete: noop,
   })
 })
 

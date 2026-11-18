@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -13,9 +13,7 @@ vi.mock('@/hooks/useModuleAccess', () => ({
 }))
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
-import { fetchWithAuth } from '@/services/auth'
 import { SummaryTab } from '@/features/finance/SummaryTab'
-import { ProfitabilityTab } from '@/features/finance/ProfitabilityTab'
 import { visibleFinanceTabs } from '@/features/finance/tabs'
 import type { FinanceSummary } from '@/features/finance/types'
 
@@ -66,62 +64,9 @@ describe('Resumen on Semilla', () => {
 })
 
 describe('Rentabilidad on Semilla', () => {
-  beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
-
-  it('is a tab of the plan and lists the crops, without the batch costs', async () => {
-    expect(visibleFinanceTabs('semilla').map((t) => t.key)).toContain('rentabilidad')
-    vi.mocked(fetchWithAuth).mockImplementation(
-      async (url) =>
-        ({
-          ok: true,
-          status: 200,
-          headers: new Headers(),
-          json: async () =>
-            String(url).includes('/finance/batch-costs/')
-              ? []
-              : {
-                  facility: null,
-                  count: 1,
-                  results: [
-                    {
-                      crop: 'c1',
-                      code: 'CAF-001',
-                      type: 'cafe',
-                      variety: 'Castillo',
-                      status: 'activo',
-                      planting_date: '2026-09-01',
-                      area_hectares: '2.50',
-                      facility: null,
-                      batches: 2,
-                      ingresos: '50.00',
-                      costo_siembra: '450.00',
-                      costo_mantenimiento: '100.00',
-                      costo_insumos: '25.00',
-                      costos_total: '575.00',
-                      utilidad: '-525.00',
-                      margen_pct: '-1050.00',
-                    },
-                  ],
-                  calculo: {},
-                },
-        }) as unknown as Response,
-    )
-
-    const { unmount } = render(<ProfitabilityTab planLevel="semilla" />)
-
-    expect(await screen.findByText('CAF-001')).toBeInTheDocument()
-    expect(screen.getByText('Rentabilidad por cultivo')).toBeInTheDocument()
-    const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
-    expect(urls.some((u) => u.includes('/finance/crop-profitability/'))).toBe(true)
-    // Per-batch profitability is Profesional: Semilla never asks for it.
-    expect(urls.some((u) => u.includes('/finance/batch-costs/'))).toBe(false)
-    expect(screen.queryByText('Rentabilidad por lote')).toBeNull()
-    unmount()
-
-    render(<ProfitabilityTab planLevel="profesional" />)
-    expect(await screen.findByText('Rentabilidad por lote')).toBeInTheDocument()
-    const proUrls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
-    expect(proUrls.some((u) => u.includes('/finance/batch-costs/'))).toBe(true)
+  it('is not a tab of the plan, trial included: it starts at Profesional', () => {
+    expect(visibleFinanceTabs('semilla').map((t) => t.key)).not.toContain('rentabilidad')
+    expect(visibleFinanceTabs('profesional').map((t) => t.key)).toContain('rentabilidad')
   })
 })
 

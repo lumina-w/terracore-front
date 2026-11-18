@@ -70,6 +70,7 @@ import { logCsvImport } from '@/services/csvActivity'
 import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, triggerDownload } from '@/lib/csv'
 import { CSV_HEADERS, CSV_REQUIRED_HEADERS } from '@/features/cultivos/cultivosCsv'
+import { openImportExport } from './importExportMenu'
 
 function crop(over: Partial<Crop> = {}): Crop {
   return {
@@ -204,14 +205,28 @@ beforeEach(() => {
   mockRole('admin')
 })
 
+function expectOneCellPerHeader(table: HTMLElement) {
+  const headers = within(table).getAllByRole('columnheader').length
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows.length).toBeGreaterThan(0)
+  for (const row of rows) expect(within(row).getAllByRole('cell')).toHaveLength(headers)
+}
+
 describe('Cultivos layout matches Animales', () => {
-  it('shows the title, subtitle and the Importar / Exportar / Nuevo buttons of the other modules', () => {
+  it('renders one cell per column header, Fecha creación included', () => {
+    renderPage()
+    expectOneCellPerHeader(screen.getByRole('table'))
+  })
+
+  it('shows the title, subtitle and the Importar / Exportar / Nuevo buttons of the other modules', async () => {
     renderPage()
     expect(screen.getByRole('heading', { name: 'Cultivos y lotes sembrados' })).toBeInTheDocument()
     expect(
       screen.getByText(/Cada lote con su tipo, variedad, área, sede y fecha de siembra/),
     ).toBeInTheDocument()
+    await openImportExport()
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
+    await openImportExport()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
     // One button, in the header next to Importar on every width (no mobile FAB).
     const nuevo = screen.getAllByRole('button', { name: 'Agregar cultivo' })
@@ -219,7 +234,7 @@ describe('Cultivos layout matches Animales', () => {
     expect(nuevo[0]).not.toHaveClass('max-md:hidden')
   })
 
-  it('disables Exportar instead of hiding it when there is nothing to export', () => {
+  it('disables Exportar instead of hiding it when there is nothing to export', async () => {
     vi.mocked(useCultivos).mockReturnValue({
       crops: [],
       loading: false,
@@ -234,6 +249,7 @@ describe('Cultivos layout matches Animales', () => {
       savePartialLosses,
     })
     renderPage()
+    await openImportExport()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
     // With no records the shared empty state replaces the table: no column headers.
     expect(screen.getByText('Sin cultivos registrados')).toBeInTheDocument()
@@ -258,11 +274,19 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
   })
 
-  it('lists the open cycles by default and the closed ones behind their chip', async () => {
+  it('lists every cycle by default, the open ones and the closed ones behind their chip', async () => {
     const user = userEvent.setup()
     mockCrops([...CROPS, CLOSED])
     renderPage()
     const table = screen.getByRole('table')
+    expect(screen.getAllByRole('button', { name: /^Todos\s*3$/ })[0]).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(table).getByText('FRU-001')).toBeInTheDocument()
+    expect(within(table).getByText('CER-001')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^En curso\s*2$/ }))
     expect(screen.getByRole('button', { name: /^En curso\s*2$/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -433,9 +457,30 @@ describe('Cultivos detail, edit and delete', () => {
     )
   })
 
+  it('registers a partial loss from the detail sheet, which is how a phone reaches it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Cacao' }))
+    const sheet = within(screen.getByRole('complementary'))
+    await user.click(sheet.getByRole('button', { name: 'Más acciones' }))
+    await user.click(screen.getByRole('menuitem', { name: /Registrar pérdida parcial/ }))
+    expect(await screen.findByLabelText(/Hectáreas perdidas/)).toBeInTheDocument()
+  })
+
+  it('shows Estado as read-only in the edit form, since the server derives it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
+    await screen.findByRole('heading', { name: 'Editar FRU-001' })
+    expect(document.getElementById('crop-status')).toBeDisabled()
+  })
+
   it('edits a crop through the shared form and keeps Guardar off until something changed', async () => {
     const user = userEvent.setup()
     update.mockResolvedValue(undefined)
+    // A record with no facility takes the tenant's only one on open, which is a change:
+    // start from one already in it so nothing differs until the user edits.
+    mockCrops([crop({ facility: 'f-1' }), CROPS[1]])
     renderPage()
     await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
     expect(await screen.findByRole('heading', { name: 'Editar FRU-001' })).toBeInTheDocument()
@@ -564,6 +609,13 @@ describe('Cultivos new crop form', () => {
         maintenance_cost: '1500',
         // The one active facility, shown locked like in Animales.
         facility: 'f-1',
+        // A new crop starts as an open cycle.
+        status: 'activo',
+        close_reason: null,
+        closed_at: null,
+        loss_cause: '',
+        close_note: '',
+        partial_losses: [],
         note: '',
       }),
     )
@@ -619,7 +671,7 @@ describe('Cultivos bulk delete', () => {
   })
 })
 
-describe('Cultivos CSV import', () => {
+describe('Cultivos CSV import', async () => {
   const FILE =
     'ID,Nombre,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Ubicación\n' +
     'CER-001,Maíz,Cereales,Amarillo,4,2026-02-01,0,0,Activo,Lote 1\n' +
@@ -627,6 +679,7 @@ describe('Cultivos CSV import', () => {
     'BEB-009,Café,Cultivos para bebidas,,x,2026-02-01,0,0,,Lote 1'
 
   async function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
+    await openImportExport(user)
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     const input = await screen.findByTestId('csv-file-input')
     await user.upload(input, new File([text], 'cultivos.csv', { type: 'text/csv' }))
@@ -635,6 +688,7 @@ describe('Cultivos CSV import', () => {
   it('explains the columns with required marks, and examples', async () => {
     const user = userEvent.setup()
     renderPage()
+    await openImportExport(user)
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     expect(await screen.findByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
@@ -662,6 +716,7 @@ describe('Cultivos CSV import', () => {
     vi.mocked(syncAfterImport).mockClear()
     vi.mocked(triggerDownload).mockClear()
     renderPage()
+    await openImportExport(user)
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     await screen.findByText('Importar cultivos desde CSV o Excel')
     expect(syncAfterImport).toHaveBeenCalledTimes(1)
@@ -672,7 +727,7 @@ describe('Cultivos CSV import', () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Estado,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales,Notas',
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Estado,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales,Fecha creación,Notas',
     )
     // The example rows carry the tenant's facility in the Sede column.
     expect(parseCsvText(content)[1][9]).toBe('Finca Norte')
@@ -726,6 +781,7 @@ describe('Cultivos CSV import', () => {
       activity_logged: true,
     })
     renderPage()
+    await openImportExport(user)
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     const input = await screen.findByTestId('csv-file-input')
     expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
@@ -762,6 +818,7 @@ describe('Cultivos CSV import', () => {
   it('says why a .xls or a macro workbook is not accepted', async () => {
     const user = userEvent.setup()
     renderPage()
+    await openImportExport(user)
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     const input = await screen.findByTestId('csv-file-input')
     const ole = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0])

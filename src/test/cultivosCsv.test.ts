@@ -333,6 +333,7 @@ describe('crop CSV documentation', () => {
       'CausaPerdida',
       'NotasCierre',
       'PerdidasParciales',
+      'Fecha creación',
       'Notas',
     ])
     expect(CROP_CSV_SPECS.map((s) => s.col)).toEqual([...CSV_HEADERS])
@@ -381,6 +382,7 @@ describe('cropsToCsv', () => {
     partial_losses: [],
     location: 'Lote 3',
     facility: null,
+    created_at: '2026-11-17T10:00:00Z',
     note: 'Lote, norte',
   }
 

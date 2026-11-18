@@ -1,4 +1,4 @@
-function decodeToken(): {
+export function decodeToken(): {
   role: 'admin' | 'operator' | 'readonly'
   username: string | null
   userId: string | null

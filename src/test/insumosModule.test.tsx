@@ -236,4 +236,28 @@ describe('CropDetailModal footer', () => {
     )
     expect(labels()).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Reabrir ciclo'])
   })
+
+  it('offers Registrar pérdida parcial while the cycle is open, under Más acciones', async () => {
+    const onPartialLoss = vi.fn()
+    render(<CropDetailModal crop={crop} {...props} onPartialLoss={onPartialLoss} />)
+    await userEvent.click(screen.getByText('Más acciones'))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Registrar pérdida parcial/ }))
+    expect(onPartialLoss).toHaveBeenCalledWith(crop)
+  })
+
+  it('hides Registrar pérdida parcial once the cycle is closed', () => {
+    render(
+      <CropDetailModal
+        crop={{
+          ...crop,
+          status: 'cosechado',
+          close_reason: 'cosecha_final',
+          closed_at: '2026-05-01',
+        }}
+        {...props}
+        onPartialLoss={vi.fn()}
+      />,
+    )
+    expect(labels()).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Reabrir ciclo'])
+  })
 })

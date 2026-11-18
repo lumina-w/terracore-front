@@ -275,13 +275,11 @@ describe('CSV import', () => {
     const exported = rowsToCSV(
       [LOTE],
       (uuid) => USERS.find((u) => u._uuid === uuid)?.nombre ?? null,
+      undefined,
+      undefined,
+      () => 'Lola',
     )
-    // The Origen column is read past; Animales names the origin on import.
-    const withOrigin = exported
-      .split('\n')
-      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},Lola`))
-      .join('\n')
-    const out = parseImportRows(parseCSV(withOrigin), USERS, [], ORIGINS)
+    const out = parseImportRows(parseCSV(exported), USERS, [], ORIGINS)
     expect(out.errors).toEqual([])
     expect(out.invalid).toEqual([])
     expect(out.valid[0]).toMatchObject({
@@ -307,6 +305,7 @@ describe('CSV import', () => {
     expect(missing.errors).toEqual([
       "Falta la columna 'Nombre'.",
       "Falta la columna 'Producto'.",
+      "Falta la columna 'Ubicación'.",
       "Falta la columna 'Cantidad'.",
       "Falta la columna 'Unidad'.",
       "Falta la columna 'Costo extra'.",
@@ -389,16 +388,19 @@ describe('CSV import', () => {
   it('exports every column of the table in its order, and the file imports back', () => {
     const csv = rowsToCSV([{ ...LOTE, costo: 1500, sale_price: 3.25 }], () => null)
     expect(csv.split('\n')[0]).toBe(
-      'ID,Nombre,Rama,Tipo,Producto,Fecha prod.,Origen,Ubicación,Sede,Cantidad,Unidad,Disponible,Estado,Área cosechada,Insumos,Costo insumos,Costo extra,Costo total,Costo por unidad,Precio venta,Responsable,Horas,Notas',
+      'ID,Nombre,Rama,Tipo,Producto,Fecha prod.,Animales,Cultivo,Ubicación,Sede,Cantidad,Unidad,Área cosechada,Disponible,Estado,Fecha anulación,Motivo anulación,Insumos,Costo extra,Costo total,Costo/u,Precio venta,Responsable,Horas,Fecha creación,Notas',
     )
     // 1500 of extra cost over 180 L (the supply has no known unit cost here).
     expect(csv.split('\n')[1]).toContain(',Pecuaria,')
     expect(csv.split('\n')[1]).toContain(',1500,1500,"8,33","3,25",')
-    const withOrigin = csv
-      .split('\n')
-      .map((l, i) => (i === 0 ? `${l},Animales` : `${l},Lola`))
-      .join('\n')
-    const out = parseImportRows(parseCSV(withOrigin), USERS, [], ORIGINS)
+    const exported = rowsToCSV(
+      [{ ...LOTE, costo: 1500, sale_price: 3.25 }],
+      () => null,
+      undefined,
+      undefined,
+      () => 'Lola',
+    )
+    const out = parseImportRows(parseCSV(exported), USERS, [], ORIGINS)
     expect(out.invalid).toEqual([])
     expect(out.valid[0]).toMatchObject({ costo: 1500, sale_price: 3.25 })
   })

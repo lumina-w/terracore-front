@@ -40,7 +40,7 @@ Last updated: 2026-10-04
 | Linting      | ESLint 10 + typescript-eslint                                                     |
 | Hosting      | Docker + nginx on the Hostinger VPS (image in GHCR)                               |
 
-Tailwind v4 is configured via `@tailwindcss/vite` — no `tailwind.config.js`.
+Tailwind v4 is configured via `@tailwindcss/vite`: no `tailwind.config.js`.
 
 ## Local Setup
 
@@ -57,18 +57,18 @@ Node ≥ 20. Backend must be running at the address set in `vite.config.ts` prox
 
 ### npm Scripts
 
-| Script                  | What it does                                 |
-| ----------------------- | -------------------------------------------- |
-| `npm run dev`           | Vite dev server with HMR                     |
-| `npm run build`         | tsc type-check + vite build → `dist/`        |
-| `npm run lint`          | ESLint, zero-warnings target                 |
-| `npm run preview`       | Serve production build locally               |
-| `npm run test`          | Vitest — run all tests once                  |
-| `npm run test:watch`    | Vitest — watch mode                          |
-| `npm run test:coverage` | Vitest — coverage report (V8)                |
-| `npm run type-check`    | `tsc -b --force` — verifica tipos sin emitir |
-| `npm run format`        | Prettier — formatea `src/`                   |
-| `npm run format:check`  | Prettier check (CI runs it)                  |
+| Script                  | What it does                                |
+| ----------------------- | ------------------------------------------- |
+| `npm run dev`           | Vite dev server with HMR                    |
+| `npm run build`         | tsc type-check + vite build → `dist/`       |
+| `npm run lint`          | ESLint, zero-warnings target                |
+| `npm run preview`       | Serve production build locally              |
+| `npm run test`          | Vitest: run all tests once                  |
+| `npm run test:watch`    | Vitest: watch mode                          |
+| `npm run test:coverage` | Vitest: coverage report (V8)                |
+| `npm run type-check`    | `tsc -b --force`: verifica tipos sin emitir |
+| `npm run format`        | Prettier: formatea `src/`                   |
+| `npm run format:check`  | Prettier check (CI runs it)                 |
 
 ## Product rules worth knowing
 
@@ -78,7 +78,7 @@ Node ≥ 20. Backend must be running at the address set in `vite.config.ts` prox
 - **Offline production batches** discount the supplies on the device with a provisional overlay (`local_effects`), shown in Insumos and the Panel and never applied twice when the batch syncs.
 - **Crop types** include Hortalizas (`HOR` code prefix).
 - **Admins cannot modify another admin** (the Usuarios screen hides those actions; the backend refuses them).
-- **WhatsApp notification preferences** open in a modal from Notificaciones (`/actividad?preferencias=1`; the old `/actividad/preferencias` redirects there); sending is done by `terracore-back`. Device (push) notifications of the installed PWA do not exist yet.
+- **WhatsApp notification preferences** open in a modal from Notificaciones (`/actividad?preferencias=1`; the old `/actividad/preferencias` redirects there); sending is done by `terracore-back`. The same modal turns on device (Web Push) notifications: `public/sw-push.js` is imported into the Workbox service worker and `src/lib/webPush.ts` subscribes the browser.
 
 ## Environment Variables
 
@@ -102,10 +102,10 @@ src/
 ├── App.tsx                    # BrowserRouter + route guards (ProtectedRoute / PublicRoute)
 ├── main.tsx
 ├── components/
-│   ├── billing/               # Trial banner, blocked screen, subscription cancel
+│   ├── billing/               # Account banner, blocked screen, subscription cancel
 │   ├── dashboard/             # Dashboard-specific charts / widgets
 │   ├── layout/
-│   │   ├── AppLayout.tsx      # Shell: sidebar (desktop) + header + trial banner
+│   │   ├── AppLayout.tsx      # Shell: sidebar (desktop) + header + account banner
 │   │   ├── FacilitySelector.tsx # Active facility picker (header)
 │   │   ├── ProtectedRoute.tsx # Session guard
 │   │   ├── PlanRoute.tsx      # Plan guard (renders ProtectedRoute inside)
@@ -113,7 +113,7 @@ src/
 │   │   ├── AdminRoute.tsx     # Admin-role guard (/usuarios)
 │   │   ├── MobileNav.tsx      # Bottom menu (below lg)
 │   │   └── SidebarNav.tsx     # Collapsible sidebar (lg and up)
-│   ├── molecules/             # input-group, segmented control
+│   ├── molecules/             # input-group, segmented, modals, KPI cards, charts
 │   ├── shared/                # Modals, pagination, ScopeBadge, offline banner,
 │   │                          # FacilityRequiredModal, OnboardingGuide, CsvImportModal
 │   └── ui/                    # button, checkbox, input, label, icon
@@ -124,14 +124,14 @@ src/
 ├── features/
 │   ├── animales/              # page + service + types
 │   ├── cultivos/              # page + service + types (offline-first, like animales)
-│   ├── auth/                  # login, forgot-password, reset-password
+│   ├── auth/                  # login, forgot-password, reset-password, accept terms
 │   ├── billing/               # subscription page + service
 │   ├── dashboard/             # page only
-│   ├── facilities/            # sedes: page + permissions page + service + types
+│   ├── facilities/            # sedes: page + detail/edit/access modals + service + types
 │   ├── finance/               # tabbed page + service + types (depth by plan)
 │   ├── herramientas/          # page + service + types
 │   ├── insumos/               # page + service + types
-│   ├── notifications/         # activity page + WhatsApp preferences page
+│   ├── notifications/         # activity page + preferences modal (WhatsApp, Web Push)
 │   ├── produccion/            # page + service + types
 │   ├── salud-animal/          # page + service + types
 │   └── usuarios/              # page + service + types
@@ -151,7 +151,7 @@ src/
 
 1. Create `src/features/<name>/` with `<name>-page.tsx`, `<name>Service.ts`, `types.ts`
 2. Add `src/hooks/use<Name>.ts` for state + CRUD (`{ data, loading, error, create, update, remove }`)
-3. Add route in `App.tsx` wrapped in `ProtectedRoute`
+3. Add route in `App.tsx` inside the `AuthenticatedShell` group (it already wraps `AppLayout` and `ProtectedRoute`)
 4. Add nav link in `src/components/layout/navigation.ts` (feeds both the sidebar and the bottom menu)
 
 ### Auth
@@ -160,8 +160,8 @@ Tokens stored in `localStorage` (the session is always persistent) as `tc_access
 
 Route guards (full table in `docs/ARCHITECTURE.md`):
 
-- `ProtectedRoute` — requires `token`; also enforces `/cambiar-clave` redirect when `mustChangePassword` is set
-- `PublicRoute` — redirects to `/panel` if already authenticated
+- `ProtectedRoute`: requires `token`; also enforces `/cambiar-clave` redirect when `mustChangePassword` is set, and `/aceptar-terminos` when `termsRequired` is set
+- `PublicRoute`: redirects to `/panel` if already authenticated
 - `PlanRoute`: checks the tenant's plan (`tools`, `finance`, `facilities`); renders `ProtectedRoute` inside, and sends to `/panel` with an upgrade notice when the plan does not include the module
 - `OperationRoute`: checks what the tenant produces (`animals`, `crops`, `healthAnimals`), independent of the plan
 - `AdminRoute`: checks the admin role (only `/usuarios` today); wrap it in `ProtectedRoute`
@@ -170,7 +170,7 @@ Route guards (full table in `docs/ARCHITECTURE.md`):
 
 | Path                      | Component                                                              | Guard                                                            |
 | ------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `/`                       | → `/ingresar` redirect                                                 | —                                                                |
+| `/`                       | → `/ingresar` redirect                                                 | -                                                                |
 | `/ingresar`               | LoginPage                                                              | Public                                                           |
 | `/panel`                  | DashboardPage                                                          | Protected                                                        |
 | `/animales`               | AnimalesPage                                                           | OperationRoute (`animals`)                                       |
@@ -187,9 +187,10 @@ Route guards (full table in `docs/ARCHITECTURE.md`):
 | `/actividad`              | NotificationsPage                                                      | Protected                                                        |
 | `/actividad/preferencias` | Redirect to `/actividad?preferencias=1` (NotificationPreferencesModal) | Protected                                                        |
 | `/cambiar-clave`          | ChangePasswordPage                                                     | Protected                                                        |
-| `/reset-password`         | ResetPasswordPage                                                      | —                                                                |
+| `/aceptar-terminos`       | AcceptTermsPage                                                        | Protected (where `ProtectedRoute` sends `termsRequired`)         |
+| `/reset-password`         | ResetPasswordPage                                                      | -                                                                |
 | `/aceptar-invitacion`     | AcceptInvitationPage                                                   | Public                                                           |
-| `/*`                      | NotFound                                                               | —                                                                |
+| `/*`                      | NotFound                                                               | -                                                                |
 
 ## Deployment
 
@@ -213,7 +214,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshootin
 - Vite minification + tree-shaking enabled by default
 - Tailwind v4 purges unused styles at build time
 - `loading="lazy"` on hero images
-- `React.lazy` + `Suspense` on all routes — each feature splits into its own chunk
+- `React.lazy` + `Suspense` on all routes: each feature splits into its own chunk
 - Manual chunks: `vendor` (react/react-dom/router), `charts` (recharts) isolated from app code
 
 ## Troubleshooting

@@ -109,6 +109,15 @@ describe('FacilityField', () => {
     const onChange = vi.fn()
     render(<FacilityField id="f" value={null} initial={null} onChange={onChange} isNew />)
     expect(onChange).toHaveBeenCalledWith('f-north')
+    expect(screen.getByLabelText(/Sede/)).toBeDisabled()
+  })
+
+  it('defaults and locks the only active facility on edit too', () => {
+    mockContext(null, [NORTH])
+    const onChange = vi.fn()
+    render(<FacilityField id="f" value="f-closed" initial="f-closed" onChange={onChange} />)
+    expect(onChange).toHaveBeenCalledWith('f-north')
+    expect(screen.getByLabelText(/Sede/)).toBeDisabled()
   })
 
   it('asks a new record to pick one when there are several, with no "Sin sede" option', () => {

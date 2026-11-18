@@ -16,9 +16,13 @@ export type BackendVaccineRecord = {
   applied_by?: string | null
   batch_lot?: string
   next_dose_applied_at?: string | null
+  next_dose_record?: string | null
   dose_supply?: string | null
   dose_quantity?: string | null
   dose_supply_unit?: string
+  dose_quantity_used?: string | null
+  dose_unit_cost?: string | null
+  dose_movement?: string | null
   product_cost?: string | null
   total_cost?: string
   findings?: string
@@ -39,6 +43,7 @@ export type BackendVaccineRecord = {
   /** `HH:MM:SS` of the next dose, or null. Absent on older backends. */
   expires_time?: string | null
   notes?: string
+  created_at?: string
 }
 
 /** `supply_decreased` of a create response: the stock the backend discounted. */
@@ -118,10 +123,14 @@ export type VacunaRecord = {
   lote?: string
   /** Real date the next dose was given (set when the following one is registered). */
   proximaAplicadaEn?: string | null
+  proximaRegistro?: string | null
   /** Supply the product came out of, and how much of its stock unit it used. */
   dose_supply?: string | null
   dose_quantity?: number | null
   dose_supply_unit?: string
+  dose_quantity_used?: number | null
+  dose_unit_cost?: number | null
+  dose_movement?: string | null
   product_cost?: number | null
   total_cost?: number | null
   hallazgos?: string
@@ -141,6 +150,7 @@ export type VacunaRecord = {
   /** Derived from `proxima` + `proximaAplicada` with the local date (see doseStatus.ts). */
   is_expired: boolean
   is_due_soon: boolean
+  createdAt?: string
 }
 
 /** Units a vaccine dose is given in: the form offers them and the import accepts only these. */

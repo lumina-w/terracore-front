@@ -69,11 +69,11 @@ describe('SummaryTab total expenses in Enterprise', () => {
     expect(screen.getByText(INCLUDES_LOSSES)).toBeInTheDocument()
   })
 
-  it('does not touch the fixed and variable costs "En desarrollo" notice', () => {
+  it('says fixed and variable split the total instead of adding to it', () => {
     render(<SummaryTab summary={ENTERPRISE} />)
-    expect(screen.getByText('Costos fijos').parentElement).toHaveTextContent('En desarrollo')
-    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('En desarrollo')
-    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
+    expect(screen.getByText('Costos fijos')).toBeInTheDocument()
+    expect(screen.getByText(/Fijos y variables reparten el total de gastos/)).toBeInTheDocument()
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
   })
 })
 

@@ -12,8 +12,9 @@ import {
   FormModal,
   IdField,
   NotesField,
-  TEXTAREA_CLS,
+  NotesInput,
 } from '@/components/molecules/form-modal'
+import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { ANIMAL_FIELD_ORDER, type AnimalFieldKey } from './importSpecs'
@@ -25,6 +26,7 @@ import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
 import {
   ActionsCell,
   ColumnHeads,
+  CreatedAtCell,
   DataHead,
   DataRow,
   DataTable,
@@ -919,6 +921,13 @@ function AnimalForm({
             onChange={(v) => set('note', v)}
           />
         ),
+        created_at: (
+          <CreatedAtField
+            id="animal-created-at"
+            className={INPUT_MOBILE}
+            createdAt={initial?.created_at}
+          />
+        ),
       })}
     </FormModal>
   )
@@ -1090,9 +1099,8 @@ function ExitAnimalModal({
           >
             Notas
           </Label>
-          <textarea
+          <NotesInput
             id="exit-note"
-            className={TEXTAREA_CLS}
             rows={2}
             maxLength={500}
             placeholder={
@@ -1520,6 +1528,12 @@ function AnimalesContent() {
         options: SALUDES,
       }),
       plainCol('notas', 'Notas'),
+      col<Animal>({
+        key: 'created_at',
+        label: 'Fecha creación',
+        filter: 'text',
+        value: (r) => r.created_at ?? '',
+      }),
       plainCol('acciones', 'Acciones', 'right'),
     ],
     ANIMAL_FIELD_ORDER,
@@ -1645,10 +1659,8 @@ function AnimalesContent() {
         setExportBusy(false)
       }
     }
-    // Same request/check/consume flow for every role, admin
-    // included: building the CSV straight from Dexie here
-    // without it meant an admin's export never touched the
-    // backend at all (audit 2.13).
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
     const { approved, id } = await checkExportApproval('animales')
     setExportBusy(false)
@@ -1952,6 +1964,7 @@ function AnimalesContent() {
                 <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                   {r.health_before_exit || '-'}
                 </td>
+                <CreatedAtCell value={r.created_at} />
                 <td className={cn(TD, 'max-w-[200px]')}>
                   <ExpandableNote
                     note={r.note ?? null}
@@ -2235,7 +2248,7 @@ function AnimalesContent() {
             }
           >
             <div className="flex flex-col gap-2">
-              <textarea
+              <NotesInput
                 autoFocus
                 maxLength={500}
                 value={editNoteText}
@@ -2245,7 +2258,6 @@ function AnimalesContent() {
                 }}
                 rows={1}
                 aria-label="Nota del animal"
-                className={TEXTAREA_CLS}
                 placeholder="Escribe una nota sobre este animal…"
               />
               <div className="flex items-center justify-between">

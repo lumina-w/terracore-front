@@ -9,6 +9,7 @@ import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
 import { useNavSession } from './useNavSession'
 import { LogoutConfirm } from './LogoutConfirm'
+import { SidebarFacilitySwitcher } from './SidebarFacilitySwitcher'
 
 /**
  * The menu from the desktop breakpoint (`lg`) up: the same items and actions as
@@ -21,6 +22,8 @@ export interface SidebarNavProps {
   expanded?: boolean
   onProfileClick?: () => void
   moduleAccess: ModuleAccess
+  /** Whether the facility list offers "Todas las sedes" (not in Profesional or Enterprise). */
+  facilityAllowAll?: boolean
 }
 
 export function SidebarNav({
@@ -28,6 +31,7 @@ export function SidebarNav({
   expanded = true,
   onProfileClick,
   moduleAccess,
+  facilityAllowAll = true,
 }: SidebarNavProps) {
   const { me, confirmLogout, keepable, pending, cancelLogout, requestLogout, signOut } =
     useNavSession()
@@ -65,21 +69,13 @@ export function SidebarNav({
           </div>
         </div>
 
-        {/* Farm */}
+        {/* Farm, and the facility picker */}
         {me?.farm_name && (
-          <div
-            className={cn(
-              'mx-3.5 mt-1 mb-2 flex items-center gap-2.5 rounded-xl border border-white/[.08] bg-white/5 px-3 py-2.5',
-              !expanded && 'hidden',
-            )}
-          >
-            <span className="flex size-[30px] shrink-0 items-center justify-center rounded-md bg-sidebar-active text-accent-500">
-              <Icon name="map-pin" size={16} strokeWidth={1.75} />
-            </span>
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
-              {me.farm_name}
-            </p>
-          </div>
+          <SidebarFacilitySwitcher
+            farmName={me.farm_name}
+            expanded={expanded}
+            allowAll={facilityAllowAll}
+          />
         )}
 
         {/* Navigation */}

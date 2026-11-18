@@ -61,14 +61,14 @@ afterEach(() => {
 })
 
 describe('StatementsTab', () => {
-  it('flags fixed and variable costs as not computed', async () => {
+  it('shows fixed and variable costs after the total, as a split of it', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(listOf([ENTERPRISE_ROW]))
     render(<StatementsTab planLevel="enterprise" />)
 
-    const fixed = (await screen.findByText('Costos fijos')).parentElement!
-    expect(fixed).toHaveTextContent('En desarrollo')
-    expect(fixed).not.toHaveTextContent('$')
-    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('En desarrollo')
+    const fixed = (await screen.findByText('De ellos, costos fijos')).parentElement!
+    expect(fixed).toHaveTextContent('$')
+    expect(screen.getByText('De ellos, costos variables')).toBeInTheDocument()
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
     const losses = screen
       .getAllByText('Pérdidas')
       .find((element) => element.parentElement?.textContent?.includes('80.000'))
@@ -79,9 +79,9 @@ describe('StatementsTab', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(listOf([OLD_SEMILLA_ROW]))
     render(<StatementsTab planLevel="enterprise" />)
 
-    expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Gastos del período' })).toBeInTheDocument()
     expect(screen.queryByText('Insumos (compras)')).not.toBeInTheDocument()
-    expect(screen.queryByText('Costos fijos')).not.toBeInTheDocument()
+    expect(screen.queryByText('De ellos, costos fijos')).not.toBeInTheDocument()
     expect(screen.queryByText('Pérdidas')).not.toBeInTheDocument()
     expect(screen.getByText(/se generó con el plan Semilla/)).toBeInTheDocument()
   })
@@ -90,7 +90,7 @@ describe('StatementsTab', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(listOf([{ ...OLD_SEMILLA_ROW, id: 's' }]))
     render(<StatementsTab planLevel="semilla" />)
 
-    expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Gastos del período' })).toBeInTheDocument()
     expect(screen.queryByText(/se generó con el plan/)).not.toBeInTheDocument()
   })
 
@@ -152,7 +152,10 @@ describe('LoteCostsTab', () => {
 
   it('keeps the clarification when there is nothing to list yet', async () => {
     render(<LoteCostsTab />)
-    expect(await screen.findByText(/Sin lotes con costo calculado/)).toBeInTheDocument()
+    expect((await screen.findAllByText('Sin lotes en este mes')).length).toBeGreaterThan(0)
+    expect(
+      screen.getByText('Cuando registres lotes de producción, su costo aparecerá aquí.'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/suma los insumos que consumió el lote/)).toBeInTheDocument()
   })
 })

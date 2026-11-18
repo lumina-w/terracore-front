@@ -75,6 +75,7 @@ export type BackendBatch = {
   cost: string | null
   notes: string
   sale_price?: string | null
+  created_at?: string
 }
 
 /** Stock status, derived on the server: never written by the client. */
@@ -120,4 +121,5 @@ export type LoteProd = {
   notas: string
   /** Sale price per unit (COP). `undefined` leaves it untouched on save. */
   sale_price?: number | null
+  createdAt?: string
 }

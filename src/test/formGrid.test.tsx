@@ -47,7 +47,7 @@ describe('FormGrid', () => {
     expect(cells(container)).toEqual(['half', 'half', 'wide'])
   })
 
-  it('gives a FormGridWide its own row and widens a field left alone before it', () => {
+  it('keeps a FormGridWide on its own row without widening the field before it', () => {
     const { container } = render(
       <FormGrid>
         <input />
@@ -60,6 +60,6 @@ describe('FormGrid', () => {
         <input />
       </FormGrid>,
     )
-    expect(cells(container)).toEqual(['half', 'half', 'wide', 'wide', 'half', 'half'])
+    expect(cells(container)).toEqual(['half', 'half', 'half', 'wide', 'half', 'half'])
   })
 })

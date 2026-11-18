@@ -40,10 +40,15 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
-    // ID is system-assigned; Rama, Animales, Cultivo and Ubicación depend on the
-    // branch of the row, so the parser checks them per row and the file may leave
-    // the column out.
+    // ID, Fecha creación and the costs are system-assigned; Rama follows from the
+    // Tipo; Animales and Cultivo depend on the branch of the row, so the parser
+    // checks them per row and the file may leave the column out.
     optional: [
+      'Fecha creación',
+      'ID',
+      'Rama',
+      'Costo total',
+      'Costo/u',
       'Animales',
       'Cultivo',
       'Área cosechada',
@@ -136,11 +141,12 @@ describe('the required set comes from the parser', () => {
 
   it('Producción: the table reads the parser’s required columns', () => {
     const specs = prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']])
-    for (const s of specs) expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
+    // Sede is the shared column, required in every module's table: a blank cell is
+    // refused once there are several facilities, though the file may omit the column.
+    for (const s of specs.filter((x) => x.col !== 'Sede'))
+      expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
     expect(specs.filter((s) => s.required).map((s) => s.col)).toEqual([
-      'ID',
       'Nombre',
-      'Rama',
       'Tipo',
       'Producto',
       'Fecha prod.',
@@ -154,7 +160,7 @@ describe('the required set comes from the parser', () => {
     ])
   })
 
-  it('Salud Animal lists every column; only Animal, Aplicada and Costo always required', () => {
+  it('Salud Animal lists every column; Animal, Tipo de evento, Aplicada, Veterinario, Horas trabajadas and Costo always required', () => {
     expect(VAC_SPECS.map((s) => s.col)).toEqual([
       'Animal',
       'Tipo de evento',
@@ -168,15 +174,42 @@ describe('the required set comes from the parser', () => {
       'Resultado',
       'Próxima dosis aplicada',
       'Veterinario',
+      'Horas trabajadas',
       'Costo',
-      'Notas',
+      'Fecha creación',
+      'Código',
+      'Hora próxima dosis',
+      'Aplicada por',
+      'Insumo usado',
+      'Cantidad descontada',
+      'Insumo de dosis',
+      'Costo total',
+      'Fecha próxima aplicada',
+      'Registro próxima dosis',
+      'Cantidad usada dosis',
+      'Cantidad dosis',
+      'Unidad insumo dosis',
+      'Costo/u dosis',
+      'Movimiento dosis',
+      'Costo producto',
+      'Estado anterior',
+      'Próxima vencida',
+      'Próxima por vencer',
       'Lote',
       'Hallazgos',
       'Estado nuevo',
+      'Notas',
     ])
     // The rest depend on the event type (a review has no dose): the parser checks them.
     const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
-    expect(required).toEqual(['Animal', 'Aplicada', 'Costo'])
+    expect(required).toEqual([
+      'Animal',
+      'Tipo de evento',
+      'Aplicada',
+      'Veterinario',
+      'Horas trabajadas',
+      'Costo',
+    ])
     expect(required).not.toContain('Próxima dosis aplicada')
     expect(required).not.toContain('Notas')
     expect(VAC_SPECS.find((s) => s.col === 'Próxima dosis aplicada')?.type).toBe('bool')

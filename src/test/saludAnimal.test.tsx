@@ -174,7 +174,7 @@ describe('the next dose and the applied dose', () => {
   it('leaves an empty or unreadable date to the rules that own it', () => {
     expect(isNextDoseBeforeApplied('', '2026-03-09')).toBe(false)
     expect(isNextDoseBeforeApplied('2026-03-10', '')).toBe(false)
-    expect(isNextDoseBeforeApplied('2026-03-10', '—')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', 'n/a')).toBe(false)
     expect(isNextDoseBeforeApplied('10/03/2026', '2026-03-09')).toBe(false)
   })
 

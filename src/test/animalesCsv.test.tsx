@@ -158,6 +158,7 @@ describe('Animales import columns', () => {
       'Valor venta',
       'Nota baja',
       'Salud previa',
+      'Fecha creación',
       'Notas',
     ])
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
@@ -302,8 +303,8 @@ describe('Animales rules the form and the backend apply', () => {
     expect(parse(line('Bovino', '', 'Holstein', 'Leche', '', '"445,5"')).ok).toBe(true)
   })
 
-  it('exposes all 21 columns in canonical order across specs, template and parser', () => {
-    expect(ANIMAL_CSV_COLS).toHaveLength(21)
+  it('exposes all 22 columns in canonical order across specs, template and parser', () => {
+    expect(ANIMAL_CSV_COLS).toHaveLength(22)
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [
       'Finca El Rancho',
     ])
@@ -311,7 +312,7 @@ describe('Animales rules the form and the backend apply', () => {
     expect(specs.find((s) => s.col === 'Sede')?.required).toBe(true)
 
     const templateRows = animalesTemplateRows('Finca El Rancho')
-    for (const r of templateRows) expect(r).toHaveLength(21)
+    for (const r of templateRows) expect(r).toHaveLength(22)
 
     const csv = [ANIMAL_CSV_COLS, ...templateRows].map((r) => r.map(csvEscape).join(',')).join('\n')
     const parsed = parseAnimalesCsv(csv, ctx)

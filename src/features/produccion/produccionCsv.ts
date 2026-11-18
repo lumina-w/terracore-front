@@ -30,34 +30,6 @@ import { deriveCsvOrder } from '@/lib/fieldOrder'
  * order. `ID`, `Disponible`, `Estado` and the costs are computed, so the import
  * reads past them.
  */
-export const EXPORT_HEADERS = [
-  'ID',
-  'Nombre',
-  'Rama',
-  'Tipo',
-  'Producto',
-  'Fecha prod.',
-  'Origen',
-  'Ubicación',
-  'Sede',
-  'Cantidad',
-  'Unidad',
-  'Disponible',
-  'Estado',
-  'Fecha anulación',
-  'Motivo anulación',
-  'Área cosechada',
-  'Insumos',
-  'Costo insumos',
-  'Costo extra',
-  'Costo total',
-  'Costo por unidad',
-  'Precio venta',
-  'Responsable',
-  'Horas',
-  'Notas',
-]
-
 /**
  * Canonical order of Producción fields: shared by the table, the Add/Edit
  * modals and the CSV instructions/template/import.
@@ -85,6 +57,7 @@ export const PROD_FIELD_ORDER = [
   'sale_price',
   'responsable',
   'horas',
+  'created_at',
   'notas',
   'acciones',
 ] as const
@@ -109,10 +82,13 @@ const PROD_CSV_BY_KEY: Partial<Record<ProdFieldKey, string | readonly string[]>>
   voidReason: 'Motivo anulación',
   insumos: 'Insumos',
   costo: 'Costo extra',
+  costoTotal: 'Costo total',
+  costoUnidad: 'Costo/u',
   sale_price: 'Precio venta',
   responsable: 'Responsable',
   horas: 'Horas',
   notas: 'Notas',
+  created_at: 'Fecha creación',
 }
 
 /**
@@ -124,6 +100,9 @@ const PROD_CSV_BY_KEY: Partial<Record<ProdFieldKey, string | readonly string[]>>
  * brings its location).
  */
 export const IMPORT_HEADERS: readonly string[] = deriveCsvOrder(PROD_FIELD_ORDER, PROD_CSV_BY_KEY)
+
+/** Export and import use the same columns and canonical field order. */
+export const EXPORT_HEADERS = IMPORT_HEADERS
 
 export type ImportHeader = (typeof IMPORT_HEADERS)[number]
 
@@ -156,13 +135,16 @@ const LIVESTOCK_EXAMPLE: ExampleRow = {
   'Área cosechada': '',
   Disponible: '85',
   Estado: 'Disponible',
-  'Fecha anulación': '',
-  'Motivo anulación': '',
+  'Fecha anulación': '2026-05-02',
+  'Motivo anulación': 'Registro duplicado',
   Insumos: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
   'Costo extra': '9000',
+  'Costo total': '9000',
+  'Costo/u': '105,88',
   'Precio venta': '3200',
   Responsable: 'ana@finca.co',
   Horas: '2',
+  'Fecha creación': '2026-11-17',
   Notas: 'Ordeño matutino',
 }
 
@@ -183,13 +165,16 @@ const CROP_EXAMPLE: ExampleRow = {
   'Área cosechada': '1,5',
   Disponible: '240',
   Estado: 'Disponible',
-  'Fecha anulación': '',
-  'Motivo anulación': '',
+  'Fecha anulación': '2026-05-04',
+  'Motivo anulación': 'Registro duplicado',
   Insumos: 'Fertilizante 50 kg',
   'Costo extra': '50000',
+  'Costo total': '50000',
+  'Costo/u': '208,33',
   'Precio venta': '9500',
   Responsable: 'ana@finca.co',
   Horas: '6',
+  'Fecha creación': '2026-11-17',
   Notas: 'Primera recolección',
 }
 
@@ -275,7 +260,8 @@ export function rowsToCSV(
         r.producto,
         r.productoNombre ?? '',
         r.fecha,
-        originOf(r),
+        r.rama === 'pecuaria' ? originOf(r) : '',
+        r.rama === 'agricola' ? originOf(r) : '',
         r.ubicacion ?? '',
         r.facility ? (resolveFacility(r.facility) ?? '') : '',
         commaDecimal(r.cantidad),
@@ -286,13 +272,13 @@ export function rowsToCSV(
         r.voidReason ?? '',
         commaDecimal(r.area),
         formatSupplies(r.suppliesUsed),
-        commaDecimal(cost.supplies),
         commaDecimal(cost.extra),
         commaDecimal(cost.total),
         cost.perUnit != null ? commaDecimal(Math.round(cost.perUnit * 100) / 100) : '',
         commaDecimal(r.sale_price),
         r.responsable ? (resolveUser(r.responsable) ?? r.responsable) : '',
         commaDecimal(r.horas),
+        r.createdAt ? r.createdAt.slice(0, 10) : '',
         r.notas || '',
       ]
         .map(csvEscape)
@@ -399,14 +385,11 @@ function branchFromCell(raw: string): Branch | null {
 }
 
 const REQUIRED_COLUMNS: ImportHeader[] = [
-  'ID',
   'Nombre',
-  'Rama',
   'Tipo',
   'Producto',
   'Fecha prod.',
   'Ubicación',
-  'Sede',
   'Cantidad',
   'Unidad',
   'Costo extra',
@@ -503,8 +486,8 @@ export function parseProduccionRows(
     // The branch is required and must match the type when the type fixes one.
     const fixedBranch = productType ? TYPE_INFO[productType].branch : null
     const cellBranch = rawRama ? branchFromCell(rawRama) : null
-    if (!rawRama) rowErrors.push('Rama vacía')
-    else if (!cellBranch) rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
+    if (rawRama && !cellBranch)
+      rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
     if (fixedBranch && cellBranch && cellBranch !== fixedBranch)
       rowErrors.push(`Rama "${rawRama}" no corresponde al tipo ${rawTipo}`)
     const rama: Branch = fixedBranch ?? cellBranch ?? (rawCultivo ? 'agricola' : 'pecuaria')

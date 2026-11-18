@@ -20,11 +20,17 @@ import {
   type InsumoFieldKey,
 } from './importSpecs'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
-import { FormFacility } from '@/components/molecules/form-modal'
+import { FormFacility, NotesInput } from '@/components/molecules/form-modal'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+} from '@/components/molecules/form-validity'
 import { ComboInput } from '@/components/molecules/combo-input'
 import {
   ActionsCell,
+  CreatedAtCell,
   ColumnHeads,
   DataHead,
   DataRow,
@@ -173,8 +179,10 @@ function toCSV(rows: Insumo[], facilityName: (id?: string | null) => string) {
         commaDecimal(r.minimo),
         r.ubicacion ?? '',
         facilityName(r.facility),
+        getStockLevel(r.cantidad, r.minimo),
         r.ultimaCompra,
         commaDecimal(r.unit_cost),
+        r.createdAt?.slice(0, 10) ?? '',
         r.nota ?? '',
       ]
         .map(csvEscape)
@@ -264,6 +272,8 @@ function Field({
   className?: string
   children: React.ReactNode
 }) {
+  const fieldId = React.useId()
+  useReportRequiredField(fieldId, Boolean(required), controlledFieldIsFilled(children))
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <span className="text-sm font-semibold text-foreground">
@@ -279,9 +289,6 @@ function Field({
     </div>
   )
 }
-
-const TEXTAREA_CLS =
-  'w-full min-h-10 resize-none rounded-lg border border-border bg-white px-3 py-2 text-md text-foreground placeholder:text-placeholder field-sizing-content transition-[border-color,box-shadow] duration-[120ms] focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring max-md:rounded-xl'
 
 function RequiredNote() {
   return (
@@ -563,6 +570,20 @@ export function InsumoForm({
                 onChange={(v) => set('facility', v)}
               />
             ),
+            _stock: (
+              <InputGroup label="Stock">
+                <Input
+                  className={MOBILE_FIELD}
+                  value={getStockLevel(
+                    quantityFromClean(d.cantidad) ?? 0,
+                    quantityFromClean(d.minimo) ?? 0,
+                  )}
+                  disabled
+                  readOnly
+                  disabledTip="El sistema lo calcula con la cantidad y el mínimo."
+                />
+              </InputGroup>
+            ),
             ultimaCompra: (
               <Field label="Última compra" optional>
                 <DatePickerInput
@@ -587,8 +608,7 @@ export function InsumoForm({
             ),
             nota: (
               <Field label="Notas" optional>
-                <textarea
-                  className={TEXTAREA_CLS}
+                <NotesInput
                   rows={1}
                   maxLength={500}
                   placeholder="Observaciones sobre este insumo…"
@@ -599,6 +619,15 @@ export function InsumoForm({
                   {d.nota.length}/500
                 </span>
               </Field>
+            ),
+            created_at: (
+              <InputGroup label="Fecha de creación">
+                <CreatedAtValue
+                  id="supply-created-at"
+                  className={MOBILE_FIELD}
+                  createdAt={initial?.createdAt}
+                />
+              </InputGroup>
             ),
           })}
         </FormGrid>
@@ -1419,6 +1448,12 @@ function InsumosContent() {
             format: 'money',
             value: (r) => r.unit_cost ?? null,
           }),
+          col<InsumoRow>({
+            key: 'created_at',
+            label: 'Fecha creación',
+            filter: 'text',
+            value: (r) => r.createdAt ?? '',
+          }),
           plainCol<InsumoRow>('nota', 'Notas'),
           plainCol<InsumoRow>('acciones', 'Acciones', 'right'),
         ],
@@ -1529,10 +1564,8 @@ function InsumosContent() {
         setExportBusy(false)
       }
     }
-    // Same request/check/consume flow for every role, admin
-    // included: an admin auto-approving their own request
-    // skipped the backend's actual approval gate (audit
-    // 2.13 follow-up).
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
     const { approved, id } = await checkExportApproval('insumos')
     setExportBusy(false)
@@ -1846,6 +1879,7 @@ function InsumosContent() {
                     >
                       {fmtCOP(r.unit_cost)}
                     </td>
+                    <CreatedAtCell value={r.createdAt} />
                     <td className={cn(TD, 'max-w-[200px]')}>
                       <ExpandableNote
                         note={r.nota ?? null}
@@ -2070,8 +2104,7 @@ function InsumosContent() {
                       onClose={() => setModal(null)}
                     />
                     <div className="flex flex-1 flex-col gap-1 px-6 py-5">
-                      <textarea
-                        className={TEXTAREA_CLS}
+                      <NotesInput
                         rows={1}
                         maxLength={500}
                         autoFocus

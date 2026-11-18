@@ -64,6 +64,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     facility: b.facility ?? null,
     contenidoPorUnidad: b.content_per_unit != null ? Number(b.content_per_unit) : null,
     contenidoUnidad: b.content_unit ?? '',
+    createdAt: b.created_at ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }

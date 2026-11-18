@@ -145,6 +145,7 @@ export function validateWorkerEligibility(
   workers: Worker[],
   usuarios: Usuario[],
   entries: ModuleWorkEntry[],
+  facilityId?: string | null,
 ): { ok: true } | { ok: false; reason: string } {
   const worker = workers.find((w) => w.id === workerId)
   if (!worker || !worker.user) {
@@ -170,6 +171,7 @@ export function validateWorkerEligibility(
     (e) =>
       (e.source === 'produccion' || e.source === 'salud') &&
       e.hours > 0 &&
+      (facilityId === undefined || e.facility === facilityId) &&
       (e.workerId === worker.id || e.userId === worker.user),
   )
   if (!hasWorked) {

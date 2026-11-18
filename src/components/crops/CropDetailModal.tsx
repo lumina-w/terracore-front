@@ -89,6 +89,7 @@ export function CropDetailModal({
   onDelete,
   onCloseCycle,
   onReopenCycle,
+  onPartialLoss,
 }: CropDetailModalProps) {
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -213,6 +214,15 @@ export function CropDetailModal({
           onDelete={onDelete ? () => onDelete(crop) : undefined}
           onEdit={onEdit ? () => onEdit(crop) : undefined}
           moreActions={[
+            ...(!closed && onPartialLoss
+              ? [
+                  {
+                    label: 'Registrar pérdida parcial',
+                    icon: 'cloud-hail',
+                    onClick: () => onPartialLoss(crop),
+                  },
+                ]
+              : []),
             ...(!closed && onCloseCycle
               ? [
                   {

@@ -22,6 +22,7 @@ function localTables() {
     db.work_logs,
     db.payments,
     db.batch_movements,
+    db.tool_maintenances,
     db.locations,
     db.pending_actions,
     db.outbox,

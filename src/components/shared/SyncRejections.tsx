@@ -15,6 +15,7 @@ const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   animals: 'Animales',
   supplies: 'Insumos',
   tools: 'Herramientas',
+  tool_maintenances: 'Mantenimientos de herramientas',
   production_batches: 'Producción',
   vaccine_records: 'Salud animal',
   crops: 'Cultivos',

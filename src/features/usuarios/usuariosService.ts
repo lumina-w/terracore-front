@@ -50,6 +50,7 @@ export function fromBackend(b: BackendUser): Usuario {
     // `last_login: null` means "never signed in"; a missing key means the API does not share it.
     ultimoAccesoVisible: 'last_login' in b,
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
+    createdAt: b.created_at ?? '',
     pending: b._pending === true ? true : undefined,
   }
 }

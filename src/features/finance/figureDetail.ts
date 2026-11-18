@@ -31,6 +31,8 @@ export const FIGURE_LABEL: Record<DetailFigure, string> = {
   pagos: 'Pagos del período',
   por_cobrar: 'Por cobrar',
   por_pagar: 'Por pagar',
+  herramientas: 'Mantenimiento de herramientas',
+  perdidas: 'Pérdidas del período',
 }
 
 /** The records behind one figure, from the server (`/finance/summary/detail/`). */
@@ -260,6 +262,33 @@ export function localFigureDetail(
               (p) => num(p.total_amount),
             ),
           ]
+  }
+  if (figure === 'herramientas') {
+    // A maintenance takes its tool's facility, as on the server.
+    const tools = new Map(snap.tools.map((t) => [String(t.id), t]))
+    rows = (snap.toolMaintenances ?? []).flatMap((m): DetailRow[] => {
+      const tool = tools.get(String(m.tool))
+      if (!tool || !inFacility(tool) || !within(day(m.date))) return []
+      return [
+        {
+          model: 'tool',
+          id: String(tool.id),
+          date: day(m.date),
+          label: `Mantenimiento: ${String(tool.name ?? '')}`,
+          amount: num(m.cost),
+        },
+      ]
+    })
+  } else if (figure === 'perdidas') {
+    rows = snap.losses
+      .filter((l) => inFacility(l) && within(day(l.occurred_at)))
+      .map((l) => ({
+        model: 'loss',
+        id: String(l.id),
+        date: day(l.occurred_at),
+        label: String(l.description || l.cause || 'Pérdida'),
+        amount: num(l.estimated_value),
+      }))
   }
   rows.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   return {

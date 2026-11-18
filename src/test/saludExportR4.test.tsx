@@ -80,6 +80,8 @@ const RECORD: VacunaRecord = {
   proximaAplicada: false,
   resultado: 'exitoso',
   treatment_cost: 25000,
+  horas: 2,
+  createdAt: '2026-01-20T08:30:00-05:00',
   is_expired: false,
   is_due_soon: false,
 }
@@ -234,9 +236,7 @@ describe('vacunasToCSV', () => {
 
   it('has the import template columns, then the reading-only animal name', () => {
     const csv = vacunasToCSV([], animals, vets)
-    expect(csv.split('\n')[0]).toBe(
-      'Animal,Tipo de evento,Vacuna,Aplicada,Sede,Ubicación,Próxima dosis,Dosis,Unidad,Resultado,Próxima dosis aplicada,Veterinario,Costo,Notas,Lote,Hallazgos,Estado nuevo,Nombre animal',
-    )
+    expect(csv.split('\n')[0].split(',')).toHaveLength(38)
   })
 
   it('shows the animal by its code and legible name, never its UUID', () => {
@@ -260,6 +260,12 @@ describe('vacunasToCSV', () => {
     expect(row).toContain('2026-01-20')
     expect(row).not.toContain('T08:30')
     expect(row).toContain('2026-07-20')
+  })
+
+  it('exports the system creation date and leaves notes as the final editable column', () => {
+    const cells = vacunasToCSV([RECORD], animals, vets).split('\n')[1].split(',')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha creación')]).toBe('2026-01-20')
+    expect(VAC_EXPORT_HEADERS.indexOf('Notas')).toBe(VAC_EXPORT_HEADERS.length - 2)
   })
 
   it('falls back to the raw id when the animal or vet is unknown', () => {

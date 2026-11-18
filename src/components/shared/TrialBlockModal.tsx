@@ -3,6 +3,8 @@ import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { getPlanDetails } from '@/lib/planRecommendation'
+import { isPlanSellable } from '@/lib/plan'
+import { readStatusCache } from '@/lib/statusCache'
 
 const PRECIOS_URL = 'https://terracoreapp.co/#precios'
 
@@ -11,8 +13,10 @@ interface Props {
   onClose: () => void
 }
 
-export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
-  const details = getPlanDetails(plan)
+export function TrialBlockModal({ plan, onClose }: Props) {
+  // The plan to buy is the tenant's own; one that cannot be activated yet falls back to Semilla.
+  const own = (plan ?? readStatusCache<{ plan?: string }>()?.plan ?? 'SEMILLA').toUpperCase()
+  const details = getPlanDetails(isPlanSellable(own) ? own : 'SEMILLA')
 
   return (
     <DialogCard

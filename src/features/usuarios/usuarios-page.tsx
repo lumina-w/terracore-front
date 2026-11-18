@@ -4,6 +4,10 @@ import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+} from '@/components/molecules/form-validity'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
 import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
@@ -38,7 +42,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
-import { documentError } from '@/lib/document'
+import { documentError, type DocumentType } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
 import { filteredInput, filterJobTitle, filterPersonName } from '@/lib/textRules'
 import { cn } from '@/lib/utils'
@@ -361,6 +365,8 @@ function Field({
   children: React.ReactNode
   required?: boolean
 }) {
+  const fieldId = React.useId()
+  useReportRequiredField(fieldId, required, controlledFieldIsFilled(children))
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-foreground">
@@ -686,18 +692,22 @@ function InviteForm({
     correo: '',
     telefono: '',
     position: '',
+    documentoTipo: '' as DocumentType | '',
+    documento: '',
     ingreso: todayInBogota(),
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
   const phoneMsg = isBlank(d.telefono) ? null : phoneError(d.telefono)
+  const docMsg = documentError(d.documentoTipo, d.documento, true)
   // Every field but the notes is required; the invitation has no notes.
   const valid =
     d.nombre.trim().length >= 2 &&
     emailOk &&
     !phoneMsg &&
     !isBlank(d.telefono) &&
-    !isBlank(d.position)
+    !isBlank(d.position) &&
+    !docMsg
 
   return (
     <ModalFrame
@@ -730,7 +740,8 @@ function InviteForm({
                   ingreso: d.ingreso,
                   farm_name: '',
                   nit: '',
-                  documento: '',
+                  documento: d.documento,
+                  documentoTipo: d.documentoTipo,
                   company_direction: '',
                   avatar: null,
                 })
@@ -793,6 +804,27 @@ function InviteForm({
           />
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
         </div>
+
+        <FormGridWide>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-foreground">
+              Documento de identidad
+              <span aria-hidden="true" className="ml-0.5 text-accent">
+                *
+              </span>
+            </span>
+            <DocumentField
+              sideBySide
+              type={d.documentoTipo}
+              number={d.documento}
+              onType={(t) => set('documentoTipo', t)}
+              onNumber={(n) => set('documento', n)}
+              invalid={Boolean(docMsg)}
+              className={cn('h-10', mobileField)}
+            />
+            {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
+          </div>
+        </FormGridWide>
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
@@ -1871,14 +1903,15 @@ function UsuariosContent() {
           })}
         </ul>
       )}
-      <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
-        <span>
-          {filtered.length === data.length
-            ? `${data.length} usuarios en total`
-            : `Mostrando ${filtered.length} de ${data.length} usuarios`}
-        </span>
-        {hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
-      </div>
+      {hasFilter && (
+        <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
+          <span>
+            {filtered.length < data.length &&
+              `Mostrando ${filtered.length} de ${data.length} usuarios`}
+          </span>
+          <ClearFiltersButton size="sm" onClick={clearAll} />
+        </div>
+      )}
 
       {/* Modals */}
       {modal?.kind === 'new' && (

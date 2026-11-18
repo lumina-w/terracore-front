@@ -2,7 +2,7 @@ import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useRole } from '@/hooks/useRole'
 import { fmtLongDate } from '@/lib/dates'
-import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS, type PlanLimit } from '@/lib/plan'
+import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS, upgradeOffer, type PlanLimit } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { PLAN_COLOR, STATUS_COLOR, STATUS_LABEL } from '@/features/billing/labels'
 import {
@@ -88,7 +88,8 @@ function UsageTile({ icon, label, usage }: { icon: string; label: string; usage:
   const capped = usage.limit !== null
   const pct =
     capped && usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0
-  const next = usage.next_plan ? displayName(usage.next_plan) : null
+  const offer = upgradeOffer(usage.next_plan)
+  const next = offer ? displayName(offer) : null
   return (
     <div
       className={cn(
@@ -222,7 +223,7 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
           <div className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3">
             <p className="m-0 flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Icon name="sparkles" size={15} className="text-accent" />
-              Prueba el plan {displayName(next)}
+              Mejora al plan {displayName(next)}
             </p>
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-sm text-muted-foreground">
               {PLAN_HIGHLIGHTS[next].map((item) => (

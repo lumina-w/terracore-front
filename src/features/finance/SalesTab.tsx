@@ -6,7 +6,13 @@ import { Icon } from '@/components/ui/icon'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -16,6 +22,8 @@ import {
 } from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { SearchField } from '@/components/molecules/search-field'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
@@ -104,7 +112,7 @@ function emptyDraft(facilityId: string | null): SaleDraft {
 }
 
 function toDraft(s: Sale): SaleDraft {
-  const { id: _id, total: _total, pending: _pending, ...draft } = s
+  const { id: _id, total: _total, createdAt: _createdAt, pending: _pending, ...draft } = s
   return draft
 }
 
@@ -113,6 +121,7 @@ export function SaleForm({
   editingId,
   title,
   isNew = false,
+  createdAt,
   allSales,
   batches,
   onClose,
@@ -122,6 +131,7 @@ export function SaleForm({
   editingId?: string
   title: string
   isNew?: boolean
+  createdAt?: string
   allSales: Sale[]
   batches: BatchOption[]
   onClose: () => void
@@ -272,16 +282,19 @@ export function SaleForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
+        <Field id="sale-created-at" label="Fecha de creación">
+          <CreatedAtValue id="sale-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="sale-notes" label="Notas" optional>
+          <NotesInput
+            id="sale-notes"
+            rows={2}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
       </FormGrid>
-      <Field id="sale-notes" label="Notas" optional>
-        <textarea
-          id="sale-notes"
-          rows={2}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
     </ModalShell>
   )
 }
@@ -401,6 +414,12 @@ export function SalesTab({
         label: 'Sede',
         filter: 'list',
         value: (s) => facilityNameOf(s.facility),
+      }),
+      col<Sale>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (s) => s.createdAt,
       }),
       plainCol<Sale>('notas', 'Notas'),
       plainCol<Sale>('acciones', 'Acciones', 'right'),
@@ -654,6 +673,7 @@ export function SalesTab({
                         </Badge>
                       </td>
                       <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
+                      <CreatedAtCell value={s.createdAt} />
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
                       <td className={tdCls}>
                         <RowActions
@@ -687,6 +707,7 @@ export function SalesTab({
           })()}
           title="Nueva venta"
           isNew
+          createdAt={undefined}
           allSales={allSales}
           batches={batches}
           onClose={() => {
@@ -704,6 +725,7 @@ export function SalesTab({
           initial={toDraft(editing)}
           editingId={editing.id}
           title="Editar venta"
+          createdAt={editing.createdAt}
           allSales={allSales}
           batches={batches}
           onClose={() => setEditing(null)}

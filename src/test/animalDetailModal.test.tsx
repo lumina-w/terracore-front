@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { fetchAllPages } from '@/services/auth'
 
 vi.mock('@/services/auth', () => ({ fetchAllPages: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/context/facility-context', () => ({
@@ -66,5 +67,28 @@ describe('animal detail', () => {
       />,
     )
     expect(screen.getByText('Se donó a la vereda')).toBeInTheDocument()
+  })
+
+  it('lists no alert for a next dose that was already applied', async () => {
+    const soon = new Date()
+    soon.setDate(soon.getDate() + 5)
+    const day = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`
+    const dose = (id: string, applied: boolean) => ({
+      id,
+      code: id,
+      animal: 'u1',
+      vaccine_name: id === 'v1' ? 'Aftosa' : 'Rabia',
+      applied_at: '2026-01-10',
+      expires_at: day,
+      next_dose_applied: applied,
+      result: 'exitoso',
+      dose: '2',
+      unit: 'ml',
+    })
+    vi.mocked(fetchAllPages).mockResolvedValueOnce([dose('v1', true), dose('v2', false)])
+    render(<AnimalDetailModal animal={base} isOpen onClose={() => {}} />)
+    expect(await screen.findByText(/Historial sanitario \(1\)/)).toBeInTheDocument()
+    expect(screen.getByText('Rabia')).toBeInTheDocument()
+    expect(screen.queryByText('Aftosa')).not.toBeInTheDocument()
   })
 })

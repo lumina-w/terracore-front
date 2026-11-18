@@ -15,7 +15,14 @@ describe('summaryPeriod list helpers', () => {
 
   it('starts LIST_PERIODS with Este mes followed by the rest', () => {
     expect(LIST_PERIODS[0]).toEqual({ id: 'month', label: 'Este mes' })
-    expect(LIST_PERIODS.map((p) => p.id)).toEqual(['month', 'last_month', 'year', 'all', 'custom'])
+    expect(LIST_PERIODS.map((p) => p.id)).toEqual([
+      'month',
+      'last_month',
+      'semester',
+      'year',
+      'all',
+      'custom',
+    ])
   })
 
   it('returns null range for all and keeps all items', () => {

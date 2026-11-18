@@ -9,7 +9,13 @@ import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-c
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -19,6 +25,8 @@ import {
 } from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
@@ -73,7 +81,7 @@ function emptyDraft(facilityId: string | null): ExpenseDraft {
 }
 
 function toDraft(e: Expense): ExpenseDraft {
-  const { id: _id, pending: _pending, ...draft } = e
+  const { id: _id, createdAt: _createdAt, pending: _pending, ...draft } = e
   return draft
 }
 
@@ -81,6 +89,7 @@ export function ExpenseForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   workers,
   onClose,
   onSave,
@@ -88,6 +97,7 @@ export function ExpenseForm({
   initial: ExpenseDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   workers: Worker[]
   onClose: () => void
   onSave: (draft: ExpenseDraft) => Promise<void>
@@ -116,7 +126,13 @@ export function ExpenseForm({
       return setError('Para un gasto de personal debes seleccionar el trabajador.')
     }
     if (draft.worker) {
-      const check = validateWorkerEligibility(draft.worker, workers, usuarios, workEntries)
+      const check = validateWorkerEligibility(
+        draft.worker,
+        workers,
+        usuarios,
+        workEntries,
+        draft.facility,
+      )
       if (!check.ok) return setError(check.reason)
     }
     if (draft.periodStart && draft.periodEnd && draft.periodEnd < draft.periodStart) {
@@ -232,29 +248,32 @@ export function ExpenseForm({
             Ligado a un lote, entra en su costo y cuenta al vender el lote, no como gasto del mes.
           </p>
         </Field>
+        <Field id="expense-events" label="Eventos de salud atendidos" optional>
+          <MultiSelect
+            id="expense-events"
+            values={draft.healthEvents}
+            options={links.events}
+            placeholder="Ninguno"
+            onChange={(v) => set('healthEvents', v)}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Si una jornada cubrió varios animales, registra el gasto una vez y elige sus eventos: se
+            reparte entre ellos para su costo directo.
+          </p>
+        </Field>
+        <Field id="expense-created-at" label="Fecha de creación">
+          <CreatedAtValue id="expense-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="expense-notes" label="Notas" optional>
+          <NotesInput
+            id="expense-notes"
+            rows={2}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
       </FormGrid>
-      <Field id="expense-events" label="Eventos de salud atendidos" optional>
-        <MultiSelect
-          id="expense-events"
-          values={draft.healthEvents}
-          options={links.events}
-          placeholder="Ninguno"
-          onChange={(v) => set('healthEvents', v)}
-        />
-        <p className="mt-1 text-xs text-muted-foreground">
-          Si una jornada cubrió varios animales, registra el gasto una vez y elige sus eventos: se
-          reparte entre ellos para su costo directo.
-        </p>
-      </Field>
-      <Field id="expense-notes" label="Notas" optional>
-        <textarea
-          id="expense-notes"
-          rows={2}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
     </ModalShell>
   )
 }
@@ -385,6 +404,12 @@ export function ExpensesTab({
         label: 'Sede',
         filter: 'list',
         value: (e) => facilityNameOf(e.facility),
+      }),
+      col<Expense>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (e) => e.createdAt,
       }),
       plainCol<Expense>('notas', 'Notas'),
       plainCol<Expense>('acciones', 'Acciones', 'right'),
@@ -638,6 +663,7 @@ export function ExpensesTab({
                         />
                       </td>
                       <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
+                      <CreatedAtCell value={e.createdAt} />
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{e.notes || '-'}</td>
                       <td className={tdCls}>
                         <RowActions
@@ -667,6 +693,7 @@ export function ExpensesTab({
           initial={emptyDraft(facilityId)}
           title="Nuevo gasto"
           isNew
+          createdAt={undefined}
           workers={workers}
           onClose={() => setCreating(false)}
           onSave={async (d) => {
@@ -679,6 +706,7 @@ export function ExpensesTab({
         <ExpenseForm
           initial={toDraft(editing)}
           title="Editar gasto"
+          createdAt={editing.createdAt}
           workers={workers}
           onClose={() => setEditing(null)}
           onSave={async (d) => {

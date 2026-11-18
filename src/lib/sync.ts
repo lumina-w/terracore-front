@@ -27,6 +27,7 @@ export const SYNC_MODELS = [
   'animals',
   'supplies',
   'tools',
+  'tool_maintenances',
   'production_batches',
   'batch_movements',
   'vaccine_records',

@@ -40,6 +40,7 @@ export function animalesToCsv(
         r.exit_reason != null ? commaDecimal(r.sale_value) : '',
         r.exit_note ?? '',
         r.health_before_exit ?? '',
+        r.created_at ?? '',
         r.note ?? '',
       ]
         .map(csvEscape)

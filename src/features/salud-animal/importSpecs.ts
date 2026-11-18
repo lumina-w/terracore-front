@@ -35,6 +35,7 @@ export const VAC_FIELD_ORDER = [
   'aplicadaPor',
   'treatment_cost',
   'costo',
+  'created_at',
   'notas',
   'acciones',
 ] as const
@@ -53,8 +54,10 @@ const VAC_CSV_BY_KEY: Partial<Record<VacFieldKey, string | readonly string[]>> =
   resultado: 'Resultado',
   estadoProxima: 'Próxima dosis aplicada',
   veterinario: 'Veterinario',
+  horas: 'Horas trabajadas',
   treatment_cost: 'Costo',
   notas: 'Notas',
+  created_at: 'Fecha creación',
 }
 
 /**
@@ -62,19 +65,46 @@ const VAC_CSV_BY_KEY: Partial<Record<VacFieldKey, string | readonly string[]>> =
  * next to Dosis), then the ones the table does not show as their own column.
  * Template, spec table, preview and export all use it.
  */
-export const VAC_COLUMNS: readonly string[] = deriveCsvOrder(VAC_FIELD_ORDER, VAC_CSV_BY_KEY, [
+export const VAC_COLUMNS: readonly string[] = [
+  ...deriveCsvOrder(VAC_FIELD_ORDER, VAC_CSV_BY_KEY).filter((column) => column !== 'Notas'),
+  'Código',
+  'Hora próxima dosis',
+  'Aplicada por',
+  'Insumo usado',
+  'Cantidad descontada',
+  'Insumo de dosis',
+  'Costo total',
+  'Fecha próxima aplicada',
+  'Registro próxima dosis',
+  'Cantidad usada dosis',
+  'Cantidad dosis',
+  'Unidad insumo dosis',
+  'Costo/u dosis',
+  'Movimiento dosis',
+  'Costo producto',
+  'Estado anterior',
+  'Próxima vencida',
+  'Próxima por vencer',
   'Lote',
   'Hallazgos',
   'Estado nuevo',
-])
+  'Notas',
+]
 
 /** Always required; the rest depend on the event type (see vacImportSpecs) or are optional. */
-export const VAC_REQUIRED_COLS: string[] = ['Animal', 'Aplicada', 'Costo']
+export const VAC_REQUIRED_COLS: string[] = [
+  'Animal',
+  'Tipo de evento',
+  'Aplicada',
+  'Veterinario',
+  'Horas trabajadas',
+  'Costo',
+]
 
 /** Columns that may be missing from the file: every one but the always-required. */
 export const VAC_OPTIONAL_COLS: string[] = VAC_COLUMNS.filter((c) => !VAC_REQUIRED_COLS.includes(c))
 
-/** Accepted values of Tipo de evento. Empty is a vaccination. */
+/** Accepted values of Tipo de evento. */
 export const VAC_TYPE_OPTIONS = ['Vacunación', 'Tratamiento', 'Revisión', 'Cambio de estado']
 
 /** Accepted values of Estado nuevo. Fallecido goes through the animal's exit. */
@@ -106,6 +136,53 @@ export function vacImportSpecs(
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
+      col: 'Fecha creación',
+      type: 'date',
+      desc: 'Fecha en que se creó el registro',
+      ex: '2026-11-17',
+      rule: {
+        format: 'YYYY-MM-DD',
+        rules: ['La asigna el sistema al importar. No la edites ni la llenes manualmente.'],
+      },
+    },
+    ...[
+      'Código',
+      'Hora próxima dosis',
+      'Aplicada por',
+      'Insumo usado',
+      'Cantidad descontada',
+      'Insumo de dosis',
+      'Costo total',
+      'Fecha próxima aplicada',
+      'Registro próxima dosis',
+      'Cantidad usada dosis',
+      'Cantidad dosis',
+      'Unidad insumo dosis',
+      'Costo/u dosis',
+      'Movimiento dosis',
+      'Costo producto',
+      'Estado anterior',
+      'Próxima vencida',
+      'Próxima por vencer',
+    ].map((col) => ({
+      col,
+      type: 'text' as const,
+      desc: 'Valor generado por el sistema',
+      ex: col.includes('Código')
+        ? 'VAC-001'
+        : col.includes('Hora')
+          ? '08:30'
+          : col.includes('Costo')
+            ? '25000'
+            : col.includes('Fecha')
+              ? '2026-03-14'
+              : 'No aplica',
+      rule: {
+        format: 'texto',
+        rules: ['Solo referencia: el sistema lo calcula y no se importa manualmente.'],
+      },
+    })),
+    {
       col: 'Animal',
       type: 'option',
       desc: 'Animal al que corresponde el evento',
@@ -128,7 +205,7 @@ export function vacImportSpecs(
       type: 'option',
       desc: 'Qué se registró',
       ex: 'Vacunación',
-      rule: optionsRule(VAC_TYPE_OPTIONS, ['Si se deja vacía se importa como Vacunación']),
+      rule: optionsRule(VAC_TYPE_OPTIONS),
     },
     {
       col: 'Vacuna',
@@ -164,7 +241,7 @@ export function vacImportSpecs(
       col: 'Sede',
       type: 'option',
       desc: 'Sede donde estaba el animal ese día',
-      ex: '',
+      ex: facilityNames[0] ?? 'Finca principal',
       exEmpty: 'Vacía: se toma del historial del animal',
       rule: {
         format: 'Una sede de la lista',
@@ -179,7 +256,7 @@ export function vacImportSpecs(
       col: 'Ubicación',
       type: 'text',
       desc: 'Ubicación (potrero, corral) donde estaba el animal ese día',
-      ex: '',
+      ex: 'Potrero 1',
       exEmpty: 'Vacía: se toma del historial del animal',
       rule: textRule(LOCATION_MAX, [
         'Si la dejas vacía, TerraCore la toma del historial del animal en la fecha Aplicada',
@@ -239,8 +316,7 @@ export function vacImportSpecs(
       col: 'Veterinario',
       type: 'option',
       desc: 'Veterinario o responsable del evento',
-      ex: '',
-      exEmpty: 'Vacía: sin veterinario',
+      ex: vetNames[0] ?? 'Ana Gómez',
       rule: {
         format: 'nombre_usuario',
         values:
@@ -251,9 +327,15 @@ export function vacImportSpecs(
           'Conexión interna: el sistema valida el nombre o correo y lo enlaza con el usuario',
           'Si dos usuarios se llaman igual, escribe su correo',
           'En el formulario se elige de la lista',
-          'Puede ir vacía',
         ],
       },
+    },
+    {
+      col: 'Horas trabajadas',
+      type: 'number',
+      desc: 'Horas trabajadas en el evento',
+      ex: '2',
+      rule: decimalRule(2, ['Mayor o igual a 0']),
     },
     moneySpec('Costo', 'Costo extra en COP (mano de obra u otros gastos)', '25000'),
     {
@@ -267,7 +349,7 @@ export function vacImportSpecs(
       col: 'Hallazgos',
       type: 'text',
       desc: 'Lo que encontró la revisión',
-      ex: '',
+      ex: 'Sin hallazgos',
       exEmpty: 'Vacía: solo se llena en una Revisión',
       rule: textRule(VAC_NOTES_MAX, [
         'Obligatoria en Revisión',
@@ -278,7 +360,7 @@ export function vacImportSpecs(
       col: 'Estado nuevo',
       type: 'option',
       desc: 'Estado de salud que queda en el animal',
-      ex: '',
+      ex: 'En tratamiento',
       exEmpty: 'Vacía: solo se llena en un Cambio de estado',
       rule: optionsRule(VAC_STATUS_OPTIONS, [
         'Obligatorio en Cambio de estado',

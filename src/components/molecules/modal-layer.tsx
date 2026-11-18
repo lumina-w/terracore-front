@@ -1,4 +1,5 @@
 import React from 'react'
+import { FormValidityProvider } from './form-validity'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import {
@@ -59,7 +60,11 @@ export function ModalLayer({
       {children}
     </div>
   )
-  return portal ? createPortal(layer, document.body) : layer
+  return (
+    <FormValidityProvider>
+      {portal ? createPortal(layer, document.body) : layer}
+    </FormValidityProvider>
+  )
 }
 
 /**

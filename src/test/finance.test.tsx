@@ -34,7 +34,7 @@ describe('finance tabs by plan level', () => {
     'rentabilidad',
   ]
 
-  it('semilla gets the money records, the history, the profitability and resources', () => {
+  it('semilla gets the money records, the history and resources', () => {
     expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
@@ -119,27 +119,22 @@ describe('SummaryTab plan gating', () => {
     expect(screen.getByText('Pérdidas')).toBeInTheDocument()
   })
 
-  it('flags fixed and variable costs as not computed instead of showing $0', () => {
+  it('shows the fixed and variable costs the backend computes', () => {
     render(
       <SummaryTab
         summary={{
           ...BASE_SUMMARY,
           plan_level: 'enterprise',
           gastos: GASTOS,
-          costos_fijos: 0,
-          costos_variables: 0,
+          costos_fijos: 120_000,
+          costos_variables: 45_000,
           perdidas: 80_000,
         }}
       />,
     )
-    const fixed = screen.getByText('Costos fijos').parentElement!
-    const variable = screen.getByText('Costos variables').parentElement!
-    expect(fixed).toHaveTextContent('En desarrollo')
-    expect(variable).toHaveTextContent('En desarrollo')
-    expect(fixed).not.toHaveTextContent('$')
-    expect(variable).not.toHaveTextContent('$')
-    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
-    // Losses are real data and keep their amount.
+    expect(screen.getByText('Costos fijos').parentElement).toHaveTextContent('120.000')
+    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('45.000')
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
     expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
   })
 

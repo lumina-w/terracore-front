@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
@@ -153,18 +153,17 @@ describe('Finanzas tables show every field the backend takes', () => {
     expect(heads()).toEqual(expect.arrayContaining(['Dirección', 'Notas']))
   })
 
-  it('Personal has document, phone, agreed pay, Sede and Notas, and the log its links', async () => {
+  it('Personal shows phone, agreed pay, Sede and Notas on the worker card, and the log its links', async () => {
     render(<PersonnelTab {...tab} />)
-    await screen.findByText('Turno día')
+    // Workers render as cards (no table), so their fields are read from the card itself.
+    const card = (await screen.findByText('Turno día')).closest('li') as HTMLElement
+    const inCard = within(card)
+    expect(inCard.getByText('300')).toBeInTheDocument()
+    expect(inCard.getByText(/Jornal · \$\s?50\.000/)).toBeInTheDocument()
+    expect(inCard.getByText('Sede')).toBeInTheDocument()
+    expect(inCard.getByText('Notas')).toBeInTheDocument()
     expect(heads()).toEqual(
-      expect.arrayContaining([
-        'Documento',
-        'Teléfono',
-        'Pago acordado',
-        'Sede',
-        'Lote',
-        'Evento de salud',
-      ]),
+      expect.arrayContaining(['Trabajador', 'Lote', 'Evento de salud', 'Sede', 'Notas']),
     )
   })
 
@@ -172,5 +171,32 @@ describe('Finanzas tables show every field the backend takes', () => {
     render(<LossesTab {...tab} />)
     await screen.findByText('Faltó un bulto')
     expect(heads()).toEqual(expect.arrayContaining(['Descripción', 'Sede']))
+  })
+
+  it('every row has one cell per header, so Fecha de creación lines up', async () => {
+    const cases: [() => React.ReactElement, string][] = [
+      [() => <SalesTab {...tab} />, 'Leche'],
+      [() => <ExpensesTab {...tab} />, 'Cerca'],
+      [() => <PurchasesTab {...tab} />, 'Pedido mensual'],
+      [() => <SuppliersTab {...tab} />, 'Calle 1'],
+      [() => <LossesTab {...tab} />, 'Faltó un bulto'],
+    ]
+    for (const [view, text] of cases) {
+      const { unmount, container } = render(view())
+      await screen.findAllByText(text)
+      const headCount = container.querySelectorAll('thead th').length
+      expect(heads()).toContain('Fecha de creación')
+      for (const row of container.querySelectorAll('tbody tr')) {
+        expect(row.querySelectorAll('td').length).toBe(headCount)
+      }
+      unmount()
+    }
+  })
+
+  it('Compras opens with the same KPI row as Ventas', async () => {
+    render(<PurchasesTab {...tab} />)
+    await screen.findByText('Pedido mensual')
+    expect(screen.getByText(/Total comprado/)).toBeInTheDocument()
+    expect(screen.getByText(/^Por pagar /)).toBeInTheDocument()
   })
 })

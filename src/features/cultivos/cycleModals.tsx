@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { CancelButton } from '@/components/ui/action-buttons'
@@ -26,8 +27,6 @@ import {
   type PartialLoss,
 } from './types'
 
-const NOTE_CLS =
-  'w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base'
 const NOTE_MAX = 500
 
 /** How the cycle stands, the same badge in the table, the cards and the detail sheet. */
@@ -167,9 +166,8 @@ export function CloseCycleModal({
           >
             Notas
           </Label>
-          <textarea
+          <NotesInput
             id="close-note"
-            className={NOTE_CLS}
             rows={2}
             maxLength={NOTE_MAX}
             placeholder={
@@ -360,9 +358,8 @@ export function PartialLossModal({
           <Label htmlFor="loss-note" optional className="mb-0">
             Notas
           </Label>
-          <textarea
+          <NotesInput
             id="loss-note"
-            className={NOTE_CLS}
             rows={2}
             maxLength={NOTE_MAX}
             placeholder="Qué pasó: helada, roya, inundación…"

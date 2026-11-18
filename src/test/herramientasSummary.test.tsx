@@ -83,6 +83,7 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkDelete: noop,
   })
 })
 

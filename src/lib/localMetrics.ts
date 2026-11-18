@@ -51,6 +51,8 @@ export interface LocalSnapshot {
   sales?: Row[]
   expenses?: Row[]
   payments?: Row[]
+  /** Every maintenance of the tools; without it the tool expense falls back to each tool's last one. */
+  toolMaintenances?: Row[]
 }
 
 /** Live (not soft-deleted) rows of every table the metrics read. */
@@ -70,6 +72,7 @@ export async function readSnapshot(): Promise<LocalSnapshot> {
     sales,
     expenses,
     payments,
+    toolMaintenances,
   ] = await Promise.all([
     db.animals.toArray(),
     db.supplies.toArray(),
@@ -83,6 +86,7 @@ export async function readSnapshot(): Promise<LocalSnapshot> {
     db.sales.toArray(),
     db.expenses.toArray(),
     db.payments.toArray(),
+    db.tool_maintenances.toArray(),
   ])
   return {
     animals: live(animals as Row[]),
@@ -98,6 +102,7 @@ export async function readSnapshot(): Promise<LocalSnapshot> {
     sales: live(sales as Row[]),
     expenses: live(expenses as Row[]),
     payments: live(payments as Row[]),
+    toolMaintenances: live(toolMaintenances as Row[]),
   }
 }
 
@@ -363,7 +368,7 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'gastos.herramientas',
     'profesional',
     'Mantenimiento de herramientas',
-    'Suma del costo de mantenimiento de las herramientas cuyo último mantenimiento fue en el mes.',
+    'Suma del costo de cada mantenimiento de herramientas registrado con fecha del mes.',
   ],
   [
     'gastos.total',
@@ -440,13 +445,13 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'costos_fijos',
     'enterprise',
     'Costos fijos',
-    'Todavía no hay una fuente de datos para costos fijos: se muestra en 0.',
+    'Lo que se paga aunque la producción cambie: salarios, gastos generales y mantenimiento de herramientas del mes. Es una parte del total de gastos, no se suma otra vez.',
   ],
   [
     'costos_variables',
     'enterprise',
     'Costos variables',
-    'Todavía no hay una fuente de datos para costos variables: se muestra en 0.',
+    'El resto de los gastos del mes, que suben o bajan con la producción (animales, cultivos, salud, insumos, lotes, jornales y servicios), sin las pérdidas. Es una parte del total de gastos, no se suma otra vez.',
   ],
 ]
 
@@ -685,17 +690,27 @@ export function statementData(
         purchaseTotal,
       ),
   )
-  const tool_expenses = isPro
-    ? sum(
-        snap.tools.filter(
-          (t) =>
-            inFacility(t, facilityId) &&
-            within(dayOf(t.last_maintenance)) &&
-            t.maintenance_cost != null,
-        ),
-        (t) => num(t.maintenance_cost),
-      )
-    : 0
+  // Every maintenance in the period, like the server; a maintenance takes its tool's facility.
+  const liveTools = new Map(snap.tools.map((t) => [String(t.id), t]))
+  const tool_expenses = !isPro
+    ? 0
+    : snap.toolMaintenances
+      ? sum(
+          snap.toolMaintenances.filter((m) => {
+            const tool = liveTools.get(String(m.tool))
+            return !!tool && inFacility(tool, facilityId) && within(dayOf(m.date))
+          }),
+          (m) => num(m.cost),
+        )
+      : sum(
+          snap.tools.filter(
+            (t) =>
+              inFacility(t, facilityId) &&
+              within(dayOf(t.last_maintenance)) &&
+              t.maintenance_cost != null,
+          ),
+          (t) => num(t.maintenance_cost),
+        )
   const loss_total = isEnterprise
     ? sum(
         snap.losses.filter((l) => inFacility(l, facilityId) && within(dayOf(l.occurred_at))),
@@ -703,8 +718,6 @@ export function statementData(
       )
     : 0
 
-  const fixed_costs = 0
-  const variable_costs = 0
   const expenses_total = round2(
     health_expenses +
       animal_expenses +
@@ -714,10 +727,18 @@ export function statementData(
       personnel_expenses +
       other_expenses +
       tool_expenses +
-      fixed_costs +
-      variable_costs +
       loss_total,
   )
+  // Enterprise splits the expenses (losses apart) in fixed and variable, as the server does.
+  const byCategory = (c: string) =>
+    sum(
+      periodExpenses.filter((e) => String(e.category) === c),
+      (e) => num(e.amount),
+    )
+  const fixed_costs = isEnterprise
+    ? round2(byCategory('salario') + byCategory('general') + tool_expenses)
+    : 0
+  const variable_costs = isEnterprise ? round2(expenses_total - fixed_costs - loss_total) : 0
   return {
     revenue_total,
     production_revenue,
@@ -798,7 +819,10 @@ export function financeSummary(
   const horasTrabajadas = round2(
     snap.batches
       .filter((b) => inFac(b) && dayOf(b.date) >= start && dayOf(b.date) <= end)
-      .reduce((acc, b) => acc + num(b.hours_worked), 0),
+      .reduce((acc, b) => acc + num(b.hours_worked), 0) +
+      snap.vaccines
+        .filter((v) => inFac(v) && dayOf(v.applied_at) >= start && dayOf(v.applied_at) <= end)
+        .reduce((acc, v) => acc + num(v.hours_worked), 0),
   )
   const suppliesById = new Map(snap.supplies.map((s) => [String(s.id), s]))
   const entradasInventario = round2(
@@ -1052,7 +1076,7 @@ export function loteCosts(
 }
 
 /**
- * Profitability per crop (`GET /finance/crop-profitability/`), every plan.
+ * Profitability per crop (`GET /finance/crop-profitability/`), Profesional and above.
  * Income is the registered sales of the batches linked to the crop; costs are the planting
  * and cycle costs of the crop plus the supplies those batches used at each
  * supply's current unit cost (allocated, not an extra expense). The batch's own
@@ -1128,12 +1152,12 @@ export function cropProfitability(
 }
 
 export const ANIMAL_PROFITABILITY_NOTE =
-  'Solo animales vendidos. Ingresos: el valor de venta. Costos: el precio de compra más el costo de tratamiento de sus registros de salud. Utilidad: ingresos menos costos. No incluye lo que el animal produjo (leche) ni lo que comió, porque esos registros no quedan ligados a un animal.'
+  'Solo animales vendidos. Ingresos: el valor de venta. Costos: el precio de compra más insumos, costo extra y gastos vinculados de sus eventos de salud. Utilidad: ingresos menos costos. No incluye lo que el animal produjo (leche) ni lo que comió, porque esos registros no quedan ligados a un animal.'
 
 /**
- * Profitability per sold animal (`GET /finance/animal-profitability/`), every
- * plan, mirror of `finance/services.py::animal_profitability`: sale value
- * against purchase price plus the treatment cost of its live health records.
+ * Profitability per sold animal (`GET /finance/animal-profitability/`),
+ * Profesional and above, mirror of `finance/services.py::animal_profitability`: sale value
+ * against purchase price plus the complete direct cost of its live health records.
  * Only animals that left by sale; newest exit first, then by code.
  */
 export function animalProfitability(
@@ -1145,11 +1169,28 @@ export function animalProfitability(
     .map((a) => {
       const ingresos = round2(num(a.sale_value))
       const costo_compra = round2(num(a.purchase_price))
+      const healthEvents = snap.vaccines.filter((v) => String(v.animal) === String(a.id))
       const costo_salud = round2(
-        sum(
-          snap.vaccines.filter((v) => String(v.animal) === String(a.id)),
-          (v) => num(v.treatment_cost),
-        ),
+        healthEvents.reduce((total, event) => {
+          const product =
+            event.product_cost == null
+              ? num(event.dose_quantity) * num(event.dose_unit_cost)
+              : num(event.product_cost)
+          const linked = (snap.expenses ?? [])
+            .filter(
+              (expense) =>
+                !expense.deleted_at &&
+                ((expense.health_events as string[] | undefined) ?? []).includes(String(event.id)),
+            )
+            .reduce(
+              (sum, expense) =>
+                sum +
+                num(expense.amount) /
+                  Math.max(1, (expense.health_events as string[] | undefined)?.length ?? 0),
+              0,
+            )
+          return total + product + num(event.treatment_cost) + linked
+        }, 0),
       )
       const costos_total = round2(costo_compra + costo_salud)
       const utilidad = round2(ingresos - costos_total)

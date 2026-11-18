@@ -190,6 +190,8 @@ beforeEach(async () => {
   vi.mocked(fetchWithAuth).mockImplementation(server.fetch)
   // The device starts in sync with the server: supplies in Dexie, a last_sync.
   await pullFromServer(fetchWithAuth)
+  // Registering needs at least one place on the farm, or the create button stays disabled.
+  await fake.locations.put({ id: 'loc-1', facility: 'f-1', name: 'Potrero 1' })
   // The veterinarians a device that went offline had already loaded.
   localStorage.setItem(
     'terracore_vets_cache',
@@ -240,6 +242,8 @@ async function registerVaccination(doseText = '2') {
 
   // The extra cost is required on create; 0 is a valid cost.
   await userEvent.type(screen.getByPlaceholderText('0'), '0')
+  // So are the hours of work.
+  await userEvent.type(screen.getByPlaceholderText('Ej. 2,5'), '1')
 
   await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 }

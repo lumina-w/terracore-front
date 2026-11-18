@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import {
   DetailModal,
   DetailNote,
@@ -5,6 +7,8 @@ import {
   InfoGrid,
   InfoTile,
 } from '@/components/molecules/detail-modal'
+import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
 import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
 import { fmtQty } from '@/lib/quantity'
 import type { BatchMovement } from '@/hooks/useBatchMovements'
@@ -46,7 +50,8 @@ export interface BatchDetailModalProps {
   onExit?: (batch: LoteProd) => void
   onAdjust?: (batch: LoteProd) => void
   onVoid?: (batch: LoteProd) => void
-  onDeleteMovement?: (movement: BatchMovement) => void
+  /** Shows a delete button on each exit and adjustment (a sale is deleted in Finanzas). */
+  onDeleteMovement?: (movement: BatchMovement) => void | Promise<void>
   resolveUser?: (uuid: string) => string
   resolveFacility?: (id: string) => string | null
   /** The origin in words: animal codes, or the crop cycle. */
@@ -70,7 +75,7 @@ export function BatchDetailModal({
   onExit,
   onAdjust,
   onVoid,
-  onDeleteMovement: _onDeleteMovement,
+  onDeleteMovement,
   resolveUser,
   resolveFacility,
   origin,
@@ -78,9 +83,25 @@ export function BatchDetailModal({
   stockLines,
   unitCostOf = () => null,
 }: BatchDetailModalProps) {
+  const [deleting, setDeleting] = useState<StockLine | null>(null)
+  const [busy, setBusy] = useState(false)
   if (!isOpen) return null
   const status = batch.estado ?? 'disponible'
   const voided = status === 'anulado'
+  const canDeleteMovement = !!onDeleteMovement && !voided
+
+  const confirmDelete = async () => {
+    if (!deleting?.movement || !onDeleteMovement) return
+    setBusy(true)
+    try {
+      await onDeleteMovement(deleting.movement)
+      setDeleting(null)
+    } catch {
+      // The page already told why; the dialog stays open to retry or cancel.
+    } finally {
+      setBusy(false)
+    }
+  }
   const cost = batchProductionCost(batch, unitCostOf)
   const sede = batch.facility ? (resolveFacility?.(batch.facility) ?? '-') : 'Sin sede'
 
@@ -227,6 +248,16 @@ export function BatchDetailModal({
                   {l.quantity > 0 ? '+' : ''}
                   {fmtQty(l.quantity)} {batch.unidad}
                 </span>
+                {canDeleteMovement && l.movement && (
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Eliminar ${l.movement.kind === 'ajuste' ? 'ajuste' : 'salida'} del ${fmtDateLong(l.date)}`}
+                    onClick={() => setDeleting(l)}
+                  >
+                    <Icon name="trash-2" size={14} />
+                  </IconButton>
+                )}
               </div>
             ))}
           </div>
@@ -234,6 +265,22 @@ export function BatchDetailModal({
       </DetailSection>
 
       <DetailNote note={batch.notas} />
+
+      {deleting?.movement && (
+        <DeleteConfirmModal
+          title={deleting.movement.kind === 'ajuste' ? 'Eliminar ajuste' : 'Eliminar salida'}
+          question={
+            <>
+              ¿Seguro que quieres eliminar <strong>{deleting.label}</strong> del{' '}
+              {fmtDateLong(deleting.date)}?
+            </>
+          }
+          guidance="Úsalo solo si lo registraste por error: lo que salió o se ajustó vuelve a contar en lo disponible del lote."
+          busy={busy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
     </DetailModal>
   )
 }

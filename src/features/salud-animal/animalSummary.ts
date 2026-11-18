@@ -13,7 +13,7 @@ export interface AnimalHealthSummary {
   proxima: string | null
   /** Vaccine of that next dose. */
   proximaVacuna: string | null
-  /** Who applied the latest vaccine. */
+  /** Name of the veterinarian of the latest record that has one. */
   responsable: string
   /** The note of the latest record that has one. */
   notas: string
@@ -25,6 +25,8 @@ export function buildAnimalSummary(
   animal: Pick<AnimalSimple, '_uuid'>,
   historial: VacunaRecord[],
   today: string = localToday(),
+  /** Turns the record's `veterinario` (a user id) into the name shown on screen. */
+  userName: (id: string) => string = (id) => id,
 ): AnimalHealthSummary {
   const own = historial.filter((h) => h.animalId === animal._uuid)
   const sorted = [...own].sort((a, b) => (a.aplicada < b.aplicada ? 1 : -1))
@@ -41,7 +43,7 @@ export function buildAnimalSummary(
     ultima: sorted[0]?.aplicada || null,
     proxima: next[0]?.p || null,
     proximaVacuna: next[0]?.vacuna || null,
-    responsable: sorted.find((h) => h.veterinario.trim())?.veterinario ?? '',
+    responsable: userName(sorted.find((h) => h.veterinario.trim())?.veterinario ?? ''),
     notas: sorted.find((h) => (h.notas ?? '').trim())?.notas ?? '',
     hasExpired: vencidas > 0,
     hasDueSoon: own.some((h) => isNextDoseDueWithin(h, 30, today)),

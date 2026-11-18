@@ -16,6 +16,10 @@ function fill(inputs: HTMLElement[], current: string, next: string) {
   fireEvent.change(inputs[2], { target: { value: next } })
 }
 
+// Re-queried on every use: the disabled button sits inside its tooltip and the
+// enabled one does not, so React swaps the node when the form becomes valid.
+const saveButton = () => screen.getByRole('button', { name: 'Guardar cambios' })
+
 // Only the profile answers; the plan status request keeps failing like in the other tests.
 function mockMe(me: Record<string, unknown>) {
   vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
@@ -37,16 +41,15 @@ describe('ProfileModal password tab', () => {
     render(<ProfileModal onClose={() => {}} onSave={onSave} />)
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
     const inputs = screen.getAllByPlaceholderText('••••••••')
-    const submit = screen.getByRole('button', { name: 'Guardar cambios' })
 
     // The old profile rule (8 characters and a digit) is not enough.
     fill(inputs, 'Actual-2026x', 'Abcdef1!')
-    expect(submit).toBeDisabled()
+    expect(saveButton()).toBeDisabled()
     expect(screen.getByText('10 caracteres o más')).toBeInTheDocument()
 
     fill(inputs, 'Actual-2026x', 'Nueva-Clave-2026')
-    expect(submit).toBeEnabled()
-    fireEvent.click(submit)
+    expect(saveButton()).toBeEnabled()
+    fireEvent.click(saveButton())
 
     await waitFor(() =>
       expect(changePassword).toHaveBeenCalledWith('Actual-2026x', 'Nueva-Clave-2026'),
@@ -79,15 +82,15 @@ describe('ProfileModal password tab', () => {
     const onSave = vi.fn()
     render(<ProfileModal onClose={() => {}} onSave={onSave} />)
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
-    const submit = await screen.findByRole('button', { name: 'Guardar cambios' })
+    await screen.findByRole('button', { name: 'Guardar cambios' })
 
     expect(screen.queryByText('Contraseña actual')).not.toBeInTheDocument()
     const inputs = screen.getAllByPlaceholderText('••••••••')
     expect(inputs).toHaveLength(2)
     fireEvent.change(inputs[0], { target: { value: 'Nueva-Clave-2026' } })
     fireEvent.change(inputs[1], { target: { value: 'Nueva-Clave-2026' } })
-    expect(submit).toBeEnabled()
-    fireEvent.click(submit)
+    expect(saveButton()).toBeEnabled()
+    fireEvent.click(saveButton())
 
     await waitFor(() => expect(changePassword).toHaveBeenCalledWith(null, 'Nueva-Clave-2026'))
     expect(onSave).toHaveBeenCalledWith('Contraseña creada')

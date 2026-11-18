@@ -38,6 +38,7 @@ export function workerFromBackend(b: BackendWorker): Worker {
     rate: optNum(b.rate),
     isActive: b.is_active,
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     pending: b._dirty === true ? true : undefined,
   }
 }
@@ -71,6 +72,7 @@ export function expenseFromBackend(b: BackendExpense): Expense {
     batch: b.batch ?? null,
     healthEvents: b.health_events ?? [],
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     pending: b._dirty === true ? true : undefined,
   }
 }
@@ -103,6 +105,7 @@ export function workLogFromBackend(b: BackendWorkLog): WorkLog {
     batch: b.batch ?? null,
     healthEvent: b.health_event ?? null,
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     pending: b._dirty === true ? true : undefined,
   }
 }
@@ -144,6 +147,7 @@ export function saleFromBackend(b: BackendSale): Sale {
         ? saleTotal(quantity, unitPrice)
         : num(b.total),
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     pending: b._dirty === true ? true : undefined,
   }
 }
@@ -174,6 +178,7 @@ export function paymentFromBackend(b: BackendPayment): Payment {
     amount: num(b.amount),
     method: b.method,
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     pending: b._dirty === true ? true : undefined,
   }
 }

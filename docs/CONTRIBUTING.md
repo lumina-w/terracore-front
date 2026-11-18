@@ -17,7 +17,7 @@ Ver [docs/SETUP.md](SETUP.md) para setup local.
 ### Componentes
 
 - Nombres en PascalCase: `AnimalesPage`, `SidebarNav`.
-- Archivos de componentes en kebab-case: `animales-page.tsx`, `sidebar-nav.tsx`.
+- Archivos: el repo mezcla kebab-case (`animales-page.tsx`, `page-header.tsx`) y PascalCase (`SidebarNav.tsx`); sigue el estilo de la carpeta donde creas el archivo.
 - Cada componente de página delega toda la lógica al hook del feature — no fetch directo en la página.
 
 ### Estilos

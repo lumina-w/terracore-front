@@ -19,6 +19,7 @@ import { db } from '@/lib/db'
 import { resetFakeDb, type FakeDb } from './fakeDexie'
 import { FacilityProvider } from '@/context/facility-context'
 import { FacilitySelector } from '@/components/layout/FacilitySelector'
+import { SidebarFacilitySwitcher } from '@/components/layout/SidebarFacilitySwitcher'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { todayInBogota } from '@/lib/dates'
 import { RecentActivity } from '@/components/dashboard/RecentActivity'
@@ -179,6 +180,28 @@ describe('SuppliesBarChart', () => {
 
     expect(await screen.findByText(/^LOTE-N/)).toBeInTheDocument()
     expect(screen.queryByText(/^LOTE-S/)).toBeNull()
+  })
+
+  it('the side menu farm card opens the facilities and switches the active one', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    render(<SidebarFacilitySwitcher farmName="El Rancho" expanded allowAll={false} />, { wrapper })
+    const card = await screen.findByRole('button', { name: /Sede activa: Finca Norte/ })
+    await userEvent.click(card)
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    await userEvent.click(screen.getByText('Finca Sur'))
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(SOUTH.id)
+    expect(
+      await screen.findByRole('button', { name: /Sede activa: Finca Sur/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('without allowAll only switches between facilities, no "Todas las sedes"', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    render(<FacilitySelector allowAll={false} />, { wrapper })
+    const picker = await screen.findByRole('combobox', { name: 'Sede activa' })
+    expect(screen.queryByRole('option', { name: 'Todas las sedes' })).toBeNull()
+    await userEvent.selectOptions(picker, SOUTH.id)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(SOUTH.id)
   })
 
   it('follows the facility picker: switching it cuts the batches without a request', async () => {

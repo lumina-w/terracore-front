@@ -425,6 +425,7 @@ export function parseAnimalesCsv(
         saleValueParsed !== null ? commaDecimal(saleValueParsed) : rawSaleValue,
         rawExitNote,
         healthBefore || rawHealthBefore,
+        today,
         note,
       ],
       data: ok
@@ -491,6 +492,7 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       '',
       '',
       '',
+      '2026-11-17',
       'Buena producción de leche',
     ],
     [
@@ -514,6 +516,7 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       '',
       '',
       '',
+      '2026-11-17',
       '',
     ],
   ]

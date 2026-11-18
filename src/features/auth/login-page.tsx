@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
 import React, { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
 import { AuthLayout } from '@/features/auth/auth-layout'
@@ -89,8 +89,12 @@ const filterNitStr = filterNit
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  const [tab, setTab] = useState<'login' | 'signup'>('login')
+  // `?registro` (the landing's trial button) opens straight on the signup tab
+  const [tab, setTab] = useState<'login' | 'signup'>(() =>
+    searchParams.has('registro') ? 'signup' : 'login',
+  )
 
   // Login
   const [email, setEmail] = useState('')

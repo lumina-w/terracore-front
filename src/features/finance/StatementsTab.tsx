@@ -27,7 +27,7 @@ import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
 import { hasLevel } from './tabs'
-import { AmountRow, CardNote, NotComputedRow, StateMessage } from './ui'
+import { AmountRow, CardNote, StateMessage } from './ui'
 import type { FinancePlanLevel, Statement } from './types'
 import { StatementHistoryCharts } from './StatementHistoryCharts'
 import { col, useTableControls } from '@/components/shared/useTableControls'
@@ -265,11 +265,6 @@ function StatementDetail({
                 explain={explain('gastos-herramientas', plan)}
               />
             )}
-            {/* Always 0 in the backend for now, so flagged rather than shown. */}
-            {statement.fixedCosts !== null && (
-              <NotComputedRow label="Costos fijos" explain={explain('costos-desarrollo', plan)} />
-            )}
-            {statement.variableCosts !== null && <NotComputedRow label="Costos variables" />}
             {statement.lossTotal !== null && (
               <AmountRow
                 label="Pérdidas"
@@ -284,6 +279,21 @@ function StatementDetail({
               strong
               explain={explain('gastos-total', plan)}
             />
+            {/* A split of the total above (losses apart), so they come after it and add nothing. */}
+            {statement.fixedCosts !== null && (
+              <AmountRow
+                label="De ellos, costos fijos"
+                value={fmtMoney(statement.fixedCosts)}
+                explain={explain('costos-fijos', plan)}
+              />
+            )}
+            {statement.variableCosts !== null && (
+              <AmountRow
+                label="De ellos, costos variables"
+                value={fmtMoney(statement.variableCosts)}
+                explain={explain('costos-variables', plan)}
+              />
+            )}
           </div>
         </SectionCard>
 

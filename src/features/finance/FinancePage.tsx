@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageSkeleton } from '@/components/ui/skeleton'
+import { isPlanSellable } from '@/lib/plan'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { Badge } from '@/components/ui/badge'
@@ -141,6 +142,12 @@ export function FinancePage() {
     if (target.kind === 'health_event') return leaveTo('/salud-animal', { figure: from })
     if (target.kind === 'crop') return leaveTo('/cultivos', { figure: from })
     if (target.kind === 'supply') return leaveTo('/insumos', { figure: from })
+    if (target.kind === 'tool') return leaveTo('/herramientas', { figure: from })
+    if (target.kind === 'loss') {
+      setReturnFigure(from)
+      setRequestedTab('perdidas')
+      return
+    }
     setReturnFigure(from)
     const tab: FinanceTabKey =
       target.kind === 'sale' ? 'ventas' : target.kind === 'expense' ? 'gastos' : 'compras'
@@ -183,7 +190,9 @@ export function FinancePage() {
   // A guide holds no figures, so neither the scope nor the facility notice applies to it.
   const showsFigures = activeTab !== 'recursos'
   // Only an admin can change the plan, so nobody else is pointed at Suscripción.
-  const upsell = isAdmin ? FINANCE_UPSELL[summary.plan_level] : undefined
+  const nextOffer = isAdmin ? FINANCE_UPSELL[summary.plan_level] : undefined
+  // Hidden while that plan cannot be activated (`SELLABLE_PLANS`).
+  const upsell = nextOffer && isPlanSellable(nextOffer.plan) ? nextOffer : undefined
 
   return (
     <AppLayout activeNav="finance">
@@ -200,7 +209,7 @@ export function FinancePage() {
           subtitle={`Ventas, gastos, compras, proveedores y personal en un solo lugar, con el resultado estimado del periodo. Las pestañas disponibles dependen de tu plan. Mes: ${summary.mes}.`}
           actions={
             <>
-              {showsFigures && <ScopeBadge scoped={tabIsScoped} />}
+              {showsFigures && <ScopeBadge inModule scoped={tabIsScoped} />}
               <ModuleActions showScope={false} {...tabActions} />
             </>
           }
@@ -290,7 +299,7 @@ export function FinancePage() {
                 onConsolidatedOnly={setHistoryConsolidatedOnly}
               />
             )}
-            {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
+            {activeTab === 'rentabilidad' && <ProfitabilityTab />}
             {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
             {activeTab === 'compras' && (
               <PurchasesTab

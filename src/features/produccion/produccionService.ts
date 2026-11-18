@@ -125,6 +125,7 @@ export function fromBackend(b: BackendBatch): LoteProd {
     costo: b.cost != null ? Number(b.cost) : null,
     notas: b.notes,
     sale_price: b.sale_price != null ? Number(b.sale_price) : null,
+    createdAt: b.created_at ?? '',
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }

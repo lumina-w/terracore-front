@@ -29,6 +29,7 @@ const ID_PREFIXES: [string, string][] = [
  * that left the herd). Every other column (including Sede) is required.
  */
 export const ANIMAL_OPTIONAL_COLS = [
+  'Fecha creación',
   'Notas',
   'Especie',
   'Madre',
@@ -65,6 +66,7 @@ export const ANIMAL_FIELD_ORDER = [
   'sale_value',
   'exit_note',
   'health_before_exit',
+  'created_at',
   'notas',
   'acciones',
 ] as const
@@ -92,6 +94,7 @@ const ANIMAL_CSV_BY_KEY: Partial<Record<AnimalFieldKey, string>> = {
   sale_value: 'Valor venta',
   exit_note: 'Nota baja',
   health_before_exit: 'Salud previa',
+  created_at: 'Fecha creación',
   notas: 'Notas',
 }
 
@@ -312,7 +315,7 @@ export function animalOwnSpecs(
       col: 'Motivo baja',
       type: 'option',
       desc: 'Por qué el animal salió del hato',
-      ex: '',
+      ex: 'Venta',
       exEmpty: 'Vacía: el animal sigue en el hato',
       rule: optionsRule(Object.values(EXIT_REASON_LABEL), [
         'Vacía si el animal sigue en el hato',
@@ -324,7 +327,7 @@ export function animalOwnSpecs(
       col: 'Fecha baja',
       type: 'date',
       desc: 'Fecha en que el animal salió del hato',
-      ex: '',
+      ex: '2026-05-10',
       exEmpty: 'Vacía: solo con Motivo baja',
       rule: dateRule([
         'Obligatoria si hay Motivo baja',
@@ -336,7 +339,7 @@ export function animalOwnSpecs(
       ...moneySpec(
         'Valor venta',
         'Valor de la venta en pesos COP',
-        '',
+        '2500000',
         'Escribe 0 si no fue venta',
       ),
       exEmpty: 'Vacía: solo con Motivo baja',
@@ -357,7 +360,7 @@ export function animalOwnSpecs(
       col: 'Nota baja',
       type: 'text',
       desc: 'Observación o motivo detallado de la baja',
-      ex: '',
+      ex: 'Venta por renovación del hato',
       exEmpty: 'Vacía: solo con Motivo baja',
       rule: textRule(ANIMAL_NOTES_MAX, [
         'Obligatoria si hay Motivo baja',
@@ -365,10 +368,17 @@ export function animalOwnSpecs(
       ]),
     },
     {
+      col: 'Fecha creación',
+      type: 'date',
+      desc: 'Fecha en que se creó el registro',
+      ex: '2026-11-17',
+      rule: dateRule(['La asigna el sistema al importar. No la edites ni la llenes manualmente.']),
+    },
+    {
       col: 'Salud previa',
       type: 'option',
       desc: 'Estado de salud que tenía antes de la baja',
-      ex: '',
+      ex: 'Saludable',
       exEmpty: 'Vacía: solo con Motivo baja',
       rule: optionsRule(SALUDES, [
         'Opcional si hay Motivo baja',

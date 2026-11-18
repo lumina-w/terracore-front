@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
@@ -183,6 +184,9 @@ export function PaymentsPanel({
                 label: l,
               }))}
             />
+          </Field>
+          <Field id="payment-created-at" label="Fecha de creación">
+            <CreatedAtValue id="payment-created-at" className={inputCls} />
           </Field>
           <Field id="payment-notes" label="Notas" optional>
             <input

@@ -72,6 +72,7 @@ export const INSUMO_FIELD_ORDER = [
   '_stock',
   'ultimaCompra',
   'unit_cost',
+  'created_at',
   'nota',
   'acciones',
 ] as const
@@ -88,9 +89,11 @@ const INSUMO_CSV_BY_KEY: Partial<Record<InsumoFieldKey, string | readonly string
   minimo: 'Mínimo',
   ubicacion: 'Ubicación',
   sede: 'Sede',
+  _stock: 'Stock',
   ultimaCompra: 'Última compra',
   unit_cost: 'Costo unit.',
   nota: 'Notas',
+  created_at: 'Fecha creación',
 }
 
 /**
@@ -106,6 +109,8 @@ export const INSUMO_CSV_COLS: readonly string[] = deriveCsvOrder(
 
 /** Insumos import columns that may be left empty; every other one is required. */
 export const INSUMO_OPTIONAL_COLS = [
+  'Fecha creación',
+  'Stock',
   'Proveedor',
   'Contenido por unidad',
   'Unidad del contenido',
@@ -164,6 +169,26 @@ export function insumoOwnSpecs(
   suppliers?: readonly string[],
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
+    {
+      col: 'Stock',
+      type: 'text',
+      desc: 'Nivel de stock calculado según la Cantidad y el Mínimo',
+      ex: 'Suficiente',
+      rule: {
+        format: 'texto',
+        rules: ['Lo calcula el sistema al importar. No lo edites ni lo llenes manualmente.'],
+      },
+    },
+    {
+      col: 'Fecha creación',
+      type: 'date',
+      desc: 'Fecha en que se creó el registro',
+      ex: '2026-11-17',
+      rule: {
+        format: 'YYYY-MM-DD',
+        rules: ['La asigna el sistema al importar. No la edites ni la llenes manualmente.'],
+      },
+    },
     {
       col: 'Nombre',
       type: 'text',

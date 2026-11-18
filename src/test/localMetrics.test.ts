@@ -353,7 +353,9 @@ describe('financeSummary (build_statement_data)', () => {
     expect(s.herramientas_aplica).toBe(false)
     // a2 is fallecido: it is not in the herd value
     expect(s.valor_hato).toBe(1000)
-    expect(s.patrimonio_estimado).toBe(175 + 1000)
+    // The summary adds the unsold stock of the batches at cost (views.py summary).
+    expect(s.valor_produccion).toBe(5)
+    expect(s.patrimonio_estimado).toBe(175 + 1000 + 5)
     expect(s.perdidas).toBeUndefined()
     const calculo = Object.keys(s.calculo ?? {})
     expect(calculo).toEqual(
@@ -385,16 +387,17 @@ describe('financeSummary (build_statement_data)', () => {
     expect(s.utilidad_estimada).toBe(30 - 111)
     expect(s.valor_herramientas).toBe(400)
     expect(s.herramientas_aplica).toBe(true)
-    expect(s.patrimonio_estimado).toBe(175 + 400 + 1000)
+    expect(s.patrimonio_estimado).toBe(175 + 400 + 1000 + 5)
     expect(s.perdidas).toBeUndefined()
     expect(Object.keys(s.calculo ?? {})).toContain('gastos.total')
   })
 
-  it('Enterprise adds the losses of the month and the two costs with no source', () => {
+  it('Enterprise adds the losses of the month and splits the rest in fixed and variable', () => {
     const s = financeSummary(fixture(), 'enterprise', null, TODAY)
     expect(s.perdidas).toBe(25.5)
-    expect(s.costos_fijos).toBe(0)
-    expect(s.costos_variables).toBe(0)
+    // Fixed + variable + losses is the total: the split adds nothing.
+    expect((s.costos_fijos ?? 0) + (s.costos_variables ?? 0) + 25.5).toBeCloseTo(136.5)
+    expect(s.costos_fijos).toBeGreaterThanOrEqual(0)
     // expenses_total of an Enterprise statement already includes the losses
     expect(s.gastos?.total).toBe(136.5)
     expect(s.utilidad_estimada).toBe(30 - 111 - 25.5)
@@ -584,5 +587,59 @@ describe('loteCosts (compute_lote_cost)', () => {
         .map((r) => r.batch_code)
         .sort(),
     ).toEqual(['L-1', 'L-2'])
+  })
+})
+
+describe('tool expenses and the Enterprise split, offline', () => {
+  it('counts every maintenance in the month and classes salaries, general and tools as fixed', () => {
+    const snap = empty()
+    snap.tools = [{ id: 't1', facility: null, last_maintenance: '2026-09-20', maintenance_cost: 7 }]
+    snap.toolMaintenances = [
+      { id: 'm1', tool: 't1', date: '2026-09-02', cost: '5' },
+      { id: 'm2', tool: 't1', date: '2026-09-20', cost: '7' },
+      { id: 'm3', tool: 't1', date: '2026-08-30', cost: '100' },
+    ]
+    snap.expenses = [
+      { id: 'e1', category: 'salario', amount: '300', date: '2026-09-05', facility: null },
+      { id: 'e2', category: 'general', amount: '50', date: '2026-09-06', facility: null },
+      { id: 'e3', category: 'transporte', amount: '40', date: '2026-09-07', facility: null },
+    ]
+    const s = financeSummary(snap, 'enterprise', null, TODAY)
+    expect(s.gastos?.herramientas).toBe(12)
+    expect(s.costos_fijos).toBe(362)
+    expect(s.costos_variables).toBe(40)
+  })
+})
+
+describe('figure detail for tools and losses, offline', () => {
+  it('lists each maintenance of the period and each loss', async () => {
+    const { localFigureDetail } = await import('@/features/finance/figureDetail')
+    const snap = empty()
+    snap.tools = [{ id: 't1', name: 'Guadaña', facility: null }]
+    snap.toolMaintenances = [
+      { id: 'm1', tool: 't1', date: '2026-09-02', cost: '5' },
+      { id: 'm2', tool: 't1', date: '2026-08-02', cost: '9' },
+    ]
+    snap.losses = [
+      {
+        id: 'l1',
+        facility: null,
+        cause: 'robo',
+        description: 'Bulto',
+        estimated_value: '4',
+        occurred_at: '2026-09-03',
+      },
+    ]
+    const tools = localFigureDetail(snap, 'herramientas', '2026-09-01', '2026-09-30', null)
+    expect(tools.results).toEqual([
+      expect.objectContaining({
+        model: 'tool',
+        id: 't1',
+        amount: 5,
+        label: 'Mantenimiento: Guadaña',
+      }),
+    ])
+    const losses = localFigureDetail(snap, 'perdidas', '2026-09-01', '2026-09-30', null)
+    expect(losses.total).toBe(4)
   })
 })

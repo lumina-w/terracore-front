@@ -89,6 +89,7 @@ type SyncModelKey =
   | 'animals'
   | 'supplies'
   | 'tools'
+  | 'tool_maintenances'
   | 'production_batches'
   | 'batch_movements'
   | 'vaccine_records'
@@ -208,6 +209,17 @@ interface LocalSale extends SyncBase {
 }
 
 /** Exit or stock adjustment of a production batch (REST field names). */
+/** One maintenance of a tool (`/inventory/tool-maintenances/`), Profesional and above. */
+interface LocalToolMaintenance extends SyncBase {
+  tool: string
+  date: string
+  cost: string | number
+  notes: string
+  created_by?: string | null
+  created_at?: string
+  [key: string]: unknown
+}
+
 interface LocalBatchMovement extends SyncBase {
   batch: string
   kind: 'salida' | 'ajuste'
@@ -405,6 +417,7 @@ class TerraCoreDexie extends Dexie {
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
   tools!: Table<LocalTool>
+  tool_maintenances!: Table<LocalToolMaintenance>
   production_batches!: Table<LocalProductionBatch>
   vaccine_records!: Table<LocalVaccineRecord>
   outbox!: Table<OutboxEntry>
@@ -471,11 +484,17 @@ class TerraCoreDexie extends Dexie {
       locations: 'id, tenant, updated_at, deleted_at, _dirty, facility',
     })
     this.version(8).upgrade(requestFullPullOnUpgrade)
+    // Version 9: the maintenance history of the tools. New table, filled by one full pull.
+    this.version(9).stores({
+      tool_maintenances: 'id, tenant, updated_at, deleted_at, _dirty, tool',
+    })
+    this.version(9).upgrade(requestFullPullOnUpgrade)
   }
 }
 
 export const db = new TerraCoreDexie()
 export type {
+  LocalToolMaintenance,
   LocalAnimal,
   LocalSupply,
   LocalTool,

@@ -11,8 +11,9 @@ import {
   FormModal,
   IdField,
   NotesField,
-  TEXTAREA_CLS,
+  NotesInput,
 } from '@/components/molecules/form-modal'
+import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { CROP_FIELD_ORDER, type CropFieldKey } from './cultivosCsv'
@@ -36,6 +37,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import type { RangeFilter } from '@/components/shared/SortableTh'
 import {
   ActionsCell,
+  CreatedAtCell,
   ColumnHeads,
   DataHead,
   DataRow,
@@ -448,19 +450,15 @@ function CropForm({
           <FormField
             id="crop-status"
             label="Estado"
-            disabledTip={
-              d.close_reason ? 'Se calcula automáticamente según el motivo de cierre.' : undefined
-            }
+            disabledTip="Se calcula automáticamente según el motivo de cierre."
           >
+            {/* The server derives it from the close reason and ignores what is sent. */}
             <CustomSelect
               id="crop-status"
               value={CROP_STATUS_LABEL[d.status]}
               options={CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])}
-              disabled={!!d.close_reason}
-              onChange={(v) => {
-                const st = CROP_STATUSES.find((s) => CROP_STATUS_LABEL[s] === v)
-                if (st) set('status', st)
-              }}
+              disabled
+              onChange={() => {}}
             />
           </FormField>
         ),
@@ -498,7 +496,7 @@ function CropForm({
               min={d.planting_date || undefined}
               max={TODAY}
               disabled={!d.close_reason}
-              onChange={(e) => set('closed_at', e.target.value)}
+              onChange={(v) => set('closed_at', v)}
             />
           </FormField>
         ),
@@ -564,6 +562,13 @@ function CropForm({
             placeholder="Observaciones sobre este cultivo…"
             value={d.note}
             onChange={(v) => set('note', v)}
+          />
+        ),
+        created_at: (
+          <CreatedAtField
+            id="crop-created-at"
+            className={INPUT_MOBILE}
+            createdAt={initial?.created_at}
           />
         ),
       })}
@@ -840,6 +845,12 @@ function CultivosContent() {
           plainCol<Crop>('close_note', 'Nota de cierre'),
           plainCol<Crop>('partial_losses', 'Pérdidas parciales'),
           plainCol<Crop>('note', 'Notas'),
+          col<Crop>({
+            key: 'created_at',
+            label: 'Fecha creación',
+            filter: 'text',
+            value: (c) => c.created_at ?? '',
+          }),
           plainCol<Crop>('acciones', 'Acciones', 'right'),
         ],
         CROP_FIELD_ORDER,
@@ -1012,8 +1023,8 @@ function CultivosContent() {
         setExportBusy(false)
       }
     }
-    // Same request/check/consume flow for every role, admin included: building
-    // the CSV straight away meant an admin's export never touched the backend.
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
     const { approved, id } = await checkExportApproval('cultivos')
     setExportBusy(false)
@@ -1311,6 +1322,7 @@ function CultivosContent() {
                 <td className={cn(TD, 'max-w-[220px] text-muted-foreground')}>
                   {r.partial_losses.length > 0 ? lossesToCell(r.partial_losses) : '-'}
                 </td>
+                <CreatedAtCell value={r.created_at} />
                 <td className={cn(TD, 'max-w-[200px]')}>
                   <ExpandableNote
                     note={r.note || null}
@@ -1538,7 +1550,7 @@ function CultivosContent() {
             }
           >
             <div className="flex flex-col gap-2">
-              <textarea
+              <NotesInput
                 autoFocus
                 maxLength={NOTE_MAX}
                 value={editNoteText}
@@ -1548,7 +1560,6 @@ function CultivosContent() {
                 }}
                 rows={1}
                 aria-label="Nota del cultivo"
-                className={TEXTAREA_CLS}
                 placeholder="Escribe una nota sobre este cultivo…"
               />
               <div className="flex items-center justify-between">

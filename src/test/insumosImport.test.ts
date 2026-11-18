@@ -27,8 +27,10 @@ function row(over: Partial<Record<(typeof INSUMO_CSV_COLS)[number], string>> = {
     Mínimo: '20',
     Proveedor: 'Solla',
     Ubicación: 'Bodega 1',
+    Stock: 'Suficiente',
     'Última compra': '2025-01-01',
     'Costo unit.': '5000',
+    'Fecha creación': '2026-11-17',
     Notas: '',
     Sede: '',
     ...over,
@@ -53,8 +55,10 @@ describe('Insumos import: column order', () => {
       'Mínimo',
       'Ubicación',
       'Sede',
+      'Stock',
       'Última compra',
       'Costo unit.',
+      'Fecha creación',
       'Notas',
     ]
     expect([...INSUMO_CSV_COLS]).toEqual(expected)

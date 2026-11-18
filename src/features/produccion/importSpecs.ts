@@ -48,10 +48,20 @@ export function prodImportSpecs(
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
+      col: 'Fecha creación',
+      type: 'date',
+      desc: 'Fecha en que se creó el registro',
+      ex: '2026-11-17',
+      rule: {
+        format: 'YYYY-MM-DD',
+        rules: ['La asigna el sistema al importar. No la edites ni la llenes manualmente.'],
+      },
+    },
+    {
       col: 'ID',
       type: 'text',
       desc: 'Identificador del lote',
-      ex: '',
+      ex: 'LEC-001',
       exEmpty: 'Vacía: el sistema asigna el ID',
       rule: {
         format: 'PREFIJO-NNN',
@@ -193,7 +203,7 @@ export function prodImportSpecs(
       col: 'Fecha anulación',
       type: 'date',
       desc: 'Fecha en la que se anuló el lote',
-      ex: '',
+      ex: '2026-05-02',
       exEmpty: 'Vacía mientras no esté anulado',
       rule: dateRule([
         'La asigna el sistema al anular el lote',
@@ -204,7 +214,7 @@ export function prodImportSpecs(
       col: 'Motivo anulación',
       type: 'text',
       desc: 'Motivo por el que se anuló el lote',
-      ex: '',
+      ex: 'Registro duplicado',
       exEmpty: 'Vacía mientras no esté anulado',
       rule: {
         format: 'Texto libre',
@@ -230,6 +240,26 @@ export function prodImportSpecs(
         '9000',
       ),
       context: ['Suma al costo del lote, que Finanzas cuenta como costo de lo vendido'],
+    },
+    {
+      col: 'Costo total',
+      type: 'number',
+      desc: 'Costo total calculado del lote (COP)',
+      ex: '9000',
+      rule: {
+        format: 'Número decimal',
+        rules: ['Lo calcula el sistema. Si el archivo trae un valor, se ignora.'],
+      },
+    },
+    {
+      col: 'Costo/u',
+      type: 'number',
+      desc: 'Costo calculado por unidad (COP)',
+      ex: '105,88',
+      rule: {
+        format: 'Número decimal',
+        rules: ['Lo calcula el sistema. Si el archivo trae un valor, se ignora.'],
+      },
     },
     // Same parsing rule as every money column; here 0 means "not sold".
     moneySpec(

@@ -23,9 +23,9 @@ describe('facilityFieldState', () => {
     })
   })
 
-  it('shows a dropdown on edit, and does not lock a record from another facility', () => {
+  it('shows a dropdown on edit with several facilities, and always locks a single one', () => {
     expect(facilityFieldState(TWO, 'f-2', true)).toMatchObject({ locked: false, shown: true })
-    expect(facilityFieldState(ONE, null, true)).toMatchObject({ locked: false, shown: true })
+    expect(facilityFieldState(ONE, null, true)).toMatchObject({ locked: true, shown: true })
   })
 
   it('ignores inactive facilities when deciding the lock', () => {

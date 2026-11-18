@@ -113,7 +113,7 @@ export function LoteCostsTab({
         <CalcExplainer
           items={explainAll(
             ['lote-ingreso', 'lote-costo', 'lote-margen', 'lote-sobrecosto'],
-            'semilla',
+            'profesional',
           )}
           className="border-b border-border px-5 py-2"
         />

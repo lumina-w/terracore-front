@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -46,6 +46,7 @@ import type { LoteProd } from '@/features/produccion/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Usuario } from '@/features/usuarios/types'
 import type { Facility } from '@/features/facilities/types'
+import { openImportExport } from './importExportMenu'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,
@@ -164,7 +165,7 @@ beforeEach(() => {
     facilityId: 'f-a',
     setFacilityId: vi.fn(),
     activeFacility: null,
-    facilities: [{ id: 'f-a', name: 'Sede Norte' } as unknown as Facility],
+    facilities: [{ id: 'f-a', name: 'Sede Norte', is_active: true } as unknown as Facility],
     loading: false,
   })
 })
@@ -261,7 +262,7 @@ describe('editing a batch', () => {
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '63')
-    expect(screen.getByText(/Supera el stock disponible/)).toBeInTheDocument()
+    expect(screen.getByText(/Supera el stock/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
@@ -311,7 +312,9 @@ describe('editing a batch', () => {
     renderPage()
 
     fireEvent.click(screen.getAllByTitle('Editar')[0])
-    expect(screen.getByText('Concentrado (sin vínculo al inventario)')).toBeInTheDocument()
+    // The line shows its name with a "Sin vínculo" chip next to it.
+    const chip = screen.getByText('Sin vínculo')
+    expect(within(chip.parentElement!).getByText('Concentrado')).toBeInTheDocument()
     await userEvent.type(screen.getByPlaceholderText('Observaciones del lote'), 'ok')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -441,6 +444,7 @@ describe('import modal', () => {
     mockRole(true)
     const user = userEvent.setup()
     renderPage()
+    await openImportExport(user)
     await user.click(screen.getAllByRole('button', { name: /Importar CSV/ })[0])
     expect(await screen.findByText('Importar lotes desde CSV o Excel')).toBeInTheDocument()
     expect(screen.getByText(/Columnas requeridas: todas excepto/)).toBeInTheDocument()

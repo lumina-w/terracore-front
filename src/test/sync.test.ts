@@ -297,6 +297,7 @@ describe('seedLocalDB', () => {
         animals: 2,
         supplies: 0,
         tools: 0,
+        tool_maintenances: 0,
         production_batches: 0,
         batch_movements: 0,
         vaccine_records: 0,

@@ -24,6 +24,7 @@ export interface BackendWorker {
   rate?: string | number | null
   is_active: boolean
   notes?: string
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -33,16 +34,17 @@ export interface Worker {
   facility: string | null
   document: string
   phone: string
-  /** The TerraCore account of the worker, if any: a day labourer may have none. */
+  /** Active TerraCore account that owns the worker's hours on new records. */
   user: string | null
   payType: WorkerPayType
   rate: number | null
   isActive: boolean
   notes: string
+  createdAt?: string
   pending?: boolean
 }
 
-export type WorkerDraft = Omit<Worker, 'id' | 'pending'>
+export type WorkerDraft = Omit<Worker, 'id' | 'createdAt' | 'pending'>
 
 export type ExpenseCategory =
   | 'salario'
@@ -82,6 +84,7 @@ export interface BackendExpense {
   batch?: string | null
   health_events?: string[]
   notes?: string
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -101,10 +104,11 @@ export interface Expense {
   /** Health events it covered; split evenly among them for their direct cost. */
   healthEvents: string[]
   notes: string
+  createdAt?: string
   pending?: boolean
 }
 
-export type ExpenseDraft = Omit<Expense, 'id' | 'pending'>
+export type ExpenseDraft = Omit<Expense, 'id' | 'createdAt' | 'pending'>
 
 export interface BackendWorkLog {
   id: string
@@ -116,6 +120,7 @@ export interface BackendWorkLog {
   batch?: string | null
   health_event?: string | null
   notes?: string
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -129,10 +134,11 @@ export interface WorkLog {
   batch: string | null
   healthEvent: string | null
   notes: string
+  createdAt?: string
   pending?: boolean
 }
 
-export type WorkLogDraft = Omit<WorkLog, 'id' | 'pending'>
+export type WorkLogDraft = Omit<WorkLog, 'id' | 'createdAt' | 'pending'>
 
 export interface BackendSale {
   id: string
@@ -146,6 +152,7 @@ export interface BackendSale {
   unit_price: string | number
   total?: string | number
   notes?: string
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -162,10 +169,11 @@ export interface Sale {
   unitPrice: number
   total: number
   notes: string
+  createdAt?: string
   pending?: boolean
 }
 
-export type SaleDraft = Omit<Sale, 'id' | 'total' | 'pending'>
+export type SaleDraft = Omit<Sale, 'id' | 'total' | 'createdAt' | 'pending'>
 
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'otro'
 
@@ -189,6 +197,7 @@ export interface BackendPayment {
   amount: string | number
   method: PaymentMethod
   notes?: string
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -202,6 +211,7 @@ export interface Payment {
   amount: number
   method: PaymentMethod
   notes: string
+  createdAt?: string
   pending?: boolean
 }
 
@@ -229,9 +239,21 @@ export type DetailFigure =
   | 'pagos'
   | 'por_cobrar'
   | 'por_pagar'
+  | 'herramientas'
+  | 'perdidas'
 
 export interface DetailRow {
-  model: 'sale' | 'expense' | 'purchase' | 'payment' | 'animal' | 'health_event' | 'crop' | 'supply'
+  model:
+    | 'sale'
+    | 'expense'
+    | 'purchase'
+    | 'payment'
+    | 'animal'
+    | 'health_event'
+    | 'crop'
+    | 'supply'
+    | 'tool'
+    | 'loss'
   id: string
   date: string | null
   label: string

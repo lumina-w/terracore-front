@@ -9,6 +9,8 @@ import { ModalOverlay } from '@/components/molecules/modal-shell'
 import { VacunasImportModal } from './saludImport'
 import { VAC_FIELD_ORDER, type VacFieldKey } from './importSpecs'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
+import { NotesInput } from '@/components/molecules/form-modal'
 import { DOSE_UNITS as UNIDADES } from './types'
 import { todayInBogota } from '@/lib/dates'
 import { QTY_DECIMALS, fmtQty, quantityFromClean } from '@/lib/quantity'
@@ -28,6 +30,7 @@ import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NumberInput } from '@/components/ui/number-input'
+import { Input } from '@/components/ui/input'
 import { createPortal } from 'react-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -53,6 +56,7 @@ import { col, plainCol, searchRows, useTableControls } from '@/components/shared
 import {
   ActionsCell,
   ColumnHeads,
+  CreatedAtCell,
   DataHead,
   DataRow,
   IdCell,
@@ -642,6 +646,12 @@ function HistorialTab({
             value: (r) => r.total_cost ?? r.treatment_cost ?? null,
           }),
           plainCol<VacunaRecord>('notas', 'Notas'),
+          col<VacunaRecord>({
+            key: 'created_at',
+            label: 'Fecha creación',
+            filter: 'text',
+            value: (r) => r.createdAt ?? '',
+          }),
           plainCol<VacunaRecord>('acciones', 'Acciones', 'right'),
         ],
         VAC_FIELD_ORDER,
@@ -688,9 +698,8 @@ function HistorialTab({
           onToast?.(EXPORT_ROLE_BLOCKED_MSG, 'error')
           return
         }
-        // Same request/check/consume flow for every role, admin
-        // included: skipping it for admins meant an admin's export
-        // never touched the backend at all (audit 2.13 follow-up).
+        // The server decides who needs approval: a Profesional or Enterprise
+        // admin is approved on the spot (`checkExportApproval`).
         setExportBusy(true)
         const { approved, id } = await checkExportApproval('salud')
         setExportBusy(false)
@@ -973,6 +982,7 @@ function HistorialTab({
                     <td className={cn(TD, 'text-right whitespace-nowrap')}>
                       {fmtCOP(r.total_cost ?? r.treatment_cost)}
                     </td>
+                    <CreatedAtCell value={r.createdAt} />
                     <td className={cn(TD, 'text-muted-foreground max-w-[240px] break-words')}>
                       {r.notas || '-'}
                     </td>
@@ -1032,6 +1042,7 @@ function AnimalStateBadge({ estado }: { estado: string }) {
 function PorAnimalTab({
   historial,
   animals,
+  vets,
   animalesLoading,
   onNew,
   canWrite,
@@ -1042,6 +1053,7 @@ function PorAnimalTab({
 }: {
   historial: VacunaRecord[]
   animals: AnimalSimple[]
+  vets: Usuario[]
   animalesLoading?: boolean
   onNew: (animalId?: string) => void
   canWrite?: boolean
@@ -1054,9 +1066,16 @@ function PorAnimalTab({
   const [q, setQ] = useState('')
 
   const base = useMemo(() => animals.filter((a) => a.estado !== 'Fallecido'), [animals])
+  const vetMap = useMemo(() => new Map(vets.map((v) => [v._uuid, v.nombre])), [vets])
   const summaries = useMemo(
-    () => new Map(base.map((a) => [a._uuid, buildAnimalSummary(a, historial)])),
-    [base, historial],
+    () =>
+      new Map(
+        base.map((a) => [
+          a._uuid,
+          buildAnimalSummary(a, historial, undefined, (id) => vetMap.get(id) ?? ''),
+        ]),
+      ),
+    [base, historial, vetMap],
   )
   const columns = useMemo(() => {
     const sum = (a: AnimalSimple) => summaries.get(a._uuid)!
@@ -1533,10 +1552,10 @@ function VacunaForm({
     // it stays editable.
     !isMissing(d.treatment_cost, initialRef.current.treatment_cost, !!initial) &&
     d.veterinario &&
-    (d.horas.trim() === '' ||
-      (!Number.isNaN(Number(d.horas.replace(',', '.'))) &&
-        Number(d.horas.replace(',', '.')) >= 0 &&
-        Number(d.horas.replace(',', '.')) <= 999.99)) &&
+    d.horas.trim() !== '' &&
+    !Number.isNaN(Number(d.horas.replace(',', '.'))) &&
+    Number(d.horas.replace(',', '.')) >= 0 &&
+    Number(d.horas.replace(',', '.')) <= 999.99 &&
     vaccineFromInsumos &&
     !stockExceeded &&
     // The supply and its quantity are only set when registering: an edit does
@@ -1955,12 +1974,7 @@ function VacunaForm({
 
           const fNotas = row(
             'Notas',
-            <textarea
-              className={cn(
-                'w-full min-h-10 rounded-lg border border-border bg-white px-3 py-2.5 text-md text-foreground',
-                'placeholder:text-placeholder field-sizing-content resize-none',
-                'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring max-md:rounded-xl',
-              )}
+            <NotesInput
               rows={2}
               maxLength={500}
               placeholder="Ej. Se aplicó después del ordeño"
@@ -2042,6 +2056,7 @@ function VacunaForm({
               value={d.horas}
               onValueChange={(nv) => set('horas', nv)}
             />,
+            true,
           )
 
           const fCosto = row(
@@ -2080,6 +2095,19 @@ function VacunaForm({
           )
 
           const fields = orderFormFields<VacFieldKey>(VAC_FIELD_ORDER, {
+            // Like the other modules, the code is only shown once the system assigned it.
+            id: initial?.id
+              ? row(
+                  'Código',
+                  <Input
+                    className="font-mono"
+                    disabled
+                    readOnly
+                    disabledTip="Este valor lo asigna el sistema y no se puede editar."
+                    value={initial.id}
+                  />,
+                )
+              : null,
             animal: fAnimal,
             tipo: fTipo,
             detalle: isVac
@@ -2113,8 +2141,11 @@ function VacunaForm({
             aplicadaPor: fAplicadaPor,
             treatment_cost: fCosto,
             notas: fNotas,
+            created_at: row(
+              'Fecha de creación',
+              <CreatedAtValue id="health-created-at" createdAt={initial?.createdAt} />,
+            ),
           })
-
           return (
             <>
               <FormGrid>
@@ -2363,6 +2394,7 @@ function SaludContent() {
               onHasFilter={setPorAnimalFiltered}
               historial={data}
               animals={animales}
+              vets={vets}
               animalesLoading={animalesLoading}
               onNew={(animalId) => guard(() => setModal({ kind: 'new', animalId }))}
               canWrite={canWrite}

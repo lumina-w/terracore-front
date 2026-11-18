@@ -30,14 +30,12 @@ describe('finance resources tab', () => {
     expect(screen.queryByText('Pérdidas')).not.toBeInTheDocument()
     expect(screen.queryByText('Finanzas > Compras')).not.toBeInTheDocument()
     expect(screen.queryByText('Finanzas > Pérdidas')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('Rentabilidad por lote, compras y proveedores'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Rentabilidad, compras y proveedores')).not.toBeInTheDocument()
 
     rerender(<ResourcesTab planLevel="profesional" />)
     expect(screen.getAllByText('Finanzas > Compras').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Herramientas').length).toBeGreaterThan(0)
-    expect(screen.getByText('Rentabilidad por lote, compras y proveedores')).toBeInTheDocument()
+    expect(screen.getByText('Rentabilidad, compras y proveedores')).toBeInTheDocument()
     expect(screen.queryByText('Finanzas > Pérdidas')).not.toBeInTheDocument()
 
     rerender(<ResourcesTab planLevel="enterprise" />)

@@ -97,11 +97,11 @@ describe('PlanStatusSection', () => {
     expect(screen.getByText(/no se borra nada/i)).toBeInTheDocument()
   })
 
-  it('invites Semilla to try Profesional', () => {
+  it('invites Semilla to upgrade to Profesional', () => {
     render(<PlanStatusSection status={ACTIVE} />)
     const link = screen.getByRole('link', { name: /conocer el plan profesional/i })
     expect(link).toHaveAttribute('href', 'https://terracoreapp.co/#precios')
-    expect(screen.getByText(/prueba el plan profesional/i)).toBeInTheDocument()
+    expect(screen.getByText(/mejora al plan profesional/i)).toBeInTheDocument()
   })
 
   it('invites Profesional to try Enterprise', () => {
@@ -111,11 +111,11 @@ describe('PlanStatusSection', () => {
 
   it('offers no upgrade on Enterprise, nor to a non-admin', () => {
     const { unmount } = render(<PlanStatusSection status={{ ...ACTIVE, plan: 'enterprise' }} />)
-    expect(screen.queryByText(/prueba el plan/i)).toBeNull()
+    expect(screen.queryByText(/mejora al plan/i)).toBeNull()
     unmount()
     asAdmin(false)
     render(<PlanStatusSection status={ACTIVE} />)
-    expect(screen.queryByText(/prueba el plan/i)).toBeNull()
+    expect(screen.queryByText(/mejora al plan/i)).toBeNull()
   })
 
   it('shows current use against the plan caps', () => {

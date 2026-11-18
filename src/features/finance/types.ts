@@ -146,9 +146,16 @@ export interface Statement {
   supplyExpenses: number | null
   productionCosts: number | null
   toolExpenses: number | null
+  personnelExpenses: number | null
+  otherExpenses: number | null
+  cashIn: number | null
+  cashOut: number | null
+  receivable: number | null
+  payable: number | null
   fixedCosts: number | null
   variableCosts: number | null
   lossTotal: number | null
+  costStructure: Record<string, number> | null
   isClosed: boolean
   generatedAt: string | null
   /** The server's note about the equity of a ranged statement. */
@@ -192,6 +199,8 @@ export interface LoteCost {
   marginPct: number | null
   isOverBudget: boolean
   computedAt: string
+  /** Units produced by the lot; null when the backend did not provide it. */
+  quantity: number | null
   /** Total cost per unit produced; null when the batch has no quantity. */
   unitCost: number | null
 }
@@ -250,6 +259,7 @@ export interface BackendPurchase {
   total_amount?: string
   notes: string
   items: BackendPurchaseItem[]
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -273,12 +283,16 @@ export interface Purchase {
   totalAmount: number
   notes: string
   items: PurchaseItem[]
+  createdAt?: string
   /** True while a change of this purchase waits to sync. */
   pending?: boolean
 }
 
 /** `total_amount` is derived by the backend from the items, never sent. */
-export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount' | 'pending'>
+export type PurchaseDraft = Omit<
+  Purchase,
+  'id' | 'supplierName' | 'totalAmount' | 'createdAt' | 'pending'
+>
 
 export type LossCause = 'enfermedad' | 'mortalidad' | 'desperdicio' | 'robo' | 'clima' | 'otro'
 
@@ -319,7 +333,7 @@ export interface LossRecord {
 
 export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt' | 'pending'>
 
-/** One crop of `GET /finance/crop-profitability/`, in every plan. Money arrives as numbers or decimal text. */
+/** One crop of `GET /finance/crop-profitability/`, Profesional and above. Money arrives as numbers or decimal text. */
 export interface CropProfitabilityRow {
   crop: string
   code: string
@@ -346,7 +360,7 @@ export interface CropProfitabilityRow {
   margen_pct: number | string | null
 }
 
-/** One sold animal of `GET /finance/animal-profitability/`, in every plan. */
+/** One sold animal of `GET /finance/animal-profitability/`, Profesional and above. */
 export interface AnimalProfitabilityRow {
   animal: string
   code: string

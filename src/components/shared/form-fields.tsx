@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { Popover, PopoverOption } from '@/components/ui/popover'
 import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/info-tip'
 import { SearchField } from '@/components/molecules/search-field'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +30,7 @@ export function CustomSelect({
   id,
   className,
   disabled,
+  disabledTip,
   ariaLabel,
   invalid,
   icons,
@@ -45,6 +47,8 @@ export function CustomSelect({
   /** Height and radius of the trigger, to match the inputs around it. */
   className?: string
   disabled?: boolean
+  /** Explanation shown when the select is disabled. */
+  disabledTip?: React.ReactNode
   ariaLabel?: string
   invalid?: boolean
   /** Lucide icon name drawn before each option (keyed by option), in the menu and the trigger. */
@@ -62,8 +66,15 @@ export function CustomSelect({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setOpen(false), [])
 
-  const opts = options.map(toOption)
-  const selectedLabel = opts.find((o) => o.value === value)?.label ?? value
+  const declaredOptions = options.map(toOption)
+  // The trigger must never name a value that the open menu cannot show. This
+  // also keeps a placeholder visible as the first choice until the user picks one.
+  const fallbackLabel = value || placeholder || ''
+  const opts =
+    fallbackLabel && !declaredOptions.some((o) => o.value === value)
+      ? [{ value, label: fallbackLabel }, ...declaredOptions]
+      : declaredOptions
+  const selectedLabel = opts.find((o) => o.value === value)?.label ?? fallbackLabel
   const q = query.trim().toLowerCase()
   const shown =
     searchable && q
@@ -72,7 +83,7 @@ export function CustomSelect({
         )
       : opts
 
-  return (
+  const control = (
     <div className="relative">
       <button
         type="button"
@@ -166,6 +177,17 @@ export function CustomSelect({
         </div>
       </Popover>
     </div>
+  )
+
+  if (!disabled) return control
+  return (
+    <Tooltip
+      tip={disabledTip ?? 'Este campo no se puede editar.'}
+      hoverOnly
+      className="block w-full"
+    >
+      <div className="w-full">{control}</div>
+    </Tooltip>
   )
 }
 

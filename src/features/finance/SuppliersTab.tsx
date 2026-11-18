@@ -5,7 +5,13 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -16,7 +22,11 @@ import {
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
+import { filterNit, nitError } from '@/lib/nit'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +35,11 @@ import { usePurchases, useSuppliers } from '@/hooks/useFinance'
 import { usePayments } from '@/hooks/useMoneyRecords'
 import { SuppliersCharts } from './SuppliersCharts'
 import { useRole } from '@/hooks/useRole'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
+import { fmtMoney, fmtNumber } from './format'
+import { outstandingFor } from './moneyService'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
@@ -52,12 +67,14 @@ function SupplierForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   onClose,
   onSave,
 }: {
   initial: SupplierDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   onClose: () => void
   onSave: (draft: SupplierDraft) => Promise<void>
 }) {
@@ -85,6 +102,12 @@ function SupplierForm({
     const missing = required.find(([, v, was]) => isMissing(v, was, !isNew))
     if (missing) {
       setError(requiredMessage(missing[0]))
+      return
+    }
+    // Same rule as the account's NIT; one saved before it stays while unedited.
+    const badNit = draft.nit !== initial.nit ? nitError(draft.nit) : null
+    if (badNit) {
+      setError(badNit)
       return
     }
     setSaving(true)
@@ -121,8 +144,9 @@ function SupplierForm({
           <input
             id="supplier-nit"
             className={inputCls}
+            placeholder="900123456-7"
             value={draft.nit}
-            onChange={(e) => set('nit', e.target.value)}
+            onChange={(e) => set('nit', filterNit(e.target.value))}
           />
         </Field>
         <Field id="supplier-contact" label="Contacto" required>
@@ -134,12 +158,7 @@ function SupplierForm({
           />
         </Field>
         <Field id="supplier-phone" label="Teléfono" required>
-          <input
-            id="supplier-phone"
-            className={inputCls}
-            value={draft.phone}
-            onChange={(e) => set('phone', e.target.value)}
-          />
+          <PhoneInput id="supplier-phone" value={draft.phone} onChange={(v) => set('phone', v)} />
         </Field>
         <Field id="supplier-email" label="Correo" required>
           <input
@@ -158,17 +177,19 @@ function SupplierForm({
             onChange={(e) => set('address', e.target.value)}
           />
         </Field>
+        <Field id="supplier-created-at" label="Fecha de creación">
+          <CreatedAtValue id="supplier-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="supplier-notes" label="Notas" optional>
+          <NotesInput
+            id="supplier-notes"
+            rows={3}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
       </FormGrid>
-
-      <Field id="supplier-notes" label="Notas" optional>
-        <textarea
-          id="supplier-notes"
-          rows={3}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
 
       <Checkbox
         checked={draft.isActive}
@@ -215,6 +236,12 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
         options: ['Activo', 'Inactivo'],
         value: (s) => (s.isActive ? 'Activo' : 'Inactivo'),
       }),
+      col<Supplier>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (s) => s.createdAt,
+      }),
       plainCol<Supplier>('notas', 'Notas'),
       plainCol<Supplier>('acciones', 'Acciones', 'right'),
     ],
@@ -247,8 +274,62 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
   if (error)
     return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
 
+  const activeCount = suppliers.filter((s) => s.isActive).length
+  const livePurchases = purchases.filter((p) => p.status !== 'cancelada')
+  const owedTo = livePurchases.reduce(
+    (sum, p) => sum + outstandingFor(p.totalAmount, payments, p.id),
+    0,
+  )
+
   return (
     <div className="space-y-6">
+      <SummaryCards columns={2}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label="Proveedores activos"
+              value={fmtNumber(activeCount)}
+              sub={`${fmtNumber(suppliers.length)} registrado(s) en total`}
+              icon={<Icon name="truck" size={20} />}
+              status={{ kind: 'info' }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Estado de los proveedores"
+                empty={<KpiEmpty>Sin proveedores registrados</KpiEmpty>}
+                items={[
+                  {
+                    key: 'active',
+                    label: 'Activos',
+                    count: fmtNumber(activeCount),
+                    value: activeCount,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'inactive',
+                    label: 'Inactivos',
+                    count: fmtNumber(suppliers.length - activeCount),
+                    value: suppliers.length - activeCount,
+                    icon: <Icon name="circle-pause" size={15} />,
+                    chipClass: 'bg-muted text-muted-foreground',
+                    barClass: 'bg-muted-foreground',
+                  },
+                ]}
+              />
+              <CalcExplainer items={explainAll(['proveedores'], 'profesional')} />
+            </KpiCard>
+            <KpiCard
+              label="Por pagar a proveedores"
+              value={fmtMoney(owedTo)}
+              sub="Saldo de las compras no canceladas"
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: owedTo }}
+            />
+          </>
+        )}
+      </SummaryCards>
       <SuppliersCharts suppliers={suppliers} purchases={purchases} payments={payments} />
       <div className="space-y-3">
         <ListPanelTitle
@@ -279,10 +360,6 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
           }
           footer={table.rows.length > 0 && <Pagination {...pager.props} />}
         >
-          <CalcExplainer
-            items={explainAll(['proveedores'], 'profesional')}
-            className="border-b border-border px-5 py-2"
-          />
           {suppliers.length === 0 ? (
             <EmptyState
               icon="truck"
@@ -312,6 +389,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
                           {s.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
                       </td>
+                      <CreatedAtCell value={s.createdAt} />
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
                       <td className={tdCls}>
                         <RowActions
@@ -333,6 +411,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
           initial={EMPTY}
           title="Nuevo proveedor"
           isNew
+          createdAt={undefined}
           onClose={() => setCreating(false)}
           onSave={async (draft) => {
             await create(draft)
@@ -345,6 +424,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
         <SupplierForm
           initial={toDraft(editing)}
           title="Editar proveedor"
+          createdAt={editing.createdAt}
           onClose={() => setEditing(null)}
           onSave={async (draft) => {
             await update(editing.id, draft)

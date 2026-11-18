@@ -3,6 +3,7 @@ import { Icon } from '@/components/ui/icon'
 import { Tooltip } from '@/components/ui/info-tip'
 import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportExportButton } from '@/components/shared/ImportExportButton'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { useActiveFacility } from '@/context/facility-context'
@@ -15,7 +16,8 @@ import { useInRouterContext, useNavigate } from 'react-router-dom'
 /**
  * The header actions of every module list, always in this order: scope badge,
  * Limpiar filtros, Importar, Exportar, then the module's create button with its
- * own icon. Each action is left out when its handler is missing (no permission).
+ * own icon. With both Importar and Exportar (the plans that sell export) they fold
+ * into one "Importar/Exportar" menu button. Each action is left out when its handler is missing (no permission).
  * On a phone the buttons share the row; the create button is never repeated
  * inside the table or the empty state.
  *
@@ -116,7 +118,7 @@ export function ModuleActions({
     : lastCreate.current
   return (
     <div className="flex flex-wrap items-center gap-2 max-md:w-full">
-      {showScope && <ScopeBadge className="max-md:mr-auto" />}
+      {showScope && <ScopeBadge inModule className="max-md:mr-auto" />}
       {/* A one-cell grid folds to 0fr: across on desktop, down on a phone, where the
           buttons have a row of their own. `inert` keeps the folded buttons out of reach. */}
       <Fold
@@ -146,9 +148,24 @@ export function ModuleActions({
               </DeleteButton>
             </Fold>
           )}
-          {onImport && <ImportButton className="max-md:flex-1" onClick={onImport} />}
-          {onExport && (
-            <ExportButton className="max-md:flex-1" disabled={exportDisabled} onClick={onExport} />
+          {onImport && onExport ? (
+            <ImportExportButton
+              className="max-md:flex-1"
+              onImport={onImport}
+              onExport={onExport}
+              exportDisabled={exportDisabled}
+            />
+          ) : (
+            <>
+              {onImport && <ImportButton className="max-md:flex-1" onClick={onImport} />}
+              {onExport && (
+                <ExportButton
+                  className="max-md:flex-1"
+                  disabled={exportDisabled}
+                  onClick={onExport}
+                />
+              )}
+            </>
           )}
           {create &&
             (() => {

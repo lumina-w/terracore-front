@@ -1,6 +1,8 @@
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility, useFacilityChoice } from '@/context/facility-context'
 import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
+import { readStatusCache } from '@/lib/statusCache'
+import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 
 /**
@@ -15,12 +17,26 @@ import { cn } from '@/lib/utils'
  *
  * `scoped` is for the screens whose data ignores the picker. Passing false keeps
  * the badge honest, saying "Todas las sedes" while a facility is selected.
+ *
+ * `inModule` marks the header of a module list (and Finanzas): there Profesional and
+ * Enterprise do not show the badge at all (the header names the active facility).
  */
-export function ScopeBadge({ scoped = true, className }: { scoped?: boolean; className?: string }) {
+export function ScopeBadge({
+  scoped = true,
+  inModule = false,
+  className,
+}: {
+  scoped?: boolean
+  inModule?: boolean
+  className?: string
+}) {
   const { activeFacility } = useActiveFacility()
   const hasChoice = useFacilityChoice()
+  // The saved status, not a request of its own: AppLayout keeps it fresh.
+  const plan = inModule ? readStatusCache<{ plan?: string }>()?.plan : undefined
 
   if (!hasChoice) return null
+  if (inModule && isProfessionalOrEnterprise(plan)) return null
 
   const facility = scoped ? activeFacility : null
 

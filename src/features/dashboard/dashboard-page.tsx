@@ -47,6 +47,7 @@ import type { OriginAnimal, OriginCrop } from '@/components/dashboard/production
 import { AnimalDonut } from '@/components/dashboard/AnimalDonut'
 import type { AnimalGrouping } from '@/components/dashboard/animalBreakdown'
 import type { ProductionPeriod } from '@/components/dashboard/productionSeries'
+import type { FinancePeriod } from '@/components/dashboard/FinanceBarChart'
 import type { ConsumptionPeriod } from '@/components/dashboard/supplyConsumption'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
@@ -152,7 +153,7 @@ export function DashboardPage() {
   const [herdGrouping, setHerdGrouping] = useState<AnimalGrouping>('tipo')
   const [supplyPeriod, setSupplyPeriod] = useState<ConsumptionPeriod>('30')
   const [cropGrouping, setCropGrouping] = useState<CropGrouping>('tipo')
-  const [financePeriod, setFinancePeriod] = useState<ProductionPeriod>('6')
+  const [financePeriod, setFinancePeriod] = useState<FinancePeriod>('6')
   // The summary toggle also folds Sedes and Usuarios, which sit beside the charts.
   const [kpiOpen, setKpiOpen] = useState(false)
   // What the tenant produces decides which of Animales and Cultivos the panel shows.

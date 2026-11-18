@@ -96,9 +96,13 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     aplicadaPor: b.applied_by ?? null,
     lote: b.batch_lot ?? '',
     proximaAplicadaEn: b.next_dose_applied_at ?? null,
+    proximaRegistro: b.next_dose_record ?? null,
     dose_supply: b.dose_supply ?? null,
     dose_quantity: b.dose_quantity != null ? Number(b.dose_quantity) : null,
     dose_supply_unit: b.dose_supply_unit ?? '',
+    dose_quantity_used: b.dose_quantity_used != null ? Number(b.dose_quantity_used) : null,
+    dose_unit_cost: b.dose_unit_cost != null ? Number(b.dose_unit_cost) : null,
+    dose_movement: b.dose_movement ?? null,
     product_cost: b.product_cost != null ? Number(b.product_cost) : null,
     total_cost: b.total_cost != null ? Number(b.total_cost) : null,
     hallazgos: b.findings ?? '',
@@ -112,6 +116,7 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     proximaAplicada: b.next_dose_applied === true,
     proximaHora: b.expires_time ? b.expires_time.slice(0, 5) : '',
     notas: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     is_expired: isNextDoseExpired({
       proxima: b.expires_at ?? '',
       proximaAplicada: b.next_dose_applied,
@@ -274,8 +279,9 @@ export type VacunaImportRow = {
   result?: string
   treatment_cost?: string
   notes?: string
-  /** User id of the veterinarian, resolved from the name in the file. */
+  /** User id of the responsible veterinarian, resolved from the name in the file. */
   responsible?: string
+  hours_worked?: string
 }
 
 export type ImportRowError = { row: number; fields: Record<string, string[]> }
@@ -425,29 +431,50 @@ export function vacunasToCSV(
       const a = animalMap.get(r.animalId)
       const tipo = r.tipo ?? 'vacunacion'
       const withProduct = tipo === 'vacunacion' || tipo === 'tratamiento'
-      return [
-        a?.id ?? r.animalId,
-        TIPO_EVENTO_LABEL[tipo],
-        r.vacuna,
-        dateOnly(r.aplicada),
-        r.sede ? (facilities.get(r.sede) ?? '') : '',
-        r.ubicacion ?? '',
-        dateOnly(r.proxima),
-        withProduct ? commaDecimal(r.dosis) : '',
-        withProduct ? r.unidad : '',
-        // A legacy "pendiente" is not a value the import takes: left empty to fill in.
-        withProduct && r.resultado !== 'pendiente' ? r.resultado : '',
-        r.proximaAplicada ? 'Sí' : 'No',
-        r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
-        commaDecimal(r.treatment_cost ?? 0),
-        r.notas ?? '',
-        r.lote ?? '',
-        r.hallazgos ?? '',
-        tipo === 'cambio_estado' ? (STATUS_LABEL[r.estadoNuevo ?? ''] ?? r.estadoNuevo ?? '') : '',
-        a?.nombre ?? '',
-      ]
-        .map(csvEscape)
-        .join(',')
+      const values: Record<string, unknown> = {
+        Animal: a?.id ?? r.animalId,
+        'Tipo de evento': TIPO_EVENTO_LABEL[tipo],
+        Vacuna: r.vacuna,
+        Aplicada: dateOnly(r.aplicada),
+        Sede: r.sede ? (facilities.get(r.sede) ?? '') : '',
+        Ubicación: r.ubicacion ?? '',
+        'Próxima dosis': dateOnly(r.proxima),
+        Dosis: withProduct ? commaDecimal(r.dosis) : '',
+        Unidad: withProduct ? r.unidad : '',
+        Resultado: withProduct && r.resultado !== 'pendiente' ? r.resultado : '',
+        'Próxima dosis aplicada': r.proximaAplicada ? 'Sí' : 'No',
+        Veterinario: r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
+        Costo: commaDecimal(r.treatment_cost ?? 0),
+        'Fecha creación': dateOnly(r.createdAt ?? ''),
+        Código: r.id,
+        'Hora próxima dosis': r.proximaHora ?? '',
+        'Horas trabajadas': r.horas ?? '',
+        'Aplicada por': r.aplicadaPor ?? '',
+        'Insumo usado': r.supply_used ?? '',
+        'Cantidad descontada': r.quantity_used ?? '',
+        'Insumo de dosis': r.dose_supply ?? '',
+        'Costo total': r.total_cost ?? '',
+        'Fecha próxima aplicada': dateOnly(r.proximaAplicadaEn ?? ''),
+        'Registro próxima dosis': r.proximaRegistro ?? '',
+        'Cantidad usada dosis': r.dose_quantity_used ?? '',
+        'Cantidad dosis': r.dose_quantity ?? '',
+        'Unidad insumo dosis': r.dose_supply_unit ?? '',
+        'Costo/u dosis': r.dose_unit_cost ?? '',
+        'Movimiento dosis': r.dose_movement ?? '',
+        'Costo producto': r.product_cost ?? '',
+        'Estado anterior': r.estadoAnterior ?? '',
+        'Próxima vencida': r.is_expired ? 'Sí' : 'No',
+        'Próxima por vencer': r.is_due_soon ? 'Sí' : 'No',
+        Lote: r.lote ?? '',
+        Hallazgos: r.hallazgos ?? '',
+        'Estado nuevo':
+          tipo === 'cambio_estado'
+            ? (STATUS_LABEL[r.estadoNuevo ?? ''] ?? r.estadoNuevo ?? '')
+            : '',
+        Notas: r.notas ?? '',
+        'Nombre animal': a?.nombre ?? '',
+      }
+      return VAC_EXPORT_HEADERS.map((header) => csvEscape(values[header])).join(',')
     })
     .join('\n')
   return head + '\n' + body

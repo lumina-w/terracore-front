@@ -18,12 +18,15 @@ import {
 } from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { Notice } from '@/components/molecules/notice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
+import { Input } from '@/components/ui/input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
@@ -90,8 +93,7 @@ function emptyLog(facilityId: string | null, worker = ''): WorkLogDraft {
 }
 
 /** The team accounts a worker can be linked to (the last list seen offline). */
-function useUserOptions() {
-  const { usuarios } = useUsuarios()
+function useUserOptions(usuarios: Usuario[]) {
   return useMemo(
     () => usuarios.map((u) => ({ value: u._uuid, label: u.nombre || u.correo || u.id })),
     [usuarios],
@@ -100,27 +102,36 @@ function useUserOptions() {
 
 function WorkerForm({
   initial,
+  usuarios,
   title,
   isNew = false,
+  createdAt,
   onClose,
   onSave,
 }: {
   initial: WorkerDraft
+  usuarios: Usuario[]
   title: string
   isNew?: boolean
+  createdAt?: string
   onClose: () => void
   onSave: (d: WorkerDraft) => Promise<void>
 }) {
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const users = useUserOptions()
+  const users = useUserOptions(usuarios)
   const set = <K extends keyof WorkerDraft>(key: K, value: WorkerDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
 
   const submit = async () => {
     if (!draft.user) return setError('Debes seleccionar un usuario registrado en Usuarios.')
-    if (!draft.name.trim()) return setError('El nombre es obligatorio.')
+    const linkedUser = usuarios.find((u) => u._uuid === draft.user)
+    if (!linkedUser) return setError('Debes seleccionar un usuario registrado en Usuarios.')
+    if (!linkedUser.documento.trim())
+      return setError('El usuario seleccionado no tiene documento registrado.')
+    if (!linkedUser.telefono.trim())
+      return setError('El usuario seleccionado no tiene teléfono registrado.')
     setSaving(true)
     setError(null)
     try {
@@ -143,12 +154,23 @@ function WorkerForm({
       error={error}
     >
       <FormGrid>
-        <Field id="worker-name" label="Nombre" required>
-          <input
-            id="worker-name"
-            className={inputCls}
-            value={draft.name}
-            onChange={(e) => set('name', e.target.value)}
+        <Field id="worker-user" label="Usuario en TerraCore" required>
+          <CustomSelect
+            id="worker-user"
+            value={draft.user ?? ''}
+            onChange={(v) => {
+              const selected = usuarios.find((u) => u._uuid === v)
+              setDraft((d) => ({
+                ...d,
+                user: v || null,
+                name: selected?.nombre || selected?.correo || selected?.id || '',
+                document: selected?.documento ?? '',
+                phone: selected?.telefono ?? '',
+                isActive: selected?.activo ?? false,
+              }))
+            }}
+            placeholder="Seleccionar usuario"
+            options={users}
           />
         </Field>
         <Field id="worker-pay" label="Forma de pago" required>
@@ -171,36 +193,30 @@ function WorkerForm({
             onValueChange={(n) => set('rate', n)}
           />
         </Field>
-        <Field id="worker-document" label="Documento" optional>
-          <input
+        <Field id="worker-document" label="Documento" required>
+          <Input
             id="worker-document"
             className={inputCls}
             value={draft.document}
-            onChange={(e) => set('document', e.target.value)}
+            disabled
+            disabledTip="El documento se toma del usuario seleccionado en TerraCore."
           />
         </Field>
-        <Field id="worker-phone" label="Teléfono" optional>
-          <input
+        <Field id="worker-phone" label="Teléfono" required>
+          <Input
             id="worker-phone"
             className={inputCls}
             value={draft.phone}
-            onChange={(e) => set('phone', e.target.value)}
+            disabled
+            disabledTip="El teléfono se toma del usuario seleccionado en TerraCore."
           />
         </Field>
-        <Field id="worker-user" label="Usuario en TerraCore" required>
-          <CustomSelect
-            id="worker-user"
-            value={draft.user ?? ''}
-            onChange={(v) => {
-              const selected = users.find((u) => u.value === v)
-              setDraft((d) => ({
-                ...d,
-                user: v || null,
-                name: d.name.trim() ? d.name : (selected?.label ?? d.name),
-              }))
-            }}
-            placeholder="Seleccionar usuario"
-            options={users}
+        <Field id="worker-active" label="Estado" required>
+          <Input
+            id="worker-active"
+            value={draft.isActive ? 'Activo' : 'Inactivo'}
+            disabled
+            disabledTip="El estado se toma del usuario seleccionado en TerraCore."
           />
         </Field>
         <FacilityField
@@ -210,27 +226,19 @@ function WorkerForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
-        <Field id="worker-active" label="Estado">
-          <CustomSelect
-            id="worker-active"
-            value={draft.isActive ? 'si' : 'no'}
-            onChange={(v) => set('isActive', v === 'si')}
-            options={[
-              { value: 'si', label: 'Activo' },
-              { value: 'no', label: 'Inactivo' },
-            ]}
+        <Field id="worker-created-at" label="Fecha de creación">
+          <CreatedAtValue id="worker-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="worker-notes" label="Notas" optional>
+          <NotesInput
+            id="worker-notes"
+            rows={2}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
           />
         </Field>
       </FormGrid>
-      <Field id="worker-notes" label="Notas" optional>
-        <textarea
-          id="worker-notes"
-          rows={2}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
     </ModalShell>
   )
 }
@@ -239,6 +247,7 @@ function WorkLogForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   workers,
   usuarios,
   workEntries,
@@ -248,6 +257,7 @@ function WorkLogForm({
   initial: WorkLogDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   workers: Worker[]
   usuarios: Usuario[]
   workEntries: ModuleWorkEntry[]
@@ -263,7 +273,13 @@ function WorkLogForm({
 
   const submit = async () => {
     if (!draft.worker) return setError('Elige el trabajador.')
-    const check = validateWorkerEligibility(draft.worker, workers, usuarios, workEntries)
+    const check = validateWorkerEligibility(
+      draft.worker,
+      workers,
+      usuarios,
+      workEntries,
+      draft.facility,
+    )
     if (!check.ok) return setError(check.reason)
     if (!draft.activity.trim()) return setError('La actividad es obligatoria.')
     if (!(draft.hours > 0) || draft.hours > 24) return setError('Las horas van de más de 0 a 24.')
@@ -333,16 +349,19 @@ function WorkLogForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
+        <Field id="log-created-at" label="Fecha de creación">
+          <CreatedAtValue id="log-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="log-notes" label="Notas" optional>
+          <NotesInput
+            id="log-notes"
+            rows={2}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
       </FormGrid>
-      <Field id="log-notes" label="Notas" optional>
-        <textarea
-          id="log-notes"
-          rows={2}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
     </ModalShell>
   )
 }
@@ -562,6 +581,12 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         label: 'Sede',
         filter: 'list',
         value: (w) => facilityNameOf(w.facility),
+      }),
+      col<Worker>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (w) => w.createdAt ?? '',
       }),
       plainCol<Worker>('notas', 'Notas'),
       plainCol<Worker>('acciones', 'Acciones', 'right'),
@@ -1103,8 +1128,12 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       {(workerForm || creating) && (
         <WorkerForm
           initial={workerForm?.draft ?? emptyWorker(facilityId)}
+          usuarios={usuarios}
           title={workerForm?.id ? 'Editar trabajador' : 'Nuevo trabajador'}
           isNew={!workerForm?.id}
+          createdAt={
+            workerForm?.id ? workers.find((w) => w.id === workerForm.id)?.createdAt : undefined
+          }
           onClose={() => {
             setWorkerForm(null)
             onCreatingChange(false)
@@ -1122,6 +1151,11 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
           initial={logForm.draft}
           title={logForm.id ? 'Editar horas' : 'Registrar horas'}
           isNew={!logForm.id}
+          createdAt={
+            logForm.id
+              ? logsApi.workLogs.find((log) => log.id === logForm.id)?.createdAt
+              : undefined
+          }
           workers={workers}
           usuarios={usuarios}
           workEntries={allWorkEntries}

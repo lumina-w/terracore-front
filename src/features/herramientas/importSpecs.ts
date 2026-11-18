@@ -15,6 +15,8 @@ export const TOOL_OPTIONAL_COLS = ['Notas']
 /** Longest text the backend takes for a tool name; Notas is capped here. */
 export const TOOL_NAME_MAX = 255
 export const TOOL_NOTES_MAX = 500
+/** Same text as the backend (`inventory/serializers.py`), which refuses a repeated code too. */
+export const DUPLICATE_TOOL_CODE_MSG = 'Ya existe una herramienta con este código.'
 
 /**
  * Canonical order of Herramientas fields: shared by the table, the Add/Edit
@@ -28,6 +30,7 @@ export const TOOL_FIELD_ORDER = [
   'purchase_cost',
   'maintenance_cost',
   'sede',
+  'created_at',
   'notas',
   'acciones',
 ] as const

@@ -340,6 +340,11 @@ describe('Datos tab of Gestionar', () => {
     expect(save).toBeDisabled()
     const name = screen.getByPlaceholderText('Ej. Finca Santa Rosa')
     await userEvent.type(name, 'X')
+    console.log(
+      'DBG',
+      save.isConnected,
+      screen.getByText('Guardar cambios').closest('button')!.disabled,
+    )
     expect(save).toBeEnabled()
     await userEvent.type(name, '{Backspace}')
     expect(save).toBeDisabled()

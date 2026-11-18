@@ -113,7 +113,7 @@ export async function loadLoteCosts(
 }
 
 /**
- * `GET /finance/animal-profitability/` (every plan, `?facility=`). Without a
+ * `GET /finance/animal-profitability/` (Profesional and above, `?facility=`). Without a
  * connection it is computed here from the animals and health records on this
  * device (`animalProfitability` in `lib/localMetrics.ts`).
  */
@@ -135,7 +135,7 @@ export async function loadAnimalProfitability(
 }
 
 /**
- * `GET /finance/crop-profitability/` (every plan, `?facility=`). Without a
+ * `GET /finance/crop-profitability/` (Profesional and above, `?facility=`). Without a
  * connection it is computed here from the crops, batches and supplies on this
  * device, with the same rules (`cropProfitability` in `lib/localMetrics.ts`).
  */

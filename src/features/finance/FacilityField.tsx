@@ -31,14 +31,16 @@ export function FacilityField({
     [facilities, facilityId, initial, isNew],
   )
   const real = options.filter((o) => o.value !== NO_FACILITY)
+  const active = facilities.filter((f) => f.is_active)
+  const only = active.length === 1 ? active[0] : null
   const allowsNone = options.some((o) => o.value === NO_FACILITY)
   const unpicked = isNew && value === null
 
   // The only facility the tenant has is the one the record goes to.
   useEffect(() => {
-    if (unpicked && real.length === 1) onChange(real[0].value)
+    if (only && value !== only.id) onChange(only.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unpicked, real.length])
+  }, [only?.id, value])
 
   if (real.length === 0) return null
 
@@ -49,6 +51,8 @@ export function FacilityField({
         value={value ?? NO_FACILITY}
         onChange={(v) => onChange(v === NO_FACILITY ? null : v)}
         options={unpicked ? [{ value: NO_FACILITY, label: 'Elige una sede' }, ...options] : options}
+        disabled={Boolean(only)}
+        disabledTip="Solo hay una sede activa; el sistema la asigna automáticamente."
       />
     </Field>
   )

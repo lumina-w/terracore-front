@@ -482,7 +482,6 @@ describe('the page says which scope the history is', () => {
     // Semilla has no suppliers tab: the notice never shows on the tabs it has.
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
     await screen.findByText('Resultado del período')
-    await userEvent.click(screen.getByRole('tab', { name: /Rentabilidad/ }))
     expect(screen.queryByText(/siempre consolidada/)).toBeNull()
   })
 })

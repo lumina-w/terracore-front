@@ -2,10 +2,14 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
 import { TextAction } from '@/components/ui/text-action'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+} from '@/components/molecules/form-validity'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
-import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS } from '@/lib/plan'
+import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS, isPlanSellable } from '@/lib/plan'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -64,12 +68,14 @@ function Field({
   children: (id: string) => React.ReactNode
 }) {
   const id = useId()
+  const control = children(id)
+  useReportRequiredField(id, Boolean(required), controlledFieldIsFilled(control))
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label htmlFor={id} required={required} className="mb-0 text-muted-foreground">
         {label}
       </Label>
-      {children(id)}
+      {control}
     </div>
   )
 }
@@ -250,15 +256,17 @@ export function ProfileModal({
   const emailChanged =
     initialProfile !== null &&
     normalizeEmail(profile.correo) !== normalizeEmail(initialProfile.correo)
-  const isDirty =
+  const personalDirty =
     initialProfile !== null &&
     ((isAdmin && profile.nombre.trim() !== initialProfile.nombre.trim()) ||
       emailChanged ||
       profile.position !== initialProfile.position ||
       profile.phone !== initialProfile.phone ||
       profile.documento !== initialProfile.documento ||
-      profile.documento_tipo !== initialProfile.documento_tipo ||
-      profile.company_direction !== initialProfile.company_direction ||
+      profile.documento_tipo !== initialProfile.documento_tipo)
+  const businessDirty =
+    initialProfile !== null &&
+    (profile.company_direction !== initialProfile.company_direction ||
       profile.nit !== initialProfile.nit ||
       profile.farm_name !== initialProfile.farm_name)
 
@@ -467,17 +475,19 @@ export function ProfileModal({
                             ` (${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''})`}
                         </span>
                       )}
-                      {isAdmin && (planStatus.is_trial || planKey === 'semilla') && (
-                        <a
-                          href="https://terracoreapp.co/#precios"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2 hover:no-underline"
-                        >
-                          <Icon name="sparkles" size={12} />
-                          Probar Profesional
-                        </a>
-                      )}
+                      {isAdmin &&
+                        (planStatus.is_trial || planKey === 'semilla') &&
+                        isPlanSellable('profesional') && (
+                          <a
+                            href="https://terracoreapp.co/#precios"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2 hover:no-underline"
+                          >
+                            <Icon name="sparkles" size={12} />
+                            Probar Profesional
+                          </a>
+                        )}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -609,7 +619,7 @@ export function ProfileModal({
             <FooterBar>
               <CancelButton onClick={onClose} />
               <SaveButton
-                disabled={!isDirty || !personalValid}
+                disabled={!personalDirty || !personalValid}
                 onClick={async () => {
                   try {
                     await updateMe({
@@ -620,7 +630,19 @@ export function ProfileModal({
                       documento: profile.documento,
                       documento_tipo: profile.documento_tipo,
                     })
-                    setInitialProfile({ ...profile })
+                    setInitialProfile((current) =>
+                      current
+                        ? {
+                            ...current,
+                            nombre: profile.nombre,
+                            correo: profile.correo,
+                            phone: profile.phone,
+                            position: profile.position,
+                            documento: profile.documento,
+                            documento_tipo: profile.documento_tipo,
+                          }
+                        : current,
+                    )
                     window.dispatchEvent(new CustomEvent('tc:profile-updated'))
                     onSave('Perfil actualizado correctamente')
                     onClose()
@@ -698,7 +720,7 @@ export function ProfileModal({
             <FooterBar>
               <CancelButton onClick={onClose} />
               <SaveButton
-                disabled={!isDirty || Boolean(nitMsg)}
+                disabled={!businessDirty || Boolean(nitMsg)}
                 onClick={async () => {
                   try {
                     await updateMe({
@@ -706,7 +728,16 @@ export function ProfileModal({
                       nit: profile.nit,
                       farm_name: profile.farm_name,
                     })
-                    setInitialProfile({ ...profile })
+                    setInitialProfile((current) =>
+                      current
+                        ? {
+                            ...current,
+                            company_direction: profile.company_direction,
+                            nit: profile.nit,
+                            farm_name: profile.farm_name,
+                          }
+                        : current,
+                    )
                     window.dispatchEvent(new CustomEvent('tc:profile-updated'))
                     onSave('Información empresarial actualizada')
                     onClose()

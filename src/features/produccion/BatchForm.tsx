@@ -8,6 +8,7 @@ import {
   IdField,
   NotesField,
 } from '@/components/molecules/form-modal'
+import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { LocationField } from '@/components/shared/LocationField'
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
@@ -1041,6 +1042,9 @@ export function BatchForm({
               onValueChange={(v) => set('horas', v)}
             />
           </FormField>
+        ),
+        created_at: (
+          <CreatedAtField id="lote-created-at" className={INPUT} createdAt={initial?.createdAt} />
         ),
         notas: (
           <div className="md:col-span-2">

@@ -1,5 +1,5 @@
 import type { BillingStatus } from '@/hooks/useBilling'
-import { nextPlanOf } from '@/lib/plan'
+import { nextPlanOf, upgradeOffer } from '@/lib/plan'
 
 // What each plan includes, grouped for the "Estado del plan" card. Mirrors the
 // caps of `core/plan_limits.py` and the backend gates (Colaborador role,
@@ -20,7 +20,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
     },
     {
       title: 'Finanzas',
-      items: ['Ingresos, gastos por categoría y utilidad', 'Rentabilidad por cultivo'],
+      items: ['Ingresos, gastos por categoría y utilidad'],
     },
     {
       title: 'Siempre incluido',
@@ -45,13 +45,13 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
       items: [
         'Todo lo de Semilla',
         'Compras y proveedores',
-        'Rentabilidad por lote',
+        'Rentabilidad por lote, animal y cultivo',
         'Gasto de herramientas en el estado de resultados',
       ],
     },
     {
       title: 'Datos',
-      items: ['Exportar a CSV con aprobación del administrador'],
+      items: ['Exportar a CSV (el administrador, sin aprobación)'],
     },
   ],
   enterprise: [
@@ -73,7 +73,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
     },
     {
       title: 'Datos',
-      items: ['Exportar a CSV con aprobación del administrador'],
+      items: ['Exportar a CSV (el administrador, sin aprobación)'],
     },
   ],
 }
@@ -83,7 +83,7 @@ export const PRICING_URL = 'https://terracoreapp.co/#precios'
 
 /** Semilla suggests Profesional, Profesional suggests Enterprise, Enterprise nothing. */
 export function suggestedPlan(plan: string): 'profesional' | 'enterprise' | null {
-  const next = nextPlanOf(plan)
+  const next = upgradeOffer(nextPlanOf(plan))
   return next ? (next.toLowerCase() as 'profesional' | 'enterprise') : null
 }
 

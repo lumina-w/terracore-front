@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Tooltip } from '@/components/ui/info-tip'
+import { useFormValidity } from '@/components/molecules/form-validity'
 
 type ActionButtonProps = Omit<ButtonProps, 'variant' | 'iconLeft' | 'iconRight'>
 
@@ -16,19 +17,26 @@ export function SaveButton({
   disabledTip = 'Faltan datos por llenar.',
   ...props
 }: ActionButtonProps & { disabledTip?: ReactNode }) {
+  const formValid = useFormValidity()
+  const isDisabled = props.disabled === undefined ? formValid === false : Boolean(props.disabled)
   const btn = (
-    <Button variant="primary" iconLeft={<Icon name="save" size={16} />} {...props}>
+    <Button
+      variant="primary"
+      iconLeft={<Icon name="save" size={16} />}
+      {...props}
+      disabled={isDisabled}
+    >
       {children}
     </Button>
   )
-  if (props.disabled && disabledTip) {
-    return (
-      <Tooltip tip={disabledTip} hoverOnly>
-        {btn}
-      </Tooltip>
-    )
-  }
-  return btn
+  // Keep the same button node while its enabled state changes. Swapping a tooltip
+  // wrapper in and out replaces the node, which drops focus and can discard a
+  // click immediately after a required field becomes valid.
+  return (
+    <Tooltip tip={isDisabled ? disabledTip : null} hoverOnly>
+      {btn}
+    </Tooltip>
+  )
 }
 
 /**

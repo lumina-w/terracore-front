@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { useTabActions, type TabCreateAction } from '@/hooks/useTabActions'
 
+// The create button waits for an active facility and a location; this account has both.
+vi.mock('@/context/facility-context', () => ({
+  useActiveFacility: () => ({ facilities: [{ id: 'f1', is_active: true }], loading: false }),
+}))
+vi.mock('@/hooks/useLocations', () => ({
+  useLocations: () => ({ all: [{ id: 'l1' }], loading: false }),
+}))
+
 type Tab = 'ventas' | 'gastos' | 'resumen'
 
 function Header({ tab, actions }: { tab: Tab; actions: Partial<Record<Tab, TabCreateAction>> }) {

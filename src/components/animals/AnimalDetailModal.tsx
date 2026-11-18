@@ -18,6 +18,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useLostInvestment } from '@/lib/animalLoss'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
+import { isNextDoseAlert } from '@/features/salud-animal/doseStatus'
 import { fetchAllPages } from '@/services/auth'
 import { daysUntil, fmtCOP } from '@/features/animales/format'
 import type { MoreAction } from '@/components/molecules/more-actions-menu'
@@ -129,7 +130,7 @@ export function AnimalDetailModal({
   if (!isOpen) return null
 
   const age = relativeAge(animal.nacimiento)
-  const alertVaccines = vaccines.filter((v) => daysUntil(v.proxima) <= 30)
+  const alertVaccines = vaccines.filter((v) => isNextDoseAlert(v))
 
   return (
     <DetailModal

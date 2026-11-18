@@ -203,21 +203,25 @@ export function BillingPage() {
         )}
 
         {data && (
-          <div className="space-y-5">
-            <PlanStatusSection status={data} />
+          // Desktop: the plan and the account settings on the left, payment and
+          // cancellation on the right. Each column stacks on its own so a tall
+          // card does not stretch its neighbour.
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="space-y-5 min-w-0">
+              <PlanStatusSection status={data} />
 
-            <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
+              <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
+            </div>
 
-            {/* ── Payment Method ───────────────────────────────────────── */}
-            {isAdmin && <PaymentMethodSection status={data} onChange={refetch} />}
+            <div className="space-y-5 min-w-0">
+              {isAdmin && <PaymentMethodSection status={data} onChange={refetch} />}
 
-            <ReferralCodeSection status={data} onChange={refetch} />
+              <ReferralCodeSection status={data} onChange={refetch} />
 
-            {/* ── Payment History ──────────────────────────────────────── */}
-            {isAdmin && <PaymentHistorySection />}
+              {isAdmin && <PaymentHistorySection />}
 
-            {/* ── Cancellation ─────────────────────────────────────────── */}
-            <CancelSubscriptionSection status={data} onChange={refetch} />
+              <CancelSubscriptionSection status={data} onChange={refetch} />
+            </div>
           </div>
         )}
       </div>

@@ -64,4 +64,25 @@ describe('buildAnimalSummary', () => {
     )
     expect(s.responsable).toBe('Ana')
   })
+
+  it('shows the name of the responsible user, not their id', () => {
+    const names = new Map([['user-7', 'Dra. Ana Pérez']])
+    const s = buildAnimalSummary(
+      { _uuid: 'a1' },
+      [rec({ veterinario: 'user-7' })],
+      '2026-04-01',
+      (id) => names.get(id) ?? '',
+    )
+    expect(s.responsable).toBe('Dra. Ana Pérez')
+  })
+
+  it('leaves the responsible empty when the user is not known', () => {
+    const s = buildAnimalSummary(
+      { _uuid: 'a1' },
+      [rec({ veterinario: 'gone' })],
+      '2026-04-01',
+      () => '',
+    )
+    expect(s.responsable).toBe('')
+  })
 })

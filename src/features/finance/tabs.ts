@@ -89,7 +89,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     key: 'rentabilidad',
     label: 'Rentabilidad',
     icon: 'percent',
-    // Per batch (`batch-costs/`) from Profesional.
+    // Not sold on Semilla (trial included): batch, animal and crop profitability start at Profesional.
     minLevel: 'profesional',
     facilityScoped: true,
   },

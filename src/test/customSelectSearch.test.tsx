@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { CustomSelect } from '@/components/shared/form-fields'
 
 describe('CustomSelect searchable', () => {
@@ -36,5 +36,22 @@ describe('CustomSelect searchable', () => {
     render(<CustomSelect value="" options={options} onChange={() => {}} ariaLabel="Lote" />)
     fireEvent.click(screen.getByRole('button', { name: 'Lote' }))
     expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
+  it('includes the value shown by the trigger when it is absent from the declared list', () => {
+    render(
+      <CustomSelect
+        value="Registro anterior"
+        options={options}
+        onChange={() => {}}
+        ariaLabel="Lote"
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Lote' }))
+    expect(
+      within(document.querySelector('[data-cs-drop]') as HTMLElement).getByText(
+        'Registro anterior',
+      ),
+    ).toBeInTheDocument()
   })
 })
