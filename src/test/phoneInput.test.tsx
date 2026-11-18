@@ -40,22 +40,25 @@ describe('PhoneInput', () => {
     expect(screen.getByRole('button', { name: /México \+52/ })).toBeInTheDocument()
   })
 
-  it('shows an SVG flag, not an emoji, in the trigger and the list', async () => {
+  it('shows the country as text only, with no flag', async () => {
     render(<Harness />)
     const trigger = screen.getByRole('button', { name: /Código de país/ })
-    expect(trigger.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(trigger).toHaveTextContent('+57')
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1)
     await userEvent.click(trigger)
-    const first = screen.getAllByRole('option')[0]
-    expect(first.querySelector('svg')).not.toBeNull()
-    expect(first.textContent).not.toMatch(/\p{Regional_Indicator}/u)
+    // The first option is the chosen country, whose only icon is the check mark.
+    const other = screen.getAllByRole('option')[1]
+    expect(other).toHaveTextContent('+')
+    expect(other.querySelector('svg')).toBeNull()
+    expect(other.textContent).not.toMatch(/\p{Regional_Indicator}/u)
   })
 
   it('keeps the chosen country while the number is still empty', async () => {
     render(<Harness />)
     await userEvent.click(screen.getByRole('button', { name: /Código de país/ }))
-    await userEvent.type(screen.getByLabelText('Buscar país o código'), '+34')
-    await userEvent.click(screen.getByRole('option', { name: /España/ }))
-    expect(screen.getByRole('button', { name: /España \+34/ })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Buscar país o código'), '+51')
+    await userEvent.click(screen.getByRole('option', { name: /Perú/ }))
+    expect(screen.getByRole('button', { name: /Perú \+51/ })).toBeInTheDocument()
   })
 
   it('limits the digits to what the country takes and drops letters', async () => {
@@ -79,8 +82,8 @@ describe('PhoneInput', () => {
     render(<Harness onValue={(v) => (last = v)} />)
     const input = screen.getByRole('textbox')
     await userEvent.click(input)
-    await userEvent.paste('+34 612345678')
-    expect(last).toBe('+34 612345678')
+    await userEvent.paste('+51 912345678')
+    expect(last).toBe('+51 912345678')
   })
 })
 

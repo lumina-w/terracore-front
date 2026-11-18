@@ -1,18 +1,21 @@
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
 import { COL_MIN_W } from '@/lib/tableWidths'
-import { AlertTriangle, BellOff, Check, CheckCheck, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCheck } from 'lucide-react'
 import type { SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { TextAction } from '@/components/ui/text-action'
+import { useToast } from '@/hooks/useToast'
 
 const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   animals: 'Animales',
   supplies: 'Insumos',
   tools: 'Herramientas',
+  tool_maintenances: 'Mantenimientos de herramientas',
   production_batches: 'Producción',
   vaccine_records: 'Salud animal',
   crops: 'Cultivos',
@@ -20,6 +23,13 @@ const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   suppliers: 'Proveedores',
   purchases: 'Compras',
   losses: 'Pérdidas',
+  workers: 'Trabajadores',
+  sales: 'Ventas',
+  expenses: 'Gastos',
+  work_logs: 'Horas trabajadas',
+  payments: 'Pagos',
+  locations: 'Ubicaciones',
+  batch_movements: 'Salidas de lotes',
   action: 'Acción',
 }
 
@@ -54,9 +64,11 @@ interface SyncRejectionsListProps {
 export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsListProps) {
   if (rejections.length === 0) {
     return (
-      <EmptyState icon={<BellOff size={22} strokeWidth={1.75} />} className="py-10 text-center">
-        No hay cambios rechazados.
-      </EmptyState>
+      <EmptyState
+        icon="bell-off"
+        title="Sin cambios rechazados"
+        description="Todo lo que guardaste sin conexión llegó al servidor."
+      />
     )
   }
 
@@ -76,7 +88,7 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
               <p className="text-xs text-muted-foreground">{when(r.rejected_at)}</p>
             </div>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               iconLeft={<Check size={14} />}
               onClick={() => onDismiss(r.id)}
@@ -98,6 +110,7 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
  */
 export function SyncRejectionsButton() {
   const { rejections, dismiss, dismissAll } = useSyncRejections()
+  const showToast = useToast()
   const [open, setOpen] = useState(false)
 
   if (rejections.length === 0) return null
@@ -137,17 +150,22 @@ export function SyncRejectionsButton() {
                   dispositivo. Si todavía los necesitas, hazlos de nuevo.
                 </p>
               </div>
-              <IconButton aria-label="Cerrar" onClick={() => setOpen(false)}>
-                <X size={16} />
-              </IconButton>
             </div>
-            <SyncRejectionsList rejections={rejections} onDismiss={dismiss} />
-            <div className="flex justify-end border-t border-border bg-background px-4 py-2.5">
+            <SyncRejectionsList
+              rejections={rejections}
+              onDismiss={(id) => {
+                dismiss(id)
+                showToast('Aviso descartado')
+              }}
+            />
+            <div className="flex justify-between border-t border-border bg-background px-4 py-2.5">
+              <ModalCloseButton size="sm" onClick={() => setOpen(false)} />
               <TextAction
                 icon={<CheckCheck size={14} />}
                 onClick={() => {
                   dismissAll()
                   setOpen(false)
+                  showToast('Avisos descartados')
                 }}
               >
                 Descartar todos

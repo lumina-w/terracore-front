@@ -108,6 +108,14 @@ function versionOf(row: unknown): number | undefined {
  * edit, and a row without its `facility` drops out of the facility view until
  * the next pull.
  */
+/**
+ * `now` written the way the server writes its stamps (America/Bogota, no DST),
+ * so code that reads the month from the first characters agrees with it.
+ */
+function bogotaStamp(now: string): string {
+  return new Date(Date.parse(now) - 5 * 3600 * 1000).toISOString().replace('Z', '-05:00')
+}
+
 async function queueLocally(opts: MutationOptions, now: string): Promise<void> {
   const { model, operation, record_id, payload } = opts
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -130,6 +138,11 @@ async function queueLocally(opts: MutationOptions, now: string): Promise<void> {
     _dirty: true,
     _synced_at: null,
     updated_at: now,
+    // A creation made here has no server stamp yet: without one it is left out of
+    // "created this month" counts until it syncs. The pull brings the server's.
+    ...(operation === 'create' && !existing?.created_at && !edited.created_at
+      ? { created_at: bogotaStamp(now) }
+      : {}),
     deleted_at: null,
     version: versionOf(payload) ?? versionOf(existing) ?? 1,
   })

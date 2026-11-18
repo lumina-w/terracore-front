@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useModuleAccess, type ModuleAccess } from '@/hooks/useModuleAccess'
 import { ProtectedRoute } from './ProtectedRoute'
 
-export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan. Mejora a Profesional.'
+export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan.'
 
 interface PlanRouteProps {
   children: React.ReactNode

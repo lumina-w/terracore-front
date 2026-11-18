@@ -1,73 +1,130 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
+import {
+  buildImportSpecs,
+  dateRule,
+  moneySpec,
+  optionsRule,
+  textRule,
+  type SharedImportColumns,
+} from '@/components/shared/importCommon'
+import { deriveCsvOrder } from '@/lib/fieldOrder'
 
 /** Herramientas import columns that may be left empty; every other one is required. */
-export const TOOL_OPTIONAL_COLS = ['Notas', 'Sede']
+export const TOOL_OPTIONAL_COLS = ['Notas']
 
-export function toolImportSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[] {
-  return [
-    {
-      col: 'ID',
-      required: !TOOL_OPTIONAL_COLS.includes('ID'),
-      type: 'text',
+/** Longest text the backend takes for a tool name; Notas is capped here. */
+export const TOOL_NAME_MAX = 255
+export const TOOL_NOTES_MAX = 500
+/** Same text as the backend (`inventory/serializers.py`), which refuses a repeated code too. */
+export const DUPLICATE_TOOL_CODE_MSG = 'Ya existe una herramienta con este código.'
+
+/**
+ * Canonical order of Herramientas fields: shared by the table, the Add/Edit
+ * modals and the CSV instructions/template/export.
+ */
+export const TOOL_FIELD_ORDER = [
+  'id',
+  'nombre',
+  'condicion',
+  'ultimoMantenimiento',
+  'purchase_cost',
+  'maintenance_cost',
+  'sede',
+  'created_at',
+  'notas',
+  'acciones',
+] as const
+
+export type ToolFieldKey = (typeof TOOL_FIELD_ORDER)[number]
+
+const TOOL_CSV_BY_KEY: Partial<Record<ToolFieldKey, string>> = {
+  id: 'ID',
+  nombre: 'Nombre',
+  condicion: 'Condición',
+  ultimoMantenimiento: 'Último mantenimiento',
+  purchase_cost: 'Costo compra',
+  maintenance_cost: 'Costo mantenimiento',
+  sede: 'Sede',
+  notas: 'Notas',
+}
+
+/**
+ * Columns of the import, derived from `TOOL_FIELD_ORDER`. The parser still
+ * reads the older names (Condicion, UltimoMantenimiento, CostoCompra,
+ * CostoMantenimiento): headers are compared without case, accents or spaces.
+ */
+export const TOOL_IMPORT_HEADERS: readonly string[] = deriveCsvOrder(
+  TOOL_FIELD_ORDER,
+  TOOL_CSV_BY_KEY,
+)
+
+/** The ID, Sede and Notas columns of Herramientas, described by the shared base. */
+export function toolSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {
+  return {
+    id: {
       desc: 'Identificador único de la herramienta',
       ex: 'HER-016',
-      note: 'No puede repetirse en el archivo ni existir ya en el sistema',
+      prefixes: [['HER', 'herramienta']],
     },
+    facility: { names: facilityNames, desc: 'Sede a la que pertenece la herramienta' },
+    notes: {
+      desc: 'Observaciones sobre la herramienta',
+      ex: 'Revisar el hidráulico',
+      max: TOOL_NOTES_MAX,
+    },
+  }
+}
+
+/** The columns only Herramientas has; `toolSharedColumns` adds the shared ones. */
+export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[] {
+  const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
       col: 'Nombre',
-      required: !TOOL_OPTIONAL_COLS.includes('Nombre'),
       type: 'text',
       desc: 'Nombre de la herramienta',
       ex: 'Tractor New Holland',
-      note: null,
+      rule: textRule(TOOL_NAME_MAX),
     },
     {
-      col: 'Condicion',
-      required: !TOOL_OPTIONAL_COLS.includes('Condicion'),
+      col: 'Condición',
       type: 'option',
       desc: 'Estado de la herramienta',
       ex: 'Bueno',
-      note: `Exactamente uno de: ${CONDICIONES.join(', ')}`,
+      rule: optionsRule([...CONDICIONES]),
+      context: [
+        'Cuenta en las tarjetas de resumen: Bueno en verde, Regular en amarillo, En mantenimiento y Fuera de servicio en rojo',
+      ],
     },
     {
-      col: 'UltimoMantenimiento',
-      required: !TOOL_OPTIONAL_COLS.includes('UltimoMantenimiento'),
+      col: 'Último mantenimiento',
       type: 'date',
       desc: 'Fecha del último mantenimiento',
       ex: '2026-04-01',
-      note: 'Solo YYYY-MM-DD',
+      rule: dateRule(['No puede ser futura']),
+      context: [
+        'Finanzas cuenta el Costo mantenimiento como gasto de herramientas en el mes de esta fecha',
+      ],
     },
     {
-      col: 'CostoCompra',
-      required: !TOOL_OPTIONAL_COLS.includes('CostoCompra'),
-      type: 'number',
-      desc: 'Costo de adquisición en COP',
-      ex: '85000000',
-      note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
+      ...moneySpec('Costo compra', 'Costo de adquisición en pesos COP', '85000000'),
+      context: ['Finanzas lo suma al patrimonio como valor de las herramientas'],
     },
     {
-      col: 'CostoMantenimiento',
-      required: !TOOL_OPTIONAL_COLS.includes('CostoMantenimiento'),
-      type: 'number',
-      desc: 'Costo del último mantenimiento en COP',
-      ex: '350000',
-      note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
-    },
-    {
-      col: 'Notas',
-      required: !TOOL_OPTIONAL_COLS.includes('Notas'),
-      type: 'text',
-      desc: 'Observaciones sobre la herramienta',
-      ex: 'Revisar el hidráulico',
-      note: null,
-    },
-    {
-      col: 'Sede',
-      required: !TOOL_OPTIONAL_COLS.includes('Sede'),
-      type: 'text',
-      desc: 'Sede a la que pertenece la herramienta',
-      ex: 'Bodega principal',
-      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+      ...moneySpec('Costo mantenimiento', 'Costo del último mantenimiento en pesos COP', '350000'),
+      context: ['Finanzas lo cuenta como gasto en el mes del Último mantenimiento'],
     },
   ]
+  return specs.map((s) => ({ ...s, required: !TOOL_OPTIONAL_COLS.includes(s.col) }))
+}
+
+/** The whole spec table, in the order of `TOOL_IMPORT_HEADERS`. */
+export function toolImportSpecs(
+  CONDICIONES: readonly string[],
+  facilityNames: string[] = [],
+): ImportColumnSpec[] {
+  return buildImportSpecs(
+    TOOL_IMPORT_HEADERS,
+    toolOwnSpecs(CONDICIONES),
+    toolSharedColumns(facilityNames),
+  )
 }

@@ -1,13 +1,15 @@
-import { AlertCircle, ArrowRight, LogOut } from 'lucide-react'
+import { AlertCircle, ArrowRight, LogOut, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { Notice } from '@/components/molecules/notice'
+import { ScreenHeader } from '@/components/molecules/screen-header'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { logoutWarning, useNavSession } from '@/components/layout/useNavSession'
 import { useAuth } from '@/context/auth-context'
-import { AuthShell, CARD_BUTTON_CLASS } from '@/features/auth/password-parts'
+import { AuthLayout } from '@/features/auth/auth-layout'
+import { CARD_BUTTON_CLASS } from '@/features/auth/password-parts'
 import { TermsLabel } from '@/features/auth/terms-label'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { TERMS_REQUIRED_MESSAGE } from '@/lib/terms'
@@ -53,75 +55,82 @@ export function AcceptTermsPage() {
   }
 
   return (
-    <AuthShell
-      title="Términos y Política de privacidad"
-      subtitle="Para seguir usando TerraCore necesitamos que los aceptes. Solo te lo pedimos una vez."
+    <AuthLayout
+      overlay={
+        confirmLogout ? (
+          <DialogCard
+            icon="triangle-alert"
+            tone="warning"
+            title="¿Cerrar sesión?"
+            description={logoutWarning()}
+            ariaLabel="Confirmar cierre de sesión"
+            footer={
+              <>
+                <Button variant="secondary" onClick={cancelLogout}>
+                  Cancelar
+                </Button>
+                <Button variant="danger" onClick={() => void signOut()}>
+                  Cerrar sesión
+                </Button>
+              </>
+            }
+          />
+        ) : undefined
+      }
     >
-      <div className="flex flex-col gap-4">
-        {!online && (
-          <Notice tone="info" icon={<AlertCircle size={16} className="shrink-0" />}>
-            Sin conexión. Puedes aceptar ahora y seguir trabajando: lo registramos cuando vuelva
-            internet.
-          </Notice>
-        )}
-        {error && (
-          <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
-            {error}
-          </Notice>
-        )}
-
-        <Checkbox
-          checked={accepted}
-          onCheckedChange={(value) => {
-            setAccepted(value)
-            if (value) setError(null)
-          }}
-          label={<TermsLabel />}
+      <div className="animate-tc-fade-up">
+        <ScreenHeader
+          align="center"
+          icon={<ShieldCheck size={22} />}
+          title="Términos y Política de privacidad"
+          subtitle="Para seguir usando TerraCore necesitamos que los aceptes. Solo te lo pedimos una vez."
         />
+        <div className="flex flex-col gap-4">
+          {!online && (
+            <Notice tone="info" icon={<AlertCircle size={16} className="shrink-0" />}>
+              Sin conexión. Puedes aceptar ahora y seguir trabajando: lo registramos cuando vuelva
+              internet.
+            </Notice>
+          )}
+          {error && (
+            <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
+              {error}
+            </Notice>
+          )}
 
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={loading}
-          disabled={!accepted || loading}
-          iconLeft={<ArrowRight size={16} />}
-          className={CARD_BUTTON_CLASS}
-          onClick={handleContinue}
-        >
-          Continuar
-        </Button>
-        <Button
-          variant="secondary"
-          size="lg"
-          fullWidth
-          iconLeft={<LogOut size={16} />}
-          className={CARD_BUTTON_CLASS}
-          onClick={() => void requestLogout()}
-        >
-          Cerrar sesión
-        </Button>
+          <Checkbox
+            checked={accepted}
+            onCheckedChange={(value) => {
+              setAccepted(value)
+              if (value) setError(null)
+            }}
+            label={<TermsLabel />}
+          />
+
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={!accepted || loading}
+            iconLeft={<ArrowRight size={16} />}
+            className={CARD_BUTTON_CLASS}
+            onClick={handleContinue}
+          >
+            Continuar
+          </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            iconLeft={<LogOut size={16} />}
+            className={CARD_BUTTON_CLASS}
+            onClick={() => void requestLogout()}
+          >
+            Cerrar sesión
+          </Button>
+        </div>
       </div>
-
-      {confirmLogout && (
-        <DialogCard
-          icon="triangle-alert"
-          tone="warning"
-          title="¿Cerrar sesión?"
-          description={logoutWarning()}
-          ariaLabel="Confirmar cierre de sesión"
-          footer={
-            <>
-              <Button variant="secondary" onClick={cancelLogout}>
-                Cancelar
-              </Button>
-              <Button variant="danger" onClick={() => void signOut()}>
-                Cerrar sesión
-              </Button>
-            </>
-          }
-        />
-      )}
-    </AuthShell>
+    </AuthLayout>
   )
 }

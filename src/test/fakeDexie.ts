@@ -138,6 +138,14 @@ export function createFakeDb() {
     suppliers: new FakeTable(),
     purchases: new FakeTable(),
     losses: new FakeTable(),
+    workers: new FakeTable(),
+    sales: new FakeTable(),
+    expenses: new FakeTable(),
+    work_logs: new FakeTable(),
+    payments: new FakeTable(),
+    batch_movements: new FakeTable(),
+    tool_maintenances: new FakeTable(),
+    locations: new FakeTable(),
     pending_actions: new FakeTable('id', true),
     outbox: new FakeTable('id', true),
     sync_meta: new FakeTable(),
@@ -146,6 +154,9 @@ export function createFakeDb() {
     local_effects: new FakeTable(),
     async transaction(_mode: string, _tables: unknown, fn: () => Promise<unknown>) {
       return fn()
+    },
+    table(name: string) {
+      return (this as unknown as Record<string, FakeTable>)[name]
     },
   }
 }
@@ -168,6 +179,14 @@ export function resetFakeDb(db: FakeDb) {
     db.suppliers,
     db.purchases,
     db.losses,
+    db.workers,
+    db.sales,
+    db.expenses,
+    db.work_logs,
+    db.payments,
+    db.batch_movements,
+    db.tool_maintenances,
+    db.locations,
     db.pending_actions,
     db.outbox,
     db.sync_meta,

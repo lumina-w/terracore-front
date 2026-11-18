@@ -14,6 +14,8 @@ export type ModuleAccess = {
   facilities: boolean
   csvImport: boolean
   csvExport: boolean
+  /** The Proveedores catalog of Finanzas (Profesional up): Insumos links its Proveedor to it. */
+  suppliers: boolean
   /** False while the plan is unknown; `PlanRoute` does not redirect on a guess. */
   planKnown?: boolean
 }
@@ -47,6 +49,7 @@ export function computeModuleAccess(
       facilities: true,
       csvImport: true,
       csvExport: false,
+      suppliers: false,
       planKnown: false,
     }
   }
@@ -91,6 +94,8 @@ export function computeModuleAccess(
     // /billing/status/ is what actually varies, on the "Nueva sede" button.
     facilities: true,
     csvImport: true,
+    // Same gate as the Proveedores tab (`tabs.ts`) and the backend's 403 below Profesional.
+    suppliers: isProfOrEnterprise,
   }
 }
 

@@ -68,7 +68,7 @@ describe('writes after a trial that ended without a plan', () => {
     const user = userEvent.setup()
     renderPage({ ...STATUS, trial_expired: true, days_remaining: null })
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.getByText('Plan requerido')).toBeInTheDocument()
   })
@@ -77,7 +77,7 @@ describe('writes after a trial that ended without a plan', () => {
     const user = userEvent.setup()
     renderPage(STATUS)
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.queryByText('Plan requerido')).toBeNull()
   })
@@ -99,7 +99,7 @@ describe('writes of a subscription that stopped being paid or was cancelled', ()
     const user = userEvent.setup()
     renderPage({ ...PAID, billing_status: 'past_due' })
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.getByText('Acceso de solo lectura')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Actualizar pago/ })).toBeInTheDocument()
@@ -110,7 +110,7 @@ describe('writes of a subscription that stopped being paid or was cancelled', ()
     const user = userEvent.setup()
     renderPage({ ...PAID, billing_status: 'cancelled' })
 
-    await user.click(screen.getByText('Nueva sede'))
+    await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.getByText('Plan requerido')).toBeInTheDocument()
     expect(screen.queryByText('Acceso de solo lectura')).toBeNull()

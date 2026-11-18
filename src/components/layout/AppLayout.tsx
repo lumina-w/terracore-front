@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react'
+import { StatusScreen } from '@/components/molecules/status-screen'
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -6,38 +7,89 @@ import {
   CloudUpload,
   CloudOff,
   CloudCheck,
+  CloudAlert,
   Cloud,
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { WhatsAppIcon } from '@/components/ui/brand-icons'
+import { Tooltip } from '@/components/ui/info-tip'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
+import { navKeyForRoute } from './navigation'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { FacilityRequiredModal } from '@/components/shared/FacilityRequiredModal'
+import { FacilityLockTooltip } from '@/components/shared/FacilityLockTooltip'
 import { useBilling } from '@/hooks/useBilling'
+import { isProfessionalOrEnterprise } from '@/lib/plan'
+import { pickableFacilities, useActiveFacility } from '@/context/facility-context'
 import { computeModuleAccess } from '@/hooks/useModuleAccess'
-import { TrialBanner } from '@/components/shared/TrialBanner'
-import { BillingTrialBanner } from '@/components/billing/TrialBanner'
+import { AccountBanner } from '@/components/billing/AccountBanner'
 import { BlockedScreen } from '@/components/billing/BlockedScreen'
 import { ActivateLicenseModal } from '@/components/shared/ActivateLicenseModal'
 import { Button } from '@/components/ui/button'
+import { IconButton, iconButtonVariants } from '@/components/ui/icon-button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
+import { GlobalSearch } from '@/components/shared/GlobalSearch'
+import { useNavSession } from './useNavSession'
 import { FacilitySelector } from './FacilitySelector'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { cn } from '@/lib/utils'
-import { fmtLongDate } from '@/lib/dates'
-import { isTrialReadOnly, trialNeedsCard } from '@/lib/trial'
+import { isTrialReadOnly } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
+import { TeamBanner } from '@/components/shared/TeamBanner'
+import { GooglePasswordBanner } from '@/components/shared/GooglePasswordBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
+import { useToast } from '@/hooks/useToast'
+
+class SyncBoundary extends React.Component<
+  { children: React.ReactNode },
+  { missingProvider: boolean }
+> {
+  state = { missingProvider: false }
+  static getDerivedStateFromError() {
+    return { missingProvider: true }
+  }
+  render() {
+    return this.state.missingProvider ? null : this.props.children
+  }
+}
 
 function SyncIndicator() {
-  const { isSyncing, pendingCount, isOnline, lastSync } = useSyncContext()
+  const { isSyncing, pendingCount, isOnline, lastSync, lastError, readOnly, sync } =
+    useSyncContext()
 
   let icon: React.ReactNode
   let title: string
   let label: string
   let tone: string
+  const plural = pendingCount !== 1 ? 's' : ''
+
+  if (isOnline && !isSyncing && lastError) {
+    // The error text is internal ("push failed: 500"): the pill says what it
+    // means for the user and offers the retry, which a minute-long wait hides.
+    title =
+      pendingCount > 0
+        ? `No se pudo sincronizar. Tus ${pendingCount} cambio${plural} siguen guardados en este dispositivo. Toca para reintentar.`
+        : 'No se pudo sincronizar con el servidor. Toca para reintentar.'
+    return (
+      <Tooltip tip={title} side="bottom" hoverOnly>
+        <Button
+          variant="danger"
+          size="sm"
+          data-tour="sync"
+          className="mx-1 rounded-pill px-2.5 text-xs"
+          iconLeft={<CloudAlert size={16} strokeWidth={1.75} />}
+          aria-label={title}
+          onClick={() => void sync()}
+        >
+          <span className="hidden lg:inline">Error al sincronizar</span>
+        </Button>
+      </Tooltip>
+    )
+  }
 
   if (isSyncing) {
     icon = <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
@@ -53,6 +105,11 @@ function SyncIndicator() {
     label =
       pendingCount > 0 ? `Sin conexión · ${pendingCount > 9 ? '9+' : pendingCount}` : 'Sin conexión'
     tone = 'bg-destructive-100 border-destructive-300 text-destructive-900'
+  } else if (pendingCount > 0 && readOnly) {
+    icon = <CloudAlert size={16} strokeWidth={1.75} />
+    title = `Tu cuenta está en solo lectura: ${pendingCount} cambio${plural} en espera. Se envían cuando actualices tu método de pago.`
+    label = `${pendingCount > 9 ? '9+' : pendingCount} en espera`
+    tone = 'bg-warning-100 border-warning-300 text-warning-foreground'
   } else if (pendingCount > 0) {
     icon = <CloudUpload size={16} strokeWidth={1.75} />
     title = `${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} pendiente${pendingCount !== 1 ? 's' : ''} de sincronizar`
@@ -72,20 +129,23 @@ function SyncIndicator() {
   }
 
   return (
-    <div
-      data-tour="sync"
-      className={cn(
-        'mx-1 flex h-8 cursor-default items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold',
-        tone,
-      )}
-      title={title}
-      aria-label={title}
-    >
-      {icon}
-      <span className="hidden lg:inline">{label}</span>
-    </div>
+    <Tooltip tip={title} side="bottom" hoverOnly>
+      <div
+        data-tour="sync"
+        className={cn(
+          'mx-1 flex h-8 cursor-default items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold',
+          tone,
+        )}
+        aria-label={title}
+      >
+        {icon}
+        <span className="hidden lg:inline">{label}</span>
+      </div>
+    </Tooltip>
   )
 }
+
+const InsideAppLayoutContext = createContext(false)
 
 export interface AppLayoutProps {
   children: React.ReactNode
@@ -93,11 +153,17 @@ export interface AppLayoutProps {
   fullHeight?: boolean
 }
 
-export function AppLayout({
-  children,
-  activeNav = 'dashboard',
-  fullHeight = false,
-}: AppLayoutProps) {
+export function AppLayout({ children, activeNav, fullHeight = false }: AppLayoutProps) {
+  const alreadyInside = useContext(InsideAppLayoutContext)
+  if (alreadyInside) return <>{children}</>
+  return (
+    <AppLayoutShell activeNav={activeNav} fullHeight={fullHeight}>
+      {children}
+    </AppLayoutShell>
+  )
+}
+
+function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutProps) {
   const isAdmin = (() => {
     try {
       const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
@@ -108,16 +174,17 @@ export function AppLayout({
   })()
 
   const [profileOpen, setProfileOpen] = useState(false)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3500)
-  }
+  const [highlightPasswordTab, setHighlightPasswordTab] = useState(false)
+  const showToast = useToast()
 
   const { resetAndStart } = useTour()
 
   useEffect(() => {
-    const handler = () => setProfileOpen(true)
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ highlightPasswordTab?: boolean } | undefined>).detail
+      setHighlightPasswordTab(Boolean(detail?.highlightPasswordTab))
+      setProfileOpen(true)
+    }
     window.addEventListener('tc:open-profile', handler)
     return () => window.removeEventListener('tc:open-profile', handler)
   }, [])
@@ -131,13 +198,36 @@ export function AppLayout({
   // The full-screen blocks step aside on the subscription screen: it is the one
   // place an admin of a paused or inactive account can update the card.
   const { pathname } = useLocation()
+  const resolvedActiveNav = activeNav ?? navKeyForRoute(pathname)
   const onSubscription = pathname === '/suscripcion' || pathname.startsWith('/suscripcion/')
 
   const { data: tenantStatus } = useBilling()
+  const { me } = useNavSession()
+  const clientName = me?.full_name?.trim()
+  const whatsappText = clientName
+    ? `Hola, soy ${clientName} y tengo una duda sobre la aplicación.`
+    : 'Hola, tengo una duda sobre la aplicación.'
+  const whatsappHref = `https://wa.me/573108283088?text=${encodeURIComponent(whatsappText)}`
 
   // The same rule the route guards use (`useModuleAccess`), so the menu and the
   // routes cannot disagree. Offline it reads the last known plan.
   const moduleAccess = useMemo(() => computeModuleAccess(tenantStatus), [tenantStatus])
+  // Profesional and Enterprise open on one facility: with none picked yet the first one
+  // becomes active. "Todas las sedes" stays in the picker, and once the user picks it
+  // on purpose it is kept.
+  const facilityFirst = !!tenantStatus && isProfessionalOrEnterprise(tenantStatus.plan)
+  const {
+    facilityId,
+    setFacilityId,
+    consolidatedChosen,
+    facilities,
+    loading: facilitiesLoading,
+  } = useActiveFacility()
+  useEffect(() => {
+    if (!facilityFirst || facilitiesLoading || facilityId !== null || consolidatedChosen) return
+    const pickable = pickableFacilities(facilities)
+    if (pickable.length >= 2) setFacilityId(pickable[0].id)
+  }, [facilityFirst, facilitiesLoading, facilities, facilityId, consolidatedChosen, setFacilityId])
 
   const [activateOpen, setActivateOpen] = useState(false)
 
@@ -163,29 +253,28 @@ export function AppLayout({
   return (
     <div className="flex h-screen bg-background font-sans overflow-hidden">
       <SidebarNav
-        activeNav={activeNav}
+        activeNav={resolvedActiveNav}
         expanded={expanded}
         onProfileClick={() => setProfileOpen(true)}
         moduleAccess={moduleAccess}
       />
 
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <OfflineBanner />
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-border">
         <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
           <div className="hidden items-center gap-2 lg:flex">
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
+              size="lg"
               onClick={toggleExpanded}
               aria-label="Menú"
               aria-expanded={expanded}
-              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
               {expanded ? (
                 <PanelLeftClose size={20} strokeWidth={1.75} />
               ) : (
                 <PanelLeftOpen size={20} strokeWidth={1.75} />
               )}
-            </button>
+            </IconButton>
             <p className="text-sm font-semibold text-foreground">
               Plataforma de gestión agropecuaria
             </p>
@@ -205,75 +294,45 @@ export function AppLayout({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <FacilitySelector className="mr-1" />
-            <SyncIndicator />
+            <FacilitySelector className="mr-1 lg:hidden" />
+            {/* From lg the picker is in the side menu; the header still says where the user is. */}
+            <ScopeBadge className="mr-1 max-lg:hidden" />
+            <SyncBoundary>
+              <SyncIndicator />
+            </SyncBoundary>
+            <GlobalSearch moduleAccess={moduleAccess} isAdmin={isAdmin} />
             <SyncRejectionsButton />
-            <button
-              type="button"
-              aria-label="Iniciar tour"
-              onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
-              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-              title="Iniciar tour de la plataforma"
-            >
-              <Icon name="circle-help" size={18} strokeWidth={1.75} />
-            </button>
+            <Tooltip tip="Documentación oficial del uso de la app" side="bottom" hoverOnly>
+              <a
+                href="https://docs.terracoreapp.co/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-tour="docs"
+                aria-label="Documentación oficial del uso de la app"
+                className={iconButtonVariants({ variant: 'ghost', size: 'lg' })}
+              >
+                <Icon name="book-open" size={18} strokeWidth={1.75} />
+              </a>
+            </Tooltip>
+            <Tooltip tip="Tour de la app" side="bottom" hoverOnly>
+              <IconButton
+                variant="ghost"
+                size="lg"
+                data-tour="tour"
+                aria-label="Iniciar tour"
+                onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
+              >
+                <Icon name="circle-help" size={18} strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
             <NotificacionesCampana />
           </div>
         </header>
 
-        {isAdmin && tenantStatus && <TrialBanner status={tenantStatus} />}
-        {isAdmin &&
-          tenantStatus?.is_trial &&
-          (tenantStatus.days_remaining ?? 0) <= 7 &&
-          !tenantStatus.trial_expired && (
-            <BillingTrialBanner daysRemaining={tenantStatus.days_remaining ?? 0} />
-          )}
-
-        {isAdmin && tenantStatus?.billing_status === 'past_due' && (
-          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-sm text-red-900">
-            <Icon
-              name="credit-card"
-              size={15}
-              strokeWidth={1.75}
-              className="shrink-0 text-red-600"
-            />
-            <span className="flex-1">
-              Tu último cobro falló. Tienes acceso de solo lectura hasta que actualices tu tarjeta.
-            </span>
-            <a href="/suscripcion" className="font-semibold underline underline-offset-2 shrink-0">
-              Actualizar tarjeta →
-            </a>
-          </div>
-        )}
-
-        {/* The trial runs from the signup, so the card is not what starts it: it is
-            what lets the account continue when it ends. Inside the last 7 days
-            BillingTrialBanner above already asks for the card, so this one covers
-            the stretch before it (and an older backend that has not dated the
-            trial yet). */}
-        {isAdmin &&
-          trialNeedsCard(tenantStatus) &&
-          (!tenantStatus?.is_trial || (tenantStatus.days_remaining ?? 0) > 7) && (
-            <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-sm text-blue-900">
-              <Icon
-                name="credit-card"
-                size={15}
-                strokeWidth={1.75}
-                className="shrink-0 text-blue-600"
-              />
-              <span className="flex-1">
-                {tenantStatus?.trial_ends_at
-                  ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}. Agrega tu tarjeta para poder continuar cuando termine.`
-                  : 'Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'}
-              </span>
-              <a
-                href="/suscripcion"
-                className="font-semibold underline underline-offset-2 shrink-0"
-              >
-                Agregar tarjeta →
-              </a>
-            </div>
-          )}
+        <OfflineBanner />
+        {isAdmin && <AccountBanner status={tenantStatus} />}
+        {isAdmin && <TeamBanner />}
+        <GooglePasswordBanner />
 
         {isAdmin &&
           tenantStatus &&
@@ -293,89 +352,90 @@ export function AppLayout({
             tenantStatus?.trial_expired &&
             !isTrialReadOnly(tenantStatus) &&
             !onSubscription && (
-              <div
-                className="fixed inset-0 z-[300] flex items-center justify-center
-                            bg-background/95 backdrop-blur-sm"
-              >
-                <div className="text-center max-w-[400px] px-6">
-                  <div
-                    className="w-16 h-16 rounded-full bg-orange-100 flex items-center
-                                justify-center mx-auto mb-4"
-                  >
-                    <Icon name="lock" size={28} className="text-orange-500" />
-                  </div>
-                  <h2 className="text-xl font-bold text-foreground mb-2">⏰ TRIAL EXPIRADO</h2>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
-                  </p>
-                  <p className="text-sm text-muted-foreground mb-5">
-                    Te recomendamos: <strong>PROFESIONAL</strong>
-                  </p>
-                  <div className="flex flex-col gap-3">
+              <StatusScreen
+                blocking
+                icon={<Icon name="lock" size={28} />}
+                tone="danger"
+                title="Tu prueba gratuita terminó"
+                description="Elige un plan o ingresa tu código de licencia para seguir usando TerraCore."
+                actions={
+                  <>
+                    <Button
+                      variant="outline"
+                      iconLeft={<Icon name="key-round" size={16} />}
+                      onClick={() => setActivateOpen(true)}
+                    >
+                      Ingresar código de licencia
+                    </Button>
                     <a
                       href="https://terracoreapp.co/#precios"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <Button variant="primary" className="w-full cursor-pointer">
-                        Ver planes ($) →
+                      <Button
+                        iconLeft={<Icon name="sparkles" size={16} />}
+                        variant="primary"
+                        className="w-full"
+                      >
+                        Ver planes
                       </Button>
                     </a>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setActivateOpen(true)}
-                      className="cursor-pointer"
-                    >
-                      Ingresar código de licencia
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                  </>
+                }
+              />
             )}
           <div
-            key={window.location.pathname}
+            key={pathname}
             className={
               fullHeight
                 ? 'max-w-[1600px] w-full mx-auto lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up'
                 : 'max-w-[1600px] mx-auto animate-tc-fade-up'
             }
           >
-            {children}
+            <InsideAppLayoutContext.Provider value={true}>
+              {children}
+            </InsideAppLayoutContext.Provider>
           </div>
         </main>
       </div>
 
       <MobileNav
-        activeNav={activeNav}
+        activeNav={resolvedActiveNav}
         moduleAccess={moduleAccess}
         onProfileClick={() => setProfileOpen(true)}
       />
 
       {profileOpen && (
         <ProfileModal
-          onClose={() => setProfileOpen(false)}
+          highlightPasswordTab={highlightPasswordTab}
+          onClose={() => {
+            setProfileOpen(false)
+            setHighlightPasswordTab(false)
+          }}
           onSave={(msg, kind) => {
             setProfileOpen(false)
+            setHighlightPasswordTab(false)
             showToast(msg, kind)
           }}
+          onNotify={showToast}
         />
       )}
 
-      {toast && (
-        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
-      )}
-
       <FacilityRequiredModal />
+      <FacilityLockTooltip />
+
+      <Tooltip tip="Soporte por WhatsApp" side="auto-top" hoverOnly>
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-tour="whatsapp"
+          aria-label="Soporte por WhatsApp"
+          className="fixed bottom-5 right-5 z-40 flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform duration-[120ms] hover:scale-105 hover:bg-[#20BD5A] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-md:bottom-20 max-md:right-4"
+        >
+          <WhatsAppIcon size={24} />
+        </a>
+      </Tooltip>
 
       {activateOpen && (
         <ActivateLicenseModal

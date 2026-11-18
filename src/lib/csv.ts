@@ -60,6 +60,11 @@ export interface CsvPreviewRow<T> {
   error: string
   /** Values to show in the preview, in the order of the module's columns. */
   cells: string[]
+  /**
+   * Small text under a cell, by the same index: the code of a record linked by name
+   * (Animales "Lola" shows BOV-001 under it). Empty or missing for the rest.
+   */
+  hints?: string[]
   /** What is sent to the server; only set when `ok`. */
   data?: T
 }

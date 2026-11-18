@@ -43,6 +43,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 function lote(uuid: string, code: string, producto: string): LoteProd {
@@ -131,6 +132,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete,
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,

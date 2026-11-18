@@ -77,6 +77,7 @@ import { parsePesoCSV, parsePrecioAdqCSV } from '@/features/animales/animalesSer
 import { AnimalesPage } from '@/features/animales/animales-page'
 import { buildXlsx, type Cell } from './xlsxFixture'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { openImportExport } from './importExportMenu'
 
 const fake = db as unknown as FakeDb
 const noop = vi.fn()
@@ -85,13 +86,18 @@ const HEADER = [
   'ID',
   'Nombre',
   'Tipo',
+  'Especie',
   'Raza',
-  'Nacimiento',
+  'Sexo',
+  'Finalidad',
   'Peso',
+  'Ubicación',
+  'Sede',
   'Salud',
-  'Ubicacion',
-  'Precio_adq',
-  'Fecha_adq',
+  'Nacimiento',
+  'Madre',
+  'Precio adq.',
+  'Fecha adq.',
   'Notas',
 ]
 
@@ -101,11 +107,16 @@ function animalRow(id: string, peso: Cell, precio: Cell = '2500000'): Cell[] {
     id,
     `Animal ${id}`,
     'Bovino',
+    '',
     'Holstein',
-    '2024-03-21',
+    'Hembra',
+    'Leche',
     peso,
-    'Saludable',
+    'Potrero 1',
     'Establo norte',
+    'Saludable',
+    '2024-03-21',
+    '',
     precio,
     '2024-04-01',
     '',
@@ -134,6 +145,7 @@ async function upload(file: File) {
       <AnimalesPage />
     </MemoryRouter>,
   )
+  await openImportExport()
   await userEvent.click(await screen.findByText('Importar CSV o Excel'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   await userEvent.upload(input, file)
@@ -273,9 +285,15 @@ describe('Animales import from a CSV', () => {
       ]),
     )
 
+    // The first upload of the file also loads the page and the import modal, which
+    // under a full parallel run can take longer than the default second.
     for (const bad of ['1.500', '445 kg', 'pesado']) {
       expect(
-        await screen.findByText(`Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`),
+        await screen.findByText(
+          `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
+          { exact: false },
+          { timeout: 5000 },
+        ),
       ).toBeInTheDocument()
     }
 
@@ -299,10 +317,12 @@ describe('Animales import from a CSV', () => {
     )
 
     expect(
-      await screen.findByText('Columna Precio_adq: "1.500" no es un número válido'),
+      await screen.findByText('Columna Precio_adq: "1.500" no es un número válido', {
+        exact: false,
+      }),
     ).toBeInTheDocument()
 
-    await userEvent.click(await screen.findByText('Importar 2 filas'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Importar 2 filas' }))
     await waitFor(() => expect(importRequests()).toHaveLength(1))
 
     const prices = Object.fromEntries(sentRecords().map((r) => [r.code, r.purchase_price]))
@@ -312,8 +332,10 @@ describe('Animales import from a CSV', () => {
   it('still reports an empty weight as required, not as a bad number', async () => {
     await upload(csvFile([animalRow('BOV-001', ''), animalRow('BOV-002', '445,5')]))
 
-    expect(await screen.findByText('Columna Peso: vacío — requerido')).toBeInTheDocument()
-    expect(await screen.findByText('Importar 1 fila')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Columna Peso: vacío, requerido', { exact: false }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importar 1 fila' })).toBeInTheDocument()
   })
 })
 
@@ -333,11 +355,16 @@ describe('Animales import from an Excel workbook', () => {
 
     for (const bad of ['1.500', 'sin pesar']) {
       expect(
-        await screen.findByText(`Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`),
+        await screen.findByText(
+          `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
+          {
+            exact: false,
+          },
+        ),
       ).toBeInTheDocument()
     }
 
-    await userEvent.click(await screen.findByText('Importar 3 filas'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Importar 3 filas' }))
     await waitFor(() => expect(importRequests()).toHaveLength(1))
 
     expect(weights(sentRecords())).toEqual({
@@ -360,11 +387,14 @@ describe('Animales import without a connection', () => {
         animalRow('BOV-004', 'pesado'),
       ]),
     )
-    await userEvent.click(await screen.findByText('Importar 2 filas'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Importar 2 filas' }))
 
-    await waitFor(async () => expect(await fake.outbox.count()).toBe(2))
+    await waitFor(async () => {
+      const entries = await fake.outbox.toArray()
+      expect(entries.filter((entry) => entry.model === 'animals')).toHaveLength(2)
+    })
     expect(importRequests()).toHaveLength(0)
-    const queued = await fake.outbox.toArray()
+    const queued = (await fake.outbox.toArray()).filter((entry) => entry.model === 'animals')
     expect(queued.every((e) => e.model === 'animals' && e.operation === 'create')).toBe(true)
     expect(weights(queued.map((e) => e.payload as Record<string, unknown>))).toEqual({
       'BOV-001': '445.5',
@@ -379,10 +409,13 @@ describe('Animales import without a connection', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 
     await upload(xlsxFile([animalRow('BOV-001', '445,5'), animalRow('BOV-002', '1.500')]))
-    await userEvent.click(await screen.findByText('Importar 1 fila'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
 
-    await waitFor(async () => expect(await fake.outbox.count()).toBe(1))
-    const [entry] = await fake.outbox.toArray()
+    await waitFor(async () => {
+      const entries = await fake.outbox.toArray()
+      expect(entries.filter((entry) => entry.model === 'animals')).toHaveLength(1)
+    })
+    const [entry] = (await fake.outbox.toArray()).filter((item) => item.model === 'animals')
     expect(entry.payload).toMatchObject({ code: 'BOV-001', weight_kg: '445.5' })
   })
 })

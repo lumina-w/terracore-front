@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { SaveButton } from '@/components/ui/action-buttons'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/molecules/notice'
 import { SectionCard } from '@/components/molecules/section-card'
-import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useRole } from '@/hooks/useRole'
 import { saveReferralCode } from '@/features/billing/billingService'
 import type { BillingStatus } from '@/hooks/useBilling'
@@ -23,7 +23,6 @@ interface Props {
  */
 export function ReferralCodeSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
-  const online = useOnlineStatus()
   const [code, setCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,9 +54,15 @@ export function ReferralCodeSection({ status, onChange }: Props) {
       <div className="flex flex-col gap-3 p-5">
         {current ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Código de referido: <span className="font-semibold text-foreground">{current}</span>
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-muted-foreground">
+                Código de referido: <span className="font-semibold text-foreground">{current}</span>
+              </p>
+              <InfoTip label="Código de referido">
+                El código de referido se registra una sola vez: ya quedó guardado y no se puede
+                cambiar ni reemplazar por otro.
+              </InfoTip>
+            </div>
             {savedCode && (
               <div role="status">
                 <Notice tone="success">Código de referido guardado.</Notice>
@@ -81,24 +86,13 @@ export function ReferralCodeSection({ status, onChange }: Props) {
                   invalid={Boolean(error)}
                 />
               </div>
-              <Button
-                type="submit"
-                variant="secondary"
-                loading={saving}
-                disabled={saving || !code.trim()}
-              >
+              <SaveButton type="submit" loading={saving} disabled={saving || !code.trim()}>
                 Guardar código
-              </Button>
+              </SaveButton>
             </div>
             <p className="text-xs text-muted-foreground">
               Solo puedes guardarlo una vez y antes de tu primer pago.
             </p>
-            {!online && (
-              <Notice tone="info">
-                Sin conexión: guardamos tu código en este dispositivo y lo enviamos cuando vuelva la
-                conexión.
-              </Notice>
-            )}
             {error && (
               <p role="alert" className="text-xs text-destructive-900">
                 {error}

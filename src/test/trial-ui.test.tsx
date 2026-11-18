@@ -35,27 +35,12 @@ vi.mock('react-router-dom', () => ({
 
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
-import { TrialBanner } from '@/components/shared/TrialBanner'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { NotificationBell } from '@/components/shared/NotificationBell'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
-import type { TenantStatus } from '@/hooks/useTenantStatus'
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
-
-const BASE_STATUS: TenantStatus = {
-  plan: 'trial',
-  operation_type: 'mixta',
-  billing_status: 'trial',
-  is_trial: true,
-  trial_ends_at: '2026-06-01T00:00:00Z',
-  trial_expired: false,
-  days_remaining: 14,
-  active: false,
-  has_payment_method: false,
-  next_billing_date: null,
-}
 
 const mockNotif = (overrides = {}) => ({
   id: '1',
@@ -66,36 +51,6 @@ const mockNotif = (overrides = {}) => ({
   actor: null,
   metadata: {},
   ...overrides,
-})
-
-// ── TrialBanner ───────────────────────────────────────────────────────────────
-
-describe('test_trial_banner_shows_X_days', () => {
-  it('shows days remaining when trial active', () => {
-    render(<TrialBanner status={{ ...BASE_STATUS, days_remaining: 14 }} />)
-    expect(screen.getByText(/14 días/i)).toBeInTheDocument()
-  })
-
-  it('shows urgent message when 5 or fewer days remain', () => {
-    render(<TrialBanner status={{ ...BASE_STATUS, days_remaining: 5 }} />)
-    expect(screen.getByText(/5 día/i)).toBeInTheDocument()
-    expect(screen.getByText(/vence/i)).toBeInTheDocument()
-  })
-
-  it('shows expired message when trial_expired=true', () => {
-    render(<TrialBanner status={{ ...BASE_STATUS, trial_expired: true, days_remaining: 0 }} />)
-    expect(screen.getByText(/expirado/i)).toBeInTheDocument()
-  })
-
-  it('renders nothing when is_trial=false', () => {
-    const { container } = render(<TrialBanner status={{ ...BASE_STATUS, is_trial: false }} />)
-    expect(container.firstChild).toBeNull()
-  })
-
-  it('shows 1 day singular form', () => {
-    render(<TrialBanner status={{ ...BASE_STATUS, days_remaining: 1 }} />)
-    expect(screen.getByText(/1 día/i)).toBeInTheDocument()
-  })
 })
 
 // ── TrialBlockModal ───────────────────────────────────────────────────────────
@@ -157,19 +112,6 @@ describe('test_link_to_precios', () => {
     expect(link).toHaveAttribute('href', 'https://terracoreapp.co/#precios')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-  })
-
-  it('TrialBanner expired "Ver planes" links to #precios', () => {
-    render(<TrialBanner status={{ ...BASE_STATUS, trial_expired: true, days_remaining: 0 }} />)
-    const link = screen.getByRole('link', { name: /ver planes/i })
-    expect(link).toHaveAttribute('href', 'https://terracoreapp.co/#precios')
-    expect(link).toHaveAttribute('target', '_blank')
-  })
-
-  it('TrialBanner active "Mejorar plan" navigates to /billing', () => {
-    render(<TrialBanner status={BASE_STATUS} />)
-    const btn = screen.getByRole('button', { name: /mejorar plan/i })
-    expect(btn).toBeInTheDocument()
   })
 })
 

@@ -19,7 +19,6 @@
     "@react-oauth/google": "^0.13.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "country-flag-icons": "^1.6.20",
     "dexie": "^4.4.6",
     "dexie-react-hooks": "^4.4.0",
     "intro.js": "^8.6.0",

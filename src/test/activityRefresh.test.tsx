@@ -47,6 +47,16 @@ describe('RecentActivity', () => {
     expect(screen.getByText('Ana creó el cultivo C-1')).toBeInTheDocument()
   })
 
+  it('shows the error, not the empty feed, when the server refuses the request', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    render(<RecentActivity />)
+    await flush()
+    expect(screen.getByText('Error al cargar actividad.')).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Sin actividad registrada|Registro de las últimas acciones/),
+    ).toBeNull()
+  })
+
   it('reloads after an action without reloading the page', async () => {
     fetchWithAuth.mockResolvedValueOnce(feed(['Primera']))
     render(<RecentActivity />)

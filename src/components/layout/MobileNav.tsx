@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { ChevronRight, LogOut, Menu, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
+import { UserPhoto } from '@/components/ui/user-photo'
+import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
-import { logoutWarning, useNavSession } from './useNavSession'
+import { useNavSession } from './useNavSession'
+import { LogoutConfirm } from './LogoutConfirm'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 /** Preferred order for the two tabs that sit after "Inicio"; the first visible ones win. */
 const TAB_PRIORITY = ['animales', 'salud', 'cultivos', 'insumos', 'produccion']
@@ -29,7 +34,10 @@ export interface MobileNavProps {
  */
 export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const { me, confirmLogout, cancelLogout, requestLogout, signOut } = useNavSession()
+  useEscapeToClose(() => setMoreOpen(false), moreOpen)
+  const { me, confirmLogout, keepable, pending, cancelLogout, requestLogout, signOut } =
+    useNavSession()
+  const myAvatar = useMyAvatar(me ? (me.avatar ?? null) : undefined)
 
   const role = getRoleFromToken()
   const items = getVisibleNavGroups(moduleAccess, role).flatMap((g) => g.items)
@@ -132,9 +140,13 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
             }}
             className="flex items-center gap-3 border-b border-border px-1 pb-3 text-left cursor-pointer"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-primary text-white">
-              <User size={20} strokeWidth={1.75} aria-hidden />
-            </span>
+            {myAvatar ? (
+              <UserPhoto src={myAvatar} name={displayName || '?'} size={44} tone="brand" />
+            ) : (
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-primary text-white">
+                <User size={20} strokeWidth={1.75} aria-hidden />
+              </span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-base font-semibold text-foreground">
                 {displayName || 'Mi perfil'}
@@ -175,34 +187,23 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
               aria-label="Confirmar cierre de sesión"
               className="flex flex-col gap-3 rounded-2xl border border-border bg-muted px-4 py-3"
             >
-              <p className="text-sm text-foreground">{logoutWarning()}</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={cancelLogout}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-white text-sm font-semibold text-foreground cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg bg-destructive-900 text-sm font-semibold text-white cursor-pointer"
-                >
-                  Cerrar sesión
-                </button>
-              </div>
+              <LogoutConfirm
+                keepable={keepable}
+                pending={pending}
+                onCancel={cancelLogout}
+                onSignOut={signOut}
+              />
             </div>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
               data-tour="logout"
+              iconLeft={<LogOut size={18} strokeWidth={1.75} aria-hidden />}
               onClick={requestLogout}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground cursor-pointer"
             >
-              <LogOut size={18} strokeWidth={1.75} aria-hidden />
               Cerrar sesión
-            </button>
+            </Button>
           )}
         </div>
       </div>

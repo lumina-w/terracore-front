@@ -59,7 +59,7 @@ describe('test_import_location_custom', () => {
   it('accepts custom free-form location "Potrero ovejas"', () => {
     const errors = validateRow('OVI-001', 'Nina', 'Ovino', 'Saludable')
     expect(errors).toHaveLength(0)
-    // ubicacion is not validated — any string is accepted
+    // ubicacion is not validated: any string is accepted
   })
 
   it('accepts location with spaces and special chars', () => {
@@ -80,7 +80,7 @@ describe('test_import_location_custom', () => {
     ]
     customLocations.forEach((loc) => {
       const animal = makeAnimal(loc)
-      // No validation error expected — location is free-form
+      // No validation error expected: location is free-form
       expect(animal.ubicacion).toBe(loc)
     })
   })

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
@@ -166,7 +167,19 @@ function legacyBackend(url: string): Reply | undefined {
   return undefined
 }
 
-const income = () => screen.getByText('Ingresos').parentElement!
+const income = () => screen.getAllByText('Ingresos').at(-1)!.parentElement!
+async function choosePeriod(label: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Período' }))
+  await userEvent.click(await screen.findByRole('button', { name: label }))
+}
+
+function renderFinancePage() {
+  return render(
+    <MemoryRouter>
+      <FinancePage />
+    </MemoryRouter>,
+  )
+}
 
 beforeEach(() => {
   resetFakeDb(fake)
@@ -264,7 +277,7 @@ describe('the ranges follow the facility of the header', () => {
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
     expect(income()).toHaveTextContent('1.234')
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Semana' }))
+    await choosePeriod('7 días')
     await waitFor(() => expect(income()).toHaveTextContent('4.321'))
     const urls = asked()
     expect(urls[0]).toBe(`${STATEMENTS}?facility=f-1`)
@@ -283,7 +296,7 @@ describe('a user limited to some facilities', () => {
     expect(screen.getByText(/elige una de ellas en el selector de sede/)).toBeVisible()
     expect(screen.queryByText(/No se pudo cargar/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'Semana' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Período' })).toBeNull()
     // the server's wording, written for the API, is not what the screen shows
     expect(screen.queryByText(/\?facility=/)).toBeNull()
   })
@@ -306,7 +319,7 @@ describe('a user limited to some facilities', () => {
     expect(income()).toHaveTextContent('1.234')
     expect(screen.queryByText(/No tienes acceso/)).toBeNull()
 
-    await userEvent.click(screen.getByRole('tab', { name: '3 meses' }))
+    await choosePeriod('90 días')
     await waitFor(() => expect(income()).toHaveTextContent('4.321'))
     expect(screen.getByText('Patrimonio al día de hoy')).toBeInTheDocument()
   })
@@ -318,7 +331,7 @@ describe('a user limited to some facilities', () => {
 
     expect(await screen.findByText(/No tienes acceso al histórico de resultados/)).toBeVisible()
     expect(screen.queryByText(/selector de sede/)).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'Semana' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Período' })).toBeNull()
     expect(asked()).toEqual([`${STATEMENTS}?facility=f-2`])
   })
 
@@ -326,7 +339,7 @@ describe('a user limited to some facilities', () => {
     serve(asRestrictedToF1)
     header.facilityId = 'f-1'
     const { rerender } = render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Semana' }))
+    await choosePeriod('7 días')
     await waitFor(() => expect(income()).toHaveTextContent('4.321'))
 
     header.facilityId = null
@@ -340,7 +353,7 @@ describe('a user limited to some facilities', () => {
     header.facilityId = 'f-1'
     rerender(<StatementsTab planLevel="semilla" />)
     await waitFor(() => expect(income()).toHaveTextContent('4.321'))
-    expect(screen.getByRole('tab', { name: 'Semana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Período' })).toBeInTheDocument()
   })
 })
 
@@ -420,7 +433,7 @@ describe('a backend from before the per-facility history', () => {
   it('the page shows the consolidated history under the "always consolidated" explanation', async () => {
     serve(legacyBackend)
     header.facilityId = 'f-1'
-    render(<FinancePage />)
+    renderFinancePage()
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
 
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
@@ -428,9 +441,9 @@ describe('a backend from before the per-facility history', () => {
     expect(
       await screen.findByText(/Esta sección es siempre consolidada: incluye todas las sedes/),
     ).toHaveTextContent('Finca Norte')
-    // the badge names what is on screen, not what the header asked for
-    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
-    expect(screen.queryByText(/Finca Norte · /)).toBeNull()
+    // The selector still names the requested facility; the notice explains that
+    // this older backend returned consolidated history for that request.
+    expect(screen.getByText(/Finca Norte · Finca/)).toBeInTheDocument()
   })
 })
 
@@ -438,7 +451,7 @@ describe('the page says which scope the history is', () => {
   it('names the facility and drops the "always consolidated" notice', async () => {
     serve(currentBackend)
     header.facilityId = 'f-1'
-    render(<FinancePage />)
+    renderFinancePage()
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
 
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
@@ -453,7 +466,7 @@ describe('the page says which scope the history is', () => {
 
   it('says "Todas las sedes" with no facility picked', async () => {
     serve(currentBackend)
-    render(<FinancePage />)
+    renderFinancePage()
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
 
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
@@ -465,11 +478,10 @@ describe('the page says which scope the history is', () => {
   it('suppliers stay the one tab that is always consolidated', async () => {
     serve((url) => currentBackend(url) ?? list([]))
     header.facilityId = 'f-1'
-    render(<FinancePage />)
+    renderFinancePage()
     // Semilla has no suppliers tab: the notice never shows on the tabs it has.
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
     await screen.findByText('Resultado del período')
-    await userEvent.click(screen.getByRole('tab', { name: /Rentabilidad/ }))
     expect(screen.queryByText(/siempre consolidada/)).toBeNull()
   })
 })
@@ -562,6 +574,11 @@ describe('offline, each scope has its own saved history', () => {
     await fake.production_batches.put(batch('b1', 'f-1', '100'))
     await fake.production_batches.put(batch('b2', 'f-2', '20'))
     await fake.production_batches.put(batch('b3', null, '3'))
+    await fake.sales.bulkPut([
+      { id: 'sale-1', date: day, quantity: '1', unit_price: '100', total: '100', facility: 'f-1' },
+      { id: 'sale-2', date: day, quantity: '1', unit_price: '20', total: '20', facility: 'f-2' },
+      { id: 'sale-3', date: day, quantity: '1', unit_price: '3', total: '3', facility: null },
+    ])
 
     header.facilityId = 'f-1'
     const { result, rerender } = renderHook(() => useFinanceStatements())
@@ -590,6 +607,26 @@ describe('offline, each scope has its own saved history', () => {
       facility: 'f-1',
       deleted_at: null,
     })
+    await fake.sales.bulkPut([
+      {
+        id: 'sale-f1',
+        date: '2026-11-05',
+        quantity: '2',
+        unit_price: '50',
+        total: '100',
+        batch: 'b1',
+        facility: 'f-1',
+      },
+      {
+        id: 'sale-all',
+        date: '2026-11-06',
+        quantity: '1',
+        unit_price: '900',
+        total: '900',
+        batch: 'b2',
+        facility: null,
+      },
+    ])
     await fake.production_batches.put({
       id: 'b2',
       date: '2026-11-06',

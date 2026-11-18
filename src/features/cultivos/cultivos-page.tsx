@@ -1,6 +1,23 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
+import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
+import { TableSkeleton } from '@/components/ui/skeleton'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
+import {
+  FormFacility,
+  FormField,
+  FormModal,
+  IdField,
+  NotesField,
+  NotesInput,
+} from '@/components/molecules/form-modal'
+import { CreatedAtField } from '@/components/molecules/created-at-field'
+import { facilityFieldState } from '@/lib/facilityField'
+import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
+import { CROP_FIELD_ORDER, type CropFieldKey } from './cultivosCsv'
 import { isMissing } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { CropDetailModal } from '@/components/crops/CropDetailModal'
@@ -9,26 +26,44 @@ import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalOverlay, ModalShell } from '@/components/molecules/modal-shell'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ModuleActions } from '@/components/molecules/module-actions'
+import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
-import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
-import { ExportButton } from '@/components/shared/ExportButton'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
-import { ImportButton } from '@/components/shared/ImportButton'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Pagination } from '@/components/shared/Pagination'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
-import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import type { RangeFilter } from '@/components/shared/SortableTh'
+import {
+  ActionsCell,
+  CreatedAtCell,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  IdCell,
+  NameCell,
+  RowAction,
+  SelectAllTh,
+  SelectCell,
+  TD,
+} from '@/components/shared/DataTable'
+import {
+  applyTableControls,
+  col,
+  plainCol,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
-import { Avatar } from '@/components/ui/avatar'
+import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { Chip, ChipGroup, ChipSeparator } from '@/components/ui/chip'
+import { LocationField } from '@/components/shared/LocationField'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
@@ -42,31 +77,50 @@ import { triggerDownload } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { cn } from '@/lib/utils'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import type { Facility } from '@/features/facilities/types'
 import {
-  STATUS_OPTIONS,
+  CLOSED_CYCLE_OPTIONS,
+  OPEN_CYCLE_LABEL,
   TYPE_OPTIONS,
-  hasActiveFilter as viewHasActiveFilter,
+  cycleLabel,
   nextCropCode,
   viewCrops,
 } from './cropView'
 import { importCrops } from './cultivosService'
-import { CROP_CSV_SPECS, CSV_HEADERS, cropsToCsv, parseCropsCsv } from './cultivosCsv'
+import { cropsToCsv, lossesToCell, type CropImportRow } from './cultivosCsv'
+import { CultivosImportModal } from './cultivosImport'
+import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from './cycleModals'
 import {
+  CLOSE_REASONS,
+  CLOSE_REASON_LABEL,
   CROP_STATUSES,
   CROP_STATUS_LABEL,
   CROP_STATUS_TONE,
   CROP_TYPES,
+  CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
   CROP_TYPE_PREFIX,
+  LOSS_CAUSES,
+  STATUS_BY_REASON,
+  cropDisplayName,
   fmtHa,
+  isCropClosed,
+  LOSS_CAUSE_LABEL,
+  lostArea,
+  type CloseReason,
   type Crop,
   type CropDraft,
   type CropStatus,
   type CropType,
+  type LossCause,
+  type PartialLoss,
 } from './types'
+import { fmtCOP } from '@/features/animales/format'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 type ModalState =
   | { kind: 'new' }
@@ -75,54 +129,62 @@ type ModalState =
   | { kind: 'import' }
   | { kind: 'detail'; row: Crop }
   | { kind: 'bulk-delete' }
+  | { kind: 'close'; row: Crop }
+  | { kind: 'reopen'; row: Crop }
+  | { kind: 'loss'; row: Crop }
 
 const TODAY = todayInBogota()
 const NOTE_MAX = 2000
-const TH_STATIC =
-  'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
-
-const TEXTAREA_CLS =
-  'w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base'
 
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
-const cropName = (c: Pick<Crop, 'type' | 'variety'>) =>
-  `${CROP_TYPE_LABEL[c.type]}${c.variety ? ` · ${c.variety}` : ''}`
-
-const cropInitials = (c: Pick<Crop, 'type'>) => CROP_TYPE_LABEL[c.type].slice(0, 2).toUpperCase()
+const cropName = (c: Pick<Crop, 'type' | 'name' | 'variety'>) =>
+  `${cropDisplayName(c)}${c.variety ? ` · ${c.variety}` : ''}`
 
 const toDraft = (c: Crop): CropDraft => ({
   code: c.code,
   type: c.type,
+  name: c.name,
   variety: c.variety,
   area_hectares: c.area_hectares,
   planting_date: c.planting_date,
   planting_cost: c.planting_cost,
   maintenance_cost: c.maintenance_cost,
-  status: c.status,
+  location: c.location,
   facility: c.facility,
+  status: c.status,
+  close_reason: c.close_reason,
+  closed_at: c.closed_at,
+  loss_cause: c.loss_cause,
+  close_note: c.close_note,
+  partial_losses: c.partial_losses,
   note: c.note,
 })
-
-const statusFromLabel = (label: string): CropStatus =>
-  CROP_STATUSES.find((s) => CROP_STATUS_LABEL[s] === label) ?? 'activo'
 
 // ── CropForm ───────────────────────────────────────────────────────────────
 type FormDraft = {
   code: string
-  type: CropType
+  /** Empty until the user picks one: the ID prefix depends on it. */
+  type: CropType | ''
+  name: string
   variety: string
   area_hectares: string
   planting_date: string
   planting_cost: string
   maintenance_cost: string
-  status: CropStatus
+  location: string
   note: string
   facility: string
+  status: CropStatus
+  close_reason: CloseReason | ''
+  closed_at: string
+  loss_cause: LossCause | ''
+  close_note: string
+  partial_losses: PartialLoss[]
 }
 
 interface CropFormProps {
@@ -130,6 +192,8 @@ interface CropFormProps {
   sub: string
   initial?: Crop
   existingCrops?: Pick<Crop, 'code'>[]
+  /** Locations already in use, offered as suggestions. */
+  locations?: string[]
   facilities?: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onSave: (draft: CropDraft) => Promise<void>
@@ -140,29 +204,51 @@ function CropForm({
   sub,
   initial,
   existingCrops = [],
+  locations: _locations = [],
   facilities = [],
   onCancel,
   onSave,
 }: CropFormProps) {
+  const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<FormDraft>(() =>
     initial
       ? {
-          ...initial,
+          code: initial.code,
+          type: initial.type,
+          name: initial.name,
+          variety: initial.variety,
+          area_hectares: initial.area_hectares,
+          planting_date: initial.planting_date,
+          location: initial.location,
+          note: initial.note,
           planting_cost: initial.planting_cost ?? '',
           maintenance_cost: initial.maintenance_cost ?? '',
           facility: initial.facility ?? '',
+          status: initial.status ?? 'activo',
+          close_reason: initial.close_reason ?? '',
+          closed_at: initial.closed_at ?? '',
+          loss_cause: initial.loss_cause ?? '',
+          close_note: initial.close_note ?? '',
+          partial_losses: initial.partial_losses ?? [],
         }
       : {
-          code: nextCropCode(CROP_TYPE_PREFIX.platano, existingCrops),
-          type: 'platano',
+          code: nextCropCode(CROP_TYPE_PREFIX[CROP_TYPES[0]], existingCrops),
+          type: CROP_TYPES[0],
+          name: '',
           variety: '',
           area_hectares: '',
           planting_date: '',
           planting_cost: '',
           maintenance_cost: '',
-          status: 'activo',
+          location: '',
           note: '',
-          facility: '',
+          facility: facilityState.defaultId,
+          status: 'activo',
+          close_reason: '',
+          closed_at: '',
+          loss_cause: '',
+          close_note: '',
+          partial_losses: [],
         },
   )
   const initialRef = useRef(d)
@@ -181,49 +267,44 @@ function CropForm({
   const requiredFilled = !!(
     d.code.trim() &&
     d.type &&
+    !isMissing(d.name, initialRef.current.name, !!initial) &&
+    !isMissing(d.location, initialRef.current.location, !!initial) &&
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
-    d.status &&
     !isMissing(d.variety, initialRef.current.variety, !!initial) &&
     // 0 is a valid cost: only an empty field is missing.
     !isMissing(d.planting_cost, initialRef.current.planting_cost, !!initial) &&
-    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial)
+    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial) &&
+    (!d.close_reason ||
+      (!!d.closed_at &&
+        d.closed_at <= TODAY &&
+        (!d.planting_date || d.closed_at >= d.planting_date) &&
+        (d.close_reason !== 'perdida_total' || !!d.loss_cause) &&
+        (d.close_reason !== 'otro' || !!d.close_note.trim())))
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
-  const field = (id: string, lbl: string, children: React.ReactNode, required = false) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} required={required} className="mb-0 max-md:text-sm">
-        {lbl}
-      </Label>
-      {children}
-    </div>
-  )
-
-  const NO_FACILITY = 'Sin sede'
-  const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
-  const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  // A record that has a facility cannot go back to none (the server refuses it);
-  // "Sin sede" stays only for a record from before the facility was mandatory.
-  const facilityOptions = [
-    ...(initial?.facility ? [] : [NO_FACILITY]),
-    ...facilities.map((f) => f.name),
-  ]
-
   const submit = async () => {
-    if (!valid || busy) return
+    if (!valid || busy || !d.type) return
     setBusy(true)
     try {
       await onSave({
         code: d.code.trim(),
         type: d.type,
+        name: d.name.trim(),
         variety: d.variety.trim(),
         area_hectares: d.area_hectares.replace(/\.$/, ''),
         planting_date: d.planting_date,
         planting_cost: d.planting_cost.replace(/\.$/, ''),
         maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
-        status: d.status,
+        location: d.location.trim(),
         facility: d.facility || null,
+        status: d.close_reason ? STATUS_BY_REASON[d.close_reason] : d.status,
+        close_reason: d.close_reason || null,
+        closed_at: d.close_reason ? d.closed_at : null,
+        loss_cause: d.close_reason === 'perdida_total' ? d.loss_cause : '',
+        close_note: d.close_reason ? d.close_note.trim() : '',
+        partial_losses: d.partial_losses,
         note: d.note,
       })
     } finally {
@@ -232,194 +313,278 @@ function CropForm({
   }
 
   return (
-    <ModalShell
+    <FormModal
       icon={initial ? 'pencil' : 'sprout'}
       title={title}
       subtitle={sub}
       onClose={onCancel}
-      fullScreen
-      footerNote={
-        <>
-          <Icon name="cloud" size={14} />
-          Se guarda aunque no tengas conexión.
-        </>
-      }
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={16} />}
-            disabled={!valid || busy}
-            onClick={submit}
-          >
-            {initial ? 'Guardar cambios' : 'Guardar cultivo'}
-          </Button>
+          <CancelButton onClick={onCancel} />
+          <SaveButton disabled={!valid || busy} onClick={submit} />
         </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
-        {field(
-          'crop-code',
-          'Código',
-          <Input
+      {orderFormFields<CropFieldKey>(CROP_FIELD_ORDER, {
+        code: (
+          <IdField
             id="crop-code"
-            className={cn('font-mono', INPUT_MOBILE)}
-            iconLeft={<Icon name="hash" size={16} />}
+            className={INPUT_MOBILE}
+            placeholder="Se asigna al elegir el tipo"
             value={d.code}
-            readOnly
-          />,
-          true,
-        )}
-        {field(
-          'crop-variety',
-          'Variedad',
-          <Input
-            id="crop-variety"
-            className={INPUT_MOBILE}
-            placeholder="Ej. Hartón"
-            maxLength={100}
-            value={d.variety}
-            onChange={(e) => set('variety', e.target.value)}
-          />,
-          true,
-        )}
-        <div className="md:col-span-2">
-          {field(
-            'crop-type',
-            'Tipo',
-            <div id="crop-type" className="flex flex-wrap gap-1.5" role="group">
-              {CROP_TYPES.map((t) => (
-                <Chip
-                  key={t}
-                  active={d.type === t}
-                  className="h-9 px-3.5 max-md:h-10"
-                  onClick={() => setType(t)}
-                >
-                  {d.type === t && <Icon name="check" size={14} />}
-                  {CROP_TYPE_LABEL[t]}
-                </Chip>
-              ))}
-            </div>,
-            true,
-          )}
-        </div>
-        {field(
-          'crop-area',
-          'Hectáreas',
-          <NumberInput
-            id="crop-area"
-            className={INPUT_MOBILE}
-            placeholder="2,5"
-            suffix="ha"
-            value={d.area_hectares}
-            onValueChange={(v) => set('area_hectares', v)}
-          />,
-          true,
-        )}
-        {field(
-          'crop-date',
-          'Fecha de siembra',
-          <DatePickerInput
-            id="crop-date"
-            value={d.planting_date}
-            onChange={(v) => set('planting_date', v)}
-            max={TODAY}
-          />,
-          true,
-        )}
-        {field(
-          'crop-planting-cost',
-          'Costo de siembra (COP)',
-          <>
+          />
+        ),
+        name: (
+          <FormField id="crop-name" label="Nombre" required>
+            <Input
+              id="crop-name"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Plátano"
+              maxLength={100}
+              value={d.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          </FormField>
+        ),
+        type: (
+          <FormField
+            id="crop-type"
+            label="Tipo"
+            required
+            hint={d.type ? `Ej.: ${CROP_TYPE_EXAMPLES[d.type]}` : undefined}
+          >
+            <CustomSelect
+              id="crop-type"
+              value={d.type ? CROP_TYPE_LABEL[d.type] : ''}
+              options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
+              onChange={(v) => {
+                const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
+                if (t) setType(t)
+              }}
+              placeholder="Seleccionar tipo…"
+            />
+          </FormField>
+        ),
+        variety: (
+          <FormField id="crop-variety" label="Variedad" required>
+            <Input
+              id="crop-variety"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Hartón"
+              maxLength={100}
+              value={d.variety}
+              onChange={(e) => set('variety', e.target.value)}
+            />
+          </FormField>
+        ),
+        planting_date: (
+          <FormField id="crop-date" label="Fecha de siembra" required>
+            <DatePickerInput
+              id="crop-date"
+              value={d.planting_date}
+              onChange={(v) => set('planting_date', v)}
+              max={initial?.closed_at ?? TODAY}
+            />
+          </FormField>
+        ),
+        area: (
+          <FormField id="crop-area" label="Hectáreas" required>
+            <NumberInput
+              id="crop-area"
+              className={INPUT_MOBILE}
+              placeholder="2,5"
+              suffix="ha"
+              value={d.area_hectares}
+              onValueChange={(v) => set('area_hectares', v)}
+            />
+          </FormField>
+        ),
+        planting_cost: (
+          <FormField id="crop-planting-cost" label="Costo de siembra (COP)" required>
             <NumberInput
               id="crop-planting-cost"
               className={INPUT_MOBILE}
-              placeholder="0"
+              prefix="$"
+              placeholder="0 si no tuvo costo"
               value={d.planting_cost}
               onValueChange={(v) => set('planting_cost', v)}
             />
-            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
-          </>,
-          true,
-        )}
-        {field(
-          'crop-maintenance-cost',
-          'Costo de ciclo o mantenimiento (COP)',
-          <>
+          </FormField>
+        ),
+        maintenance_cost: (
+          <FormField
+            id="crop-maintenance-cost"
+            label="Costo de ciclo o mantenimiento (COP)"
+            required
+          >
             <NumberInput
               id="crop-maintenance-cost"
               className={INPUT_MOBILE}
-              placeholder="0"
+              prefix="$"
+              placeholder="0 si no tuvo costo"
               value={d.maintenance_cost}
               onValueChange={(v) => set('maintenance_cost', v)}
             />
-            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
-          </>,
-          true,
-        )}
-        {initial && facilities.length > 0 && (
-          <div className="md:col-span-2">
-            {field(
-              'crop-sede',
-              'Sede',
-              <CustomSelect
-                id="crop-sede"
-                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-                options={facilityOptions}
-                onChange={(v) =>
-                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-                }
-              />,
-            )}
-          </div>
-        )}
-        {field(
-          'crop-status',
-          'Estado',
-          <CustomSelect
+          </FormField>
+        ),
+        location: (
+          <LocationField
+            id="crop-location"
+            facility={d.facility || null}
+            value={d.location}
+            onChange={(v) => set('location', v.slice(0, 100))}
+            required
+          />
+        ),
+        sede: (
+          <FormFacility
+            id="crop-sede"
+            facilities={facilities}
+            state={facilityState}
+            hadFacility={!!initial?.facility}
+            value={d.facility}
+            onChange={(v) => set('facility', v)}
+          />
+        ),
+        status: (
+          <FormField
             id="crop-status"
-            value={CROP_STATUS_LABEL[d.status]}
-            options={STATUS_OPTIONS}
-            onChange={(v) => set('status', statusFromLabel(v))}
-          />,
-          true,
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="crop-nota" optional className="mb-0 max-md:text-sm">
-            Notas
-          </Label>
-          <textarea
+            label="Estado"
+            disabledTip="Se calcula automáticamente según el motivo de cierre."
+          >
+            {/* The server derives it from the close reason and ignores what is sent. */}
+            <CustomSelect
+              id="crop-status"
+              value={CROP_STATUS_LABEL[d.status]}
+              options={CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])}
+              disabled
+              onChange={() => {}}
+            />
+          </FormField>
+        ),
+        close_reason: (
+          <FormField id="crop-close-reason" label="Motivo de cierre">
+            <CustomSelect
+              id="crop-close-reason"
+              value={d.close_reason ? CLOSE_REASON_LABEL[d.close_reason] : 'En curso (abierto)'}
+              options={['En curso (abierto)', ...CLOSE_REASONS.map((r) => CLOSE_REASON_LABEL[r])]}
+              onChange={(v) => {
+                const reason = CLOSE_REASONS.find((r) => CLOSE_REASON_LABEL[r] === v) ?? ''
+                setD((prev) => ({
+                  ...prev,
+                  close_reason: reason,
+                  status: reason ? STATUS_BY_REASON[reason] : 'activo',
+                  closed_at: reason ? prev.closed_at : '',
+                  loss_cause: reason === 'perdida_total' ? prev.loss_cause : '',
+                  close_note: reason ? prev.close_note : '',
+                }))
+              }}
+            />
+          </FormField>
+        ),
+        closed_at: (
+          <FormField
+            id="crop-closed-at"
+            label="Fecha de cierre"
+            required={!!d.close_reason}
+            disabledTip={!d.close_reason ? 'Se habilita al elegir un motivo de cierre.' : undefined}
+          >
+            <DatePickerInput
+              id="crop-closed-at"
+              className={INPUT_MOBILE}
+              value={d.closed_at}
+              min={d.planting_date || undefined}
+              max={TODAY}
+              disabled={!d.close_reason}
+              onChange={(v) => set('closed_at', v)}
+            />
+          </FormField>
+        ),
+        loss_cause: (
+          <FormField
+            id="crop-loss-cause"
+            label="Causa de pérdida"
+            required={d.close_reason === 'perdida_total'}
+            disabledTip={
+              d.close_reason !== 'perdida_total'
+                ? 'Se habilita cuando el motivo de cierre es «Pérdida total».'
+                : undefined
+            }
+          >
+            <CustomSelect
+              id="crop-loss-cause"
+              value={d.loss_cause ? LOSS_CAUSE_LABEL[d.loss_cause] : 'Sin causa'}
+              options={['Sin causa', ...LOSS_CAUSES.map((c) => LOSS_CAUSE_LABEL[c])]}
+              disabled={d.close_reason !== 'perdida_total'}
+              onChange={(v) => {
+                const cause = LOSS_CAUSES.find((c) => LOSS_CAUSE_LABEL[c] === v) ?? ''
+                set('loss_cause', cause)
+              }}
+            />
+          </FormField>
+        ),
+        close_note: (
+          <FormField
+            id="crop-close-note"
+            label="Nota de cierre"
+            required={d.close_reason === 'otro'}
+            disabledTip={!d.close_reason ? 'Se habilita al elegir un motivo de cierre.' : undefined}
+          >
+            <Input
+              id="crop-close-note"
+              className={INPUT_MOBILE}
+              maxLength={500}
+              placeholder="Detalle del cierre del ciclo…"
+              disabled={!d.close_reason}
+              value={d.close_note}
+              onChange={(e) => set('close_note', e.target.value)}
+            />
+          </FormField>
+        ),
+        partial_losses: (
+          <FormField id="crop-partial-losses" label="Pérdidas parciales">
+            <Input
+              id="crop-partial-losses"
+              className={INPUT_MOBILE}
+              readOnly
+              value={
+                d.partial_losses.length > 0
+                  ? lossesToCell(d.partial_losses)
+                  : 'Sin pérdidas parciales registradas'
+              }
+            />
+          </FormField>
+        ),
+        note: (
+          <NotesField
             id="crop-nota"
-            className={TEXTAREA_CLS}
-            rows={1}
             maxLength={NOTE_MAX}
             placeholder="Observaciones sobre este cultivo…"
             value={d.note}
-            onChange={(e) => set('note', e.target.value)}
+            onChange={(v) => set('note', v)}
           />
-          <span className="text-xs text-muted-foreground text-right">
-            {d.note.length}/{NOTE_MAX}
-          </span>
-        </div>
-      </div>
-      <p className="mt-4 text-xs text-muted-foreground flex items-center gap-1">
-        <span className="text-accent font-semibold">*</span> Los campos marcados con asterisco son
-        obligatorios.
-      </p>
-    </ModalShell>
+        ),
+        created_at: (
+          <CreatedAtField
+            id="crop-created-at"
+            className={INPUT_MOBILE}
+            createdAt={initial?.created_at}
+          />
+        ),
+      })}
+    </FormModal>
   )
 }
 
-// ── CropCard — mobile view ─────────────────────────────────────────────────
+// ── CropCard: mobile view ─────────────────────────────────────────────────
 function CropCard({
   r,
   facilityName,
   onEdit,
   onDelete,
   onDetail,
+  onClose,
+  onReopen,
   canWrite,
   canDelete,
 }: {
@@ -428,6 +593,8 @@ function CropCard({
   onEdit: () => void
   onDelete: () => void
   onDetail: () => void
+  onClose: () => void
+  onReopen: () => void
   canWrite?: boolean
   canDelete?: boolean
 }) {
@@ -439,20 +606,26 @@ function CropCard({
         onClick={onDetail}
         className="w-full flex items-center gap-3 p-3 text-left cursor-pointer hover:bg-background transition-colors duration-[120ms]"
       >
-        <Avatar initials={cropInitials(r)} size={40} className="size-11 rounded-xl" />
+        <CropTypeIcon
+          type={r.type}
+          label={CROP_TYPE_LABEL[r.type]}
+          size={40}
+          className="size-11 rounded-xl"
+        />
         <span className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{cropName(r)}</span>
-            <Badge tone={CROP_STATUS_TONE[r.status]} className="text-2xs">
-              {CROP_STATUS_LABEL[r.status]}
-            </Badge>
+            <CycleBadge crop={r} className="text-2xs" />
           </span>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{r.code}</span>
             <DirtyIndicator isDirty={r._dirty} /> · {fmtHa(Number(r.area_hectares))} ha
+            {r.partial_losses.length > 0 && ` (${fmtHa(lostArea(r))} perdidas)`}
+            {r.closed_at && ` · cerrado ${fmtDate(r.closed_at)}`}
           </span>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{CROP_TYPE_LABEL[r.type]}</span>
+            {r.location && <span>{r.location}</span>}
             {facilityName && (
               <span className="inline-flex items-center gap-1">
                 <Icon name="map-pin" size={12} />
@@ -467,7 +640,7 @@ function CropCard({
         <div className="flex gap-2 p-3 pt-0">
           {canWrite && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="pencil" size={14} />}
               className="flex-1"
               aria-label={`Editar ${r.code}`}
@@ -476,16 +649,21 @@ function CropCard({
               Editar
             </Button>
           )}
-          {canDelete && (
+          {canWrite && (
             <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
+              variant="outline"
+              iconLeft={
+                <Icon name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'} size={14} />
+              }
               className="flex-1"
-              aria-label={`Eliminar ${r.code}`}
-              onClick={onDelete}
+              aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+              onClick={r.close_reason ? onReopen : onClose}
             >
-              Eliminar
+              {r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
             </Button>
+          )}
+          {canDelete && (
+            <DeleteButton className="flex-1" aria-label={`Eliminar ${r.code}`} onClick={onDelete} />
           )}
         </div>
       )}
@@ -523,18 +701,20 @@ function CultivosContent() {
     refetch,
     create,
     update,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
     remove,
     bulkRemove,
   } = useCultivos()
   const takenCropCodes = useTakenCodes('crops')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useInitialSearch()
+  // The list is the open cycles unless "Ciclos cerrados" is on, like "Dados de baja".
+  const [cycleView, setCycleView] = useState<'all' | 'open' | 'closed'>('all')
+  const showClosed = cycleView === 'closed'
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<string | null>(null)
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{ crop: Crop } | null>(null)
   const [editNoteText, setEditNoteText] = useState('')
@@ -542,24 +722,156 @@ function CultivosContent() {
   const [noteError, setNoteError] = useState<string | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const headerCheckRef = useRef<HTMLInputElement>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const showToast = useToast()
+  const importRows = useCsvImport<CropImportRow>({
+    module: 'cultivos',
+    noun: { one: 'cultivo importado', many: 'cultivos importados' },
+    // Rows with no facility of their own are born into the facility on screen.
+    run: (rows) => importCrops(stampFacility(rows)),
+    close: finishModal,
+    refresh: refetch,
+    places: (rows) =>
+      stampFacility(rows).map((r) => ({ facility: r.facility, location: r.location })),
+  })
 
   const facilityNameById = useMemo(
     () => new Map(facilities.map((f) => [f.id, f.name])),
     [facilities],
   )
   const facilityName = (id: string | null) => (id ? (facilityNameById.get(id) ?? null) : null)
+  const locations = useMemo(
+    () =>
+      [...new Set(crops.map((c) => c.location).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [crops],
+  )
 
-  const data = useMemo(
-    () => viewCrops(crops, { query, filters: colFilters, sortKey, sortDir }),
-    [crops, query, colFilters, sortKey, sortDir],
+  const closedCount = useMemo(() => crops.filter(isCropClosed).length, [crops])
+  const searched = useMemo(
+    () => viewCrops(crops, { query, filters: {}, sortKey: null, sortDir: 'asc' }),
+    [crops, query],
+  )
+  const listed = useMemo(
+    () =>
+      cycleView === 'all'
+        ? searched
+        : searched.filter((c) => isCropClosed(c) === (cycleView === 'closed')),
+    [searched, cycleView],
+  )
+  const columns = useMemo(
+    () =>
+      orderByFieldKeys(
+        [
+          col<Crop>({ key: 'code', label: 'ID', filter: 'text', value: (c) => c.code }),
+          col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
+          col<Crop>({
+            key: 'type',
+            label: 'Tipo',
+            filter: 'list',
+            options: TYPE_OPTIONS,
+            value: (c) => CROP_TYPE_LABEL[c.type],
+          }),
+          col<Crop>({ key: 'variety', label: 'Variedad', filter: 'list', value: (c) => c.variety }),
+          col<Crop>({
+            key: 'planting_date',
+            label: 'Siembra',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (c) => c.planting_date,
+          }),
+          col<Crop>({
+            key: 'area',
+            label: 'Área',
+            filter: 'number',
+            rangeDecimals: 2,
+            value: (c) => Number(c.area_hectares),
+          }),
+          col<Crop>({
+            key: 'planting_cost',
+            label: 'Costo siembra',
+            filter: 'number',
+            format: 'money',
+            value: (c) => (c.planting_cost == null ? null : Number(c.planting_cost)),
+          }),
+          col<Crop>({
+            key: 'maintenance_cost',
+            label: 'Costo mant.',
+            filter: 'number',
+            format: 'money',
+            value: (c) => (c.maintenance_cost == null ? null : Number(c.maintenance_cost)),
+          }),
+          col<Crop>({
+            key: 'location',
+            label: 'Ubicación',
+            filter: 'list',
+            options: locations,
+            value: (c) => c.location,
+          }),
+          col<Crop>({
+            key: 'sede',
+            label: 'Sede',
+            filter: 'list',
+            value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
+          }),
+          col<Crop>({
+            key: 'status',
+            label: 'Estado',
+            filter: 'list',
+            options: CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
+            value: (c) => CROP_STATUS_LABEL[c.status],
+          }),
+          col<Crop>({
+            key: 'close_reason',
+            label: 'Motivo de cierre',
+            filter: 'list',
+            options: [OPEN_CYCLE_LABEL, ...CLOSED_CYCLE_OPTIONS],
+            value: cycleLabel,
+          }),
+          col<Crop>({
+            key: 'closed_at',
+            label: 'Cierre',
+            filter: 'date',
+            maxDate: TODAY,
+            value: (c) => c.closed_at,
+          }),
+          col<Crop>({
+            key: 'loss_cause',
+            label: 'Causa pérdida',
+            filter: 'list',
+            options: Object.values(LOSS_CAUSE_LABEL),
+            value: (c) => (c.loss_cause ? LOSS_CAUSE_LABEL[c.loss_cause] : ''),
+          }),
+          plainCol<Crop>('close_note', 'Nota de cierre'),
+          plainCol<Crop>('partial_losses', 'Pérdidas parciales'),
+          plainCol<Crop>('note', 'Notas'),
+          col<Crop>({
+            key: 'created_at',
+            label: 'Fecha creación',
+            filter: 'text',
+            value: (c) => c.created_at ?? '',
+          }),
+          plainCol<Crop>('acciones', 'Acciones', 'right'),
+        ],
+        CROP_FIELD_ORDER,
+        (c) => c.key,
+      ),
+    [locations, facilityNameById],
+  )
+  const table = useTableControls(listed, columns)
+  const { filters: colFilters, setFilter: setColFilter, sortKey, sortDir, rows: data } = table
+  // The cards summarise both open and closed cycles under the same search and filters.
+  const summarized = useMemo(
+    () => applyTableControls(searched, columns, colFilters, sortKey, sortDir),
+    [searched, columns, colFilters, sortKey, sortDir],
   )
   const total = data.length
-  const hasActiveFilter = viewHasActiveFilter({ query, filters: colFilters, sortKey, sortDir })
+  const hasActiveFilter = query.trim() !== '' || table.isDirty
 
   useEffect(() => {
     setPage(1)
-  }, [query, colFilters])
+    setSelectedIds(new Set())
+  }, [query, colFilters, showClosed])
 
   // A delete can leave the current page past the end.
   const lastPage = Math.max(1, Math.ceil(total / pageSize))
@@ -567,26 +879,14 @@ function CultivosContent() {
     if (page > lastPage) setPage(lastPage)
   }, [page, lastPage])
 
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
-
-  const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Crop) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const clearAll = () => {
-    setCols({})
+    setCycleView('all')
+    table.reset()
     setQuery('')
-    setSortKey(null)
-    setSortDir('asc')
-  }
-
-  const onSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSortKey(key)
-      setSortDir('asc')
-    }
   }
 
   const filterSummary = useMemo(() => {
@@ -601,28 +901,27 @@ function CultivosContent() {
     for (const [col, val] of Object.entries(colFilters)) {
       if (!val || (Array.isArray(val) && !val.length)) continue
       if (col === 'type') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
-      else if (col === 'status') parts.push(`Estado: ${(val as string[]).join(', ')}`)
-      else if (col === 'code') parts.push(`Código: "${val as string}"`)
-      else if (col === 'variety') parts.push(`Variedad: "${val as string}"`)
+      else if (col === 'status') parts.push(`Motivo: ${(val as string[]).join(', ')}`)
+      else if (col === 'code') parts.push(`ID: "${val as string}"`)
+      else if (col === 'name')
+        parts.push(`Nombre: ${Array.isArray(val) ? val.join(', ') : `"${val as string}"`}`)
+      else if (col === 'location') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
+      else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
+      else if (col === 'variety')
+        parts.push(`Variedad: ${Array.isArray(val) ? val.join(', ') : `"${val as string}"`}`)
       else if (col === 'area') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Área: ${fmtRange(rf, ' ha')}`)
       } else if (col === 'planting_date') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Siembra: ${fmtRange(rf)}`)
+      } else if (col === 'closed_at') {
+        const rf = val as RangeFilter
+        if (rf.min || rf.max) parts.push(`Cierre: ${fmtRange(rf)}`)
       }
     }
     return parts
   }, [query, colFilters])
-
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter: setOpenFilt,
-  }
 
   const displayData = data.slice((page - 1) * pageSize, page * pageSize)
 
@@ -656,7 +955,7 @@ function CultivosContent() {
       const { deleted, failed } = await bulkRemove(ids)
       if (failed.length === 0) {
         setSelectedIds(new Set())
-        setModal(null)
+        finishModal()
         showToast(`${ids.length} ${ids.length === 1 ? 'cultivo eliminado' : 'cultivos eliminados'}`)
         return
       }
@@ -674,7 +973,7 @@ function CultivosContent() {
       // leaving a button that can only fail the same way.
       if (first instanceof ApiError && first.status === 403) {
         setSelectedIds(new Set())
-        setModal(null)
+        finishModal()
       }
     } finally {
       setBulkDeleting(false)
@@ -694,7 +993,7 @@ function CultivosContent() {
     try {
       await update(noteModal.crop.id, { ...toDraft(noteModal.crop), note: editNoteText })
       setNoteModal(null)
-      showToast('Nota guardada')
+      showToast(`Nota de ${noteModal.crop.code} guardada`)
     } catch (e) {
       setNoteError(e instanceof Error ? e.message : 'Error al guardar')
     } finally {
@@ -716,14 +1015,16 @@ function CultivosContent() {
       setExportBusy(true)
       try {
         triggerDownload(`cultivos_${new Date().toISOString().slice(0, 10)}.csv`, cropsToCsv(data))
-        showToast(`Exportadas ${data.length} filas a CSV`)
+        showToast(
+          `${data.length} ${data.length === 1 ? 'cultivo exportado' : 'cultivos exportados'} a CSV`,
+        )
         logCsvActivity('exportacion', 'cultivos', data.length)
       } finally {
         setExportBusy(false)
       }
     }
-    // Same request/check/consume flow for every role, admin included: building
-    // the CSV straight away meant an admin's export never touched the backend.
+    // The server decides who needs approval: a Profesional or Enterprise
+    // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
     const { approved, id } = await checkExportApproval('cultivos')
     setExportBusy(false)
@@ -737,36 +1038,29 @@ function CultivosContent() {
 
   const pageHeader = (
     <PageHeader
-      title="Cultivos"
-      subtitle="Lotes sembrados, área, variedad y estado de cada cultivo."
+      title="Cultivos y lotes sembrados"
+      subtitle="Cada lote con su tipo, variedad, área, sede y fecha de siembra. Cuando termina el ciclo, ciérralo con su motivo y queda guardado en el historial."
       actions={
         loading ? undefined : (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
-            <ScopeBadge className="max-md:mr-auto" />
-            {canImport && canImportCsv && (
-              <ImportButton
-                className="max-md:flex-1"
-                onClick={() => guard(() => setModal({ kind: 'import' }))}
-              />
-            )}
-            {canExportCsv && (
-              <ExportButton
-                className="max-md:flex-1"
-                disabled={total === 0 || exportBusy}
-                onClick={onExportClick}
-              />
-            )}
-            {canWrite && (
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="plus" size={16} />}
-                className="max-md:hidden"
-                onClick={() => guard(() => setModal({ kind: 'new' }))}
-              >
-                Nuevo cultivo
-              </Button>
-            )}
-          </div>
+          <ModuleActions
+            selectedCount={selectedIds.size}
+            onDeleteSelected={
+              canDelete ? () => guard(() => setModal({ kind: 'bulk-delete' })) : undefined
+            }
+            itemLabel={['cultivo', 'cultivos']}
+            onClearFilters={clearAll}
+            hasActiveFilter={hasActiveFilter || cycleView !== 'all'}
+            onImport={
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
+            }
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={total === 0 || exportBusy}
+            createLabel="Agregar cultivo"
+            createIcon="sprout"
+            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
+          />
         )
       }
     />
@@ -777,389 +1071,118 @@ function CultivosContent() {
       <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6">
         {pageHeader}
         <CropsSummaryCards crops={[]} loading />
+        <TableSkeleton label="Cargando cultivos…" />
       </div>
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const activeStatus = (colFilters.status as string[] | undefined) ?? []
-  const activeType = (colFilters.type as string[] | undefined) ?? []
   const toggleFilter = (col: 'type' | 'status', value: string) => {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
   }
-  const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') {
-      setSortKey(null)
-      setSortDir('asc')
-    } else onSort(key)
+  const toggleClosedStatus = (label: string) => {
+    if (cycleView !== 'closed') {
+      setCycleView('closed')
+      setColFilter('status', [label])
+      return
+    }
+    toggleFilter('status', label)
   }
+  const switchList = (view: 'all' | 'open' | 'closed') => {
+    setCycleView(view)
+    setColFilter('status', [])
+  }
+  const noneYet = !hasActiveFilter && listed.length === 0
+  const emptyState = (
+    <EmptyState
+      icon="sprout"
+      title="Sin cultivos registrados"
+      description={
+        noneYet
+          ? 'Agrega tu primer cultivo o impórtalos desde una plantilla.'
+          : filterSummary.length > 0
+            ? filterSummary.join(' · ')
+            : undefined
+      }
+      filtered={!noneYet}
+    />
+  )
   const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
-  const sortLabel = (key: string, asc: string, desc: string) =>
-    sortKey === key ? (sortDir === 'asc' ? asc : desc) : 'Sin orden'
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       {pageHeader}
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
-      <CropsSummaryCards crops={data} loading={loading} />
+      <CropsSummaryCards crops={summarized} loading={loading} />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
-      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:p-4 lg:border-b lg:border-border">
-          <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
-            <SearchField
-              placeholder="Buscar código, variedad o tipo…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
-            />
-            {selectedIds.size > 0 && (
-              <Badge tone="info" dot={false}>
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </Badge>
-            )}
-            {selectedIds.size > 0 && canDelete && (
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={16} />}
-                onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
-              >
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'cultivo' : 'cultivos'}
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              iconLeft={<Icon name="x" size={16} />}
-              disabled={!hasActiveFilter}
-              onClick={clearAll}
-            >
-              Limpiar filtros
-            </Button>
-          </div>
-
-          <div className="flex gap-1.5 overflow-x-auto max-lg:-mx-4 max-lg:px-4 lg:flex-wrap [scrollbar-width:none]">
-            <Chip
-              active={activeStatus.length === 0}
-              count={crops.length}
-              className="shrink-0 max-md:h-9"
-              onClick={() => setColFilter('status', [])}
-            >
-              Todos
-            </Chip>
-            {CROP_STATUSES.map((s) => (
-              <Chip
-                key={s}
-                active={activeStatus.includes(CROP_STATUS_LABEL[s])}
-                count={crops.filter((c) => c.status === s).length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('status', CROP_STATUS_LABEL[s])}
-              >
-                {CROP_STATUS_LABEL[s]}
-              </Chip>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Mobile filters (< lg): tipo + sorting ───────────────────────── */}
-        <div className="lg:hidden flex flex-col gap-2">
-          <div className="flex gap-1.5 items-center overflow-x-auto max-lg:-mx-4 max-lg:px-4 [scrollbar-width:none]">
-            <span className="shrink-0 text-xs font-semibold text-muted-foreground mr-0.5">
-              Tipo:
-            </span>
-            {TYPE_OPTIONS.map((t) => (
-              <Chip
-                key={t}
-                active={activeType.includes(t)}
-                className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('type', t)}
-              >
-                {t}
-              </Chip>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Ordenar por código:
-              </span>
-              <Chip
-                active={sortKey === 'code'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('code')}
-              >
-                <Icon name="arrow-up-down" size={12} />
-                {sortLabel('code', 'A → Z', 'Z → A')}
-              </Chip>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Área:</span>
-              <Chip
-                active={sortKey === 'area'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('area')}
-              >
-                <Icon name="arrow-up-down" size={12} />
-                {sortLabel('area', 'Menor → Mayor', 'Mayor → Menor')}
-              </Chip>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Fecha:</span>
-              <Chip
-                active={sortKey === 'planting_date'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('planting_date')}
-              >
-                <Icon name="calendar" size={12} />
-                {sortLabel('planting_date', 'Ant. → Rec.', 'Rec. → Ant.')}
-              </Chip>
-            </div>
-          </div>
-        </div>
-
-        {data.length === 0 && (
-          <EmptyState
-            icon={
-              <Icon
-                name={crops.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
-                size={36}
-                className="text-muted-foreground/40"
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              <SearchField
+                placeholder="Buscar ID, nombre, variedad o ubicación…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                variant="toolbar"
               />
-            }
-            className="text-center"
-            action={
-              crops.length === 0 && !hasActiveFilter ? (
-                canWrite && (
-                  <Button
-                    variant="primary"
-                    iconLeft={<Icon name="plus" size={16} />}
-                    className="mt-2"
-                    onClick={() => guard(() => setModal({ kind: 'new' }))}
-                  >
-                    Nuevo cultivo
-                  </Button>
-                )
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconLeft={<Icon name="x" size={14} />}
-                  className="mt-1"
-                  onClick={clearAll}
+              {selectedIds.size > 0 && (
+                <Badge tone="info" dot={false}>
+                  {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                </Badge>
+              )}
+            </div>
+
+            <ChipGroup
+              className="hidden lg:flex"
+              all={{
+                active: cycleView === 'all',
+                count: crops.length,
+                onClick: () => switchList('all'),
+              }}
+            >
+              <Chip
+                active={cycleView === 'open'}
+                count={crops.length - closedCount}
+                className="shrink-0 max-md:h-9"
+                onClick={() => switchList('open')}
+              >
+                En curso
+              </Chip>
+              <Chip
+                active={cycleView === 'closed' && activeStatus.length === 0}
+                count={closedCount}
+                className="shrink-0 max-md:h-9"
+                onClick={() => switchList('closed')}
+              >
+                Ciclos cerrados
+              </Chip>
+              <ChipSeparator />
+              {CLOSED_CYCLE_OPTIONS.map((label) => (
+                <Chip
+                  key={label}
+                  active={cycleView === 'closed' && activeStatus.includes(label)}
+                  count={
+                    crops.filter(
+                      (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
+                    ).length
+                  }
+                  className="shrink-0 max-md:h-9"
+                  onClick={() => toggleClosedStatus(label)}
                 >
-                  Limpiar filtros
-                </Button>
-              )
-            }
-          >
-            {crops.length === 0 && !hasActiveFilter ? (
-              <>
-                <span className="text-base font-semibold text-foreground">
-                  Sin cultivos registrados
-                </span>
-                <span>Agrega tu primer cultivo o impórtalos desde una plantilla.</span>
-              </>
-            ) : (
-              <>
-                <span className="text-base font-semibold text-foreground">Sin resultados</span>
-                {filterSummary.length > 0 && (
-                  <span className="text-xs max-w-sm leading-relaxed">
-                    {filterSummary.join(' · ')}
-                  </span>
-                )}
-              </>
-            )}
-          </EmptyState>
-        )}
-
-        {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
-        {data.length > 0 && (
-          <div className="lg:hidden flex flex-col gap-2">
-            {displayData.map((r) => (
-              <CropCard
-                key={r.id}
-                r={r}
-                facilityName={facilityName(r.facility)}
-                onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                onDetail={() => setModal({ kind: 'detail', row: r })}
-                canWrite={canWrite}
-                canDelete={canDelete}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-        {data.length > 0 && (
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
-                  {canDelete && (
-                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
-                      <input
-                        ref={headerCheckRef}
-                        type="checkbox"
-                        aria-label="Seleccionar todos"
-                        className="size-[18px] cursor-pointer accent-primary align-middle"
-                        checked={allSelectedOnPage}
-                        onChange={toggleSelectAll}
-                      />
-                    </th>
-                  )}
-                  <ThSortable
-                    col="code"
-                    label="Código"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['code'] ?? null}
-                  />
-                  <ThSortable
-                    col="type"
-                    label="Tipo"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={TYPE_OPTIONS}
-                    filterValue={colFilters['type'] ?? null}
-                  />
-                  <ThSortable
-                    col="variety"
-                    label="Variedad"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['variety'] ?? null}
-                  />
-                  <ThSortable
-                    col="planting_date"
-                    label="Siembra"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['planting_date'] ?? null}
-                  />
-                  <ThSortable
-                    col="area"
-                    label="Área"
-                    {...thProps}
-                    filterKind="range"
-                    rangeDecimals={2}
-                    filterValue={colFilters['area'] ?? null}
-                    numeric
-                  />
-                  <ThSortable
-                    col="status"
-                    label="Estado"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={STATUS_OPTIONS}
-                    filterValue={colFilters['status'] ?? null}
-                  />
-                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
-                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
-                  {hasActions && (
-                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
-                      Acciones
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {displayData.map((r) => (
-                  <tr
-                    key={r.id}
-                    className={cn(
-                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                      selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
-                    )}
-                  >
-                    {canDelete && (
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Seleccionar ${r.code}`}
-                          className="size-[18px] cursor-pointer accent-primary align-middle"
-                          checked={selectedIds.has(r.id)}
-                          onChange={() => toggleSelect(r.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      {r.code}
-                      <DirtyIndicator isDirty={r._dirty} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <Avatar initials={cropInitials(r)} />
-                        <button
-                          type="button"
-                          onClick={() => setModal({ kind: 'detail', row: r })}
-                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                        >
-                          {CROP_TYPE_LABEL[r.type]}
-                        </button>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '—'}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.planting_date)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
-                      {fmtHa(Number(r.area_hectares))} ha
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {facilityName(r.facility) ?? '—'}
-                    </td>
-                    <td className="px-4 py-3 max-w-[200px]">
-                      <ExpandableNote
-                        note={r.note || null}
-                        onEdit={() => guard(() => openNoteEditor(r))}
-                        canWrite={canWrite}
-                      />
-                    </td>
-                    {hasActions && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Editar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={16} />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Eliminar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={16} />
-                          </IconButton>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Footer */}
-        {total > 0 && (
-          <div className="max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:overflow-hidden">
+                  {label}
+                </Chip>
+              ))}
+            </ChipGroup>
+          </ListPanelHeader>
+        }
+        footer={
+          total > 0 && (
             <Pagination
               total={total}
               pageSize={pageSize}
@@ -1170,53 +1193,199 @@ function CultivosContent() {
                 setPage(1)
               }}
             />
+          )
+        }
+      >
+        {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
+        <MobileListFilters
+          columns={columns}
+          controls={table}
+          filters={showClosed ? ['type', 'status'] : ['type']}
+          sorts={['code', 'area', 'planting_date']}
+          toggles={
+            <Chip
+              active={showClosed}
+              count={closedCount}
+              className="max-md:h-9"
+              onClick={() => switchList(showClosed ? 'all' : 'closed')}
+            >
+              Ciclos cerrados
+            </Chip>
+          }
+        />
+
+        {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
+        {data.length === 0 && emptyState}
+        {data.length > 0 && (
+          <div className="lg:hidden flex flex-col gap-2">
+            {displayData.map((r) => (
+              <div
+                key={r.id}
+                {...lockedRowProps(rowLock(r))}
+                className={cn(rowLock(r) && LOCKED_ROW_CLASS)}
+              >
+                <CropCard
+                  r={r}
+                  facilityName={facilityName(r.facility)}
+                  onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                  onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                  onDetail={() => setModal({ kind: 'detail', row: r })}
+                  onClose={() => guard(() => setModal({ kind: 'close', row: r }))}
+                  onReopen={() => guard(() => setModal({ kind: 'reopen', row: r }))}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                />
+              </div>
+            ))}
           </div>
         )}
-      </section>
 
-      {/* ── Mobile FAB ──────────────────────────────────────────────────── */}
-      {canWrite && (
-        <Button
-          size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
-          className="md:hidden fixed right-4 bottom-[102px] z-20"
-          onClick={() => guard(() => setModal({ kind: 'new' }))}
-        >
-          Nuevo cultivo
-        </Button>
-      )}
+        {/* ── Desktop table (lg+) ── */}
+        <DataTable className="hidden lg:block" isEmpty={data.length === 0} emptyState={null}>
+          <DataHead>
+            {canDelete && (
+              <SelectAllTh
+                checkRef={headerCheckRef}
+                checked={allSelectedOnPage}
+                onChange={toggleSelectAll}
+              />
+            )}
+            <ColumnHeads columns={columns} controls={table} skip={hasActions ? [] : ['acciones']} />
+          </DataHead>
+          <tbody>
+            {displayData.map((r) => (
+              <DataRow key={r.id} selected={selectedIds.has(r.id)} lock={rowLock(r)}>
+                {canDelete && (
+                  <SelectCell
+                    label={r.code}
+                    checked={selectedIds.has(r.id)}
+                    onChange={() => toggleSelect(r.id)}
+                  />
+                )}
+                <IdCell>
+                  {r.code}
+                  <DirtyIndicator isDirty={r._dirty} />
+                </IdCell>
+                <NameCell
+                  icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
+                  name={cropDisplayName(r)}
+                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                />
+                <td className={cn(TD, 'text-muted-foreground')}>{CROP_TYPE_LABEL[r.type]}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {fmtDate(r.planting_date)}
+                </td>
+                <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                  {fmtHa(Number(r.area_hectares))} ha
+                  {(r.partial_losses ?? []).length > 0 && (
+                    <span className="block text-2xs font-normal text-destructive-700">
+                      {fmtHa(lostArea(r))} ha perdidas
+                    </span>
+                  )}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                  )}
+                >
+                  {r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                  )}
+                >
+                  {r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {facilityName(r.facility) ?? '-'}
+                </td>
+                <td className={TD}>
+                  <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
+                </td>
+                <td className={TD}>
+                  <CycleBadge crop={r} />
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {fmtDate(r.closed_at ?? '')}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
+                </td>
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote note={r.close_note || null} />
+                </td>
+                <td className={cn(TD, 'max-w-[220px] text-muted-foreground')}>
+                  {r.partial_losses.length > 0 ? lossesToCell(r.partial_losses) : '-'}
+                </td>
+                <CreatedAtCell value={r.created_at} />
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote
+                    note={r.note || null}
+                    onEdit={() => guard(() => openNoteEditor(r))}
+                    canWrite={canWrite}
+                  />
+                </td>
+                {hasActions && (
+                  <ActionsCell>
+                    {canWrite && (
+                      <RowAction
+                        icon="pencil"
+                        label={`Editar ${r.code}`}
+                        title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      />
+                    )}
+                    {canWrite && !r.close_reason && (
+                      <RowAction
+                        icon="cloud-hail"
+                        label={`Registrar pérdida parcial de ${r.code}`}
+                        title="Registrar pérdida parcial"
+                        onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
+                      />
+                    )}
+                    {canWrite && (
+                      <RowAction
+                        icon={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
+                        label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+                        title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
+                        onClick={() =>
+                          guard(() =>
+                            setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
+                          )
+                        }
+                      />
+                    )}
+                    {canDelete && (
+                      <RowAction
+                        icon="trash-2"
+                        danger
+                        label={`Eliminar ${r.code}`}
+                        title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
+                    )}
+                  </ActionsCell>
+                )}
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
+      </ListPanel>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal && modal.kind !== 'detail' && (
         <ModalOverlay flush={isFormModal} onClose={() => setModal(null)}>
           {modal.kind === 'import' && (
-            <CsvImportModal
-              title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: Codigo, Tipo, Variedad, Hectareas, Siembra · opcional: Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
-              headers={CSV_HEADERS}
-              specs={CROP_CSV_SPECS}
-              errorsFilename="cultivos-errores"
-              parse={(text) =>
-                parseCropsCsv(text, {
-                  existingCodes: crops.map((c) => c.code),
-                  facilities,
-                })
-              }
+            <CultivosImportModal
+              existingCodes={crops.map((c) => c.code)}
+              facilities={facilities}
               onCancel={() => setModal(null)}
-              onImport={async (rows): Promise<CsvImportOutcome> => {
-                // Rows with no facility of their own (no "Sede" column, or a
-                // blank cell) are born into the facility on screen, same as a
-                // manual create in useCultivos.create.
-                const result = await importCrops(stampFacility(rows))
-                if (result.status === 'VALIDATION_FAILED') return result
-                setModal(null)
-                await refetch()
-                showToast(
-                  `${result.created} ${result.created === 1 ? 'cultivo importado' : 'cultivos importados'}`,
-                )
-                logCsvImport('cultivos', result)
-                return { status: 'OK' }
-              }}
+              onImport={importRows}
             />
           )}
 
@@ -1232,18 +1401,19 @@ function CultivosContent() {
               existingCrops={
                 modal.kind === 'new' ? takenCropCodes.map((code) => ({ code })) : undefined
               }
+              locations={locations}
               facilities={facilities}
               onCancel={() => setModal(null)}
               onSave={async (draft) => {
                 try {
                   if (modal.kind === 'new') {
                     await create(draft)
-                    setModal(null)
-                    showToast(`${draft.code} agregado`)
+                    finishModal()
+                    showToast(`Cultivo ${draft.code} agregado`)
                   } else {
                     await update(modal.row.id, draft)
-                    setModal(null)
-                    showToast(`${draft.code} actualizado`)
+                    finishModal()
+                    showToast(`Cultivo ${draft.code} actualizado`)
                   }
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : String(e), 'error')
@@ -1253,91 +1423,114 @@ function CultivosContent() {
           )}
 
           {modal.kind === 'delete' && (
-            <ModalShell
-              icon="trash-2"
-              tone="danger"
-              size="sm"
+            <DeleteConfirmCard
               title="Eliminar cultivo"
-              subtitle="Esta acción no se puede deshacer."
-              onClose={() => setModal(null)}
-              footer={
+              question={
                 <>
-                  <Button
-                    variant="secondary"
-                    iconLeft={<Icon name="x" size={16} />}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    iconLeft={<Icon name="trash-2" size={16} />}
-                    onClick={async () => {
-                      try {
-                        await remove(modal.row.id)
-                        setModal(null)
-                        showToast(`${modal.row.code} eliminado`)
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
-                      }
-                    }}
-                  >
-                    Eliminar
-                  </Button>
+                  ¿Seguro que quieres eliminar <strong>{cropName(modal.row)}</strong> (
+                  {modal.row.code}) del registro?
                 </>
               }
-            >
-              <p className="m-0 text-md text-foreground">
-                ¿Seguro que quieres eliminar <strong>{cropName(modal.row)}</strong> (
-                {modal.row.code}) del registro?
-              </p>
-            </ModalShell>
+              guidance="Úsalo solo si lo cargaste por error: también quita sus costos de siembra y mantenimiento del estado de resultados, y sus lotes de producción dejan de contar en su rentabilidad. Si el cultivo terminó, usa «Cerrar ciclo»."
+              onCancel={() => setModal(null)}
+              onConfirm={async () => {
+                try {
+                  await remove(modal.row.id)
+                  finishModal()
+                  showToast(`Cultivo ${modal.row.code} eliminado`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'close' && (
+            <CloseCycleModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async (closure) => {
+                try {
+                  await closeCycle(modal.row.id, closure)
+                  finishModal()
+                  showToast(
+                    `Ciclo de ${modal.row.code} cerrado: ${CLOSE_REASON_LABEL[closure.reason]}`,
+                  )
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'reopen' && (
+            <ReopenCycleModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async () => {
+                try {
+                  await reopenCycle(modal.row.id)
+                  finishModal()
+                  showToast(`Ciclo de ${modal.row.code} reabierto`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'loss' && (
+            <PartialLossModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async (loss) => {
+                try {
+                  await savePartialLosses(modal.row.id, [...modal.row.partial_losses, loss])
+                  finishModal()
+                  showToast(
+                    `Pérdida de ${fmtHa(Number(loss.area_hectares))} ha registrada en ${modal.row.code}`,
+                  )
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
           )}
 
           {modal.kind === 'bulk-delete' && (
-            <ModalShell
-              icon="trash-2"
-              tone="danger"
-              size="sm"
+            <DeleteConfirmCard
               title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'cultivo' : 'cultivos'}`}
-              subtitle="Esta acción no se puede deshacer."
-              onClose={() => setModal(null)}
-              footer={
+              question={
                 <>
-                  <Button
-                    variant="secondary"
-                    iconLeft={<Icon name="x" size={16} />}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    iconLeft={<Icon name="trash-2" size={16} />}
-                    disabled={bulkDeleting}
-                    onClick={confirmBulkDelete}
-                  >
-                    {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                  </Button>
+                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                  {selectedIds.size === 1 ? 'cultivo' : 'cultivos'} del registro?
                 </>
               }
-            >
-              <p className="m-0 text-md text-foreground">
-                ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                {selectedIds.size === 1 ? 'cultivo' : 'cultivos'} del registro?
-              </p>
-            </ModalShell>
+              guidance="Úsalo solo si los cargaste por error: también quita sus costos del estado de resultados. Si un cultivo terminó, usa «Cerrar ciclo»."
+              busy={bulkDeleting}
+              onCancel={() => setModal(null)}
+              onConfirm={confirmBulkDelete}
+            />
           )}
         </ModalOverlay>
       )}
 
       {modal?.kind === 'detail' && (
         <CropDetailModal
-          crop={modal.row}
+          crop={crops.find((c) => c.id === modal.row.id) ?? modal.row}
           facilityName={facilityName(modal.row.facility)}
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => guard(() => setModal({ kind: 'edit', row })) : undefined}
           onDelete={canDelete ? (row) => guard(() => setModal({ kind: 'delete', row })) : undefined}
+          onCloseCycle={
+            canWrite ? (row) => guard(() => setModal({ kind: 'close', row })) : undefined
+          }
+          onReopenCycle={
+            canWrite ? (row) => guard(() => setModal({ kind: 'reopen', row })) : undefined
+          }
+          onPartialLoss={
+            canWrite ? (row) => guard(() => setModal({ kind: 'loss', row })) : undefined
+          }
         />
       )}
 
@@ -1351,26 +1544,13 @@ function CultivosContent() {
             onClose={() => setNoteModal(null)}
             footer={
               <>
-                <Button
-                  variant="secondary"
-                  iconLeft={<Icon name="x" size={16} />}
-                  onClick={() => setNoteModal(null)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="primary"
-                  iconLeft={<Icon name="save" size={16} />}
-                  disabled={savingNote}
-                  onClick={saveNote}
-                >
-                  {savingNote ? 'Guardando…' : 'Guardar'}
-                </Button>
+                <CancelButton onClick={() => setNoteModal(null)} />
+                <SaveButton disabled={savingNote} onClick={saveNote} loading={savingNote} />
               </>
             }
           >
             <div className="flex flex-col gap-2">
-              <textarea
+              <NotesInput
                 autoFocus
                 maxLength={NOTE_MAX}
                 value={editNoteText}
@@ -1380,7 +1560,6 @@ function CultivosContent() {
                 }}
                 rows={1}
                 aria-label="Nota del cultivo"
-                className={TEXTAREA_CLS}
                 placeholder="Escribe una nota sobre este cultivo…"
               />
               <div className="flex items-center justify-between">
@@ -1407,21 +1586,6 @@ function CultivosContent() {
           rowCount={total}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* ── Toast ───────────────────────────────────────────────────────── */}
-      {toast && (
-        <div className="fixed right-4 top-4 md:right-6 md:top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md font-medium text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

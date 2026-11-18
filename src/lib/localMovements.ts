@@ -13,7 +13,7 @@ import { todayInBogota } from './dates'
  * - `pending`: an adjustment or an initial stock still in the outbox, valued at
  *   the supply's unit cost it carries now, on the day it was queued.
  *
- * Best effort and said so on screen (`LocalFigureNotice`): a movement that the
+ * Best effort and said so on screen (`OfflineBanner`): a movement that the
  * server already took but this list has not been refreshed with is missing until
  * the next warm-up.
  */
@@ -25,6 +25,8 @@ export interface LedgerEntry {
   unit_cost: number | null
   /** Calendar day of the movement, Colombia time. */
   day: string
+  /** Why the stock moved (`StockMovement.reason`); empty for a manual change. */
+  reason?: string
 }
 
 type Row = Record<string, unknown>
@@ -58,6 +60,7 @@ export async function readMovementLedger(): Promise<LedgerEntry[]> {
       cantidad: num(m.cantidad),
       unit_cost: costOf(m.unit_cost),
       day: dayOf(m.created_at),
+      ...(m.reason ? { reason: String(m.reason) } : {}),
     })
   }
 
@@ -83,7 +86,8 @@ export async function readMovementLedger(): Promise<LedgerEntry[]> {
           supply: e.record_id,
           tipo: delta > 0 ? 'entrada' : 'salida',
           cantidad: Math.abs(delta),
-          unit_cost: costOf(p.unit_cost),
+          // Like `adjust-stock`: only an entry carries the cost it was paid at.
+          unit_cost: delta > 0 ? costOf(p.unit_cost) : null,
           day: dayOf(e.created_at),
         })
     }

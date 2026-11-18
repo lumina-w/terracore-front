@@ -113,6 +113,15 @@ describe('useSync', () => {
     expect(warm).not.toHaveBeenCalled()
   })
 
+  it('says when the server held the push because the account is read-only', async () => {
+    syncAll.mockResolvedValue({ ...OK, readOnly: true })
+
+    const { result } = renderHook(() => useSync())
+
+    await waitFor(() => expect(result.current.readOnly).toBe(true))
+    expect(result.current.lastError).toBeNull()
+  })
+
   it('syncs right away when an action is queued while there is a connection', async () => {
     const { result } = renderHook(() => useSync())
     await waitFor(() => expect(syncAll).toHaveBeenCalledTimes(1))

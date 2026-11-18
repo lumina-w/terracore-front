@@ -1,0 +1,73 @@
+/* Plain CSS bundled with the app, so the backdrop needs no network and works offline. */
+.tc-login-backdrop {
+  background:
+    radial-gradient(120% 90% at 85% 110%, var(--color-primary) 0%, transparent 60%),
+    linear-gradient(160deg, var(--color-sidebar) 0%, var(--color-primary) 100%);
+}
+
+.tc-login-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  will-change: transform;
+}
+
+.tc-login-blob-a {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  right: -100px;
+  background: radial-gradient(closest-side, rgb(217 119 6 / 0.55), rgb(217 119 6 / 0));
+  animation: tc-login-drift-a 18s ease-in-out infinite alternate;
+}
+
+.tc-login-blob-b {
+  width: 360px;
+  height: 360px;
+  bottom: -110px;
+  left: -90px;
+  background: radial-gradient(closest-side, rgb(234 88 12 / 0.45), rgb(234 88 12 / 0));
+  animation: tc-login-drift-b 22s ease-in-out infinite alternate;
+}
+
+.tc-login-blob-c {
+  width: 280px;
+  height: 280px;
+  top: 40%;
+  left: 45%;
+  background: radial-gradient(closest-side, rgb(245 158 11 / 0.3), rgb(245 158 11 / 0));
+  animation: tc-login-drift-c 26s ease-in-out infinite alternate;
+}
+
+@keyframes tc-login-drift-a {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(-120px, 140px) scale(1.15);
+  }
+}
+
+@keyframes tc-login-drift-b {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(140px, -120px) scale(1.2);
+  }
+}
+
+@keyframes tc-login-drift-c {
+  from {
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  to {
+    transform: translate(-20%, -80%) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-login-blob {
+    animation: none;
+  }
+}

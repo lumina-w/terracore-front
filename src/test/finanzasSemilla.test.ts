@@ -141,7 +141,41 @@ function snapshot(): LocalSnapshot {
       // no cost: it does not count either way
       { supply: 's1', tipo: 'entrada', cantidad: 4, unit_cost: null, day: '2026-09-08' },
       { supply: 's1', tipo: 'salida', cantidad: 3, unit_cost: null, day: '2026-09-09' },
+      // the batch's own consumption is part of its cost, not a supply expense
+      {
+        supply: 's1',
+        tipo: 'salida',
+        cantidad: 1.25,
+        unit_cost: null,
+        day: '2026-09-03',
+        reason: 'Producción registrada',
+      },
     ],
+    // Revenue is the registered sales: all of b1 in September, all of b2 in August.
+    sales: [
+      {
+        id: 'sa1',
+        date: '2026-09-03',
+        product: 'cafe',
+        batch: 'b1',
+        quantity: '10',
+        unit_price: '3',
+        total: '30.00',
+        facility: 'f1',
+      },
+      {
+        id: 'sa2',
+        date: '2026-08-28',
+        product: 'cafe',
+        batch: 'b2',
+        quantity: '5',
+        unit_price: '4',
+        total: '20.00',
+        facility: 'f1',
+      },
+    ],
+    expenses: [],
+    payments: [],
   }
 }
 
@@ -149,13 +183,13 @@ describe('statement figures by category and month', () => {
   const d = (level: 'semilla' | 'profesional' = 'semilla') =>
     statementData(snapshot(), '2026-09-01', '2026-09-30', level, null)
 
-  it('income is production plus the sale value of animals given de baja by exit month', () => {
+  it('income is the registered sales plus the sale value of animals given de baja by exit month', () => {
     const data = d()
     expect(data.production_revenue).toBe(30)
     expect(data.animal_sales).toBe(1500)
     expect(data.revenue_total).toBe(1530)
     // the August batch and the August acquisition do not leak into September
-    expect(data.revenue_by_product).toEqual({ cafe: 30 })
+    expect(data.revenue_by_product).toEqual({ cafe: 30, animales: 1500 })
   })
 
   it('animal expense counts purchase_price by acquisition month, none without a date', () => {
@@ -172,19 +206,22 @@ describe('statement figures by category and month', () => {
     ).toBe(999)
   })
 
-  it('Semilla supply expense is entradas at unit cost minus salidas with cost', () => {
-    // 10 x 20 - 1 x 20; the movements with no cost and the August one do not count
-    expect(d().supply_expenses).toBe(180)
+  it('the supply expense is what was consumed outside a batch, at unit cost', () => {
+    // only the 3 kg exit with no cost: entries are not expenses, the exit with a
+    // cost reverses an entry and the batch's own consumption is in its cost
+    expect(d().supply_expenses).toBe(60)
   })
 
-  it('Profesional keeps the purchases for the supply expense', () => {
-    expect(d('profesional').supply_expenses).toBe(300)
+  it('a purchase is owed, not an expense, on every plan', () => {
+    expect(d('profesional').supply_expenses).toBe(60)
+    expect(d('profesional').payable).toBe(300)
   })
 
-  it('health is by applied month and production cost counts in every plan', () => {
+  it('health is by applied month and the cost of what was sold counts in every plan', () => {
     const data = d()
     expect(data.health_expenses).toBe(40)
-    expect(data.production_costs).toBe(8)
+    // b1 cost 1.25 x 20 + 8, all of it sold
+    expect(data.production_costs).toBe(33)
   })
 
   it('the herd value leaves out animals given de baja and the dead', () => {
@@ -193,8 +230,8 @@ describe('statement figures by category and month', () => {
 
   it('totals the five categories and the profit', () => {
     const data = d()
-    expect(data.expenses_total).toBe(1200 + 180 + 40 + 550 + 8)
-    expect(data.net_profit).toBe(1530 - 1978)
+    expect(data.expenses_total).toBe(1200 + 60 + 40 + 550 + 33)
+    expect(data.net_profit).toBe(1530 - 1883)
   })
 })
 
@@ -207,12 +244,14 @@ describe('Semilla summary', () => {
     expect(s.gastos).toEqual({
       animales: 1200,
       salud: 40,
-      insumos: 180,
+      insumos: 60,
       cultivos: 550,
-      produccion: 8,
-      total: 1978,
+      produccion: 33,
+      personal: 0,
+      otros: 0,
+      total: 1883,
     })
-    expect(s.utilidad_estimada).toBe(-448)
+    expect(s.utilidad_estimada).toBe(-353)
     expect(s.valor_hato).toBe(1300)
     // inventory 10 x 20 and the herd, no tools
     expect(s.patrimonio_estimado).toBe(200 + 1300)
@@ -249,8 +288,8 @@ describe('Semilla summary', () => {
       animal_expenses: '1200.00',
       crop_expenses: '550.00',
       animal_sales: '1500.00',
-      supply_expenses: '180.00',
-      production_costs: '8.00',
+      supply_expenses: '60.00',
+      production_costs: '33.00',
       revenue_total: '1530.00',
     })
     expect(stmt.tool_expenses).toBeUndefined()
@@ -267,7 +306,7 @@ describe('cropProfitability', () => {
     expect(count).toBe(2)
     expect(facility).toBeNull()
     const c1 = results.find((r) => r.code === 'CAF-001')!
-    // 10 x 3 + 5 x 4 = 50 of income; 1.25 x 20 = 25 of supplies; the batch cost (8) is not here
+    // its two sales, 30 + 20 = 50 of income; 1.25 x 20 = 25 of supplies; the batch cost (8) is not here
     expect(c1).toMatchObject({
       batches: 2,
       ingresos: 50,

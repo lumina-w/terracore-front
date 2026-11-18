@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { LoteProd, BackendBatch, SupplyDiscount } from '@/features/produccion/types'
 import { fromBackend, toBackend } from '@/features/produccion/produccionService'
@@ -179,6 +180,7 @@ export function useProduccion() {
    * write, online and through `/sync/`. Nothing here adjusts a supply.
    */
   const update = async (l: LoteProd, isAdmin = true): Promise<void> => {
+    await assertFacilityAllows('production_batches', l._uuid, 'edit')
     const payload = toBackend(l) as Record<string, unknown>
     if (!isAdmin) delete payload.responsible
     // Read before the write replaces the row: what this edit changes in the
@@ -219,6 +221,7 @@ export function useProduccion() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('production_batches', uuid, 'delete')
     const toReturn = await batchReturn(uuid)
     await purgeEffects()
     // Deleting a batch that was never sent cancels its creation: the outbox
@@ -268,6 +271,31 @@ export function useProduccion() {
     }
   }
 
+  /**
+   * Void a batch recorded by mistake. Online only: the server gives its
+   * supplies back and refuses it while it has sales or linked expenses, and
+   * that answer is what the producer needs to see.
+   */
+  const voidBatch = async (l: LoteProd, reason: string) => {
+    if (!isOnline)
+      throw new Error('Anular un lote necesita conexión. Inténtalo cuando vuelvas a tener señal.')
+    const res = await fetchWithAuth(`/api/v1/production/batches/${l._uuid}/void/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    })
+    if (!res.ok) await throwApiError(res)
+    const server = (await res.json()) as Record<string, unknown>
+    await db.production_batches.update(l._uuid, {
+      status: server.status,
+      voided_at: server.voided_at,
+      void_reason: server.void_reason,
+      version: server.version,
+      _dirty: false,
+    } as never)
+    await pullServerStock()
+  }
+
   return {
     lotes,
     insumos,
@@ -279,5 +307,6 @@ export function useProduccion() {
     update,
     remove,
     bulkDelete,
+    voidBatch,
   }
 }

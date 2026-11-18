@@ -75,6 +75,7 @@ const BACKEND_TYPES = [
   'user_created',
   'user_updated',
   'user_deleted',
+  'password_changed',
   'supplier_created',
   'supplier_updated',
   'supplier_deleted',
@@ -90,6 +91,8 @@ const BACKEND_TYPES = [
   'payment_method_updated',
   'payment_approved',
   'payment_declined',
+  'verification_approved',
+  'verification_rejected',
 ]
 
 describe('notification priority map', () => {

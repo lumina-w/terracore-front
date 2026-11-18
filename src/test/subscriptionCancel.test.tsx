@@ -88,14 +88,28 @@ describe('test_cancel_visible_only_for_admin', () => {
     expect(screen.getByRole('button', { name: /cancelar suscripción/i })).toBeInTheDocument()
   })
 
-  it('stays available during the trial', () => {
+  it('is disabled during the free trial, with a tip that says why', () => {
     render(
       <CancelSubscriptionSection
-        status={{ ...ACTIVE_STATUS, plan: 'trial', billing_status: 'trial', is_trial: true }}
+        status={{ ...ACTIVE_STATUS, billing_status: 'trial', is_trial: true }}
         onChange={vi.fn()}
       />,
     )
-    expect(screen.getByRole('button', { name: /cancelar suscripción/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^cancelar suscripción$/i })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /más información: cancelar suscripción/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/no hay una suscripción paga que cancelar/i)).toBeInTheDocument()
+  })
+
+  it('stays enabled when a payment is due, so the charges can be stopped', () => {
+    render(
+      <CancelSubscriptionSection
+        status={{ ...ACTIVE_STATUS, billing_status: 'past_due' }}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /^cancelar suscripción$/i })).toBeEnabled()
   })
 })
 

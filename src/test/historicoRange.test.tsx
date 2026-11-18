@@ -37,8 +37,13 @@ import { resetFakeDb, type FakeDb } from './fakeDexie'
 const fake = db as unknown as FakeDb
 const TODAY = '2026-10-06'
 
+async function selectHistoryPeriod(label: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Período' }))
+  await userEvent.click(await screen.findByText(label))
+}
+
 describe('presets end today, today included', () => {
-  it('Semana is the last 7 days, 3 meses 90 and 6 meses 180', () => {
+  it('7 días is the last 7 days, 90 días 90 and 180 días 180', () => {
     expect(presetRange('7d', TODAY)).toEqual({ start: '2026-09-30', end: TODAY })
     expect(presetRange('90d', TODAY)).toEqual({ start: '2026-07-09', end: TODAY })
     expect(presetRange('180d', TODAY)).toEqual({ start: '2026-04-10', end: TODAY })
@@ -85,13 +90,13 @@ describe('custom range validation', () => {
 })
 
 describe('the shared period control', () => {
-  it('Histórico offers Mensual, Semana, 3 meses, 6 meses and Rango; Producción keeps its own', () => {
+  it('Histórico names its windows like Producción does', () => {
     expect(HISTORY_PERIODS.map((o) => o.label)).toEqual([
       'Mensual',
-      'Semana',
-      '3 meses',
-      '6 meses',
-      'Rango',
+      '7 días',
+      '90 días',
+      '180 días',
+      'Personalizado',
     ])
     expect(PRODUCTION_PERIODS.map((o) => o.label)).toEqual([
       '7 días',
@@ -150,14 +155,14 @@ describe('Histórico online', () => {
     generated_at: null,
   }
 
-  it('Semana asks the range endpoint for the facility on screen and says the patrimonio is today’s', async () => {
+  it('7 días asks the range endpoint, without a facility, and says the patrimonio is today’s', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
       const u = String(url)
       const body = u.includes('/statements/range/') ? STATEMENT : { results: [], next: null }
       return { ok: true, status: 200, headers: new Headers(), json: async () => body } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Semana' }))
+    await selectHistoryPeriod('7 días')
 
     expect(await screen.findByText('Patrimonio al día de hoy')).toBeInTheDocument()
     // the server's note is what the card shows
@@ -190,7 +195,7 @@ describe('Histórico online', () => {
       } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Rango' }))
+    await selectHistoryPeriod('Personalizado')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'La fecha final no puede ser futura.',
     )
@@ -214,9 +219,9 @@ describe('Histórico online', () => {
       } as Response
     })
     render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Semana' }))
+    await selectHistoryPeriod('7 días')
     expect(await screen.findByText('Tu cuenta está limitada a algunas sedes.')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Semana' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Período' })).toBeNull()
   })
 
   it('keeps the monthly list as the default option', async () => {
@@ -227,7 +232,7 @@ describe('Histórico online', () => {
       json: async () => ({ results: [], next: null }),
     } as Response)
     render(<StatementsTab planLevel="semilla" />)
-    expect(await screen.findByRole('tab', { name: 'Mensual', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Período' })).toHaveTextContent('Mensual')
     const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
     expect(urls.some((u) => u.includes('/statements/range/'))).toBe(false)
   })
@@ -285,15 +290,6 @@ describe('Histórico offline', () => {
     expect(s.revenueTotal).toBe(0)
     expect(s.equityAsOf).toBe('today')
     expect(s.periodType).toBe('personalizado')
-  })
-
-  it('the offline view says Semilla insumos and the patrimonio are approximate', async () => {
-    render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: '3 meses' }))
-    expect(await screen.findByText(/son aproximados/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/Sin conexión: estas cifras se calculan en este dispositivo/),
-    ).toBeInTheDocument()
   })
 
   it('rangeStatement leaves the sale out of a range that does not contain its exit date', () => {

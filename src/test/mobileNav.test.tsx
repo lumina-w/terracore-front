@@ -27,6 +27,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 function signInAs(role: string) {

@@ -1,20 +1,13 @@
 import { useId, useState } from 'react'
+import { InfoCard, InfoCardSection } from '@/components/molecules/info-card'
 import { Icon } from '@/components/ui/icon'
+import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { Explanation } from './calculationGuide'
 
-function Line({ label, children }: { label: string; children: string }) {
-  return (
-    <p className="m-0">
-      <span className="font-semibold text-foreground">{label}: </span>
-      {children}
-    </p>
-  )
-}
-
 /**
- * "¿Cómo se calcula?" dropdown that lives inside a card. The button toggles a
- * panel in the same card with where the value comes from, the formula in words,
+ * "¿Cómo se calcula?" dropdown that lives inside a card. The button toggles an
+ * `InfoCard` in the same card with where the value comes from, the formula in words,
  * what the plan changes and a small example. With several items (a table card)
  * each one gets its own heading.
  */
@@ -34,28 +27,19 @@ export function CalcExplainer({
   const many = list.length > 1
 
   return (
-    <div className={className}>
-      <button
-        type="button"
+    <div className={cn('pt-5 [[data-kpi-card]_&]:pt-0', className)}>
+      <TextAction
         id={buttonId}
+        size="xs"
+        tone="accent"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className={cn(
-          'inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-primary',
-          'hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-        )}
+        className="min-h-8 rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        icon={<Icon name="calculator" size={14} />}
       >
         ¿Cómo se calcula?
-        <Icon
-          name="chevron-down"
-          size={14}
-          className={cn(
-            'transition-transform duration-200 ease-standard motion-reduce:transition-none',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
+      </TextAction>
       <div
         id={panelId}
         role="region"
@@ -67,18 +51,23 @@ export function CalcExplainer({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="mt-1 flex flex-col gap-3 rounded-lg bg-muted px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+          <InfoCard className="mt-1">
             {list.map((e) => (
-              <div key={e.key} className="flex flex-col gap-1">
-                {many && <p className="m-0 text-xs font-semibold text-foreground">{e.label}</p>}
-                <p className="m-0">{e.how}</p>
-                {e.formula && <Line label="Fórmula">{e.formula}</Line>}
-                <Line label="Viene de">{e.sources}</Line>
-                {e.planNote && <Line label="En tu plan">{e.planNote}</Line>}
-                {e.example && <Line label="Ejemplo">{e.example}</Line>}
-              </div>
+              <InfoCardSection
+                key={e.key}
+                title={many ? e.label : undefined}
+                lead={e.how}
+                items={[
+                  ...(e.formula ? [{ key: 'formula', label: 'Fórmula', content: e.formula }] : []),
+                  { key: 'sources', label: 'Viene de', content: e.sources },
+                  ...(e.planNote
+                    ? [{ key: 'planNote', label: 'En tu plan', content: e.planNote }]
+                    : []),
+                  ...(e.example ? [{ key: 'example', label: 'Ejemplo', content: e.example }] : []),
+                ]}
+              />
             ))}
-          </div>
+          </InfoCard>
         </div>
       </div>
     </div>

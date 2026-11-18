@@ -1,6 +1,8 @@
-import React, { useRef, useState } from 'react'
-import { ImportSpecTable } from './ImportSpecTable'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
+import React, { useEffect, useRef, useState } from 'react'
+import { ImportSpecTable, RequiredLegend } from './ImportSpecTable'
 import type { ImportColumnSpec } from './importSpec'
+import { buildImportSpecs, requiredSummary, type SharedImportColumns } from './importCommon'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
 import { toneChip } from '@/components/molecules/tones'
@@ -10,7 +12,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { csvEscape, triggerDownload, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { readImportFile } from '@/lib/importFile'
+import { withImportProgress } from '@/lib/offlineImport'
 import { cn } from '@/lib/utils'
+import { TextAction } from '@/components/ui/text-action'
+import { ImportAnimation } from './ImportAnimation'
+
+export type { SharedImportColumns } from './importCommon'
 
 /** One row of the "especificaciones de columnas" table. */
 export type CsvSpec = ImportColumnSpec
@@ -28,17 +35,72 @@ export type CsvImportOutcome =
 interface CsvImportModalProps<T> {
   /** "Importar cultivos desde CSV o Excel". */
   title: string
-  /** What the columns are. */
-  subtitle: React.ReactNode
+  /** What the module adds under the shared summary of required columns. */
+  subtitle?: React.ReactNode
   /** Preview columns, in the order of `CsvPreviewRow.cells`. */
   headers: readonly string[]
+  /** The module's own columns; the shared ones come from `shared`. */
   specs: CsvSpec[]
+  shared?: SharedImportColumns
+  /** Order of the spec table; defaults to the template's, then the preview's columns. */
+  columns?: readonly string[]
   /** Base name of the error report ("cultivos-errores" -> cultivos-errores-2026-01-01.csv). */
   errorsFilename: string
   parse: (text: string) => CsvParseResult<T>
   /** Receives only the valid rows. Return `VALIDATION_FAILED` to show the server's per-row errors. */
   onImport: (rows: T[]) => Promise<CsvImportOutcome>
   onCancel: () => void
+  /** "Descargar plantilla": the columns in the order of the module's table plus example rows. */
+  template?: { filename: string; headers: readonly string[]; rows: readonly (readonly string[])[] }
+  /** Runs once when the modal opens (e.g. a sync so the Sede column sees fresh facilities). */
+  onOpen?: () => void
+}
+
+/** What the modal is doing right now, shown live under the column rules. */
+export type ImportPhase =
+  | { kind: 'reading'; fraction: number }
+  | { kind: 'validating'; rows: number }
+  | { kind: 'importing'; total: number; done: number | null }
+
+/** A live bar: the share read, the rows checked, or the rows saved (offline only counts them). */
+export function ImportProgressBar({ phase }: { phase: ImportPhase }) {
+  const plural = (n: number) => `${n} ${n === 1 ? 'fila' : 'filas'}`
+  let label: string
+  let fraction: number | null
+  if (phase.kind === 'reading') {
+    fraction = phase.fraction
+    label = `Leyendo archivo… ${Math.round(phase.fraction * 100)}%`
+  } else if (phase.kind === 'validating') {
+    fraction = null
+    label = `Validando ${plural(phase.rows)}…`
+  } else if (phase.done === null) {
+    fraction = null
+    label = `Enviando ${plural(phase.total)} al servidor…`
+  } else {
+    fraction = phase.total > 0 ? phase.done / phase.total : 1
+    label = `Guardando en este dispositivo: ${phase.done} de ${plural(phase.total)}`
+  }
+  return (
+    <div className="my-3.5 flex flex-col gap-1.5" aria-live="polite">
+      <p className="m-0 text-xs font-semibold text-foreground">{label}</p>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={fraction === null ? undefined : Math.round(fraction * 100)}
+        className="h-2 w-full overflow-hidden rounded-pill bg-muted"
+      >
+        <div
+          className={cn(
+            'h-full rounded-pill bg-primary transition-[width] duration-200',
+            fraction === null && 'animate-pulse',
+          )}
+          style={{ width: `${fraction === null ? 100 : Math.round(fraction * 100)}%` }}
+        />
+      </div>
+    </div>
+  )
 }
 
 const IMPORT_PAGE_SIZE = 25
@@ -70,11 +132,22 @@ export function CsvImportModal<T>({
   parse,
   onImport,
   onCancel,
+  template,
+  onOpen,
+  shared,
+  columns,
 }: CsvImportModalProps<T>) {
+  const order = columns ?? template?.headers ?? headers
+  const allSpecs = buildImportSpecs(order, specs, shared)
+  useEffect(() => {
+    onOpen?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<(CsvParseResult<T> & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [phase, setPhase] = useState<ImportPhase | null>(null)
   const [backendErrors, setBackendErrors] = useState<Extract<
     CsvImportOutcome,
     { status: 'VALIDATION_FAILED' }
@@ -94,13 +167,18 @@ export function CsvImportModal<T>({
     if (valid.length === 0) return
     setImporting(true)
     setImportError(null)
+    setPhase({ kind: 'importing', total: valid.length, done: null })
     try {
-      const result = await onImport(valid.map((r) => r.data as T))
+      const result = await withImportProgress(
+        (done, total) => setPhase({ kind: 'importing', total, done }),
+        () => onImport(valid.map((r) => r.data as T)),
+      )
       if (result.status === 'VALIDATION_FAILED') setBackendErrors(result)
     } catch (e) {
       setImportError(e instanceof Error ? e.message : String(e))
     } finally {
       setImporting(false)
+      setPhase(null)
     }
   }
 
@@ -117,18 +195,26 @@ export function CsvImportModal<T>({
     triggerDownload(`${errorsFilename}-${today()}.csv`, lines.join('\n'))
   }
 
-  const handleFile = (file: File) => {
+  const handleFile = async (file: File) => {
     setBackendErrors(null)
     setImportError(null)
-    void readImportFile(file).then((res) => {
-      setParsed({
-        filename: file.name,
-        ...(res.ok ? parse(res.text) : { rows: [], errors: [res.error] }),
-      })
-      setPage(1)
-      setOnlyErrors(false)
-      setStage('preview')
-    })
+    setPhase({ kind: 'reading', fraction: 0 })
+    const res = await readImportFile(file, (fraction) => setPhase({ kind: 'reading', fraction }))
+    let result: CsvParseResult<T>
+    if (res.ok) {
+      const lines = res.text.split(/\r?\n/).filter((l) => l.trim() !== '').length
+      setPhase({ kind: 'validating', rows: Math.max(0, lines - 1) })
+      // Let the bar paint before the parser holds the main thread.
+      await new Promise((r) => setTimeout(r, 0))
+      result = parse(res.text)
+    } else {
+      result = { rows: [], errors: [res.error] }
+    }
+    setParsed({ filename: file.name, ...result })
+    setPhase(null)
+    setPage(1)
+    setOnlyErrors(false)
+    setStage('preview')
   }
 
   const pager = (filteredCount: number) => {
@@ -182,30 +268,59 @@ export function CsvImportModal<T>({
 
   return (
     <ModalShell
-      icon="arrow-down"
+      icon="file-up"
       size="xl"
       fullScreen
       title={title}
       onClose={onCancel}
-      subtitle={subtitle}
+      subtitle={
+        <>
+          <span className="flex flex-col gap-2 pt-1">
+            {/* A module still on its own subtitle says this itself. */}
+            {shared && <span>{requiredSummary(allSpecs)}</span>}
+            {shared?.facility && (
+              <span>
+                Sede: nombre exacto de una sede registrada. Si dejas este campo vacío se usará la
+                sede activa, pero si tienes más de una sede debes llenarlo.
+              </span>
+            )}
+            {subtitle && <span>{subtitle}</span>}
+          </span>
+          <RequiredLegend />
+          {template && (
+            <TextAction
+              className="mt-1 text-xs"
+              icon={<Icon name="file-down" size={13} />}
+              onClick={() =>
+                triggerDownload(
+                  template.filename,
+                  [template.headers, ...template.rows]
+                    .map((r) => r.map(csvEscape).join(','))
+                    .join('\n'),
+                )
+              }
+            >
+              Descargar plantilla
+            </TextAction>
+          )}
+        </>
+      }
       footer={
         <>
+          <ModalCloseButton onClick={onCancel} />
           {backendErrors && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadServerErrors}
             >
-              Descargar CSV de errores
+              Descargar errores
             </Button>
           )}
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            {backendErrors ? 'Cerrar' : 'Cancelar'}
-          </Button>
           {stage === 'preview' && parsed && valid.length > 0 && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="arrow-down" size={16} />}
+              iconLeft={<Icon name="file-up" size={16} />}
               disabled={!!backendErrors || importing}
               title={backendErrors ? 'Corrige los errores para continuar' : undefined}
               onClick={handleImport}
@@ -218,9 +333,17 @@ export function CsvImportModal<T>({
         </>
       }
     >
-      <ImportSpecTable specs={specs} />
+      <ImportSpecTable specs={allSpecs} />
 
-      {stage === 'drop' && (
+      {phase && <ImportProgressBar phase={phase} />}
+      {phase?.kind === 'importing' && (
+        <ImportAnimation
+          labels={valid.map((r) => r.cells.filter(Boolean).slice(0, 2).join(' · '))}
+          realDone={phase.done}
+        />
+      )}
+
+      {stage === 'drop' && !phase && (
         <div
           onClick={() => fileRef.current?.click()}
           onDragOver={(e) => {
@@ -232,7 +355,7 @@ export function CsvImportModal<T>({
             e.preventDefault()
             setDrag(false)
             const f = e.dataTransfer.files?.[0]
-            if (f) handleFile(f)
+            if (f) void handleFile(f)
           }}
           className={cn(
             'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
@@ -248,7 +371,7 @@ export function CsvImportModal<T>({
               toneChip.primary,
             )}
           >
-            <Icon name="arrow-down" size={22} />
+            <Icon name="file-up" size={22} />
           </span>
           <p className="font-semibold text-md mb-0.5">Arrastra tu CSV o Excel aquí</p>
           <p className="text-sm text-muted-foreground">
@@ -264,7 +387,7 @@ export function CsvImportModal<T>({
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) handleFile(f)
+              if (f) void handleFile(f)
             }}
           />
         </div>
@@ -408,7 +531,12 @@ export function CsvImportModal<T>({
                                       i === r.cells.length - 1 && 'break-words',
                                     )}
                                   >
-                                    {c || (i === r.cells.length - 1 ? '—' : '')}
+                                    {c || (i === r.cells.length - 1 ? '-' : '')}
+                                    {r.hints?.[i] && (
+                                      <span className="block font-mono text-2xs text-muted-foreground">
+                                        {r.hints[i]}
+                                      </span>
+                                    )}
                                   </td>
                                 ))}
                               </tr>

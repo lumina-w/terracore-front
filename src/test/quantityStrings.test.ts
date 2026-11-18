@@ -195,8 +195,8 @@ describe('the movements known offline', () => {
     expect(ledger).toEqual([
       { supply: 's1', tipo: 'entrada', cantidad: 2.5, unit_cost: 20, day: '2026-09-04' },
       { supply: 's1', tipo: 'salida', cantidad: 1, unit_cost: null, day: '2026-09-05' },
-      // the adjustment moved the stock by -0.75
-      { supply: 's1', tipo: 'salida', cantidad: 0.75, unit_cost: 20, day: '2026-09-06' },
+      // the adjustment moved the stock by -0.75: a consumption, without a cost of its own
+      { supply: 's1', tipo: 'salida', cantidad: 0.75, unit_cost: null, day: '2026-09-06' },
       { supply: 's2', tipo: 'entrada', cantidad: 0.5, unit_cost: 10, day: '2026-09-07' },
     ])
   })

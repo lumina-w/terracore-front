@@ -17,6 +17,7 @@ export type BackendUser = {
   nit?: string
   avatar?: string | null
   is_active: boolean
+  created_at?: string
   date_joined?: string
   last_login?: string | null
   must_change_password?: boolean
@@ -73,6 +74,7 @@ export type Usuario = {
   /** False when the API sent no `last_login` at all (reduced directory of non-admins). */
   ultimoAccesoVisible?: boolean
   ingreso: string
+  createdAt?: string
   /** True while a change of this user waits in the queue of deferred actions. */
   pending?: boolean
 }

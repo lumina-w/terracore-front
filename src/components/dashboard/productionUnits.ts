@@ -1,0 +1,28 @@
+export const MONTHS_ES = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+]
+export const MONTHS_ES_FULL: Record<string, string> = {
+  Ene: 'Enero',
+  Feb: 'Febrero',
+  Mar: 'Marzo',
+  Abr: 'Abril',
+  May: 'Mayo',
+  Jun: 'Junio',
+  Jul: 'Julio',
+  Ago: 'Agosto',
+  Sep: 'Septiembre',
+  Oct: 'Octubre',
+  Nov: 'Noviembre',
+  Dic: 'Diciembre',
+}

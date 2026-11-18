@@ -50,12 +50,14 @@ describe('loadSummary', () => {
 
   it('computes it from Dexie when the answer is the saved copy', async () => {
     signIn('profesional')
-    await fake.production_batches.put({
-      id: 'b',
+    // Revenue is the registered sales: 4 x 5.
+    await fake.sales.put({
+      id: 'sa',
       date: `${thisMonth()}-02`,
       quantity: '4',
-      sale_price: '5',
-      product_type: 'leche',
+      unit_price: '5',
+      total: '20.00',
+      product: 'leche',
       facility: null,
     })
     vi.mocked(fetchWithAuth).mockResolvedValue(

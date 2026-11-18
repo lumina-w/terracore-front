@@ -1,7 +1,9 @@
 import React, { Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/auth-context'
 import { PageLoader } from './components/shared/PageLoader'
+import { StatusScreen } from './components/molecules/status-screen'
+import { AppLayout } from './components/layout/AppLayout'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { PlanRoute } from './components/layout/PlanRoute'
 import { OperationRoute } from './components/layout/OperationRoute'
@@ -56,11 +58,6 @@ const ChangePasswordPage = React.lazy(() =>
 const AcceptTermsPage = React.lazy(() =>
   import('./features/auth/AcceptTermsPage').then((m) => ({ default: m.AcceptTermsPage })),
 )
-const NotificationPreferencesPage = React.lazy(() =>
-  import('@/features/notifications/NotificationPreferencesPage').then((m) => ({
-    default: m.NotificationPreferencesPage,
-  })),
-)
 const NotificationsPage = React.lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -75,11 +72,6 @@ const BillingPage = React.lazy(() =>
 const FacilitiesPage = React.lazy(() =>
   import('@/features/facilities/facilities-page').then((m) => ({ default: m.FacilitiesPage })),
 )
-const FacilityPermissionsPage = React.lazy(() =>
-  import('@/features/facilities/facility-permissions-page').then((m) => ({
-    default: m.FacilityPermissionsPage,
-  })),
-)
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth()
@@ -92,18 +84,12 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
 
   if (status === 'offline-no-data') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-background">
-        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
-          <WifiOff size={32} strokeWidth={1.5} className="text-muted-foreground" />
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-xl font-semibold text-foreground">Sin conexión</p>
-          <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-            Necesitas conectarte a internet la primera vez para configurar TerraCore en este
-            dispositivo.
-          </p>
-        </div>
-      </div>
+      <StatusScreen
+        icon={<WifiOff size={28} strokeWidth={1.5} />}
+        tone="neutral"
+        title="Sin conexión"
+        description="Necesitas conectarte a internet la primera vez para configurar TerraCore en este dispositivo."
+      />
     )
   }
 
@@ -112,19 +98,35 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {status === 'seeding' && (
-        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-background/90 backdrop-blur-sm">
-          <Loader2 size={40} strokeWidth={1.5} className="animate-spin text-primary" />
-          <div className="space-y-1 text-center">
-            <p className="text-base font-semibold text-foreground">
-              Preparando TerraCore para uso offline...
-            </p>
-            <p className="text-sm text-muted-foreground">Esto solo ocurre la primera vez.</p>
-          </div>
-        </div>
+        <StatusScreen
+          blocking
+          icon={<Loader2 size={28} strokeWidth={1.5} className="animate-spin" />}
+          tone="brand"
+          title="Preparando TerraCore para usarlo sin conexión..."
+          description="Esto solo ocurre la primera vez."
+        />
       )}
       {inner}
     </>
   )
+}
+
+function AuthenticatedShell() {
+  const { token } = useAuth()
+  if (!token) return <Navigate to="/ingresar" replace />
+  return (
+    <AppLayout>
+      <ProtectedRoute inline>
+        <Suspense fallback={<PageLoader visible={true} inline />}>
+          <Outlet />
+        </Suspense>
+      </ProtectedRoute>
+    </AppLayout>
+  )
+}
+
+function PublicLazy({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<PageLoader visible={true} />}>{children}</Suspense>
 }
 
 export default function App() {
@@ -134,26 +136,21 @@ export default function App() {
         <AuthProvider>
           <DBInitGate>
             <FacilityProvider>
-              <Suspense fallback={<PageLoader visible={true} />}>
-                <PlanBlockedToast />
-                <Routes>
-                  <Route path="/" element={<Navigate to="/ingresar" replace />} />
-                  <Route
-                    path="/ingresar"
-                    element={
+              <PlanBlockedToast />
+              <Routes>
+                <Route path="/" element={<Navigate to="/ingresar" replace />} />
+                <Route
+                  path="/ingresar"
+                  element={
+                    <PublicLazy>
                       <PublicRoute>
                         <LoginPage />
                       </PublicRoute>
-                    }
-                  />
-                  <Route
-                    path="/panel"
-                    element={
-                      <ProtectedRoute>
-                        <DashboardPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                    </PublicLazy>
+                  }
+                />
+                <Route element={<AuthenticatedShell />}>
+                  <Route path="/panel" element={<DashboardPage />} />
                   <Route
                     path="/animales"
                     element={
@@ -170,14 +167,7 @@ export default function App() {
                       </OperationRoute>
                     }
                   />
-                  <Route
-                    path="/insumos"
-                    element={
-                      <ProtectedRoute>
-                        <InsumosPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                  <Route path="/insumos" element={<InsumosPage />} />
                   <Route
                     path="/herramientas"
                     element={
@@ -186,14 +176,7 @@ export default function App() {
                       </PlanRoute>
                     }
                   />
-                  <Route
-                    path="/produccion"
-                    element={
-                      <ProtectedRoute>
-                        <ProduccionPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                  <Route path="/produccion" element={<ProduccionPage />} />
                   <Route
                     path="/salud-animal"
                     element={
@@ -205,53 +188,15 @@ export default function App() {
                   <Route
                     path="/usuarios"
                     element={
-                      <ProtectedRoute>
-                        <AdminRoute>
-                          <UsuariosPage />
-                        </AdminRoute>
-                      </ProtectedRoute>
+                      <AdminRoute>
+                        <UsuariosPage />
+                      </AdminRoute>
                     }
                   />
-                  <Route path="/reset-password" element={<ResetPasswordPage />} />
-                  <Route
-                    path="/cambiar-clave"
-                    element={
-                      <ProtectedRoute>
-                        <ChangePasswordPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/aceptar-terminos"
-                    element={
-                      <ProtectedRoute>
-                        <AcceptTermsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/aceptar-invitacion"
-                    element={
-                      <PublicRoute>
-                        <AcceptInvitationPage />
-                      </PublicRoute>
-                    }
-                  />
-                  <Route
-                    path="/actividad"
-                    element={
-                      <ProtectedRoute>
-                        <NotificationsPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                  <Route path="/actividad" element={<NotificationsPage />} />
                   <Route
                     path="/actividad/preferencias"
-                    element={
-                      <ProtectedRoute>
-                        <NotificationPreferencesPage />
-                      </ProtectedRoute>
-                    }
+                    element={<Navigate to="/actividad?preferencias=1" replace />}
                   />
                   <Route
                     path="/finanzas"
@@ -261,51 +206,57 @@ export default function App() {
                       </PlanRoute>
                     }
                   />
-                  {/* No PlanRoute here: Sedes has no plan gate on the backend
-                      (Semilla is entitled to 1 facility, not zero). See
-                      `limits.facilities` of /billing/status/ for the actual per-plan cap,
-                      enforced on the "Nueva sede" button, not on the route.
-                      No AdminRoute either, and not because it was forgotten: the
-                      sidebar hides Sedes, Finanzas and Suscripción from a non-admin,
-                      but the backend lets every role read them (FacilityViewSet is
-                      `IsAdminRole | IsSafeMethodOnly`, billing/status/ and the
-                      payment list are `IsAuthenticated`, finance reads are open to
-                      every role) and the three pages already hide their write
-                      actions behind `isAdmin`. Closing the route would take away a
-                      read the backend allows. /sedes/permisos is the admin-only one
-                      (`IsAdminRole` on every method) and its page sends a non-admin
-                      back to /sedes itself. */}
-                  <Route
-                    path="/sedes"
-                    element={
-                      <ProtectedRoute>
-                        <FacilitiesPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                  <Route path="/sedes" element={<FacilitiesPage />} />
                   <Route
                     path="/sedes/permisos"
-                    element={
-                      <ProtectedRoute>
-                        <FacilityPermissionsPage />
-                      </ProtectedRoute>
-                    }
+                    element={<Navigate to="/sedes?accesos=1" replace />}
                   />
-                  <Route
-                    path="/suscripcion"
-                    element={
+                  <Route path="/suscripcion" element={<BillingPage />} />
+                </Route>
+                <Route
+                  path="/reset-password"
+                  element={
+                    <PublicLazy>
+                      <ResetPasswordPage />
+                    </PublicLazy>
+                  }
+                />
+                <Route
+                  path="/cambiar-clave"
+                  element={
+                    <PublicLazy>
                       <ProtectedRoute>
-                        <BillingPage />
+                        <ChangePasswordPage />
                       </ProtectedRoute>
-                    }
-                  />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-                {/* After the routes: at the same z-index it stacks above the
+                    </PublicLazy>
+                  }
+                />
+                <Route
+                  path="/aceptar-terminos"
+                  element={
+                    <PublicLazy>
+                      <ProtectedRoute>
+                        <AcceptTermsPage />
+                      </ProtectedRoute>
+                    </PublicLazy>
+                  }
+                />
+                <Route
+                  path="/aceptar-invitacion"
+                  element={
+                    <PublicLazy>
+                      <PublicRoute>
+                        <AcceptInvitationPage />
+                      </PublicRoute>
+                    </PublicLazy>
+                  }
+                />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              {/* After the routes: at the same z-index it stacks above the
                     layout's own overlays, and it is the one screen for a
                     `403 tenant_inactive` from any request in the app. */}
-                <TenantInactiveScreen />
-              </Suspense>
+              <TenantInactiveScreen />
             </FacilityProvider>
           </DBInitGate>
         </AuthProvider>

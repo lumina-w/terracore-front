@@ -202,6 +202,9 @@ describe('Usuarios page invite form', () => {
     // Phone and job title are required since the semilla finance merge.
     await userEvent.type(screen.getByPlaceholderText('300 000 0000'), '3001234567')
     await userEvent.type(screen.getByPlaceholderText('Ej. Veterinario, Gerente'), 'Veterinaria')
+    await userEvent.click(screen.getByRole('button', { name: 'Tipo de documento' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cédula de ciudadanía' }))
+    await userEvent.type(screen.getByPlaceholderText('Ej. 1032000000'), '1032000000')
     await userEvent.click(screen.getByRole('button', { name: /Enviar invitación/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(MAIL_FAILED.detail)

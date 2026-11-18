@@ -18,6 +18,7 @@ vi.mock('@/hooks/useRole', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }))
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())

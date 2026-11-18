@@ -1,35 +1,57 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { TableSkeleton } from '@/components/ui/skeleton'
+import { useFacilityLock } from '@/hooks/useFacilityLock'
+import { blocks } from '@/lib/facilityLock'
+import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
-import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { db } from '@/lib/db'
 import { useLosses } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { FacilityField } from './FacilityField'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import {
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  SelectNative,
-  StateMessage,
-  inputCls,
-  tdCls,
-  thCls,
-} from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
 import type { LossCause, LossDraft, LossRecord } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
+import { LossesCharts } from './LossesCharts'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
   enfermedad: 'Enfermedad',
@@ -101,12 +123,14 @@ function LossForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   onClose,
   onSave,
 }: {
   initial: LossDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   onClose: () => void
   onSave: (draft: LossDraft) => Promise<void>
 }) {
@@ -149,13 +173,12 @@ function LossForm({
       icon="trending-down"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="loss-cause" label="Causa" required>
-          <SelectNative
+          <CustomSelect
             id="loss-cause"
             value={draft.cause}
             onChange={(v) => set('cause', v as LossCause)}
@@ -198,7 +221,7 @@ function LossForm({
           />
         </Field>
         <Field id="loss-animal" label="Animal" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-animal"
             value={draft.animal ?? ''}
             onChange={(v) => set('animal', v || null)}
@@ -206,7 +229,7 @@ function LossForm({
           />
         </Field>
         <Field id="loss-batch" label="Lote de producción" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-batch"
             value={draft.batch ?? ''}
             onChange={(v) => set('batch', v || null)}
@@ -214,51 +237,140 @@ function LossForm({
           />
         </Field>
         <Field id="loss-supply" label="Insumo" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-supply"
             value={draft.supply ?? ''}
             onChange={(v) => set('supply', v || null)}
             options={links.supplies}
           />
         </Field>
-      </div>
-
-      <Field id="loss-description" label="Descripción" optional>
-        <textarea
-          id="loss-description"
-          rows={3}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.description}
-          onChange={(e) => set('description', e.target.value)}
-        />
-      </Field>
+        <Field id="loss-created-at" label="Fecha de creación">
+          <CreatedAtValue id="loss-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="loss-description" label="Descripción" optional>
+          <NotesInput
+            id="loss-description"
+            rows={3}
+            className={inputCls}
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </Field>
+      </FormGrid>
     </ModalShell>
   )
 }
 
-function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof useLinkOptions> }) {
-  const parts = [
+/** What a loss is tied to (animal, batch, supply), as the Vinculado a column shows it. */
+function linkedLabel(loss: LossRecord, links: ReturnType<typeof useLinkOptions>): string {
+  return [
     loss.animal && links.animals.find((o) => o.value === loss.animal)?.label,
     loss.batch && links.batches.find((o) => o.value === loss.batch)?.label,
     loss.supply && links.supplies.find((o) => o.value === loss.supply)?.label,
-  ].filter(Boolean) as string[]
-
-  if (!parts.length) return <span className="text-muted-foreground">—</span>
-  return <span>{parts.join(' · ')}</span>
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-export function LossesTab() {
+function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof useLinkOptions> }) {
+  const label = linkedLabel(loss, links)
+  if (!label) return <span className="text-muted-foreground">-</span>
+  return <span>{label}</span>
+}
+
+function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
   const { losses, loading, error, create, update, remove } = useLosses()
+  const showToast = useToast()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
   const links = useLinkOptions()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<LossRecord | null>(null)
   const [deleting, setDeleting] = useState<LossRecord | null>(null)
+  const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<LossRecord>({
+        key: 'date',
+        label: 'Fecha',
+        filter: 'date',
+        value: (l) => l.occurredAt,
+      }),
+      col<LossRecord>({
+        key: 'cause',
+        label: 'Causa',
+        filter: 'list',
+        options: Object.keys(CAUSE_LABELS),
+        optionLabels: CAUSE_LABELS,
+        value: (l) => l.cause,
+      }),
+      col<LossRecord>({
+        key: 'description',
+        label: 'Descripción',
+        filter: 'text',
+        value: (l) => l.description,
+      }),
+      col<LossRecord>({
+        key: 'value',
+        label: 'Valor estimado',
+        filter: 'number',
+        format: 'money',
+        value: (l) => l.estimatedValue,
+      }),
+      col<LossRecord>({
+        key: 'quantity',
+        label: 'Cantidad',
+        filter: 'number',
+        rangeDecimals: QTY_DECIMALS,
+        value: (l) => l.quantity,
+      }),
+      col<LossRecord>({
+        key: 'linked',
+        label: 'Vinculado a',
+        filter: 'list',
+        value: (l) => linkedLabel(l, links),
+      }),
+      col<LossRecord>({
+        key: 'recordedBy',
+        label: 'Responsable',
+        filter: 'list',
+        value: (l) => l.recordedByName,
+      }),
+      col<LossRecord>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (l) => facilityNameOf(l.facility),
+      }),
+      col<LossRecord>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (l) => l.createdAt,
+      }),
+      plainCol<LossRecord>('acciones', 'Acciones', 'right'),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [links, facilities],
+  )
+  const periodFilter = useFinancePeriod('month')
+  const filteredLosses = useMemo(
+    () => filterByDateRange(losses, (l) => l.occurredAt, periodFilter.range),
+    [losses, periodFilter.range],
+  )
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(filteredLosses, query, columnSearchText(columns)),
+    [filteredLosses, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
 
-  const total = losses.reduce((sum, l) => sum + l.estimatedValue, 0)
+  const total = filteredLosses.reduce((sum, l) => sum + l.estimatedValue, 0)
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -267,6 +379,7 @@ export function LossesTab() {
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Pérdida por ${CAUSE_LABELS[deleting.cause].toLowerCase()} eliminada`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -274,98 +387,179 @@ export function LossesTab() {
     }
   }
 
-  if (loading) return <StateMessage>Cargando pérdidas…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando pérdidas…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
 
+  const { suffix, inPeriod } = periodFilter
+  const byCause = [
+    ...filteredLosses
+      .reduce(
+        (acc, l) => acc.set(l.cause, (acc.get(l.cause) ?? 0) + l.estimatedValue),
+        new Map<LossCause, number>(),
+      )
+      .entries(),
+  ].sort((x, y) => y[1] - x[1])
+
   return (
-    <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Pérdidas"
-        subtitle={
-          losses.length
-            ? `${losses.length} registro(s) · ${fmtMoney(total)} en total`
-            : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'
-        }
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
-              onClick={() => setCreating(true)}
+    <div className="space-y-6">
+      <FinancePeriodBar ariaLabel="Período de pérdidas" {...periodFilter.barProps} />
+      <SummaryCards columns={2}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label={`Pérdidas ${suffix}`}
+              value={fmtMoney(total)}
+              sub={
+                filteredLosses.length
+                  ? `${filteredLosses.length} registro(s) ${inPeriod}`
+                  : `Sin pérdidas ${inPeriod}`
+              }
+              icon={<Icon name="triangle-alert" size={20} />}
+              status={{ kind: 'alert', count: total }}
             >
-              Nueva pérdida
-            </Button>
-          )
-        }
-      >
-        <CalcExplainer
-          items={explainAll(['perdida-valor'], 'enterprise')}
-          className="border-b border-border px-5 py-2"
-        />
-        {losses.length === 0 ? (
-          <EmptyState icon="trending-down" message="Todavía no hay pérdidas registradas." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
-                  <th className={cn(thCls, colMinWidth('Causa'))}>Causa</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Valor estimado'))}>
-                    Valor estimado
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Cantidad'))}>Cantidad</th>
-                  <th className={cn(thCls, colMinWidth('Vinculado a'))}>Vinculado a</th>
-                  <th className={cn(thCls, colMinWidth('Registró'))}>Registró</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {losses.map((l) => (
-                  <tr key={l.id} className="hover:bg-background transition-colors duration-[120ms]">
-                    <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {CAUSE_LABELS[l.cause] ?? l.cause}
-                      <DirtyIndicator isDirty={l.pending} />
-                    </td>
-                    <td
-                      className={cn(
-                        tdCls,
-                        'text-right tabular-nums font-semibold text-destructive-900',
-                      )}
-                    >
-                      {fmtMoney(l.estimatedValue)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {l.quantity === null ? '—' : fmtNumber(l.quantity)}
-                    </td>
-                    <td className={tdCls}>
-                      <LinkedTo loss={l} links={links} />
-                    </td>
-                    <td className={tdCls}>{l.recordedByName || '—'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={canWrite ? () => setEditing(l) : undefined}
-                        onDelete={canDelete ? () => setDeleting(l) : undefined}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <KpiDistribution
+                open={openCards}
+                label="Pérdidas por causa"
+                empty={<KpiEmpty>Sin pérdidas {inPeriod}</KpiEmpty>}
+                items={byCause.map(([cause, amount]) => ({
+                  key: cause,
+                  label: CAUSE_LABELS[cause] ?? cause,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="triangle-alert" size={15} />,
+                  chipClass: 'bg-danger-100 text-danger-foreground',
+                  barClass: 'bg-danger',
+                }))}
+              />
+              <CalcExplainer items={explainAll(['perdida-valor'], 'enterprise')} />
+            </KpiCard>
+            <KpiCard
+              label={`Registros ${suffix}`}
+              value={fmtNumber(filteredLosses.length)}
+              sub={
+                filteredLosses.length
+                  ? `Promedio ${fmtMoney(total / filteredLosses.length)} por registro`
+                  : `Sin pérdidas ${inPeriod}`
+              }
+              icon={<Icon name="list" size={20} />}
+              status={{ kind: 'info' }}
+            />
+          </>
         )}
-      </SectionCard>
+      </SummaryCards>
+      <LossesCharts losses={filteredLosses} {...periodFilter.chartProps} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title={`Pérdidas ${suffix}`}
+          subtitle={
+            filteredLosses.length
+              ? `${filteredLosses.length} registro(s) ${inPeriod} · ${fmtMoney(total)} en total`
+              : `Sin pérdidas ${inPeriod}. Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima.`
+          }
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar pérdidas…"
+                aria-label="Buscar pérdidas"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {(query || table.isDirty) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          {filteredLosses.length === 0 ? (
+            <EmptyState
+              icon="trending-down"
+              title={`Sin pérdidas ${inPeriod}`}
+              description={
+                losses.length === 0
+                  ? 'Agrega tu primera pérdida para comenzar.'
+                  : 'No hay pérdidas registradas para el período seleccionado.'
+              }
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((l) => (
+                    <DataRow key={l.id} lock={lockOf(l.facility)}>
+                      <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {CAUSE_LABELS[l.cause] ?? l.cause}
+                        <DirtyIndicator isDirty={l.pending} />
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
+                        {l.description || '-'}
+                      </td>
+                      <td
+                        className={cn(
+                          tdCls,
+                          'text-right tabular-nums font-semibold text-destructive-900',
+                        )}
+                      >
+                        {fmtMoney(l.estimatedValue)}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>
+                        {l.quantity === null ? '-' : fmtNumber(l.quantity)}
+                      </td>
+                      <td className={tdCls}>
+                        <LinkedTo loss={l} links={links} />
+                      </td>
+                      <td className={tdCls}>{l.recordedByName || '-'}</td>
+                      <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
+                      <CreatedAtCell value={l.createdAt} />
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(l.facility), 'edit')
+                              ? () => setEditing(l)
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(l.facility), 'delete')
+                              ? () => setDeleting(l)
+                              : undefined
+                          }
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <LossForm
           initial={emptyDraft(facilityId)}
           title="Nueva pérdida"
           isNew
+          createdAt={undefined}
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast(`Pérdida por ${CAUSE_LABELS[draft.cause].toLowerCase()} registrada`)
+          }}
         />
       )}
 
@@ -373,20 +567,27 @@ export function LossesTab() {
         <LossForm
           initial={toDraft(editing)}
           title="Editar pérdida"
+          createdAt={editing.createdAt}
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast(`Pérdida por ${CAUSE_LABELS[draft.cause].toLowerCase()} actualizada`)
+          }}
         />
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar pérdida"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará la pérdida por ${CAUSE_LABELS[deleting.cause]} de ${fmtMoney(deleting.estimatedValue)}.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar la pérdida por{' '}
+              <strong>{CAUSE_LABELS[deleting.cause]}</strong> de{' '}
+              <strong>{fmtMoney(deleting.estimatedValue)}</strong>?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si la registraste por error: también quita su valor del estado de resultados."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)
@@ -395,6 +596,8 @@ export function LossesTab() {
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }
+
+export { LossesTab }

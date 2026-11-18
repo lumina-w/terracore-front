@@ -135,7 +135,7 @@ describe('Google onboarding prefill', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Google' }))
     await waitFor(() => expect(nameField()).toHaveValue('José Ángel Muñoz'))
     await chooseDocType('Cédula de extranjería')
-    await userEvent.type(screen.getByPlaceholderText(/extranjería/), 'AB12345')
+    await userEvent.type(screen.getByPlaceholderText(/AB123456/), 'AB12345')
     await userEvent.type(
       screen.getByPlaceholderText('Ej. Capataz, Veterinario'),
       'Gerente de Producción',
@@ -185,7 +185,7 @@ describe('Volver al paso anterior', () => {
 
   it('manual signup: step 3 -> 2 -> 1 keeps the values and the buttons keep their classes', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'José Ángel Muñoz')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'jose@finca.co')
     const [pw, confirm] = Array.from(
@@ -218,14 +218,14 @@ describe('Volver al paso anterior', () => {
     expect(screen.getByPlaceholderText('Agropecuaria La Esperanza S.A.S.')).toHaveValue('Finca Uno')
     // Terms checkbox and its links are back with their styles.
     const terms = screen.getAllByRole('link', { name: 'Términos' })[0]
-    expect(terms.className).toContain('text-primary')
+    expect(terms.className).toContain('text-accent')
   })
 })
 
 describe('manual signup', () => {
   it('requires the name with an asterisk and a message', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     const label = screen.getByText('Nombre completo', { selector: 'label' })
     expect(label).toHaveTextContent('*')
     await userEvent.click(screen.getByPlaceholderText('María González'))
@@ -235,7 +235,7 @@ describe('manual signup', () => {
 
   it('accepts accents in the free-text fields and sends dial code and document type', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'José Ángel Muñoz')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'jose@finca.co')
     const [pw, confirm] = Array.from(
@@ -264,7 +264,7 @@ describe('manual signup', () => {
       screen.getByPlaceholderText('Vereda El Progreso, km 3'),
       'Cra 45 # 12-30, Medellín',
     )
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /acepto los términos/i }))
     await userEvent.click(screen.getByRole('button', { name: /crear mi cuenta/i }))
 
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/auth/register/'))).toBe(true))
@@ -283,7 +283,7 @@ describe('manual signup', () => {
 
   it('does not let a phone of the wrong length through step 2', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'Ana Gómez')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'ana@finca.co')
     const [pw, confirm] = Array.from(
@@ -310,7 +310,7 @@ describe('manual signup', () => {
 describe('license and referral code fields', () => {
   it('shows both in the last manual step, with a help tip each, also after going back', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'Ana Gómez')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'ana@finca.co')
     const [pw, confirm] = Array.from(
@@ -327,7 +327,7 @@ describe('license and referral code fields', () => {
 
     const check = async () => {
       expect(screen.getByPlaceholderText('Ej: DANI')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText(/Opcional — si ya compraste/)).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Si ya compraste un plan')).toBeInTheDocument()
       const licenseTip = screen.getByRole('button', { name: /Más información: Código de licencia/ })
       fireEvent.click(licenseTip)
       expect(screen.getByRole('tooltip')).toHaveTextContent(/reemplaza la prueba gratuita/)
@@ -352,7 +352,7 @@ describe('license and referral code fields', () => {
     await userEvent.click(screen.getByRole('button', { name: /continuar/i }))
 
     expect(await screen.findByPlaceholderText('Ej: DANI')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Opcional')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Si ya compraste un plan')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /Más información: Código de licencia/ }),
     ).toBeInTheDocument()

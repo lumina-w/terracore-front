@@ -41,7 +41,7 @@ export async function revokeCancellation(): Promise<CancellationRevocation> {
 
 /**
  * Removes the saved card. `IsAdminRole` only (`back/billing/views.py`), so a
- * non-admin never reaches the confirmation that calls this — same gating as
+ * non-admin never reaches the confirmation that calls this: same gating as
  * `PaymentMethodSection`'s "add"/"update" flow. A 204 carries no body.
  */
 export async function removePaymentMethod(): Promise<void> {
@@ -59,7 +59,7 @@ export type PaymentsPage = {
   results: Payment[]
 }
 
-/** Full, paginated payment history — `billing/payments/`, 20 per page (backend-fixed). */
+/** Full, paginated payment history: `billing/payments/`, 20 per page (backend-fixed). */
 export async function getPayments(page = 1): Promise<PaymentsPage> {
   const res = await fetchWithAuth(`${PAYMENTS_URL}?page=${page}`)
   return parseOrThrow<PaymentsPage>(res, 'No se pudo cargar el historial de pagos.')

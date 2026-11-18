@@ -1,29 +1,51 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
+import {
+  ColumnHeads,
+  CreatedAtCell,
+  DataHead,
+  DataRow,
+  DataTable,
+} from '@/components/shared/DataTable'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { TableSkeleton } from '@/components/ui/skeleton'
+import { FormGrid } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
+import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
-import { SectionCard } from '@/components/molecules/section-card'
-import { useState } from 'react'
+import { filterNit, nitError } from '@/lib/nit'
+import { PhoneInput } from '@/components/ui/phone-input'
+import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Icon } from '@/components/ui/icon'
-import { useSuppliers } from '@/hooks/useFinance'
+import { usePurchases, useSuppliers } from '@/hooks/useFinance'
+import { usePayments } from '@/hooks/useMoneyRecords'
+import { SuppliersCharts } from './SuppliersCharts'
 import { useRole } from '@/hooks/useRole'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { Icon } from '@/components/ui/icon'
+import { fmtMoney, fmtNumber } from './format'
+import { outstandingFor } from './moneyService'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
-import {
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  StateMessage,
-  inputCls,
-  tdCls,
-  thCls,
-} from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
 import type { Supplier, SupplierDraft } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 const EMPTY: SupplierDraft = {
   name: '',
@@ -45,12 +67,14 @@ function SupplierForm({
   initial,
   title,
   isNew = false,
+  createdAt,
   onClose,
   onSave,
 }: {
   initial: SupplierDraft
   title: string
   isNew?: boolean
+  createdAt?: string
   onClose: () => void
   onSave: (draft: SupplierDraft) => Promise<void>
 }) {
@@ -80,6 +104,12 @@ function SupplierForm({
       setError(requiredMessage(missing[0]))
       return
     }
+    // Same rule as the account's NIT; one saved before it stays while unedited.
+    const badNit = draft.nit !== initial.nit ? nitError(draft.nit) : null
+    if (badNit) {
+      setError(badNit)
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -98,11 +128,10 @@ function SupplierForm({
       icon="truck"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="supplier-name" label="Nombre" required>
           <input
             id="supplier-name"
@@ -115,8 +144,9 @@ function SupplierForm({
           <input
             id="supplier-nit"
             className={inputCls}
+            placeholder="900123456-7"
             value={draft.nit}
-            onChange={(e) => set('nit', e.target.value)}
+            onChange={(e) => set('nit', filterNit(e.target.value))}
           />
         </Field>
         <Field id="supplier-contact" label="Contacto" required>
@@ -128,12 +158,7 @@ function SupplierForm({
           />
         </Field>
         <Field id="supplier-phone" label="Teléfono" required>
-          <input
-            id="supplier-phone"
-            className={inputCls}
-            value={draft.phone}
-            onChange={(e) => set('phone', e.target.value)}
-          />
+          <PhoneInput id="supplier-phone" value={draft.phone} onChange={(v) => set('phone', v)} />
         </Field>
         <Field id="supplier-email" label="Correo" required>
           <input
@@ -152,17 +177,19 @@ function SupplierForm({
             onChange={(e) => set('address', e.target.value)}
           />
         </Field>
-      </div>
-
-      <Field id="supplier-notes" label="Notas" optional>
-        <textarea
-          id="supplier-notes"
-          rows={3}
-          className={cn(inputCls, 'h-auto py-2 resize-y')}
-          value={draft.notes}
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </Field>
+        <Field id="supplier-created-at" label="Fecha de creación">
+          <CreatedAtValue id="supplier-created-at" createdAt={createdAt} className={inputCls} />
+        </Field>
+        <Field id="supplier-notes" label="Notas" optional>
+          <NotesInput
+            id="supplier-notes"
+            rows={3}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
+      </FormGrid>
 
       <Checkbox
         checked={draft.isActive}
@@ -173,14 +200,60 @@ function SupplierForm({
   )
 }
 
-export function SuppliersTab() {
+export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
   const { suppliers, loading, error, create, update, remove } = useSuppliers()
+  const { purchases } = usePurchases()
+  const { payments } = usePayments()
+  const showToast = useToast()
   const { canWrite, canDelete } = useRole()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Supplier | null>(null)
   const [deleting, setDeleting] = useState<Supplier | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<Supplier>({ key: 'name', label: 'Nombre', filter: 'text', value: (s) => s.name }),
+      col<Supplier>({ key: 'nit', label: 'NIT', filter: 'text', value: (s) => s.nit }),
+      col<Supplier>({
+        key: 'contact',
+        label: 'Contacto',
+        filter: 'text',
+        value: (s) => s.contactName,
+      }),
+      col<Supplier>({ key: 'phone', label: 'Teléfono', filter: 'digits', value: (s) => s.phone }),
+      col<Supplier>({ key: 'email', label: 'Correo', filter: 'text', value: (s) => s.email }),
+      col<Supplier>({
+        key: 'address',
+        label: 'Dirección',
+        filter: 'text',
+        value: (s) => s.address,
+      }),
+      col<Supplier>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'list',
+        options: ['Activo', 'Inactivo'],
+        value: (s) => (s.isActive ? 'Activo' : 'Inactivo'),
+      }),
+      col<Supplier>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (s) => s.createdAt,
+      }),
+      plainCol<Supplier>('notas', 'Notas'),
+      plainCol<Supplier>('acciones', 'Acciones', 'right'),
+    ],
+    [],
+  )
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(suppliers, query, columnSearchText(columns)),
+    [suppliers, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'name', dir: 'asc' })
+  const pager = usePagination(table.rows, [query, table.filters])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -189,6 +262,7 @@ export function SuppliersTab() {
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Proveedor ${deleting.name} eliminado`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -196,85 +270,153 @@ export function SuppliersTab() {
     }
   }
 
-  if (loading) return <StateMessage>Cargando proveedores…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando proveedores…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
 
+  const activeCount = suppliers.filter((s) => s.isActive).length
+  const livePurchases = purchases.filter((p) => p.status !== 'cancelada')
+  const owedTo = livePurchases.reduce(
+    (sum, p) => sum + outstandingFor(p.totalAmount, payments, p.id),
+    0,
+  )
+
   return (
-    <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Proveedores"
-        subtitle="Contactos con los que se registran las compras"
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
-              onClick={() => setCreating(true)}
+    <div className="space-y-6">
+      <SummaryCards columns={2}>
+        {(openCards) => (
+          <>
+            <KpiCard
+              label="Proveedores activos"
+              value={fmtNumber(activeCount)}
+              sub={`${fmtNumber(suppliers.length)} registrado(s) en total`}
+              icon={<Icon name="truck" size={20} />}
+              status={{ kind: 'info' }}
             >
-              Nuevo proveedor
-            </Button>
-          )
-        }
-      >
-        <CalcExplainer
-          items={explainAll(['proveedores'], 'profesional')}
-          className="border-b border-border px-5 py-2"
-        />
-        {suppliers.length === 0 ? (
-          <EmptyState icon="truck" message="Todavía no hay proveedores registrados." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Nombre'))}>Nombre</th>
-                  <th className={cn(thCls, colMinWidth('NIT'))}>NIT</th>
-                  <th className={cn(thCls, colMinWidth('Contacto'))}>Contacto</th>
-                  <th className={cn(thCls, colMinWidth('Teléfono'))}>Teléfono</th>
-                  <th className={cn(thCls, colMinWidth('Correo'))}>Correo</th>
-                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {suppliers.map((s) => (
-                  <tr key={s.id} className="hover:bg-background transition-colors duration-[120ms]">
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {s.name}
-                      <DirtyIndicator isDirty={s.pending} />
-                    </td>
-                    <td className={tdCls}>{s.nit || '—'}</td>
-                    <td className={tdCls}>{s.contactName || '—'}</td>
-                    <td className={tdCls}>{s.phone || '—'}</td>
-                    <td className={tdCls}>{s.email || '—'}</td>
-                    <td className={tdCls}>
-                      <Badge tone={s.isActive ? 'success' : 'neutral'}>
-                        {s.isActive ? 'Activo' : 'Inactivo'}
-                      </Badge>
-                    </td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={canWrite ? () => setEditing(s) : undefined}
-                        onDelete={canDelete ? () => setDeleting(s) : undefined}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <KpiDistribution
+                open={openCards}
+                label="Estado de los proveedores"
+                empty={<KpiEmpty>Sin proveedores registrados</KpiEmpty>}
+                items={[
+                  {
+                    key: 'active',
+                    label: 'Activos',
+                    count: fmtNumber(activeCount),
+                    value: activeCount,
+                    icon: <Icon name="circle-check" size={15} />,
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    barClass: 'bg-success',
+                  },
+                  {
+                    key: 'inactive',
+                    label: 'Inactivos',
+                    count: fmtNumber(suppliers.length - activeCount),
+                    value: suppliers.length - activeCount,
+                    icon: <Icon name="circle-pause" size={15} />,
+                    chipClass: 'bg-muted text-muted-foreground',
+                    barClass: 'bg-muted-foreground',
+                  },
+                ]}
+              />
+              <CalcExplainer items={explainAll(['proveedores'], 'profesional')} />
+            </KpiCard>
+            <KpiCard
+              label="Por pagar a proveedores"
+              value={fmtMoney(owedTo)}
+              sub="Saldo de las compras no canceladas"
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: owedTo }}
+            />
+          </>
         )}
-      </SectionCard>
+      </SummaryCards>
+      <SuppliersCharts suppliers={suppliers} purchases={purchases} payments={payments} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title="Proveedores"
+          subtitle="Contactos con los que se registran las compras"
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar proveedores…"
+                aria-label="Buscar proveedores"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {(query || table.isDirty) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          {suppliers.length === 0 ? (
+            <EmptyState
+              icon="truck"
+              title="Sin proveedores registrados"
+              description="Agrega tu primer proveedor para comenzar."
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((s) => (
+                    <DataRow key={s.id}>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {s.name}
+                        <DirtyIndicator isDirty={s.pending} />
+                      </td>
+                      <td className={tdCls}>{s.nit || '-'}</td>
+                      <td className={tdCls}>{s.contactName || '-'}</td>
+                      <td className={tdCls}>{s.phone || '-'}</td>
+                      <td className={tdCls}>{s.email || '-'}</td>
+                      <td className={tdCls}>{s.address || '-'}</td>
+                      <td className={tdCls}>
+                        <Badge tone={s.isActive ? 'success' : 'neutral'}>
+                          {s.isActive ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                      </td>
+                      <CreatedAtCell value={s.createdAt} />
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={canWrite ? () => setEditing(s) : undefined}
+                          onDelete={canDelete ? () => setDeleting(s) : undefined}
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <SupplierForm
           initial={EMPTY}
           title="Nuevo proveedor"
           isNew
+          createdAt={undefined}
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast(`Proveedor ${draft.name} agregado`)
+          }}
         />
       )}
 
@@ -282,20 +424,25 @@ export function SuppliersTab() {
         <SupplierForm
           initial={toDraft(editing)}
           title="Editar proveedor"
+          createdAt={editing.createdAt}
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast(`Proveedor ${draft.name} actualizado`)
+          }}
         />
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar proveedor"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará "${deleting.name}". Las compras registradas con este proveedor se conservan.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar a <strong>{deleting.name}</strong> de tus proveedores?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si lo creaste por error o ya no trabajas con él: las compras registradas con este proveedor se conservan."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)
@@ -304,6 +451,6 @@ export function SuppliersTab() {
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

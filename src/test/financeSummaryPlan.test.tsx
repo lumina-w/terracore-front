@@ -25,9 +25,9 @@ const base: FinanceSummary = {
 describe('SummaryTab plan gating', () => {
   it('hides the tools value on Semilla and shows the total the backend sends', () => {
     render(<SummaryTab summary={base} />)
-    expect(screen.queryByText('Valor herramientas')).toBeNull()
+    expect(screen.queryByText('Equipos')).toBeNull()
     // The backend already leaves tools out of the equity: 500 + 200 = 700.
-    expect(screen.getByText(/700/)).toBeInTheDocument()
+    expect(screen.getAllByText(/700/)).toHaveLength(1)
   })
 
   it('shows the tools value on Profesional', () => {
@@ -43,7 +43,35 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Valor herramientas')).toBeInTheDocument()
+    expect(screen.getByText('Equipos')).toBeInTheDocument()
+  })
+
+  it('shows cash and pending balances only when they have an amount', () => {
+    const { rerender } = render(
+      <SummaryTab
+        summary={{
+          ...base,
+          caja: { cobros: 0, pagos: 0, neto: 0 },
+          saldos: { por_cobrar: 0, por_pagar: 0 },
+        }}
+      />,
+    )
+    expect(screen.queryByText('Dinero que ya se movió')).toBeNull()
+    expect(screen.queryByText('Pagos pendientes')).toBeNull()
+
+    rerender(
+      <SummaryTab
+        summary={{
+          ...base,
+          caja: { cobros: 1_000, pagos: 400, neto: 600 },
+          saldos: { por_cobrar: 200, por_pagar: 50 },
+        }}
+      />,
+    )
+    expect(screen.getByText('Dinero que ya se movió de este mes')).toBeInTheDocument()
+    expect(screen.getByText('Pagos pendientes')).toBeInTheDocument()
+    expect(screen.getByText('Cobrado')).toBeInTheDocument()
+    expect(screen.getByText('Debes')).toBeInTheDocument()
   })
 })
 
@@ -61,8 +89,9 @@ describe('calculation guide', () => {
     expect(semilla?.formula).not.toMatch(/herramientas/i)
     expect(semilla?.sources).not.toMatch(/herramientas/i)
     expect(explain('patrimonio', 'profesional')?.formula).toMatch(/herramientas/i)
-    expect(explain('gastos-total', 'semilla')?.planNote).toMatch(/solo salud animal/)
-    expect(explain('gastos-total', 'enterprise')?.planNote).toMatch(/pérdidas/)
+    expect(explain('gastos-total', 'semilla')?.formula).not.toMatch(/pérdidas/)
+    expect(explain('gastos-total', 'semilla')?.formula).toMatch(/personal/)
+    expect(explain('gastos-total', 'enterprise')?.formula).toMatch(/pérdidas/)
     expect(explain('nope', 'semilla')).toBeNull()
   })
 })
@@ -89,12 +118,14 @@ describe('SummaryTab explanations', () => {
   it('puts a dropdown in each card and keeps tools out of Semilla', async () => {
     const user = userEvent.setup()
     render(<SummaryTab summary={base} />)
-    // 3 KPIs + patrimonio rows (inventario, hato, total)
-    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(6)
+    // Three main figures plus one explanation per secondary section.
+    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(5)
     expect(screen.queryByText(/herramientas/i)).toBeNull()
     await user.click(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })[2])
-    expect(screen.getByText(/ingresos del mes - total gastos del mes/)).toBeInTheDocument()
-    expect(screen.getByText(/solo los de salud animal/)).toBeInTheDocument()
+    expect(screen.getAllByText(/ingresos del período - total gastos del período/)).not.toHaveLength(
+      0,
+    )
+    expect(screen.getAllByText(/No es la caja/)).not.toHaveLength(0)
   })
 
   it('explains the tools value on Profesional', () => {
@@ -115,9 +146,9 @@ describe('SummaryTab explanations', () => {
   it('uses the formula the backend serves in calculo when the entry has no plan note', () => {
     const calculo = { ingresos_mes: { label: 'Ingresos del mes', formula: 'Texto del servidor.' } }
     expect(explain('ingresos', 'semilla', calculo)?.formula).toBe('Texto del servidor.')
-    // utilidad has its own plan note, so its own wording stays.
+    // calculo has no utilidad here, so its own wording stays.
     expect(explain('utilidad', 'semilla', calculo)?.formula).toMatch(/total gastos/)
-    expect(explain('ingresos', 'semilla')?.formula).toMatch(/precio de venta/)
+    expect(explain('ingresos', 'semilla')?.formula).toMatch(/precio unitario/)
   })
 })
 

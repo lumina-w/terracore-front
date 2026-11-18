@@ -18,7 +18,7 @@ export function ErrorScreen({ message, onRetry }: ErrorScreenProps) {
       </div>
       {onRetry && (
         <Button
-          variant="secondary"
+          variant="outline"
           size="md"
           iconLeft={<Icon name="refresh-cw" size={14} />}
           onClick={onRetry}

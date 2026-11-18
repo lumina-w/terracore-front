@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
@@ -27,17 +28,13 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
         ariaLabel="Elige una sede"
         onBackdropClick={onClose}
         footerEnd
-        footer={
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-        }
+        footer={<CancelButton onClick={onClose} />}
       >
         <div className="flex max-h-60 flex-col gap-2 overflow-y-auto">
           {options.map((f) => (
             <Button
               key={f.id}
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="map-pin" size={15} />}
               className="justify-start"
               onClick={() => {
@@ -70,7 +67,7 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
           {isAdmin && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="plus" size={16} />}
+              iconLeft={<Icon name="map-pin" size={16} />}
               onClick={() => {
                 onClose()
                 navigate('/sedes?nueva=1')
@@ -79,7 +76,7 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
               Crear sede
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             {isAdmin ? 'Ahora no' : 'Entendido'}
           </Button>
         </>

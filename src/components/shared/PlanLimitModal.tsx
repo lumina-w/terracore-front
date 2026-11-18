@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { getPlanDetails } from '@/lib/planRecommendation'
-import { nextPlanOf, PLAN_DISPLAY_NAME } from '@/lib/plan'
+import { nextPlanOf, PLAN_DISPLAY_NAME, upgradeOffer } from '@/lib/plan'
 
 export type PlanLimitKind = 'facilities' | 'users'
 
@@ -26,7 +27,9 @@ interface Props {
  */
 export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
   const navigate = useNavigate()
-  const next = nextPlan === undefined ? nextPlanOf(plan) : nextPlan ? nextPlan.toUpperCase() : null
+  const next = upgradeOffer(
+    nextPlan === undefined ? nextPlanOf(plan) : nextPlan ? nextPlan.toUpperCase() : null,
+  )
   const noun = kind === 'facilities' ? 'sedes' : 'usuarios'
   const nextName = next ? (PLAN_DISPLAY_NAME[next] ?? null) : null
   const details = next ? getPlanDetails(next) : null
@@ -39,12 +42,13 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
       description={
         nextName
           ? `Mejorar a ${nextName} para poder añadir más ${noun}.`
-          : `Tu plan ya alcanzó el máximo de ${noun}. Escríbenos para revisar tu caso.`
+          : `Tu plan ya alcanzó el máximo de ${noun}.`
       }
       ariaLabel="Límite del plan"
       onBackdropClick={onClose}
       footer={
         <>
+          <ModalCloseButton onClick={onClose} />
           {nextName && (
             <Button
               variant="primary"
@@ -57,9 +61,6 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
               Ver planes
             </Button>
           )}
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-            Cerrar
-          </Button>
         </>
       }
     >

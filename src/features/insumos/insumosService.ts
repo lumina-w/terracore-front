@@ -57,10 +57,14 @@ export function fromBackend(b: BackendSupply): Insumo {
     minimo: Number(b.min_quantity ?? 0),
     unidad: b.unit,
     proveedor: b.supplier,
+    ubicacion: b.location ?? '',
     ultimaCompra: b.last_purchase ?? '',
     unit_cost: b.unit_cost != null ? Number(b.unit_cost) : null,
     nota: b.nota ?? null,
     facility: b.facility ?? null,
+    contenidoPorUnidad: b.content_per_unit != null ? Number(b.content_per_unit) : null,
+    contenidoUnidad: b.content_unit ?? '',
+    createdAt: b.created_at ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -74,9 +78,16 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     min_quantity: i.minimo != null ? String(i.minimo) : undefined,
     unit: i.unidad,
     supplier: i.proveedor,
+    location: i.ubicacion,
     last_purchase: i.ultimaCompra || null,
     unit_cost: i.unit_cost ?? null,
     nota: i.nota || '',
+    // Only when the caller carries them: a form that does not show the
+    // equivalence must not wipe it.
+    ...(i.contenidoPorUnidad !== undefined && {
+      content_per_unit: i.contenidoPorUnidad != null ? String(i.contenidoPorUnidad) : null,
+      content_unit: i.contenidoUnidad ?? '',
+    }),
   }
 }
 
@@ -409,7 +420,7 @@ export async function deleteStockMovement(_supplyUuid: string, movId: string): P
   return wasQueued(res)
 }
 
-/** POST /inventory/movements/{id}/reverse/ — crea movimiento opuesto */
+/** POST /inventory/movements/{id}/reverse/: crea movimiento opuesto */
 export async function invertStockMovement(movId: string): Promise<boolean> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/reverse/`, { method: 'POST' })
   if (!res.ok) await throwApiError(res)
@@ -434,16 +445,14 @@ export async function deleteMovimiento(movId: string): Promise<boolean> {
  * id before calling this). Without it, imported supplies land unassigned and
  * disappear from the very view the import ran from.
  */
+/**
+ * Each row travels with its stock, online and offline: the server's
+ * `create_supply` records that stock as the initial-inventory movement in the
+ * same transaction as the supply, so no follow-up adjustment can fail apart.
+ */
 export async function importInsumos(
   records: Insumo[],
   facilityId: string | null = null,
-  /**
-   * The stock each row came with, by code. The online import creates every
-   * supply empty and the page records the stock as a movement afterwards;
-   * offline there is no movement to make, so the row is saved with its stock
-   * and the server records the initial inventory when it creates the supply.
-   */
-  initialQuantities: Map<string, number> = new Map(),
 ): Promise<{
   created: number
   errors: { row: number; detail: string }[]
@@ -470,13 +479,7 @@ export async function importInsumos(
     async () => {
       // Offline each row is saved like a manual create (with its initial stock)
       // and `/sync/` validates it again when the connection returns.
-      await queueImportedRows(
-        'supplies',
-        payloads.map((p, i) => {
-          const qty = initialQuantities.get(records[i].id)
-          return qty !== undefined ? { ...p, quantity: String(qty) } : p
-        }),
-      )
+      await queueImportedRows('supplies', payloads)
       return { created: payloads.length, errors: [], total: payloads.length, offline: true }
     },
   )

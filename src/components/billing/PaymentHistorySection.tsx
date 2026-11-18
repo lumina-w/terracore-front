@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -7,7 +8,7 @@ import { PaymentRow } from '@/features/billing/billing-page'
 
 /**
  * `GET billing/payments/` returns the tenant's full history, paginated
- * (`PageNumberPagination`, 20/page, backend-fixed) — `billing/status/` only
+ * (`PageNumberPagination`, 20/page, backend-fixed): `billing/status/` only
  * ever carries the 3 most recent, so this fetches its own page instead of
  * reading `status.recent_payments`.
  */
@@ -40,7 +41,7 @@ export function PaymentHistorySection() {
   return (
     <SectionCard title="Historial de pagos">
       <div className="px-5 py-3">
-        {loading && <p className="text-sm text-muted-foreground">Cargando…</p>}
+        {loading && <ListSkeleton rows={3} label="Cargando pagos…" />}
         {error && <p className="text-sm text-destructive-900">{error}</p>}
 
         {!loading && !error && data && (
@@ -58,7 +59,7 @@ export function PaymentHistorySection() {
             {(data.previous !== null || data.next !== null) && (
               <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   iconLeft={<Icon name="chevron-left" size={14} />}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -68,9 +69,9 @@ export function PaymentHistorySection() {
                 </Button>
                 <span className="text-xs text-muted-foreground">Página {page}</span>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
-                  iconRight={<Icon name="chevron-right" size={14} />}
+                  iconLeft={<Icon name="chevron-right" size={14} />}
                   onClick={() => setPage((p) => p + 1)}
                   disabled={!data.next}
                 >

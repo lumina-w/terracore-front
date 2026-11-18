@@ -52,19 +52,34 @@ describe('the models that joined /sync/', () => {
   it('lists every model in push order: what others point at goes first', () => {
     expect([...SYNC_MODELS]).toEqual([
       'facilities',
+      'locations',
       'crops',
       'suppliers',
       'animals',
       'supplies',
       'tools',
+      'tool_maintenances',
       'production_batches',
+      'batch_movements',
       'vaccine_records',
       'purchases',
+      'workers',
+      'sales',
+      'expenses',
+      'work_logs',
+      'payments',
       'losses',
     ])
+    expect(SYNC_MODELS.indexOf('workers')).toBeLessThan(SYNC_MODELS.indexOf('work_logs'))
+    expect(SYNC_MODELS.indexOf('production_batches')).toBeLessThan(
+      SYNC_MODELS.indexOf('batch_movements'),
+    )
+    expect(SYNC_MODELS.indexOf('sales')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
+    expect(SYNC_MODELS.indexOf('expenses')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
     expect(SYNC_MODELS.indexOf('facilities')).toBeLessThan(SYNC_MODELS.indexOf('animals'))
     expect(SYNC_MODELS.indexOf('suppliers')).toBeLessThan(SYNC_MODELS.indexOf('purchases'))
     expect(SYNC_MODELS.indexOf('supplies')).toBeLessThan(SYNC_MODELS.indexOf('losses'))
+    expect(SYNC_MODELS.indexOf('tools')).toBeLessThan(SYNC_MODELS.indexOf('tool_maintenances'))
   })
 
   it('a pull fills the five new tables, a purchase with its lines, and applies deletions', async () => {

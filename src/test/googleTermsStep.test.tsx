@@ -81,9 +81,9 @@ async function pressGoogle() {
 }
 
 const step = () =>
-  screen.findByRole('dialog', { name: 'Aceptar los Términos para crear la cuenta' })
+  screen.findByRole('region', { name: 'Aceptar los Términos para crear la cuenta' })
 const queryStep = () =>
-  screen.queryByRole('dialog', { name: 'Aceptar los Términos para crear la cuenta' })
+  screen.queryByRole('region', { name: 'Aceptar los Términos para crear la cuenta' })
 
 describe('creating an account with Google', () => {
   it('asks for the acceptance first, with the checkbox of the signup, and creates nothing yet', async () => {
