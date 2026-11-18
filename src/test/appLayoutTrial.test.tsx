@@ -107,7 +107,7 @@ describe('AppLayout with a trial that is running and has no card', () => {
 
     expect(
       await screen.findByText(
-        'Tu prueba gratuita termina el 14 de octubre de 2026. Agrega tu tarjeta para poder continuar cuando termine.',
+        'Tu prueba gratuita termina el 14 de octubre de 2026 (quedan 12 días). Agrega tu tarjeta para seguir usando TerraCore cuando termine.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /agregar tarjeta/i })).toHaveAttribute(
@@ -116,16 +116,19 @@ describe('AppLayout with a trial that is running and has no card', () => {
     )
     // The trial already runs: nothing is waiting for the card to start.
     expect(screen.queryByText(/iniciar tu prueba/i)).toBeNull()
-    expect(screen.queryByText(/TRIAL EXPIRADO/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Tu prueba gratuita terminó/ })).toBeNull()
   })
 
   it('leaves the ask to the last-days banner once the trial is 7 days from its end', async () => {
     renderLayout('admin', { ...TRIAL_NO_CARD, days_remaining: 5 })
 
-    // The banner for the last week is a button that navigates; the notice for the
-    // stretch before it is a link, and it steps aside so the card is not asked twice.
-    expect(await screen.findByRole('button', { name: /agregar tarjeta/i })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
+    // The banner for the last week asks for the card; the notice for the stretch
+    // before it steps aside so the card is not asked twice.
+    expect(
+      await screen.findByText(/Agrega tu tarjeta para seguir usando TerraCore sin interrupciones/),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /agregar tarjeta/i })).toHaveLength(1)
+    expect(screen.queryByText(/Tu prueba gratuita termina el/)).toBeNull()
   })
 
   it('does not ask an account that already has a card', async () => {
@@ -136,6 +139,22 @@ describe('AppLayout with a trial that is running and has no card', () => {
     expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
   })
 
+  it('tells an account with a card in its last week that the plan is charged to it', async () => {
+    renderLayout('admin', {
+      ...TRIAL_NO_CARD,
+      days_remaining: 5,
+      has_payment_method: true,
+      last_four: '4242',
+    })
+
+    expect(
+      await screen.findByText(
+        'Tu prueba gratuita vence en 5 días. Cuando termine, tu plan se cobra a la tarjeta que registraste.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
+  })
+
   it('does not ask a non-admin, who cannot add the card', async () => {
     renderLayout('operator', TRIAL_NO_CARD)
     await statusLoaded()
@@ -143,7 +162,7 @@ describe('AppLayout with a trial that is running and has no card', () => {
     expect(screen.queryByText(/agrega tu tarjeta/i)).toBeNull()
   })
 
-  it('keeps the old wording for a backend that has not dated the trial yet', async () => {
+  it('does not say the card starts the trial when the backend sends no end date', async () => {
     renderLayout('admin', {
       ...TRIAL_NO_CARD,
       is_trial: false,
@@ -152,8 +171,27 @@ describe('AppLayout with a trial that is running and has no card', () => {
     })
 
     expect(
-      await screen.findByText('Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'),
+      await screen.findByText(
+        'Agrega tu tarjeta para seguir usando TerraCore cuando termine tu prueba gratuita.',
+      ),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/iniciar tu prueba/i)).toBeNull()
+  })
+
+  it('shows a single banner before the last week, not the countdown next to the card notice', async () => {
+    renderLayout('admin', TRIAL_NO_CARD)
+    await screen.findByRole('link', { name: /agregar tarjeta/i })
+
+    expect(screen.queryByText(/Estás en tu prueba gratuita/)).toBeNull()
+    expect(screen.queryByRole('link', { name: /mejorar plan/i })).toBeNull()
+  })
+
+  it('shows a single banner in the last week, the one that asks for the card', async () => {
+    renderLayout('admin', { ...TRIAL_NO_CARD, days_remaining: 5 })
+    await screen.findByText(/Agrega tu tarjeta para seguir usando TerraCore sin interrupciones/)
+
+    expect(screen.queryByText(/no pierdas el acceso/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: /mejorar plan/i })).toBeNull()
   })
 })
 
@@ -166,7 +204,7 @@ describe('AppLayout with a trial that ended without a card', () => {
     expect(screen.getByText(/solo lectura/i)).toBeInTheDocument()
     // The data the backend still serves is on screen, not behind the overlay.
     expect(screen.getByText('contenido de la página')).toBeInTheDocument()
-    expect(screen.queryByText(/TRIAL EXPIRADO/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Tu prueba gratuita terminó/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ingresar código de licencia' })).toBeNull()
     // Buying a plan is still one click away.
     expect(screen.getByRole('link', { name: /ver planes/i })).toHaveAttribute(
@@ -188,14 +226,16 @@ describe('AppLayout with a trial that ended without a card', () => {
     await statusLoaded()
 
     expect(screen.getByText('contenido de la página')).toBeInTheDocument()
-    expect(screen.queryByText(/TRIAL EXPIRADO/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Tu prueba gratuita terminó/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
   })
 
   it('keeps the full-screen block for an account that is not active, where nothing can be read', async () => {
     renderLayout('admin', { ...EXPIRED_NO_CARD, active: false })
 
-    expect(await screen.findByText(/TRIAL EXPIRADO/)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /Tu prueba gratuita terminó/ }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ingresar código de licencia' })).toBeInTheDocument()
     // It cannot add a card either: only a license reactivates it.
     expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
@@ -207,7 +247,7 @@ describe('AppLayout on the subscription screen of a blocked account', () => {
     renderLayout('admin', { ...EXPIRED_NO_CARD, active: false }, '/suscripcion')
     await statusLoaded()
 
-    expect(screen.queryByText(/TRIAL EXPIRADO/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /Tu prueba gratuita terminó/ })).toBeNull()
     expect(screen.getByText('contenido de la página')).toBeInTheDocument()
   })
 

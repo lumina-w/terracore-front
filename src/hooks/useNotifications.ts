@@ -1,5 +1,9 @@
 import { useDataSynced } from './useDataSynced'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import {
+  announceNotificationsRead,
+  onNotificationsRead,
+} from '@/features/notifications/notificationTypes'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { useActivityRefresh } from './useActivityRefresh'
@@ -42,26 +46,37 @@ export function useNotifications() {
     }
   }, [])
 
-  const markRead = useCallback(async (ids?: string[]) => {
-    try {
-      if (ids && ids.length === 1) {
-        await fetchWithAuth(`/api/v1/notifications/${ids[0]}/`, { method: 'PATCH' })
-      } else {
-        await fetchWithAuth('/api/v1/notifications/read/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(ids ? { ids } : {}),
-        })
-      }
-      setNotifications((prev) => {
-        const updated = prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
-        setUnreadCount(updated.filter((n) => !n.read).length)
-        return updated
-      })
-    } catch {
-      /* notifications silently degraded on error */
-    }
+  const applyRead = useCallback((ids?: string[]) => {
+    setNotifications((prev) => {
+      const updated = prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
+      setUnreadCount(updated.filter((n) => !n.read).length)
+      return updated
+    })
   }, [])
+
+  // A read made in another list on screen (the page, the other bell) shows here too.
+  useEffect(() => onNotificationsRead(applyRead), [applyRead])
+
+  const markRead = useCallback(
+    async (ids?: string[]) => {
+      try {
+        if (ids && ids.length === 1) {
+          await fetchWithAuth(`/api/v1/notifications/${ids[0]}/`, { method: 'PATCH' })
+        } else {
+          await fetchWithAuth('/api/v1/notifications/read/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ids ? { ids } : {}),
+          })
+        }
+        applyRead(ids)
+        announceNotificationsRead(ids)
+      } catch {
+        /* notifications silently degraded on error */
+      }
+    },
+    [applyRead],
+  )
 
   const deleteNotification = useCallback(
     async (id: string) => {

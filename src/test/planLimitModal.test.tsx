@@ -35,6 +35,12 @@ describe('nextPlanOf', () => {
 })
 
 describe('PlanLimitModal', () => {
+  it('puts Cerrar on the left and Ver planes on the right', () => {
+    renderModal('facilities', 'semilla')
+    const names = screen.getAllByRole('button').map((b) => b.textContent?.trim())
+    expect(names.indexOf('Cerrar')).toBeLessThan(names.indexOf('Ver planes'))
+  })
+
   it('asks to upgrade to Profesional for more facilities and links to /suscripcion', async () => {
     const user = userEvent.setup()
     const onClose = renderModal('facilities', 'semilla')

@@ -9,11 +9,16 @@ export interface ExpenseBreakdown {
   /** What was paid for the animals acquired in the month. */
   animales?: number
   salud: number
-  /** Semilla: net stock entradas of the month at their unit cost. Profesional+: the month's purchases. */
+  /** Supplies consumed outside a batch or a health event, at their unit cost. */
   insumos: number
   /** Planting and cycle cost of the crops planted in the month. */
   cultivos?: number
+  /** Cost of sales: the batch cost of the units sold in the period. */
   produccion: number
+  /** Salaries, day wages and contractors not linked to a batch. */
+  personal?: number
+  /** Every other expense not linked to a batch (vet, diagnosis, transport...). */
+  otros?: number
   /** Profesional and Enterprise only (Semilla has no Herramientas). */
   herramientas?: number
   total: number
@@ -36,14 +41,32 @@ export interface FinanceSummary {
   /** False on Semilla: the plan has no Herramientas, so the value is 0 and is not in the equity. */
   herramientas_aplica?: boolean
   valor_hato: number
+  valor_produccion?: number
   patrimonio_estimado: number
+  horas_trabajadas?: number
+  entradas_inventario?: number
   /** Every plan, since Semilla now has the five categories. */
   gastos?: ExpenseBreakdown
   costos_fijos?: number
   costos_variables?: number
   perdidas?: number
+  /** Collections minus payments of the period. Never part of the result. */
+  caja?: CashMovement
+  /** What is still owed at the end of the period. */
+  saldos?: Balances
   /** How the backend computes each value the plan shows, keyed by field (`gastos.total`...). */
   calculo?: Record<string, { label: string; formula: string }>
+}
+
+export interface CashMovement {
+  cobros: number
+  pagos: number
+  neto: number
+}
+
+export interface Balances {
+  por_cobrar: number
+  por_pagar: number
 }
 
 export type StatementPeriodType = 'mensual' | 'trimestral' | 'anual' | 'personalizado'
@@ -79,6 +102,12 @@ export interface BackendStatement {
   supply_expenses?: string
   production_costs?: string
   tool_expenses?: string
+  personnel_expenses?: string
+  other_expenses?: string
+  cash_in?: string
+  cash_out?: string
+  receivable?: string
+  payable?: string
   fixed_costs?: string
   variable_costs?: string
   loss_total?: string
@@ -117,9 +146,16 @@ export interface Statement {
   supplyExpenses: number | null
   productionCosts: number | null
   toolExpenses: number | null
+  personnelExpenses: number | null
+  otherExpenses: number | null
+  cashIn: number | null
+  cashOut: number | null
+  receivable: number | null
+  payable: number | null
   fixedCosts: number | null
   variableCosts: number | null
   lossTotal: number | null
+  costStructure: Record<string, number> | null
   isClosed: boolean
   generatedAt: string | null
   /** The server's note about the equity of a ranged statement. */
@@ -143,6 +179,9 @@ export interface BackendLoteCost {
   margin_pct: string | null
   is_over_budget: boolean
   computed_at: string
+  /** Quantity produced and total cost per unit; absent on an older backend. */
+  quantity?: string | null
+  unit_cost?: string | null
 }
 
 export interface LoteCost {
@@ -160,6 +199,10 @@ export interface LoteCost {
   marginPct: number | null
   isOverBudget: boolean
   computedAt: string
+  /** Units produced by the lot; null when the backend did not provide it. */
+  quantity: number | null
+  /** Total cost per unit produced; null when the batch has no quantity. */
+  unitCost: number | null
 }
 
 export interface BackendSupplier {
@@ -216,6 +259,7 @@ export interface BackendPurchase {
   total_amount?: string
   notes: string
   items: BackendPurchaseItem[]
+  created_at?: string
   _dirty?: boolean
 }
 
@@ -239,12 +283,16 @@ export interface Purchase {
   totalAmount: number
   notes: string
   items: PurchaseItem[]
+  createdAt?: string
   /** True while a change of this purchase waits to sync. */
   pending?: boolean
 }
 
 /** `total_amount` is derived by the backend from the items, never sent. */
-export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount' | 'pending'>
+export type PurchaseDraft = Omit<
+  Purchase,
+  'id' | 'supplierName' | 'totalAmount' | 'createdAt' | 'pending'
+>
 
 export type LossCause = 'enfermedad' | 'mortalidad' | 'desperdicio' | 'robo' | 'clima' | 'otro'
 
@@ -285,13 +333,19 @@ export interface LossRecord {
 
 export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt' | 'pending'>
 
-/** One crop of `GET /finance/crop-profitability/`, in every plan. Money arrives as numbers or decimal text. */
+/** One crop of `GET /finance/crop-profitability/`, Profesional and above. Money arrives as numbers or decimal text. */
 export interface CropProfitabilityRow {
   crop: string
   code: string
   type: string
+  /** Free-text crop name; empty on rows from before the categories. */
+  name?: string
   variety: string
   status: string
+  /** How the cycle ended; null (or absent on an older backend) while it is open. */
+  close_reason?: string | null
+  closed_at?: string | null
+  loss_cause?: string
   planting_date: string
   area_hectares: number | string
   facility: string | null
@@ -304,6 +358,32 @@ export interface CropProfitabilityRow {
   costos_total: number | string
   utilidad: number | string
   margen_pct: number | string | null
+}
+
+/** One sold animal of `GET /finance/animal-profitability/`, Profesional and above. */
+export interface AnimalProfitabilityRow {
+  animal: string
+  code: string
+  name: string
+  type: string
+  breed: string
+  acquired_at: string | null
+  exited_at: string | null
+  facility: string | null
+  ingresos: number | string
+  costo_compra: number | string
+  costo_salud: number | string
+  costos_total: number | string
+  utilidad: number | string
+  margen_pct: number | string | null
+}
+
+export interface AnimalProfitabilityResponse {
+  facility: string | null
+  count: number
+  results: AnimalProfitabilityRow[]
+  /** Plain-Spanish explanation of the figures. */
+  calculo?: string
 }
 
 export interface CropProfitabilityResponse {

@@ -81,9 +81,18 @@ afterEach(() => {
 })
 
 describe('which finance tabs the backend can scope', () => {
-  it('scopes the summary, the history, lote costs, purchases and losses', () => {
+  it('scopes the summary, the money records, lote costs and losses', () => {
     const scoped = FINANCE_TABS.filter((t) => t.facilityScoped).map((t) => t.key)
-    expect(scoped).toEqual(['resumen', 'historico', 'rentabilidad', 'compras', 'perdidas'])
+    expect(scoped).toEqual([
+      'resumen',
+      'ventas',
+      'gastos',
+      'compras',
+      'personal',
+      'historico',
+      'rentabilidad',
+      'perdidas',
+    ])
   })
 
   it('leaves only suppliers unscoped', () => {

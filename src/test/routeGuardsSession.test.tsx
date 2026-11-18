@@ -7,8 +7,18 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 vi.mock('@/hooks/useDBInit', () => ({ useDBInit: () => ({ status: 'ready', error: null }) }))
 vi.mock('@/context/SyncContext', () => ({
   SyncProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useSyncContext: () => ({
+    isSyncing: false,
+    pendingCount: 0,
+    isOnline: true,
+    lastSync: null,
+    lastError: null,
+    readOnly: false,
+    sync: () => {},
+  }),
 }))
-vi.mock('@/context/facility-context', () => ({
+vi.mock('@/context/facility-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/context/facility-context')>()),
   FacilityProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock('@/features/dashboard/dashboard-page', () => ({

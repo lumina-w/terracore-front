@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Notice } from '@/components/molecules/notice'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useRole } from '@/hooks/useRole'
@@ -8,6 +9,7 @@ import { fmtLongDate } from '@/lib/dates'
 import { revokeCancellation } from '@/features/billing/billingService'
 import { CancelSubscriptionModal } from './CancelSubscriptionModal'
 import type { BillingStatus } from '@/hooks/useBilling'
+import { useToast } from '@/hooks/useToast'
 
 interface Props {
   status: BillingStatus
@@ -19,6 +21,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
   const [showModal, setShowModal] = useState(false)
   const [reverting, setReverting] = useState(false)
+  const showToast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   // The backend guards this endpoint with IsAdminRole, which is about the role
@@ -30,6 +33,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
     setReverting(true)
     try {
       await revokeCancellation()
+      showToast('Cancelación revertida: tu suscripción sigue activa')
       onChange()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo revertir la cancelación.')
@@ -40,6 +44,9 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
 
   const isCancelled = status.billing_status === 'cancelled'
   const isScheduled = !isCancelled && status.cancellation_effective_at !== null
+  // A trial is free, so there is nothing to cancel. past_due stays cancellable:
+  // the backend exempts the endpoint so a customer in debt can stop the charges.
+  const hasPaidPlan = status.billing_status === 'active' || status.billing_status === 'past_due'
 
   return (
     <SectionCard title="Cancelar suscripción">
@@ -77,18 +84,26 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
         {!isCancelled && !isScheduled && (
           <>
             <p className="text-sm leading-normal text-muted-foreground">
-              Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin
-              cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.
+              {hasPaidPlan
+                ? 'Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.'
+                : 'Estás en la prueba gratuita: no hay una suscripción paga que cancelar.'}
             </p>
-            <div>
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="danger"
                 size="md"
                 iconLeft={<Icon name="circle-x" size={16} />}
                 onClick={() => setShowModal(true)}
+                disabled={!hasPaidPlan}
               >
                 Cancelar suscripción
               </Button>
+              {!hasPaidPlan && (
+                <InfoTip label="Cancelar suscripción">
+                  Solo se cancela un plan activo y pago. La prueba es gratis: si no agregas un
+                  método de pago, termina sola en la fecha indicada y no se te cobra nada.
+                </InfoTip>
+              )}
             </div>
           </>
         )}

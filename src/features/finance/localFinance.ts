@@ -3,6 +3,7 @@ import { withFacility } from '@/features/facilities/facilitiesService'
 import { STALE_HEADER, readCachedList } from '@/lib/apiCache'
 import { ApiError, throwApiError } from '@/lib/apiError'
 import {
+  animalProfitability,
   cropProfitability,
   currentStatement,
   financeSummary,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/localMetrics'
 import { readStatusCache } from '@/lib/statusCache'
 import type {
+  AnimalProfitabilityResponse,
   BackendLoteCost,
   BackendStatement,
   CropProfitabilityResponse,
@@ -66,22 +68,32 @@ async function allPages<T>(first: Response): Promise<T[]> {
 
 export async function loadSummary(
   facilityId: string | null,
+  range?: { start: string; end: string },
 ): Promise<{ summary: FinanceSummary; source: FinanceSource }> {
+  const path = range
+    ? `/api/v1/finance/summary/?start=${range.start}&end=${range.end}`
+    : '/api/v1/finance/summary/'
   let res: Response
   try {
-    res = await fetchWithAuth(withFacility('/api/v1/finance/summary/', facilityId))
+    res = await fetchWithAuth(withFacility(path, facilityId))
   } catch (e) {
     // No connection and nothing saved for this screen: compute it here.
     const level = e instanceof TypeError ? knownLevel() : null
     if (!level) throw e
-    return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+    return {
+      summary: financeSummary(await readSnapshot(), level, facilityId, undefined, range),
+      source: 'local',
+    }
   }
   if (!res.ok) await throwApiError(res)
   const body = (await res.json()) as FinanceSummary
   if (!isStale(res)) return { summary: body, source: 'server' }
   const level = knownLevel(body.plan_level)
   if (!level) return { summary: body, source: 'saved' }
-  return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+  return {
+    summary: financeSummary(await readSnapshot(), level, facilityId, undefined, range),
+    source: 'local',
+  }
 }
 
 export async function loadLoteCosts(
@@ -101,7 +113,29 @@ export async function loadLoteCosts(
 }
 
 /**
- * `GET /finance/crop-profitability/` (every plan, `?facility=`). Without a
+ * `GET /finance/animal-profitability/` (Profesional and above, `?facility=`). Without a
+ * connection it is computed here from the animals and health records on this
+ * device (`animalProfitability` in `lib/localMetrics.ts`).
+ */
+export async function loadAnimalProfitability(
+  facilityId: string | null,
+): Promise<{ data: AnimalProfitabilityResponse; source: FinanceSource }> {
+  const url = withFacility('/api/v1/finance/animal-profitability/', facilityId)
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return { data: animalProfitability(await readSnapshot(), facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res))
+    return { data: (await res.json()) as AnimalProfitabilityResponse, source: 'server' }
+  return { data: animalProfitability(await readSnapshot(), facilityId), source: 'local' }
+}
+
+/**
+ * `GET /finance/crop-profitability/` (Profesional and above, `?facility=`). Without a
  * connection it is computed here from the crops, batches and supplies on this
  * device, with the same rules (`cropProfitability` in `lib/localMetrics.ts`).
  */

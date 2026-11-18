@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { fmtLongDate } from '@/lib/dates'
 import { scheduleCancellation } from '@/features/billing/billingService'
+import { useToast } from '@/hooks/useToast'
 
 interface Props {
   /** Closes the modal. Receives whether the cancellation was actually scheduled. */
@@ -17,6 +18,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
   // request succeeds. Showing an estimate beforehand would risk being wrong.
   const [effectiveAt, setEffectiveAt] = useState<string | null>(null)
   const [scheduled, setScheduled] = useState(false)
+  const showToast = useToast()
 
   const handleConfirm = async () => {
     setError(null)
@@ -25,6 +27,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
       const result = await scheduleCancellation()
       setEffectiveAt(result.cancellation_effective_at)
       setScheduled(true)
+      showToast('Cancelación programada')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo programar la cancelación.')
     } finally {
@@ -46,6 +49,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
           </>
         }
         ariaLabel="Cancelar suscripción"
+        onBackdropClick={() => onClose(true)}
         footer={
           <Button
             variant="primary"
@@ -66,11 +70,12 @@ export function CancelSubscriptionModal({ onClose }: Props) {
       title="Cancelar suscripción"
       description="La cancelación respeta un aviso de 30 días: tu servicio sigue activo y sin cobros hasta la fecha de efecto, que te mostramos al confirmar."
       ariaLabel="Cancelar suscripción"
+      onBackdropClick={() => !loading && onClose(false)}
       footerEnd
       footer={
         <>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="arrow-left" size={16} />}
             onClick={() => onClose(false)}
             disabled={loading}

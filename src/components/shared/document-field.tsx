@@ -1,7 +1,9 @@
 import { CustomSelect } from '@/components/shared/form-fields'
 import { Input } from '@/components/ui/input'
+import { INPUT_SIZE, type InputSize } from '@/components/ui/input-size'
 import {
   DOCUMENT_TYPES,
+  documentTakesLetters,
   documentTypeFromLabel,
   documentTypeLabel,
   filterDocumentNumber,
@@ -12,9 +14,9 @@ import { cn } from '@/lib/utils'
 const TYPE_LABELS = DOCUMENT_TYPES.map((t) => t.label)
 
 /**
- * Identity document: the type (a dropdown with the two the backend accepts) above the number.
+ * Identity document: the type (a dropdown with the types the backend accepts) and the number.
  * The number keeps only what its type allows while typing, and changing the type drops the
- * characters the new type does not take (a CE's letters when going back to a CC).
+ * characters the new type does not take (a passport's letters when going back to a CC).
  */
 export function DocumentField({
   type,
@@ -23,7 +25,8 @@ export function DocumentField({
   onNumber,
   disabled,
   invalid,
-  className,
+  size,
+  className: classNameProp,
   numberId,
   describedBy,
   sideBySide,
@@ -34,18 +37,21 @@ export function DocumentField({
   onNumber: (n: string) => void
   disabled?: boolean
   invalid?: boolean
+  /** Same sizes as `Input`, for both controls. */
+  size?: InputSize
   /** Height and radius shared by both controls. */
   className?: string
   numberId?: string
   describedBy?: string
-  /** Type and number in two columns from `md` up (stacked below it). */
+  /** Type and number side by side in one row (stacked below `sm`). */
   sideBySide?: boolean
 }) {
+  const className = cn(size && INPUT_SIZE[size], classNameProp)
   return (
     <div
       className={cn(
         'gap-2',
-        sideBySide ? 'grid grid-cols-1 md:grid-cols-2 md:gap-x-4' : 'flex flex-col',
+        sideBySide ? 'grid grid-cols-1 sm:grid-cols-2 sm:gap-x-3 md:gap-x-4' : 'flex flex-col',
       )}
     >
       <CustomSelect
@@ -65,8 +71,8 @@ export function DocumentField({
       <Input
         id={numberId}
         type="text"
-        inputMode={type === 'CE' ? 'text' : 'numeric'}
-        placeholder={type === 'CE' ? 'Número de la cédula de extranjería' : 'Ej. 1032000000'}
+        inputMode={documentTakesLetters(type) ? 'text' : 'numeric'}
+        placeholder={documentTakesLetters(type) ? 'Ej. AB123456' : 'Ej. 1032000000'}
         value={number}
         disabled={disabled}
         invalid={invalid}

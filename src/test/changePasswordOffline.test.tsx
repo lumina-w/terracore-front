@@ -35,7 +35,6 @@ describe('ChangePasswordPage offline', () => {
         <ChangePasswordPage />
       </MemoryRouter>,
     )
-    expect(screen.getByText(/necesitas internet para cambiar tu contraseña/i)).toBeTruthy()
     fill()
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
     expect(screen.getByText('Necesitas conexión para cambiar tu contraseña')).toBeTruthy()

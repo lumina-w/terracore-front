@@ -1,4 +1,4 @@
-# Arquitectura — TerraCore Frontend
+# Arquitectura: TerraCore Frontend
 
 Última actualización: 2026-10-04
 
@@ -27,7 +27,7 @@ src/
 │
 ├── components/
 │   ├── animals/                   # Tarjetas resumen de animales
-│   ├── billing/                   # Banner de trial, pantalla de bloqueo, cancelación
+│   ├── billing/                   # Aviso de la cuenta (AccountBanner), pantalla de bloqueo, cancelación
 │   ├── dashboard/                 # Widgets y charts del dashboard
 │   ├── Insumos/                   # Componentes propios de insumos
 │   ├── layout/
@@ -41,7 +41,7 @@ src/
 │   │   ├── PlanRoute.tsx          # Guard de plan (renderiza ProtectedRoute por dentro)
 │   │   ├── OperationRoute.tsx     # Guard del tipo de operación (animales, cultivos, salud animal)
 │   │   └── AdminRoute.tsx         # Guard de rol admin (solo `/usuarios` hoy)
-│   ├── molecules/                 # InputGroup, SegmentedControl
+│   ├── molecules/                 # Piezas compuestas: InputGroup, Segmented, modales, KPI, charts
 │   ├── SaludAnimal/               # Calendario de vacunaciones
 │   ├── shared/                    # PageLoader, modales, ScopeBadge, OfflineBanner,
 │   │                              # FacilityRequiredModal, OnboardingGuide, CsvImportModal
@@ -56,15 +56,15 @@ src/
 ├── features/                      # Un folder por dominio
 │   ├── animales/                  # page + service + types
 │   ├── auth/                      # login, forgot-password, reset-password,
-│   │                              # AcceptInvitationPage, ChangePasswordPage
+│   │                              # AcceptInvitationPage, ChangePasswordPage, AcceptTermsPage
 │   ├── billing/                   # Suscripción: page + service (ruta: /suscripcion)
 │   ├── dashboard/                 # DashboardPage
-│   ├── facilities/                # Sedes: page + permissions page + service + types
+│   ├── facilities/                # Sedes: page + modales (detalle, edición, accesos) + service + types
 │   ├── finance/                   # page con tabs + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
-│   ├── notifications/             # NotificationsPage (/actividad) y NotificationPreferencesPage
-│   │                              # (/actividad/preferencias, WhatsApp)
+│   ├── notifications/             # NotificationsPage (/actividad) y NotificationPreferencesModal
+│   │                              # (modal de WhatsApp abierto desde Notificaciones)
 │   ├── produccion/                # page + service + types
 │   ├── salud-animal/              # page + service + types
 │   └── usuarios/                  # page + service + types
@@ -97,7 +97,7 @@ src/
 │   └── useWriteFacility.ts        # Sede con la que se guarda un registro nuevo (`resolve`) y para los imports
 │
 ├── lib/
-│   ├── utils.ts                   # cn() — merges Tailwind clases con clsx + tailwind-merge
+│   ├── utils.ts                   # cn(): merges Tailwind clases con clsx + tailwind-merge
 │   ├── dates.ts                   # Formato y cálculo de fechas
 │   ├── db.ts                      # Esquema Dexie (IndexedDB) para modo offline
 │   ├── localMetrics.ts            # Panel y Finanzas calculados desde Dexie (espejo del backend)
@@ -121,8 +121,7 @@ src/
 │   └── wompi.ts                   # Integración con la pasarela de pago
 │
 ├── pages/
-│   ├── NotFound.tsx               # Página 404
-│   └── reset-password.tsx
+│   └── NotFound.tsx               # Página 404
 │
 ├── services/
 │   ├── auth.ts                    # fetchWithAuth(), apiFetch(), getAuthHeader(), token mgmt
@@ -130,7 +129,7 @@ src/
 │   ├── exportRequest.ts           # Solicitudes de exportación
 │   └── tourService.ts             # Progreso del tour guiado
 │
-└── test/                          # Tests con Vitest (133 archivos, ver docs/TESTING.md)
+└── test/                          # Tests con Vitest (285 de los 289 archivos, ver docs/TESTING.md)
     ├── setup.ts                   # Importa @testing-library/jest-dom/vitest
     └── fakeDexie.ts, liveQuery.ts # Ayudantes: Dexie y useLiveQuery simulados
 ```
@@ -197,7 +196,7 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   el consolidado: las sedes no tienen que sumarlo. Los hooks etiquetan lo cargado con su alcance y
   no lo muestran bajo otro mientras llega la respuesta de la sede nueva.
   **Histórico por período**: "Mensual" (por defecto) lista las filas persistidas de
-  `GET /finance/statements/`. "Semana" (últimos 7 días), "3 meses" (90), "6 meses" (180) y "Rango"
+  `GET /finance/statements/`. "7 días", "90 días", "180 días" y "Personalizado"
   (dos fechas, ambas obligatorias, fin >= inicio, fin <= hoy, máximo 366 días) piden
   `GET /finance/statements/range/?start=&end=` (con `?facility=` si hay sede activa; un
   usuario limitado a sedes recibe 403 en el consolidado o en una sede que no es suya, y entonces
@@ -207,8 +206,9 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   de movimientos de stock) y el patrimonio (siempre el valor de hoy, `equity_as_of: "today"`) son
   aproximados y la pantalla lo dice. El control es `components/shared/PeriodBar.tsx`, el mismo de
   Producción con otro conjunto de opciones (`PRODUCTION_PERIODS`, `HISTORY_PERIODS`); las reglas de
-  fechas viven en `lib/periodRange.ts`. La rentabilidad por cultivo no recibe rango (es de toda la
-  vida del cultivo).
+  fechas viven en `lib/periodRange.ts`. La pestaña Rentabilidad (Profesional y Enterprise; Semilla, también en
+  prueba, no la tiene) muestra el costo y el margen por lote de producción, por animal vendido y
+  por cultivo.
 - **Panel**: todas las métricas salen de Dexie (también en línea) y "Actividad reciente" lista
   primero lo pendiente con la marca "Pendiente" (`usePendingActivity`).
 - **Sede obligatoria**: ningún módulo crea registros ni importa filas sin sede (el backend
@@ -287,13 +287,13 @@ Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
 (`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
 Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 
-| Registro origen               | Efecto en el servidor                                                                                | Espejo local                              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                 | resta provisional por insumo              |
-| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado | suma o resta provisional de la diferencia |
-| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                              | suma provisional                          |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` y la dosis del insumo Vacuna   | resta provisional por insumo              |
-| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado a cada insumo                                        | suma provisional                          |
+| Registro origen               | Efecto en el servidor                                                                                        | Espejo local                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                         | resta provisional por insumo                |
+| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado         | suma o resta provisional de la diferencia   |
+| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                                      | suma provisional                            |
+| Evento de salud (creación)    | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` y la dosis convertida de `dose_supply` | resta provisional (dosis con `doseToStock`) |
+| Evento de salud (borrado)     | `_return_vaccine_stock`: devuelve lo descontado (`quantity_used` y `dose_quantity`)                          | suma provisional                            |
 
 El servidor es el dueño del stock de un lote durante toda su vida, por REST y por `/sync/`, en la
 misma transacción que la escritura del lote. Por eso **ninguna pantalla ajusta el stock de un lote
@@ -418,7 +418,8 @@ aunque no se haya visitado antes.
 ### Service worker
 
 El service worker es el que genera Workbox (`vite-plugin-pwa`, en `vite.config.ts`) y **solo
-precachea el shell de la app** (JS, CSS, HTML, íconos y fuentes): no guarda ninguna respuesta del
+precachea el shell de la app** (JS, CSS, HTML, íconos, las fotos `.webp` del login y fuentes) e
+importa `public/sw-push.js` para las notificaciones push: no guarda ninguna respuesta del
 API. No agregues una ruta `runtimeCaching` para `/api/`. Cache Storage se indexa por URL, sin
 usuario ni token, así que la ruta `NetworkFirst` que existía antes le respondía a la cuenta
 siguiente de un dispositivo compartido, sin red o con red lenta (10 s), con la respuesta de la
@@ -447,13 +448,16 @@ y una negativa deja todo como estaba. No hay interfaz nueva.
 
 ### Preferencias de notificación (WhatsApp)
 
-`/actividad/preferencias` (`NotificationPreferencesPage`, `useNotificationPreferences`) muestra el
+El modal `NotificationPreferencesModal` (botón Preferencias de `/actividad`, que abre
+`?preferencias=1`; la ruta vieja `/actividad/preferencias` redirige ahí) con `useNotificationPreferences` muestra el
 opt-in de WhatsApp y sus categorías, servidos por `/notifications/preferences/` en
 `terracore-back` (apagado por defecto, el teléfono llega enmascarado). Guardar es una escritura
 de la cola de acciones diferidas (`RULES` de `pendingActions.ts`, antes de la regla de
 `notifications/<id>/`, que leería "preferences" como un id). El envío lo hace el backend y
-falta la configuración de Meta; las notificaciones push del dispositivo (PWA instalada) no
-existen: el service worker es el de Workbox generado, sin manejador `push`.
+falta la configuración de Meta. El mismo modal activa las notificaciones push del dispositivo (Web Push):
+`lib/webPush.ts` suscribe el navegador y la manda a `POST /notifications/webpush/subscribe/`
+(`unsubscribe/` para apagarlas), y `public/sw-push.js`, importado en el service worker de Workbox
+(`importScripts` en `vite.config.ts`), muestra el aviso y abre `/actividad` al tocarlo.
 
 ### Pagos
 
@@ -476,23 +480,23 @@ Los servicios incluyen funciones `fromBackend()` / `toBackend()` para traducir e
 
 Sin librería de estado global (sin Redux/Zustand). El estado vive en:
 
-1. `AuthContext` — sesión del usuario (token, rol, plan, mustChangePassword)
-2. `FacilityContext` — sede activa; `facilityId === null` significa consolidado
-3. `SyncContext` — estado de la sincronización offline (pendientes del outbox y de la cola de acciones, corrida en curso, último error)
-4. Hooks por feature — `{ data, loading, error, create, update, remove }`
-5. Estado local en componentes — formularios, modales, filtros
+1. `AuthContext`: sesión del usuario (token, rol, plan, mustChangePassword)
+2. `FacilityContext`: sede activa; `facilityId === null` significa consolidado
+3. `SyncContext`: estado de la sincronización offline (pendientes del outbox y de la cola de acciones, corrida en curso, último error)
+4. Hooks por feature: `{ data, loading, error, create, update, remove }`
+5. Estado local en componentes: formularios, modales, filtros
 
 ## Routing
 
 Toda la definición de rutas está en `App.tsx`. Cinco guards:
 
-| Guard            | Comportamiento                                                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ProtectedRoute` | Redirige a `/ingresar` si no hay token, espera si `authReady` es falso y redirige a `/cambiar-clave` si `mustChangePassword` |
-| `PublicRoute`    | Redirige a `/panel` si ya hay token                                                                                          |
-| `PlanRoute`      | Verifica el plan del tenant (`tools`, `finance`, `facilities`); renderiza `ProtectedRoute` por dentro                        |
-| `OperationRoute` | Verifica lo que produce el tenant (`animals`, `crops`, `healthAnimals`); no depende del plan                                 |
-| `AdminRoute`     | Verifica el rol admin (solo `/usuarios` hoy); va dentro de `ProtectedRoute`                                                  |
+| Guard            | Comportamiento                                                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProtectedRoute` | Redirige a `/ingresar` si no hay token, espera si `authReady` es falso y redirige a `/cambiar-clave` si `mustChangePassword` y a `/aceptar-terminos` si `termsRequired` |
+| `PublicRoute`    | Redirige a `/panel` si ya hay token                                                                                                                                     |
+| `PlanRoute`      | Verifica el plan del tenant (`tools`, `finance`, `facilities`); renderiza `ProtectedRoute` por dentro                                                                   |
+| `OperationRoute` | Verifica lo que produce el tenant (`animals`, `crops`, `healthAnimals`); no depende del plan                                                                            |
+| `AdminRoute`     | Verifica el rol admin (solo `/usuarios` hoy); va dentro de `ProtectedRoute`                                                                                             |
 
 ## Alias de paths
 
@@ -502,6 +506,6 @@ Toda la definición de rutas está en `App.tsx`. Cinco guards:
 
 Vite agrupa chunks manualmente (ver `vite.config.ts`):
 
-- `vendor` — react, react-dom, react-router
-- `charts` — recharts
+- `vendor`: react, react-dom, react-router
+- `charts`: recharts
 - Cada feature → su propio chunk (lazy loading con `React.lazy`)

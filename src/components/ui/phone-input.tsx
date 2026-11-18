@@ -1,11 +1,11 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Popover } from '@/components/ui/popover'
 
-import { Flag } from '@/components/ui/flag'
 import { countryByDial, searchCountries } from '@/lib/countries'
 import type { Country } from '@/lib/countries'
 import { joinPhone, splitPhone } from '@/lib/phone'
+import { INPUT_SIZE, type InputSize } from '@/components/ui/input-size'
 import { cn } from '@/lib/utils'
 
 export type PhoneInputProps = {
@@ -15,6 +15,8 @@ export type PhoneInputProps = {
   id?: string
   disabled?: boolean
   invalid?: boolean
+  /** Same sizes as `Input`, applied to the trigger and the number field. */
+  size?: InputSize
   /** Height and radius of the trigger and the number field (they match the sibling inputs). */
   className?: string
   placeholder?: string
@@ -37,16 +39,17 @@ export function PhoneInput({
   id,
   disabled,
   invalid,
-  className,
+  size,
+  className: classNameProp,
   placeholder,
   'aria-describedby': describedBy,
 }: PhoneInputProps) {
+  const className = cn(size && INPUT_SIZE[size], classNameProp)
   const parts = useMemo(() => splitPhone(value), [value])
   const [dial, setDial] = useState(parts.dial)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const [rect, setRect] = useState<DOMRect | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listId = useId()
@@ -60,21 +63,10 @@ export function PhoneInput({
   const matches = useMemo(() => searchCountries(query), [query])
 
   useEffect(() => {
-    if (!open) return
-    const close = (e: Event) => {
-      const t = e.target as Element | null
-      if (!t?.closest('[data-phone-menu]') && !t?.closest('[data-phone-trigger]')) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [open])
-
-  useEffect(() => {
     if (open) searchRef.current?.focus()
   }, [open])
 
   const openMenu = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
     setQuery('')
     setActive(
       Math.max(
@@ -126,9 +118,6 @@ export function PhoneInput({
     }
   }
 
-  const width = rect ? Math.min(MENU_WIDTH, window.innerWidth - 16) : MENU_WIDTH
-  const left = rect ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) : 0
-
   return (
     <div className="flex items-stretch gap-2">
       <button
@@ -151,7 +140,6 @@ export function PhoneInput({
           className,
         )}
       >
-        <Flag iso={country.iso} />
         <span className="tabular-nums">+{country.dial}</span>
         <ChevronDown size={14} className="text-muted-foreground" aria-hidden />
       </button>
@@ -176,85 +164,77 @@ export function PhoneInput({
           className,
         )}
       />
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-phone-menu=""
-            style={{
-              position: 'fixed',
-              top: Math.min(rect.bottom + 4, window.innerHeight - 280),
-              left,
-              width,
-              zIndex: 9999,
-            }}
-            className="animate-tc-fade-up overflow-hidden rounded-lg border border-border bg-white shadow-lg"
+      <Popover
+        open={open}
+        anchor={triggerRef}
+        onClose={() => setOpen(false)}
+        width={MENU_WIDTH}
+        className="overflow-hidden"
+      >
+        <div data-phone-menu="">
+          <div className="relative border-b border-border p-2">
+            <Search
+              size={14}
+              aria-hidden
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              ref={searchRef}
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={listId}
+              aria-activedescendant={
+                matches[active] ? `${listId}-${matches[active].iso}` : undefined
+              }
+              aria-label="Buscar país o código"
+              placeholder="Buscar país o código"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+              }}
+              onKeyDown={onSearchKey}
+              className="h-9 w-full rounded-md border border-border bg-white pl-8 pr-2 text-md focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring max-md:h-11 max-md:text-base"
+            />
+          </div>
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Países"
+            className="max-h-[232px] overflow-y-auto py-1"
           >
-            <div className="relative border-b border-border p-2">
-              <Search
-                size={14}
-                aria-hidden
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                ref={searchRef}
-                type="text"
-                role="combobox"
-                aria-expanded="true"
-                aria-controls={listId}
-                aria-activedescendant={
-                  matches[active] ? `${listId}-${matches[active].iso}` : undefined
-                }
-                aria-label="Buscar país o código"
-                placeholder="Buscar país o código"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setActive(0)
-                }}
-                onKeyDown={onSearchKey}
-                className="h-9 w-full rounded-md border border-border bg-white pl-8 pr-2 text-md focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring max-md:h-11 max-md:text-base"
-              />
-            </div>
-            <ul
-              id={listId}
-              role="listbox"
-              aria-label="Países"
-              className="max-h-[232px] overflow-y-auto py-1"
-            >
-              {matches.length === 0 ? (
-                <li className="px-3 py-2 text-xs italic text-muted-foreground">Sin resultados</li>
-              ) : (
-                matches.map((opt, i) => (
-                  <li
-                    key={opt.iso}
-                    id={`${listId}-${opt.iso}`}
-                    role="option"
-                    aria-selected={opt.iso === country.iso}
-                    onPointerDown={(e) => {
-                      e.preventDefault()
-                      pick(opt)
-                    }}
-                    onMouseEnter={() => setActive(i)}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-2.5 px-3 py-2 text-md max-md:py-3',
-                      i === active ? 'bg-muted' : '',
-                      opt.iso === country.iso ? 'font-semibold text-primary' : 'text-foreground',
-                    )}
-                  >
-                    <Flag iso={opt.iso} />
-                    <span className="min-w-0 flex-1 truncate">{opt.name}</span>
-                    <span className="tabular-nums text-muted-foreground">+{opt.dial}</span>
-                    {opt.iso === country.iso && (
-                      <Check size={13} className="text-primary" aria-hidden />
-                    )}
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>,
-          document.body,
-        )}
+            {matches.length === 0 ? (
+              <li className="px-3 py-2 text-xs italic text-muted-foreground">Sin resultados</li>
+            ) : (
+              matches.map((opt, i) => (
+                <li
+                  key={opt.iso}
+                  id={`${listId}-${opt.iso}`}
+                  role="option"
+                  aria-selected={opt.iso === country.iso}
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    pick(opt)
+                  }}
+                  onMouseEnter={() => setActive(i)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2.5 px-3 py-2 text-md max-md:py-3',
+                    i === active ? 'bg-muted' : '',
+                    opt.iso === country.iso ? 'font-semibold text-primary' : 'text-foreground',
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">{opt.name}</span>
+                  <span className="tabular-nums text-muted-foreground">+{opt.dial}</span>
+                  {opt.iso === country.iso && (
+                    <Check size={13} className="text-primary" aria-hidden />
+                  )}
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      </Popover>
     </div>
   )
 }

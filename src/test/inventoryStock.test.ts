@@ -96,8 +96,8 @@ describe('stock level follows Supply.is_low_stock (quantity < min_quantity)', ()
     // At the minimum the backend does not flag it: early warning only.
     expect(getStockLevel(10, 10)).toBe('Bajo')
     expect(getStockLevel(15, 10)).toBe('Bajo')
-    expect(getStockLevel(16, 10)).toBe('OK')
-    expect(getStockLevel(0, 0)).toBe('OK')
+    expect(getStockLevel(16, 10)).toBe('Suficiente')
+    expect(getStockLevel(0, 0)).toBe('Suficiente')
   })
 })
 

@@ -1,4 +1,5 @@
 import { ApiError } from './apiError'
+import { readStatusCache } from './statusCache'
 
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
@@ -148,6 +149,23 @@ export function resolvePlanLimit(
 }
 
 /** The plan one step up, or `null` on Enterprise (and on a plan this table does not know). */
+/**
+ * Whether a plan can be activated today (`sellable_plans` of `/billing/status/`, the
+ * backend's `SELLABLE_PLANS`). Production opens only Semilla for now, so the offers
+ * to move up are hidden instead of sending the user to a plan they cannot get. A
+ * status from an older backend, with no list, keeps the offers.
+ */
+export function isPlanSellable(plan: string | null | undefined): boolean {
+  const sellable = readStatusCache<{ sellable_plans?: string[] }>()?.sellable_plans
+  if (!Array.isArray(sellable)) return true
+  return sellable.some((p) => p.toLowerCase() === (plan ?? '').toLowerCase())
+}
+
+/** The plan to offer as an upgrade: the next one, only while it can be activated. */
+export function upgradeOffer(next: string | null | undefined): string | null {
+  return next && isPlanSellable(next) ? next : null
+}
+
 export function nextPlanOf(plan: string | null | undefined): 'PROFESIONAL' | 'ENTERPRISE' | null {
   switch ((plan ?? '').toUpperCase()) {
     case 'SEMILLA':
@@ -190,4 +208,31 @@ export function planLimitReached(error: unknown): PlanLimitReached | null {
     plan: str(body.plan),
     upgradeUrl: str(body.upgrade_url),
   }
+}
+
+/**
+ * What each plan brings, in short, for the help tip next to the plan in the profile. Mirrors the
+ * caps of `core/plan_limits.py` and the gates of the backend (Herramientas, export, Finanzas tabs).
+ */
+export const PLAN_HIGHLIGHTS: Record<string, readonly string[]> = {
+  semilla: [
+    'Hasta 5 usuarios (Administrador y Operario)',
+    '1 sede',
+    'Animales, Cultivos, Insumos, Producción y Salud animal',
+    'Finanzas: ingresos, gastos y utilidad',
+    'Funciona sin conexión',
+  ],
+  profesional: [
+    'Todo lo de Semilla',
+    'Hasta 10 usuarios y el rol Colaborador',
+    'Hasta 5 sedes',
+    'Herramientas',
+    'Exportar a CSV (el administrador, sin aprobación)',
+    'Compras, proveedores y rentabilidad por lote, animal y cultivo',
+  ],
+  enterprise: [
+    'Todo lo de Profesional',
+    'Usuarios y sedes sin tope',
+    'Registro de pérdidas en Finanzas',
+  ],
 }

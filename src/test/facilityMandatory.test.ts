@@ -94,11 +94,12 @@ const LOTE = {
 } as unknown as LoteProd
 const CROP: CropDraft = {
   code: 'CAC-001',
-  type: 'cacao',
+  type: 'bebidas',
+  name: 'Cacao',
+  location: 'Lote 1',
   variety: '',
   area_hectares: '1.00',
   planting_date: '2026-02-01',
-  status: 'activo',
   facility: null,
   note: '',
 }

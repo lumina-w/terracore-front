@@ -28,7 +28,9 @@ function row(id: string, over: Record<string, unknown> = {}) {
   return {
     id,
     code: id.toUpperCase(),
-    type: 'maiz',
+    type: 'cereales',
+    name: 'Maíz',
+    location: 'Lote 1',
     variety: '',
     area_hectares: '1.00',
     planting_date: '2026-01-01',
@@ -47,11 +49,12 @@ function row(id: string, over: Record<string, unknown> = {}) {
 
 const DRAFT: CropDraft = {
   code: 'CAC-001',
-  type: 'cacao',
+  type: 'bebidas',
+  name: 'Cacao',
+  location: 'Lote 1',
   variety: 'CCN-51',
   area_hectares: '1.75',
   planting_date: '2026-02-01',
-  status: 'activo',
   facility: null,
   note: '',
 }
@@ -76,12 +79,12 @@ describe('useCultivos list', () => {
   })
 
   it('cuts the list by the facility on screen and by the search filters', async () => {
-    await fake.crops.put(row('a', { facility: 'f-1', type: 'cacao' }))
+    await fake.crops.put(row('a', { facility: 'f-1', type: 'bebidas' }))
     await fake.crops.put(row('b', { facility: 'f-2' }))
     await fake.crops.put(row('c', { facility: null }))
     facility.id = 'f-1'
 
-    const { result } = renderHook(() => useCultivos({ type: 'cacao' }))
+    const { result } = renderHook(() => useCultivos({ type: 'bebidas' }))
 
     await waitFor(() => expect(result.current.crops.map((c) => c.id)).toEqual(['a']))
   })
@@ -123,7 +126,7 @@ describe('useCultivos writes', () => {
 
   it('online: a create goes to the API and the server copy lands in Dexie', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
-      jsonResponse(201, { ...row('srv-1', { code: 'CAC-001', type: 'cacao' }) }),
+      jsonResponse(201, { ...row('srv-1', { code: 'CAC-001', type: 'bebidas' }) }),
     )
     const { result } = renderHook(() => useCultivos())
 

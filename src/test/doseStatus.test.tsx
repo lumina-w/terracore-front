@@ -40,7 +40,7 @@ describe('next dose rules, independent of the first dose result', () => {
     expect(nextDoseState(rec('2026-09-01'), TODAY)).toBe('vencida')
     expect(nextDoseState(rec('2026-09-20'), TODAY)).toBe('por-vencer')
     expect(nextDoseState(rec('2027-01-01'), TODAY)).toBe('pendiente')
-    expect(nextDoseState(rec('—'), TODAY)).toBe('sin-fecha')
+    expect(nextDoseState(rec('-'), TODAY)).toBe('sin-fecha')
   })
 
   it('an applied next dose is never due soon either', () => {
@@ -92,7 +92,7 @@ describe('mappers', () => {
       next_dose_applied: true,
     })
     const csv = vacunasToCSV([record], [], [])
-    expect(csv.split('\n')[0]).toContain('Proxima_aplicada')
+    expect(csv.split('\n')[0]).toContain('Próxima dosis aplicada')
     expect(csv.split('\n')[1]).toContain('Sí')
   })
 })
@@ -100,7 +100,8 @@ describe('mappers', () => {
 describe('local dashboard metrics', () => {
   const snap = (vaccines: Record<string, unknown>[]) =>
     ({
-      animals: [],
+      // The vaccines' animal, still in the herd.
+      animals: [{ id: 'a' }],
       supplies: [],
       tools: [],
       batches: [],

@@ -14,6 +14,7 @@ type IconProps = {
 function toPascalCase(name: string) {
   return name
     .split('-')
+    .filter(Boolean)
     .map((p) => p[0].toUpperCase() + p.slice(1))
     .join('')
 }
@@ -27,6 +28,11 @@ export function Icon({
   label,
   ...rest
 }: IconProps) {
+  // A bad name from data or a cast must not take the whole screen down.
+  if (typeof name !== 'string' || !name) {
+    if (import.meta.env.DEV) console.warn('[Icon] expected a lucide icon name, got:', name)
+    return null
+  }
   const C = (Icons as unknown as Record<string, React.ComponentType<LucideProps>>)[
     toPascalCase(name)
   ]

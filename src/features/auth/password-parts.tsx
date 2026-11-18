@@ -4,17 +4,13 @@ import type { ReactNode } from 'react'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/utils'
 
-/** Input look of the login screen: 44px and 10px radius on desktop, 48px and 12px on mobile. */
 export const AUTH_INPUT_CLASS =
   'h-11 rounded-[10px] font-medium max-md:h-12 max-md:rounded-xl max-md:text-base'
 
-/** Input look of the card screens (forgot, reset, temporary password): 48px, 12px radius. */
 export const CARD_INPUT_CLASS = 'h-12 rounded-xl text-base font-medium'
 
-/** Button look of the card screens: 48px, 12px radius, 15px text. */
 export const CARD_BUTTON_CLASS = 'h-12 rounded-xl text-base'
 
-/** One line of the password checklist: green check when met, muted cross otherwise. */
 export function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-xs">
@@ -28,7 +24,6 @@ export function PwRule({ ok, label }: { ok: boolean; label: string }) {
   )
 }
 
-/** Eye button that goes inside `Input`'s `iconRight` to show or hide a password. */
 export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
   return (
     <IconButton
@@ -43,10 +38,6 @@ export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: 
   )
 }
 
-/**
- * Centered card of the standalone auth screens (forgot, reset, temporary password): a 440px card
- * on desktop, full-bleed on mobile.
- */
 export function AuthShell({
   title,
   subtitle,

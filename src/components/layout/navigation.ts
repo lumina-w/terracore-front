@@ -60,22 +60,10 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Inventario',
+    label: 'Operación',
     items: [
       { key: 'animales', label: 'Animales', icon: 'beef', href: '/animales' },
       { key: 'cultivos', label: 'Cultivos', icon: 'sprout', href: '/cultivos' },
-      { key: 'insumos', label: 'Insumos', icon: 'package', href: '/insumos' },
-      {
-        key: 'herramientas',
-        label: 'Herramientas',
-        icon: 'wrench',
-        href: '/herramientas',
-      },
-    ],
-  },
-  {
-    label: 'Operaciones',
-    items: [
       {
         key: 'produccion',
         label: 'Producción',
@@ -91,15 +79,50 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Administración',
+    label: 'Recursos',
     items: [
-      { key: 'usuarios', label: 'Usuarios', icon: 'users', href: '/usuarios' },
-      { key: 'facilities', label: 'Sedes', icon: 'map-pin', href: '/sedes' },
+      {
+        key: 'insumos',
+        label: 'Insumos',
+        icon: 'package',
+        href: '/insumos',
+      },
+      {
+        key: 'herramientas',
+        label: 'Herramientas',
+        icon: 'wrench',
+        href: '/herramientas',
+      },
+    ],
+  },
+  {
+    label: 'Gestión',
+    items: [
       { key: 'finance', label: 'Finanzas', icon: 'dollar-sign', href: '/finanzas' },
+      { key: 'facilities', label: 'Sedes', icon: 'map-pin', href: '/sedes' },
+      { key: 'usuarios', label: 'Usuarios', icon: 'users', href: '/usuarios' },
       { key: 'billing', label: 'Suscripción', icon: 'credit-card', href: '/suscripcion' },
     ],
   },
 ]
+
+/** Key of the module a route belongs to (`/sedes?accesos=1` is `facilities`), as the sidebar highlights it. */
+export function navKeyForRoute(route: string): string {
+  const path = route.split(/[?#]/)[0]
+  for (const group of navGroups)
+    for (const item of group.items)
+      if (path === item.href || path.startsWith(`${item.href}/`)) return item.key
+  return ''
+}
+
+/** Icon of the module a route belongs to (`/sedes?accesos=1` is Sedes), as the menu shows it. */
+export function navIconForRoute(route: string): string | undefined {
+  const path = route.split(/[?#]/)[0]
+  for (const group of navGroups)
+    for (const item of group.items)
+      if (path === item.href || path.startsWith(`${item.href}/`)) return item.icon
+  return undefined
+}
 
 export function getVisibleNavGroups(moduleAccess: ModuleAccess, userRole: string): NavGroup[] {
   return navGroups

@@ -7,7 +7,8 @@
  */
 const WOMPI_PUBLIC_KEY = import.meta.env.VITE_WOMPI_PUBLIC_KEY as string
 const WOMPI_BASE_URL: string =
-  (import.meta.env.VITE_WOMPI_BASE_URL as string) ?? 'https://sandbox.wompi.co/v1'
+  // `||`: an empty build arg arrives as "", which `??` would keep.
+  (import.meta.env.VITE_WOMPI_BASE_URL as string) || 'https://sandbox.wompi.co/v1'
 
 const NO_CONNECTION = 'Sin conexión. Verifica tu red.'
 
@@ -110,8 +111,15 @@ function readDocument(raw: unknown): AcceptanceDocument | null {
 /**
  * Reads the two presigned acceptance tokens and the link of each document.
  *
- * `GET /merchants/info` with the public key in the `x-merchant-public-key`
- * header (the older `GET /merchants/{public_key}` was retired on 2026-10-31).
+ * Asks `GET /merchants/{public_key}` first: a plain GET with no custom header,
+ * so the browser sends it without a CORS preflight. The newer
+ * `GET /merchants/info` takes the key in an `x-merchant-public-key` header, and
+ * Wompi's preflight does not allow that header (its
+ * `Access-Control-Allow-Headers` lists only Content-Type, Authorization and the
+ * AWS ones, checked on 2026-11-12), so from a browser that call never leaves.
+ * It stays as the fallback for when the path endpoint answers 404 or 410
+ * (retired), which is the only case where it can help.
+ *
  * The payer has to accept both documents on screen before the tokens are sent
  * along with the card: Wompi's terms and conditions (`presigned_acceptance`)
  * and the authorization to process personal data
@@ -122,10 +130,15 @@ export async function fetchAcceptanceTokens(): Promise<AcceptanceTokens> {
 
   let res: Response
   try {
-    res = await fetch(`${WOMPI_BASE_URL}/merchants/info`, {
+    res = await fetch(`${WOMPI_BASE_URL}/merchants/${encodeURIComponent(WOMPI_PUBLIC_KEY)}`, {
       method: 'GET',
-      headers: { 'x-merchant-public-key': WOMPI_PUBLIC_KEY },
     })
+    if (res.status === 404 || res.status === 410) {
+      res = await fetch(`${WOMPI_BASE_URL}/merchants/info`, {
+        method: 'GET',
+        headers: { 'x-merchant-public-key': WOMPI_PUBLIC_KEY },
+      })
+    }
   } catch {
     throw new Error(NO_CONNECTION)
   }

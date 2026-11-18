@@ -83,9 +83,16 @@ export function statementFromBackend(b: BackendStatement): Statement {
     supplyExpenses: num(b.supply_expenses),
     productionCosts: num(b.production_costs),
     toolExpenses: pro ? optNum(b.tool_expenses) : null,
+    personnelExpenses: num(b.personnel_expenses),
+    otherExpenses: num(b.other_expenses),
+    cashIn: num(b.cash_in),
+    cashOut: num(b.cash_out),
+    receivable: num(b.receivable),
+    payable: num(b.payable),
     fixedCosts: enterprise ? optNum(b.fixed_costs) : null,
     variableCosts: enterprise ? optNum(b.variable_costs) : null,
     lossTotal: enterprise ? optNum(b.loss_total) : null,
+    costStructure: enterprise ? (b.cost_structure ? mapValues(b.cost_structure) : {}) : null,
     isClosed: Boolean(b.is_closed),
     generatedAt: b.generated_at,
     equityAsOf: b.equity_as_of === 'today' ? 'today' : null,
@@ -135,6 +142,8 @@ export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
     marginPct: b.margin_pct === null ? null : Number(b.margin_pct),
     isOverBudget: Boolean(b.is_over_budget),
     computedAt: b.computed_at,
+    quantity: b.quantity === undefined || b.quantity === null ? null : Number(b.quantity),
+    unitCost: b.unit_cost === undefined || b.unit_cost === null ? null : Number(b.unit_cost),
   }
 }
 
@@ -223,6 +232,7 @@ export function purchaseFromBackend(b: BackendPurchase): Purchase {
         ? itemsTotal(b.items ?? [])
         : num(b.total_amount),
     notes: b.notes ?? '',
+    createdAt: b.created_at ?? '',
     items: (b.items ?? []).map((i) => ({
       supply: i.supply,
       description: i.description ?? '',

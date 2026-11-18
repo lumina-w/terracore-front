@@ -41,10 +41,9 @@ export function colMinWidth(key: string, opts: { numeric?: boolean; kind?: strin
   const k = strip(key).trim()
   if (ACTIONS.test(k)) return COL_MIN_W.actions
   if (CODE.test(k)) return COL_MIN_W.code
-  if (opts.kind === 'daterange' || DATE.test(k)) return COL_MIN_W.date
+  if (opts.kind === 'date' || DATE.test(k)) return COL_MIN_W.date
   if (LONG.test(k)) return COL_MIN_W.long
-  if (opts.numeric || opts.kind === 'range' || opts.kind === 'numrange' || NUMBER.test(k))
-    return COL_MIN_W.number
+  if (opts.numeric || opts.kind === 'number' || NUMBER.test(k)) return COL_MIN_W.number
   if (NAME.test(k)) return COL_MIN_W.name
   return COL_MIN_W.short
 }

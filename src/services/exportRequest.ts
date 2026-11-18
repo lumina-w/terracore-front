@@ -1,6 +1,20 @@
 import { fetchWithAuth, getStoredToken } from './auth'
 import { ownerFromToken } from '@/lib/localData'
 import { isTempId, wasQueued } from '@/lib/pendingActions'
+import { readStatusCache } from '@/lib/statusCache'
+import { isProfessionalOrEnterprise } from '@/lib/plan'
+import { decodeToken } from '@/hooks/useRole'
+
+/**
+ * A Profesional or Enterprise administrator exports without approval
+ * (`needs_approval` in `backend/exports/services.py`). When the server cannot
+ * be asked, this keeps them out of the request modal; the export then has no
+ * server row to consume.
+ */
+function adminSelfApproves(): boolean {
+  const plan = readStatusCache<{ plan?: string }>()?.plan
+  return decodeToken().role === 'admin' && isProfessionalOrEnterprise(plan)
+}
 
 /**
  * What `requestExport` answers. `queued` is true when there was no connection:
@@ -69,14 +83,16 @@ export async function checkExportApproval(
 ): Promise<{ approved: boolean; id: string | null }> {
   try {
     const r = await fetchWithAuth(`/api/v1/exports/check/?module=${module}`)
-    if (!r.ok) return { approved: false, id: null }
+    if (!r.ok)
+      return adminSelfApproves() ? { approved: true, id: null } : { approved: false, id: null }
     const body = (await r.json()) as { approved: boolean; id: string | null }
     rememberApproval(module, body.approved ? body.id : null)
     return body
   } catch {
     // No connection: an approval seen earlier still counts.
     const id = rememberedApproval(module)
-    return id ? { approved: true, id } : { approved: false, id: null }
+    if (id) return { approved: true, id }
+    return { approved: adminSelfApproves(), id: null }
   }
 }
 

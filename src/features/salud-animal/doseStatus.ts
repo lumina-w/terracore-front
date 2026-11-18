@@ -14,7 +14,12 @@
  */
 export type NextDoseState = 'aplicada' | 'vencida' | 'por-vencer' | 'pendiente' | 'sin-fecha'
 
-type DoseLike = { proxima: string; proximaAplicada?: boolean | null }
+/**
+ * `enHato: false` marks a record whose animal left the herd (given de baja,
+ * dead or deleted): its next dose is never given, so it is neither expired nor
+ * due soon, the same rule as the backend's `VaccineRecord.animal_in_herd`.
+ */
+type DoseLike = { proxima: string; proximaAplicada?: boolean | null; enHato?: boolean }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -36,22 +41,31 @@ export function nextDoseDay(r: DoseLike): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : null
 }
 
-/** Not applied and the date has passed. */
-export function isNextDoseExpired(r: DoseLike, today: string = localToday()): boolean {
+function datePassed(r: DoseLike, today: string): boolean {
   const p = nextDoseDay(r)
   return !r.proximaAplicada && p !== null && p < today
 }
 
-/** Not applied and between today and today + `days` (both included). */
+function dateWithin(r: DoseLike, days: number, today: string): boolean {
+  const p = nextDoseDay(r)
+  return !r.proximaAplicada && p !== null && p >= today && p <= addDaysISO(today, days)
+}
+
+/** Not applied, the date has passed and the animal is still in the herd. */
+export function isNextDoseExpired(r: DoseLike, today: string = localToday()): boolean {
+  return r.enHato !== false && datePassed(r, today)
+}
+
+/** Not applied, between today and today + `days` (both included), animal in the herd. */
 export function isNextDoseDueWithin(
   r: DoseLike,
   days: number,
   today: string = localToday(),
 ): boolean {
-  const p = nextDoseDay(r)
-  return !r.proximaAplicada && p !== null && p >= today && p <= addDaysISO(today, days)
+  return r.enHato !== false && dateWithin(r, days, today)
 }
 
+/** The state of the date itself, shown on the record even once its animal left the herd. */
 export function nextDoseState(
   r: DoseLike,
   today: string = localToday(),
@@ -59,8 +73,8 @@ export function nextDoseState(
 ): NextDoseState {
   if (nextDoseDay(r) === null) return 'sin-fecha'
   if (r.proximaAplicada) return 'aplicada'
-  if (isNextDoseExpired(r, today)) return 'vencida'
-  if (isNextDoseDueWithin(r, horizonDays, today)) return 'por-vencer'
+  if (datePassed(r, today)) return 'vencida'
+  if (dateWithin(r, horizonDays, today)) return 'por-vencer'
   return 'pendiente'
 }
 
@@ -69,5 +83,10 @@ export const NEXT_DOSE_LABEL: Record<NextDoseState, string> = {
   vencida: 'Vencida',
   'por-vencer': 'Por vencer',
   pendiente: 'Pendiente',
-  'sin-fecha': '—',
+  'sin-fecha': '-',
+}
+
+/** The next dose still needs attention: overdue, or due within `days`. An applied one never does. */
+export function isNextDoseAlert(r: DoseLike, days = 30, today: string = localToday()): boolean {
+  return isNextDoseExpired(r, today) || isNextDoseDueWithin(r, days, today)
 }

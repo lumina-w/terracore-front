@@ -24,7 +24,7 @@ describe('quantities with up to three decimals', () => {
     expect(fmtQty(0.30000000000000004)).toBe('0,3')
     expect(fmtQty(1500)).toBe('1.500')
     expect(fmtQty(0.125)).toBe('0,125')
-    expect(fmtQty(null)).toBe('—')
+    expect(fmtQty(null)).toBe('-')
   })
 
   it('sends a plain point string', () => {
@@ -61,10 +61,19 @@ describe('quantities with up to three decimals', () => {
 describe('production CSV quantities', () => {
   it('accepts fractional batch and supply quantities', () => {
     const rows = [
-      ['Fecha', 'Producto', 'Cantidad', 'Unidad', 'Horas', 'Costo', 'PrecioVenta', 'Insumos'],
-      ['2026-10-01', 'Leche', '0,5', 'L', '2', '0', '0', 'Concentrado 1,25 kg'],
+      [
+        ...['Nombre', 'Tipo', 'Producto', 'Ubicación', 'Animales', 'Fecha prod.', 'Cantidad'],
+        ...['Unidad', 'Horas', 'Costo extra', 'Precio venta', 'Insumos'],
+      ],
+      [
+        ...['Ordeño', 'Leche', 'Leche entera', 'Sala', 'Lola', '2026-10-01', '0,5'],
+        ...['L', '2', '0', '0', 'Concentrado 1,25 kg'],
+      ],
     ]
-    const out = parseImportRows(rows, [], [])
+    const out = parseImportRows(rows, [], [], {
+      animals: [{ id: 'a-1', code: 'BOV-001', name: 'Lola' }],
+      crops: [],
+    })
     expect(out.errors).toEqual([])
     expect(out.invalid).toEqual([])
     expect(out.valid[0]).toMatchObject({

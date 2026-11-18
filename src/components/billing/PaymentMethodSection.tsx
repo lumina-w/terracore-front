@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { SectionCard } from '@/components/molecules/section-card'
 import { Notice } from '@/components/molecules/notice'
 import { CardForm } from './CardForm'
@@ -9,6 +9,7 @@ import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import type { BillingStatus } from '@/hooks/useBilling'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 interface Props {
   status: BillingStatus
@@ -17,14 +18,13 @@ interface Props {
 }
 
 function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
+  useEscapeToClose(onClose)
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+    <ModalLayer
+      className="z-50 bg-primary-900/40 backdrop-blur-[2px] md:p-6"
+      onBackdropClick={onClose}
     >
-      <div className="bg-card shadow-xl w-full h-full md:rounded-2xl md:max-w-[440px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
+      <div className="bg-card shadow-xl w-full h-full md:rounded-2xl md:max-w-[440px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
@@ -37,9 +37,6 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
               </span>
             </div>
           </div>
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={18} />
-          </IconButton>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <CardForm
@@ -51,14 +48,14 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
           />
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }
 
 /**
  * Wompi tokenizes the card straight from the browser, so nothing here stops a
  * non-admin from submitting `CardForm` before the backend ever sees the
- * request — `payment-method/` POST/DELETE is `IsAdminRole` only, and would
+ * request: `payment-method/` POST/DELETE is `IsAdminRole` only, and would
  * answer 403 after the card was already tokenized. Gating the trigger here
  * means a non-admin never reaches the form at all.
  */
@@ -99,7 +96,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                   iconLeft={<Icon name="credit-card" size={16} />}
                   onClick={requireConnection(() => setShowCardModal(true))}
                 >
-                  Ingresar tarjeta de nuevo
+                  Actualizar tarjeta
                 </Button>
                 <Button
                   variant="danger"
@@ -136,9 +133,9 @@ export function PaymentMethodSection({ status, onChange }: Props) {
             {isAdmin ? (
               <div className="flex items-center gap-2 shrink-0">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="md"
-                  iconLeft={<Icon name="refresh-cw" size={14} />}
+                  iconLeft={<Icon name="credit-card" size={16} />}
                   onClick={requireConnection(() => setShowCardModal(true))}
                 >
                   Actualizar tarjeta
@@ -169,7 +166,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                 variant="primary"
                 size="md"
                 onClick={requireConnection(() => setShowCardModal(true))}
-                iconLeft={<Icon name="plus" size={16} />}
+                iconLeft={<Icon name="credit-card" size={16} />}
               >
                 Agregar tarjeta
               </Button>

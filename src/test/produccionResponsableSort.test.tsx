@@ -47,6 +47,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 // UUIDs in reverse alphabetical order compared to names
@@ -133,6 +134,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete: vi.fn(),
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,

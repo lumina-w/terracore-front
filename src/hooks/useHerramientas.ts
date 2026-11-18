@@ -1,7 +1,12 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Herramienta, BackendTool } from '@/features/herramientas/types'
-import { fromBackend, toBackend } from '@/features/herramientas/herramientasService'
+import {
+  bulkDeleteHerramientas,
+  fromBackend,
+  toBackend,
+} from '@/features/herramientas/herramientasService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
@@ -54,6 +59,7 @@ export function useHerramientas() {
   }
 
   const update = async (h: Herramienta) => {
+    await assertFacilityAllows('tools', h._uuid, 'edit')
     const payload = toBackend(h) as Record<string, unknown>
     await offlineMutation({
       model: 'tools',
@@ -71,6 +77,7 @@ export function useHerramientas() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('tools', uuid, 'delete')
     await offlineMutation({
       model: 'tools',
       operation: 'delete',
@@ -81,5 +88,16 @@ export function useHerramientas() {
     })
   }
 
-  return { herramientas, loading, error: null as string | null, refetch, create, update, remove }
+  const bulkDelete = (uuids: string[]) => bulkDeleteHerramientas(uuids, isOnline)
+
+  return {
+    herramientas,
+    loading,
+    error: null as string | null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkDelete,
+  }
 }

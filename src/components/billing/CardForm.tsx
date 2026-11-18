@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/molecules/notice'
@@ -282,7 +283,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
             </Notice>
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               className="self-start"
               iconLeft={<Icon name="refresh-cw" size={14} />}
               onClick={retryAcceptance}
@@ -339,30 +340,17 @@ export function CardForm({ onSuccess, onCancel }: Props) {
 
       <div className="flex justify-end gap-2 border-t border-border pt-4 max-md:[&>button]:flex-1">
         {onCancel && (
-          <Button
-            type="button"
-            variant="secondary"
-            iconLeft={<Icon name="x" size={16} />}
-            onClick={onCancel}
-            disabled={loadingStep !== null}
-          >
-            Cancelar
-          </Button>
+          <CancelButton type="button" onClick={onCancel} disabled={loadingStep !== null} />
         )}
-        <Button
-          type="submit"
-          loading={loadingStep !== null}
-          disabled={!canSave}
-          iconLeft={<Icon name="save" size={16} />}
-        >
+        <SaveButton type="submit" loading={loadingStep !== null} disabled={!canSave}>
           {loadingStep === 'documents'
             ? 'Actualizando documentos...'
             : loadingStep === 'wompi'
               ? 'Verificando tarjeta...'
               : loadingStep === 'backend'
                 ? 'Guardando...'
-                : 'Guardar tarjeta'}
-        </Button>
+                : 'Guardar cambios'}
+        </SaveButton>
       </div>
       {connectionModal}
     </form>

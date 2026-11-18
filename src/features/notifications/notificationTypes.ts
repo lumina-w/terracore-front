@@ -87,6 +87,7 @@ export const PRIORITY_MAP: Record<string, NotificationPriority> = {
   user_created: 'operational',
   user_updated: 'operational',
   user_deleted: 'critical',
+  password_changed: 'operational',
   // Finanzas
   supplier_created: 'operational',
   supplier_updated: 'operational',
@@ -104,6 +105,8 @@ export const PRIORITY_MAP: Record<string, NotificationPriority> = {
   payment_method_updated: 'info',
   payment_approved: 'info',
   payment_declined: 'critical',
+  verification_approved: 'info',
+  verification_rejected: 'critical',
 }
 
 export function getNotificationPriority(type: string): NotificationPriority {
@@ -111,9 +114,10 @@ export function getNotificationPriority(type: string): NotificationPriority {
 }
 
 export const PRIORITY_STYLE: Record<NotificationPriority, { bg: string; dot: string }> = {
-  critical: { bg: 'bg-red-50/50', dot: 'bg-red-400' },
-  operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info: { bg: 'bg-muted/60', dot: 'bg-slate-400' },
+  // Row tint of an unread notification: a step darker than the hover, so it reads apart.
+  critical: { bg: 'bg-red-100/60', dot: 'bg-red-400' },
+  operational: { bg: 'bg-orange-100/60', dot: 'bg-orange-400' },
+  info: { bg: 'bg-muted', dot: 'bg-slate-400' },
 }
 
 // csv_export_completado is deliberately absent: NotificationDetailModal builds
@@ -147,9 +151,9 @@ export const TYPE_TITLE: Record<string, string> = {
   export_request_pending: 'Solicitud de exportación pendiente',
   export_request_approved: 'Exportación aprobada',
   export_request_rejected: 'Exportación rechazada',
-  trial_10_days: 'Trial: 10 días restantes',
-  trial_5_days: 'Trial: 5 días restantes',
-  trial_expired: 'Trial expirado',
+  trial_10_days: 'Prueba gratuita: 10 días restantes',
+  trial_5_days: 'Prueba gratuita: 5 días restantes',
+  trial_expired: 'Prueba gratuita terminada',
   plan_recommended: 'Plan recomendado',
   welcome: 'Bienvenido a TerraCore',
   crop_created: 'Cultivo registrado',
@@ -163,6 +167,7 @@ export const TYPE_TITLE: Record<string, string> = {
   user_created: 'Usuario creado',
   user_updated: 'Usuario actualizado',
   user_deleted: 'Usuario eliminado',
+  password_changed: 'Contraseña actualizada',
   supplier_created: 'Proveedor registrado',
   supplier_updated: 'Proveedor actualizado',
   supplier_deleted: 'Proveedor eliminado',
@@ -178,6 +183,8 @@ export const TYPE_TITLE: Record<string, string> = {
   payment_method_updated: 'Método de pago actualizado',
   payment_approved: 'Pago aprobado',
   payment_declined: 'Pago rechazado',
+  verification_approved: 'Verificación aprobada',
+  verification_rejected: 'Verificación rechazada',
 }
 
 // ── Module, icon and color ────────────────────────────────────────────────────
@@ -268,6 +275,7 @@ export const TYPE_META: Record<string, NotificationTypeMeta> = {
   user_created: { module: 'usuarios', icon: 'user-plus', tone: 'info' },
   user_updated: { module: 'usuarios', icon: 'user', tone: 'info' },
   user_deleted: { module: 'usuarios', icon: 'user-minus', tone: 'info' },
+  password_changed: { module: 'usuarios', icon: 'key-round', tone: 'info' },
   // Finanzas
   supplier_created: { module: 'finanzas', icon: 'truck', tone: 'muted' },
   supplier_updated: { module: 'finanzas', icon: 'truck', tone: 'muted' },
@@ -285,6 +293,8 @@ export const TYPE_META: Record<string, NotificationTypeMeta> = {
   payment_method_updated: { module: 'suscripcion', icon: 'credit-card', tone: 'info' },
   payment_approved: { module: 'suscripcion', icon: 'check', tone: 'success' },
   payment_declined: { module: 'suscripcion', icon: 'x-circle', tone: 'destructive' },
+  verification_approved: { module: 'empresa', icon: 'shield-check', tone: 'success' },
+  verification_rejected: { module: 'empresa', icon: 'shield-alert', tone: 'destructive' },
   // Trial / plan
   trial_10_days: { module: 'suscripcion', icon: 'clock', tone: 'warning' },
   trial_5_days: { module: 'suscripcion', icon: 'clock', tone: 'orange' },
@@ -401,4 +411,21 @@ export function getNotificationText(n: {
 }): string {
   if (n.message && n.message.trim()) return n.message
   return getActivitySummary(n.type, n.metadata) ?? getNotificationTitle(n.type, n.titulo)
+}
+
+/**
+ * Every list of notifications on screen (the bell, the Notificaciones page) hears
+ * when one of them marks notifications as read, so the unread rows and counts
+ * change everywhere at once, with no reload. `ids` absent means all of them.
+ */
+export const NOTIFICATIONS_READ_EVENT = 'tc:notifications-read'
+
+export function announceNotificationsRead(ids?: string[]) {
+  window.dispatchEvent(new CustomEvent(NOTIFICATIONS_READ_EVENT, { detail: { ids } }))
+}
+
+export function onNotificationsRead(handler: (ids: string[] | undefined) => void): () => void {
+  const listener = (e: Event) => handler((e as CustomEvent<{ ids?: string[] }>).detail?.ids)
+  window.addEventListener(NOTIFICATIONS_READ_EVENT, listener)
+  return () => window.removeEventListener(NOTIFICATIONS_READ_EVENT, listener)
 }

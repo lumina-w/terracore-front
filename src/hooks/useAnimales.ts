@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback, useRef } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Animal, BackendAnimal } from '@/features/animales/types'
 import {
@@ -24,7 +25,7 @@ export type BulkDeleteResult = { deleted_count: number; message: string }
 // Fields a numeric `ordering` value can sort by: everything else compares as
 // text. Matches the shape stored in Dexie (BackendAnimal), not the mapped
 // display fields the table shows.
-const NUMERIC_ORDER_FIELDS = new Set(['weight_kg', 'purchase_price'])
+const NUMERIC_ORDER_FIELDS = new Set(['weight_kg', 'purchase_price', 'sale_value'])
 
 /**
  * Same semantics as `back/animals/services.py::get_filtered_animals`, applied
@@ -72,6 +73,13 @@ export function applyAnimalFilters(
     )
   }
 
+  // The Sede column filter (facility ids). Not `facility`: that one is the
+  // single sede picked in the header.
+  const sedes = params.getAll('facility_in')
+  if (sedes.length > 0) {
+    filtered = filtered.filter((a) => sedes.includes(String(a.facility ?? '')))
+  }
+
   const breeds = params.getAll('breed')
   if (breeds.length > 0) {
     filtered = filtered.filter((a) =>
@@ -82,6 +90,26 @@ export function applyAnimalFilters(
       ),
     )
   }
+
+  const species = params.getAll('species').map((x) => x.toLowerCase())
+  if (species.length > 0)
+    filtered = filtered.filter((a) => species.includes(String(a.species ?? '').toLowerCase()))
+
+  const purposes = params.getAll('purpose')
+  if (purposes.length > 0)
+    filtered = filtered.filter((a) => (a.purposes ?? []).some((x) => purposes.includes(x)))
+
+  const mother = params.get('mother')?.trim().toLowerCase()
+  if (mother) {
+    const byId = new Map(rows.map((a) => [a.id, a]))
+    filtered = filtered.filter((a) => {
+      const m = a.mother ? byId.get(a.mother) : undefined
+      return !!m && `${m.code} ${m.name}`.toLowerCase().includes(mother)
+    })
+  }
+
+  const sexes = params.getAll('sex')
+  if (sexes.length > 0) filtered = filtered.filter((a) => sexes.includes(String(a.sex ?? '')))
 
   const weightMin = params.get('weight_min')
   if (weightMin) filtered = filtered.filter((a) => Number(a.weight_kg ?? 0) >= Number(weightMin))
@@ -100,6 +128,28 @@ export function applyAnimalFilters(
   if (birthMin) filtered = filtered.filter((a) => (a.birth_date ?? '') >= birthMin)
   const birthMax = params.get('birth_date_max')
   if (birthMax) filtered = filtered.filter((a) => (a.birth_date ?? '') <= birthMax)
+
+  const between = (min: string, max: string, of: (a: BackendAnimal) => string) => {
+    const lo = params.get(min)
+    if (lo) filtered = filtered.filter((a) => of(a) !== '' && of(a) >= lo)
+    const hi = params.get(max)
+    if (hi) filtered = filtered.filter((a) => of(a) !== '' && of(a) <= hi)
+  }
+  between('acquired_at_min', 'acquired_at_max', (a) => String(a.acquired_at ?? ''))
+  between('exited_at_min', 'exited_at_max', (a) => String(a.exited_at ?? ''))
+  const saleMin = params.get('sale_value_min')
+  if (saleMin)
+    filtered = filtered.filter(
+      (a) => a.sale_value != null && Number(a.sale_value) >= Number(saleMin),
+    )
+  const saleMax = params.get('sale_value_max')
+  if (saleMax)
+    filtered = filtered.filter(
+      (a) => a.sale_value != null && Number(a.sale_value) <= Number(saleMax),
+    )
+  const reasons = params.getAll('exit_reason')
+  if (reasons.length > 0)
+    filtered = filtered.filter((a) => reasons.includes(String(a.exit_reason ?? '')))
 
   const newMonth = params.get('new_month') === 'true'
   const createdMonth =
@@ -122,9 +172,17 @@ export function applyAnimalFilters(
     const desc = ordering.startsWith('-')
     const field = (desc ? ordering.slice(1) : ordering) as keyof BackendAnimal
     const numeric = NUMERIC_ORDER_FIELDS.has(field)
+    const codeOf = new Map(rows.map((a) => [a.id, a.code]))
+    const nameOf = new Map(rows.map((a) => [a.id, a.name]))
+    const valueOf = (a: BackendAnimal) => {
+      const f = field as string
+      if (f === 'mother__code') return a.mother ? codeOf.get(a.mother) : ''
+      if (f === 'mother__name') return a.mother ? nameOf.get(a.mother) : ''
+      return a[field]
+    }
     filtered = [...filtered].sort((a, b) => {
-      const av = a[field]
-      const bv = b[field]
+      const av = valueOf(a)
+      const bv = valueOf(b)
       const cmp = numeric
         ? Number(av ?? 0) - Number(bv ?? 0)
         : String(av ?? '').localeCompare(String(bv ?? ''), 'es')
@@ -166,7 +224,7 @@ export function useAnimales() {
   }, [])
 
   const refetch = useCallback(() => {
-    // useLiveQuery auto-refreshes — just re-apply filters
+    // useLiveQuery auto-refreshes: just re-apply filters
     setActiveParams(new URLSearchParams(lastQuery.current))
   }, [])
 
@@ -193,6 +251,7 @@ export function useAnimales() {
   }
 
   const update = async (a: Animal) => {
+    await assertFacilityAllows('animals', a._uuid, 'edit')
     const payload = toBackend(a) as Record<string, unknown>
     await offlineMutation({
       model: 'animals',
@@ -227,12 +286,21 @@ export function useAnimales() {
   }
 
   /** Dar de baja: reason, sale value and date go together. Never a delete. */
-  const registerExit = (uuid: string, exit: ExitInput) => patch(uuid, exitPayload(exit))
+  const registerExit = async (uuid: string, exit: ExitInput) => {
+    await assertFacilityAllows('animals', uuid, 'edit')
+    const row = await db.animals.get(uuid)
+    await patch(uuid, exitPayload(exit, row?.health_status as string | undefined))
+  }
 
   /** Revertir baja: clears the three exit fields. */
-  const revertExit = (uuid: string) => patch(uuid, revertExitPayload())
+  const revertExit = async (uuid: string) => {
+    await assertFacilityAllows('animals', uuid, 'edit')
+    const row = await db.animals.get(uuid)
+    await patch(uuid, revertExitPayload(row as Record<string, unknown> | undefined))
+  }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('animals', uuid, 'delete')
     await offlineMutation({
       model: 'animals',
       operation: 'delete',

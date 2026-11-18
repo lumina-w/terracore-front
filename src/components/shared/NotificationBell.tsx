@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ArrowRight, Bell, CheckCheck } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -45,6 +45,7 @@ export function NotificationBell() {
       <IconButton
         variant="ghost"
         onClick={handleOpen}
+        data-tour="notifications"
         className="relative"
         aria-label="Notificaciones"
       >
@@ -58,11 +59,13 @@ export function NotificationBell() {
         <div className="absolute top-full right-0 z-[300] mt-2 flex max-h-[480px] w-[340px] animate-tc-fade-up flex-col overflow-hidden rounded-xl border border-border bg-white shadow-xl max-md:fixed max-md:inset-x-4 max-md:top-16 max-md:w-auto">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="text-md font-semibold text-foreground">Notificaciones</span>
-            {notifications.some((n) => !n.read) && (
-              <TextAction icon={<CheckCheck size={14} />} onClick={() => markRead()}>
-                Marcar todas como leídas
-              </TextAction>
-            )}
+            <TextAction
+              icon={<CheckCheck size={14} />}
+              disabled={!notifications.some((n) => !n.read)}
+              onClick={() => markRead()}
+            >
+              Marcar todas como leídas
+            </TextAction>
           </div>
 
           <div className="max-h-[360px] flex-1 overflow-y-auto">
@@ -77,7 +80,7 @@ export function NotificationBell() {
 
           <div className="flex shrink-0 justify-center border-t border-border bg-background px-4 py-2.5">
             <TextAction
-              icon={<ArrowRight size={14} />}
+              icon={<Bell size={14} />}
               onClick={() => {
                 setOpen(false)
                 navigate('/actividad')

@@ -21,14 +21,22 @@ type FetchFn = (url: string, options?: RequestInit) => Promise<Response>
  */
 export const SYNC_MODELS = [
   'facilities',
+  'locations',
   'crops',
   'suppliers',
   'animals',
   'supplies',
   'tools',
+  'tool_maintenances',
   'production_batches',
+  'batch_movements',
   'vaccine_records',
   'purchases',
+  'workers',
+  'sales',
+  'expenses',
+  'work_logs',
+  'payments',
   'losses',
 ] as const satisfies readonly SyncModelKey[]
 export type SyncModel = (typeof SYNC_MODELS)[number]
@@ -417,13 +425,13 @@ async function pullOnce(fetch: FetchFn, full: boolean): Promise<PullRun> {
           const serverVer: number = record.version ?? 0
           const localVer: number = local.version ?? 0
           if (serverVer >= localVer) {
-            // Server wins — overwrite local, remove from outbox
+            // Server wins: overwrite local, remove from outbox
             await t.put({ ...record, _dirty: false, _synced_at: now })
             await removeFromOutbox(model, record.id)
             if (model === 'supplies') incorporated.add(record.id)
             counts[model]++
           }
-          // else client wins — keep local, will push later
+          // else client wins: keep local, will push later
         }
       }
     }

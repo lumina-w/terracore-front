@@ -18,6 +18,7 @@ export function isBlank(v: unknown): boolean {
   if (v === null || v === undefined) return true
   if (typeof v === 'string') return v.trim() === ''
   if (typeof v === 'number') return Number.isNaN(v)
+  if (Array.isArray(v)) return v.length === 0
   return false
 }
 

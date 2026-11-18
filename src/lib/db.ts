@@ -83,14 +83,22 @@ interface LocalVaccineRecord extends SyncBase {
  */
 type SyncModelKey =
   | 'facilities'
+  | 'locations'
   | 'crops'
   | 'suppliers'
   | 'animals'
   | 'supplies'
   | 'tools'
+  | 'tool_maintenances'
   | 'production_batches'
+  | 'batch_movements'
   | 'vaccine_records'
   | 'purchases'
+  | 'workers'
+  | 'sales'
+  | 'expenses'
+  | 'work_logs'
+  | 'payments'
   | 'losses'
 
 /** Crop as `/sync/` and `/crops/` carry it (REST field names). */
@@ -153,6 +161,91 @@ interface LocalLoss extends SyncBase {
   supply: string | null
   quantity: string | number | null
   created_at: string
+  [key: string]: unknown
+}
+
+/**
+ * The money records of Finanzas (Semilla): who works on the farm, the
+ * expenses and sales, the hours worked and the payments that settle them. REST
+ * field names, as `/sync/` carries them.
+ */
+interface LocalWorker extends SyncBase {
+  name: string
+  facility: string | null
+  pay_type: string
+  is_active: boolean
+  [key: string]: unknown
+}
+
+interface LocalExpense extends SyncBase {
+  category: string
+  description: string
+  facility: string | null
+  date: string
+  amount: string | number
+  batch: string | null
+  health_events: string[]
+  [key: string]: unknown
+}
+
+interface LocalWorkLog extends SyncBase {
+  worker: string
+  facility: string | null
+  date: string
+  hours: string | number
+  activity: string
+  [key: string]: unknown
+}
+
+interface LocalSale extends SyncBase {
+  date: string
+  facility: string | null
+  batch: string | null
+  product: string
+  quantity: string | number
+  unit_price: string | number
+  total: string | number
+  [key: string]: unknown
+}
+
+/** Exit or stock adjustment of a production batch (REST field names). */
+/** One maintenance of a tool (`/inventory/tool-maintenances/`), Profesional and above. */
+interface LocalToolMaintenance extends SyncBase {
+  tool: string
+  date: string
+  cost: string | number
+  notes: string
+  created_by?: string | null
+  created_at?: string
+  [key: string]: unknown
+}
+
+interface LocalBatchMovement extends SyncBase {
+  batch: string
+  kind: 'salida' | 'ajuste'
+  reason: string
+  reason_detail: string
+  quantity: string | number
+  date: string
+  note: string
+  [key: string]: unknown
+}
+
+/** A place inside a facility (Potrero 1, Gallinero 2): the shared catalog. */
+interface LocalLocation extends SyncBase {
+  facility: string
+  name: string
+  [key: string]: unknown
+}
+
+interface LocalPayment extends SyncBase {
+  direction: 'cobro' | 'pago'
+  facility: string | null
+  sale: string | null
+  expense: string | null
+  purchase: string | null
+  date: string
+  amount: string | number
   [key: string]: unknown
 }
 
@@ -313,10 +406,18 @@ class TerraCoreDexie extends Dexie {
   suppliers!: Table<LocalSupplier>
   purchases!: Table<LocalPurchase>
   losses!: Table<LocalLoss>
+  workers!: Table<LocalWorker>
+  sales!: Table<LocalSale>
+  expenses!: Table<LocalExpense>
+  work_logs!: Table<LocalWorkLog>
+  payments!: Table<LocalPayment>
+  batch_movements!: Table<LocalBatchMovement>
+  locations!: Table<LocalLocation>
   pending_actions!: Table<PendingAction>
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
   tools!: Table<LocalTool>
+  tool_maintenances!: Table<LocalToolMaintenance>
   production_batches!: Table<LocalProductionBatch>
   vaccine_records!: Table<LocalVaccineRecord>
   outbox!: Table<OutboxEntry>
@@ -366,11 +467,34 @@ class TerraCoreDexie extends Dexie {
     this.version(6).stores({
       local_effects: 'id, source_id, state',
     })
+    // Version 7: the money records of Finanzas. New tables only, filled by one
+    // full pull, like version 5.
+    this.version(7).stores({
+      workers: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+      sales: 'id, tenant, updated_at, deleted_at, _dirty, facility, batch',
+      expenses: 'id, tenant, updated_at, deleted_at, _dirty, facility, batch',
+      work_logs: 'id, tenant, updated_at, deleted_at, _dirty, facility, worker',
+      payments: 'id, tenant, updated_at, deleted_at, _dirty, sale, expense, purchase',
+    })
+    this.version(7).upgrade(requestFullPullOnUpgrade)
+    // Version 8: batch exits and adjustments, and the catalog of places of each
+    // facility. New tables only, filled by one full pull.
+    this.version(8).stores({
+      batch_movements: 'id, tenant, updated_at, deleted_at, _dirty, batch',
+      locations: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+    })
+    this.version(8).upgrade(requestFullPullOnUpgrade)
+    // Version 9: the maintenance history of the tools. New table, filled by one full pull.
+    this.version(9).stores({
+      tool_maintenances: 'id, tenant, updated_at, deleted_at, _dirty, tool',
+    })
+    this.version(9).upgrade(requestFullPullOnUpgrade)
   }
 }
 
 export const db = new TerraCoreDexie()
 export type {
+  LocalToolMaintenance,
   LocalAnimal,
   LocalSupply,
   LocalTool,
@@ -381,6 +505,13 @@ export type {
   LocalSupplier,
   LocalPurchase,
   LocalLoss,
+  LocalWorker,
+  LocalSale,
+  LocalExpense,
+  LocalWorkLog,
+  LocalPayment,
+  LocalBatchMovement,
+  LocalLocation,
   SyncModelKey,
   PendingAction,
   OutboxEntry,

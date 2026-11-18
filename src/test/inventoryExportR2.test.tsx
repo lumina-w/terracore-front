@@ -60,6 +60,7 @@ import { InsumosPage } from '@/features/insumos/insumos-page'
 import { HerramientasPage } from '@/features/herramientas/herramientas-page'
 import type { Insumo } from '@/features/insumos/types'
 import type { Herramienta } from '@/features/herramientas/types'
+import { openImportExport } from './importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 
@@ -121,6 +122,7 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkDelete: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',
@@ -148,6 +150,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
     it(`${page.name}: opens the export-request modal when not yet approved, no auto-approval`, async () => {
       vi.mocked(checkExportApproval).mockResolvedValue({ approved: false, id: null })
       renderPage(page.render())
+      await openImportExport()
       await userEvent.click(await screen.findByText('Exportar CSV'))
       await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith(page.module))
       await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
@@ -158,6 +161,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
     it(`${page.name}: downloads and consumes the approval once the backend approved it, without self-approving`, async () => {
       vi.mocked(checkExportApproval).mockResolvedValue({ approved: true, id: 'exp-1' })
       renderPage(page.render())
+      await openImportExport()
       await userEvent.click(await screen.findByText('Exportar CSV'))
       await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith(page.module))
       await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))

@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
+import { ModalLayer } from '@/components/molecules/modal-layer'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
-import { X, ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
+import { ArrowRight, Clock, FileDown, Loader2, Check, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { withSearch } from '@/hooks/useInitialSearch'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
 import { ApiError, throwApiError } from '@/lib/apiError'
@@ -9,8 +13,9 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
+import { CancelButton, DeleteButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
+import { navIconForRoute } from '@/components/layout/navigation'
 import { Notice } from '@/components/molecules/notice'
 import {
   ACTIVITY_MODULE_LABEL,
@@ -25,6 +30,7 @@ import {
   PRIORITY_STYLE,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
+import { useToast } from '@/hooks/useToast'
 
 const PRIORITY_LABEL: Record<NotificationPriority, string> = {
   critical: 'Crítica',
@@ -62,8 +68,8 @@ const MODULE_ROUTE: Record<string, string> = {
   facility_created: '/sedes',
   facility_updated: '/sedes',
   facility_deleted: '/sedes',
-  facility_access_granted: '/sedes/permisos',
-  facility_access_revoked: '/sedes/permisos',
+  facility_access_granted: '/sedes?accesos=1',
+  facility_access_revoked: '/sedes?accesos=1',
   user_created: '/usuarios',
   user_updated: '/usuarios',
   user_deleted: '/usuarios',
@@ -81,12 +87,19 @@ const MODULE_ROUTE: Record<string, string> = {
   payment_method_updated: '/suscripcion',
   payment_approved: '/suscripcion',
   payment_declined: '/suscripcion',
-  csv_import_request: '/actividad',
-  csv_import_approved: '/actividad',
-  csv_import_rejected: '/actividad',
-  export_request_pending: '/actividad',
-  export_request_approved: '/actividad',
-  export_request_rejected: '/actividad',
+}
+
+/**
+ * Imports and exports speak of a module's records, not of a record of their own:
+ * the button goes to that module (`metadata.module`), never back to Notificaciones.
+ */
+const ACTIVITY_MODULE_ROUTE: Record<string, string> = {
+  animales: '/animales',
+  cultivos: '/cultivos',
+  insumos: '/insumos',
+  herramientas: '/herramientas',
+  produccion: '/produccion',
+  salud: '/salud-animal',
 }
 
 // ── field schemas (ordered, no nombre/name/id) ────────────────────────────────
@@ -115,7 +128,7 @@ const ALWAYS_EXCLUDE = new Set([
 
 const MODEL_FIELDS: Record<string, FieldDef[]> = {
   animal: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'raza', label: 'Raza' },
     { key: 'peso_kg', label: 'Peso', fmt: 'qty' },
@@ -125,7 +138,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'precio_compra', label: 'Precio de compra', fmt: 'currency' },
   ],
   supply: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'categoria', label: 'Categoría' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
     { key: 'cantidad_minima', label: 'Stock mínimo', fmt: 'qty' },
@@ -134,14 +147,14 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'ultima_compra', label: 'Última compra', fmt: 'date' },
   ],
   tool: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'condicion', label: 'Condición' },
     { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
     { key: 'costo_adquisicion', label: 'Costo de adquisición', fmt: 'currency' },
     { key: 'costo_mantenimiento', label: 'Costo de mantenimiento', fmt: 'currency' },
   ],
   batch: [
-    { key: 'codigo_lote', label: 'Código de lote' },
+    { key: 'codigo_lote', label: 'ID de lote' },
     { key: 'fecha', label: 'Fecha', fmt: 'date' },
     { key: 'tipo_producto', label: 'Tipo de producto' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
@@ -166,7 +179,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'estado', label: 'Estado' },
   ],
   crop: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'variedad', label: 'Variedad' },
     { key: 'area_hectareas', label: 'Área (ha)', fmt: 'qty' },
@@ -286,6 +299,12 @@ const COP = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 })
 
+/** The module in "Ir a ...", short enough that the action stays within three words. */
+const GO_LABEL: Record<string, string> = {
+  'Exportación CSV': 'Exportaciones',
+  'Importación CSV': 'Importaciones',
+}
+
 const MODULE_DISPLAY: Record<string, string> = {
   ...ACTIVITY_MODULE_LABEL,
   sedes: 'Sedes',
@@ -314,7 +333,7 @@ function cap(str: string): string {
 }
 
 function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
-  if (v === null || v === undefined || v === '') return '—'
+  if (v === null || v === undefined || v === '') return '-'
   if (typeof v === 'boolean') return v ? 'Sí' : 'No'
   const str = String(v)
   if (fmt === 'currency') {
@@ -454,14 +473,26 @@ interface Props {
    * confirm step and surfaces a failure.
    */
   onDelete?: (id: string) => Promise<void>
+  /**
+   * Runs instead of `onClose` when the user follows "Ir a …", so a caller that
+   * opened this modal from a panel (the bell) can close that panel too.
+   */
+  onNavigate?: () => void
 }
 
-export function NotificationDetailModal({ notification: initial, onClose, onDelete }: Props) {
+export function NotificationDetailModal({
+  notification: initial,
+  onClose,
+  onDelete,
+  onNavigate,
+}: Props) {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
   const [notif, setNotif] = useState<AppNotification>(initial)
   const [loading, setLoading] = useState(true)
   const [actionBusy, setActionBusy] = useState(false)
+  const showToast = useToast()
+  useEscapeToClose(onClose)
   const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -509,8 +540,10 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
     try {
       await approveExport(exportId)
       setActionDone('approved')
-    } catch {
+      showToast('Exportación aprobada')
+    } catch (e) {
       setActionBusy(false)
+      showToast(e instanceof Error ? e.message : 'No se pudo aprobar la exportación', 'error')
     }
   }
 
@@ -520,8 +553,10 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
     try {
       await rejectExport(exportId)
       setActionDone('rejected')
-    } catch {
+      showToast('Exportación rechazada')
+    } catch (e) {
       setActionBusy(false)
+      showToast(e instanceof Error ? e.message : 'No se pudo rechazar la exportación', 'error')
     }
   }
 
@@ -574,7 +609,17 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
   const isUpdate = notif.type.endsWith('_updated')
   const visibleKeys = Object.keys(meta).filter((k) => !ALWAYS_EXCLUDE.has(k))
   const hasDetail = visibleKeys.length > 0 || items.length > 0
-  const route = MODULE_ROUTE[notif.type]
+  const activityModule = typeof meta.module === 'string' ? meta.module : undefined
+  const activityRoute = activityModule ? ACTIVITY_MODULE_ROUTE[activityModule] : undefined
+  const route = activityRoute ?? MODULE_ROUTE[notif.type]
+  // "Ir a ..." lands on the list searched for the record; a deleted one, a group or an
+  // import has no single record left to find.
+  const recordTerm =
+    notif.type.endsWith('_deleted') || isGroupedActivity(meta) || isImportActivity(notif.type, meta)
+      ? null
+      : [meta.codigo, meta.codigo_lote, meta.code, meta.nombre, meta.name].find(
+          (v): v is string => typeof v === 'string' && v.trim() !== '',
+        )
 
   const MODULE_LABEL = ACTIVITY_MODULE_LABEL
   function getTitle(): string {
@@ -596,25 +641,17 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
   const priority = getNotificationPriority(notif.type)
   const moduleKey = getNotificationModule(notif.type)
   const moduleLabel = moduleKey ? MODULE_DISPLAY[moduleKey] : undefined
+  const routeLabel =
+    activityRoute && activityModule ? ACTIVITY_MODULE_LABEL[activityModule] : moduleLabel
   const showApproval = isAdmin && isPendingExport && !actionDone
 
   const spinner = <Loader2 size={16} className="animate-spin" />
 
   return (
-    <div
-      className="fixed inset-0 z-[400] flex items-end justify-center bg-primary-900/[0.36] md:items-center md:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="flex max-h-[90dvh] w-full max-w-[480px] animate-tc-fade-up flex-col rounded-t-3xl bg-white shadow-xl md:rounded-2xl">
-        <span
-          aria-hidden="true"
-          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border md:hidden"
-        />
-
+    <ModalLayer className="z-[400] bg-primary-900/40 p-4" onBackdropClick={onClose}>
+      <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-[480px] flex-col rounded-2xl bg-white shadow-xl">
         {/* Header */}
-        <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5 max-md:pt-3">
+        <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5">
           <span
             className={cn(
               'flex size-11 shrink-0 items-center justify-center rounded-xl',
@@ -637,21 +674,6 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {loading && <Loader2 size={14} className="animate-spin text-muted-foreground" />}
-            {onDelete && (
-              <IconButton
-                aria-label="Eliminar notificación"
-                onClick={() => {
-                  setDeleteError(null)
-                  setConfirmingDelete(true)
-                }}
-                className="hover:bg-destructive-100! hover:text-destructive-900!"
-              >
-                <Trash2 size={16} />
-              </IconButton>
-            )}
-            <IconButton aria-label="Cerrar" onClick={onClose}>
-              <X size={16} />
-            </IconButton>
           </div>
         </div>
 
@@ -667,26 +689,18 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                 ¿Eliminar esta notificación? No podrás deshacerlo.
               </p>
               <div className="flex gap-2">
-                <Button
-                  variant="secondary"
+                <CancelButton
                   size="sm"
                   onClick={() => setConfirmingDelete(false)}
                   disabled={deleteBusy}
-                  iconLeft={<X size={14} />}
                   className="flex-1"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="danger"
+                />
+                <DeleteButton
                   size="sm"
                   onClick={handleDelete}
-                  disabled={deleteBusy}
-                  iconLeft={deleteBusy ? spinner : <Trash2 size={14} />}
+                  loading={deleteBusy}
                   className="flex-1"
-                >
-                  Eliminar
-                </Button>
+                />
               </div>
             </div>
           )}
@@ -730,15 +744,15 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (
             <div className="flex flex-col gap-3">
-              <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+              <div className="h-3 w-16 tc-skeleton rounded" />
               <div className="overflow-hidden rounded-xl border border-border">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
                     className="flex gap-3 border-b border-muted px-3.5 py-2.5 last:border-b-0"
                   >
-                    <div className="h-3 w-28 shrink-0 animate-pulse rounded bg-muted" />
-                    <div className="h-3 flex-1 animate-pulse rounded bg-muted" />
+                    <div className="h-3 w-28 shrink-0 tc-skeleton rounded" />
+                    <div className="h-3 flex-1 tc-skeleton rounded" />
                   </div>
                 ))}
               </div>
@@ -794,8 +808,19 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
         </div>
 
         {/* Footer */}
-        {(showApproval || route) && (
+        {
           <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-background px-[22px] py-3.5">
+            <ModalCloseButton onClick={onClose} />
+            {onDelete && (
+              <DeleteButton
+                aria-label="Eliminar notificación"
+                disabled={confirmingDelete}
+                onClick={() => {
+                  setDeleteError(null)
+                  setConfirmingDelete(true)
+                }}
+              />
+            )}
             {showApproval ? (
               <>
                 <Button
@@ -819,19 +844,25 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
               route && (
                 <Button
                   variant="primary"
-                  iconLeft={<ArrowRight size={16} />}
+                  iconLeft={
+                    navIconForRoute(route) ? (
+                      <Icon name={navIconForRoute(route)!} size={16} />
+                    ) : (
+                      <ArrowRight size={16} />
+                    )
+                  }
                   onClick={() => {
-                    onClose()
-                    navigate(route)
+                    ;(onNavigate ?? onClose)()
+                    navigate(withSearch(route, recordTerm))
                   }}
                 >
-                  {moduleLabel ? `Ir a ${moduleLabel}` : 'Ver en módulo'}
+                  {routeLabel ? `Ir a ${GO_LABEL[routeLabel] ?? routeLabel}` : 'Ir al módulo'}
                 </Button>
               )
             )}
           </div>
-        )}
+        }
       </div>
-    </div>
+    </ModalLayer>
   )
 }

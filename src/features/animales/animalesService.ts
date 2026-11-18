@@ -14,7 +14,7 @@ import { db } from '@/lib/db'
 
 const BASE = '/api/v1/animals'
 
-const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
+export const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   bovino: 'Bovino',
   porcino: 'Porcino',
   ovino: 'Ovino',
@@ -24,7 +24,7 @@ const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   otro: 'Otro',
 }
 
-const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
+export const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
   Bovino: 'bovino',
   Porcino: 'porcino',
   Ovino: 'ovino',
@@ -57,6 +57,10 @@ export function fromBackend(b: BackendAnimal): Animal {
     nombre: b.name,
     tipo: TYPE_MAP[(b.type ?? '').toLowerCase() as BackendAnimal['type']] ?? 'Otro',
     raza: b.breed,
+    sexo: b.sex === 'macho' ? 'Macho' : b.sex === 'hembra' ? 'Hembra' : '',
+    especie: b.species ?? '',
+    finalidades: b.purposes ?? [],
+    madre: b.mother ?? null,
     nacimiento: b.birth_date ?? '',
     peso: Number(b.weight_kg ?? 0),
     salud:
@@ -69,6 +73,8 @@ export function fromBackend(b: BackendAnimal): Animal {
     exit_reason: b.exit_reason ?? null,
     sale_value: b.sale_value != null ? Number(b.sale_value) : null,
     exited_at: b.exited_at ?? null,
+    exit_note: b.exit_note ?? '',
+    health_before_exit: b.health_before_exit ?? '',
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
@@ -81,6 +87,11 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     name: a.nombre,
     type: a.tipo != null ? TYPE_MAP_INV[a.tipo] : undefined,
     breed: a.raza,
+    // Left out when empty: the backend refuses to clear a sex an animal already has.
+    sex: a.sexo ? (a.sexo === 'Macho' ? 'macho' : 'hembra') : undefined,
+    species: a.especie,
+    purposes: a.finalidades,
+    mother: a.madre === undefined ? undefined : a.madre,
     birth_date: a.nacimiento || null,
     weight_kg: a.peso != null ? String(a.peso) : null,
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
@@ -94,6 +105,15 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     // An empty date is left out, never sent as null/'': the backend refuses to clear
     // a field that has a value, and a create without it is blocked by the form.
     acquired_at: a.acquired_at ? a.acquired_at : undefined,
+    ...(a.exit_reason !== undefined
+      ? {
+          exit_reason: a.exit_reason,
+          exited_at: a.exited_at ?? null,
+          sale_value: a.sale_value ?? null,
+          exit_note: a.exit_note ?? '',
+          health_before_exit: a.health_before_exit ?? '',
+        }
+      : {}),
     note: a.note ?? '',
   }
 }
@@ -103,6 +123,8 @@ export interface ExitInput {
   /** Only a sale can have a value; anything else is sent as 0. */
   saleValue: number
   exitedAt: string
+  /** Notes on the exit, any reason; required with "otro". */
+  note?: string
 }
 
 /**
@@ -110,18 +132,37 @@ export interface ExitInput {
  * update). A death also marks the animal fallecido, so the list reflects it at
  * once and offline.
  */
-export function exitPayload(e: ExitInput): Record<string, unknown> {
+export function exitPayload(e: ExitInput, currentHealth?: string): Record<string, unknown> {
+  // A death keeps the health it had, so reverting it gives that back (the
+  // server keeps its own copy; this one is for the row on this device).
+  const before =
+    e.reason === 'muerte' && currentHealth && currentHealth !== 'fallecido'
+      ? { health_before_exit: currentHealth }
+      : {}
   return {
+    ...before,
     exit_reason: e.reason,
     sale_value: e.reason === 'venta' ? e.saleValue : 0,
     exited_at: e.exitedAt,
+    exit_note: (e.note ?? '').trim(),
     ...(e.reason === 'muerte' ? { health_status: 'fallecido' } : {}),
   }
 }
 
-/** `exit_reason: null` reverts the exit and clears the three fields. */
-export function revertExitPayload(): Record<string, unknown> {
-  return { exit_reason: null, sale_value: null, exited_at: null }
+/**
+ * `exit_reason: null` reverts the exit and clears its fields; a death also gets
+ * back the health the animal had before it.
+ */
+export function revertExitPayload(row?: Record<string, unknown>): Record<string, unknown> {
+  const before = row?.health_status === 'fallecido' ? row?.health_before_exit : undefined
+  return {
+    exit_reason: null,
+    sale_value: null,
+    exited_at: null,
+    exit_note: '',
+    health_before_exit: '',
+    ...(typeof before === 'string' && before ? { health_status: before } : {}),
+  }
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
@@ -261,18 +302,28 @@ export function parsePesoCSV(raw: string): number | null {
 }
 
 /**
- * Resolves an optional "Sede" CSV cell to a facility id by exact,
- * case-insensitive name match. Returns null for a blank cell (the caller
+ * Resolves an optional "Sede" CSV cell to a facility id by exact name match,
+ * ignoring case, accents and repeated spaces. Returns null for a blank cell (the caller
  * falls back to the active facility) or a name that matches nothing.
  */
 export function resolveFacilityIdCSV(
   raw: string,
   facilities: { id: string; name: string }[],
 ): string | null {
-  const name = raw.trim()
+  const name = facilityKey(raw)
   if (!name) return null
-  const match = facilities.find((f) => f.name.toLowerCase() === name.toLowerCase())
+  const match = facilities.find((f) => facilityKey(f.name) === name)
   return match?.id ?? null
+}
+
+/** A facility name as the CSV match reads it: no case, accents or extra spaces. */
+function facilityKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
@@ -283,10 +334,16 @@ export async function importAnimales(records: Animal[]): Promise<ImportResult> {
     async () => {
       // Offline the rows were already validated by the CSV parser of the page;
       // they are saved like manual creations and `/sync/` checks them again.
-      await queueImportedRows(
-        'animals',
-        records.map((r) => toBackend(r)),
-      )
+      // A mother on an earlier row has no server id yet: give each row its id here
+      // so the calf points at the one its mother is queued with.
+      const ids = new Map<string, string>()
+      const payloads = records.map((r) => {
+        const id = crypto.randomUUID()
+        if (r.id) ids.set(r.id.toLowerCase(), id)
+        const mother = r.madreCode ? ids.get(r.madreCode.toLowerCase()) : undefined
+        return { ...toBackend(r), id, ...(mother ? { mother } : {}) }
+      })
+      await queueImportedRows('animals', payloads)
       return {
         status: 'OK' as const,
         created: records.length,
@@ -301,7 +358,13 @@ async function importAnimalesOnline(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
+    body: JSON.stringify({
+      records: records.map((r) => ({
+        ...toBackend(r),
+        // The server links it once it creates the mother's row.
+        ...(r.madreCode ? { mother_code: r.madreCode } : {}),
+      })),
+    }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status === 400 && data?.status === 'VALIDATION_FAILED') return data as ImportResult

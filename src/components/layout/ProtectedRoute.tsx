@@ -21,11 +21,17 @@ import { PageLoader } from '@/components/shared/PageLoader'
  * typing the url. `AdminRoute` only checks the role and expects to sit inside
  * this one.
  */
-export function ProtectedRoute({ children }: { children: React.ReactNode }) {
+export function ProtectedRoute({
+  children,
+  inline = false,
+}: {
+  children: React.ReactNode
+  inline?: boolean
+}) {
   const { token, authReady, mustChangePassword, termsRequired } = useAuth()
   const location = useLocation()
   if (!token) return <Navigate to="/ingresar" replace />
-  if (!authReady) return <PageLoader visible={true} />
+  if (!authReady) return <PageLoader visible={true} inline={inline} />
   if (mustChangePassword) {
     if (location.pathname !== '/cambiar-clave') return <Navigate to="/cambiar-clave" replace />
     return <>{children}</>

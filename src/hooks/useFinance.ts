@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useActiveFacility } from '@/context/facility-context'
 import { useWriteFacility } from './useWriteFacility'
@@ -19,6 +20,7 @@ import {
   supplierToBackend,
 } from '@/features/finance/financeService'
 import {
+  loadAnimalProfitability,
   loadCropProfitability,
   loadLoteCosts,
   loadRangeStatement,
@@ -27,6 +29,7 @@ import {
   type FinanceSource,
 } from '@/features/finance/localFinance'
 import type {
+  AnimalProfitabilityResponse,
   BackendLossRecord,
   BackendPurchase,
   BackendSupplier,
@@ -42,6 +45,7 @@ import type {
   SupplierDraft,
 } from '@/features/finance/types'
 import {
+  animalProfitability,
   cropProfitability,
   currentStatement,
   rangeStatement,
@@ -115,18 +119,27 @@ function useOfflineSnapshot(): LocalSnapshot | undefined {
   return online ? undefined : snapshot
 }
 
-export function useFinanceSummary() {
+/** The summary of the current month, or of `range` (both days inclusive) when given. */
+export function useFinanceSummary(range?: { start: string; end: string }) {
   const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
+  const start = range?.start
+  const end = range?.end
   const load = useCallback(async () => {
-    const r = await loadSummary(facilityId)
+    const r = await loadSummary(facilityId, start && end ? { start, end } : undefined)
     return { data: r.summary, source: r.source }
-  }, [facilityId])
+  }, [facilityId, start, end])
   const { data, source, ...rest } = useComputed<FinanceSummary>(load)
   const level = knownLevel(data?.plan_level)
   if (offline && level) {
     return {
-      summary: financeSummary(offline, level, facilityId),
+      summary: financeSummary(
+        offline,
+        level,
+        facilityId,
+        undefined,
+        start && end ? { start, end } : undefined,
+      ),
       source: 'local' as FinanceSource,
       ...rest,
       loading: false,
@@ -299,6 +312,26 @@ export function useLoteCosts() {
   return { loteCosts: data ?? [], source, ...rest }
 }
 
+export function useAnimalProfitability() {
+  const { facilityId } = useActiveFacility()
+  const offline = useOfflineSnapshot()
+  const load = useCallback(async () => {
+    const r = await loadAnimalProfitability(facilityId)
+    return { data: r.data, source: r.source }
+  }, [facilityId])
+  const { data, source, ...rest } = useComputed<AnimalProfitabilityResponse>(load)
+  if (offline) {
+    return {
+      profitability: animalProfitability(offline, facilityId),
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+    }
+  }
+  return { profitability: data, source, ...rest }
+}
+
 export function useCropProfitability() {
   const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
@@ -441,6 +474,7 @@ export function usePurchases() {
    * the purchase changed. Offline the queued entry carries the whole purchase too.
    */
   const update = async (id: string, draft: PurchaseDraft) => {
+    await assertFacilityAllows('purchases', id, 'edit')
     const payload = purchaseToBackend(draft)
     await offlineMutation({
       model: 'purchases',
@@ -458,6 +492,7 @@ export function usePurchases() {
   }
 
   const remove = async (id: string) => {
+    await assertFacilityAllows('purchases', id, 'delete')
     await offlineMutation({
       model: 'purchases',
       operation: 'delete',
@@ -534,6 +569,7 @@ export function useLosses() {
   }
 
   const update = async (id: string, draft: LossDraft) => {
+    await assertFacilityAllows('losses', id, 'edit')
     const payload = lossToBackend(draft)
     await offlineMutation({
       model: 'losses',
@@ -551,6 +587,7 @@ export function useLosses() {
   }
 
   const remove = async (id: string) => {
+    await assertFacilityAllows('losses', id, 'delete')
     await offlineMutation({
       model: 'losses',
       operation: 'delete',

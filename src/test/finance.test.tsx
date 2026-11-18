@@ -22,41 +22,43 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  it('semilla gets the summary, the history and the profitability per crop', () => {
-    expect(keys('semilla')).toEqual(['resumen', 'historico', 'rentabilidad'])
+  const SEMILLA = ['resumen', 'ventas', 'gastos', 'personal', 'historico']
+  const PROFESIONAL = [
+    'resumen',
+    'ventas',
+    'gastos',
+    'compras',
+    'proveedores',
+    'personal',
+    'historico',
+    'rentabilidad',
+  ]
+
+  it('semilla gets the money records, the history and resources', () => {
+    expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
-  it('profesional adds suppliers and purchases (and lote profitability inside Rentabilidad)', () => {
-    expect(keys('profesional')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-    ])
+  it('profesional adds purchases and suppliers', () => {
+    expect(keys('profesional')).toEqual([...PROFESIONAL, 'recursos'])
   })
 
   it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-      'perdidas',
-    ])
+    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas', 'recursos'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {
     expect(resolveActiveTab('semilla', 'perdidas')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'perdidas')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'compras')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'proveedores')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'compras')).toBe('compras')
     expect(resolveActiveTab('enterprise', 'perdidas')).toBe('perdidas')
   })
 
   it('keeps every tab reachable from some plan', () => {
-    const reachable = new Set<FinanceTabKey>(keys('enterprise'))
-    expect(reachable.size).toBe(6)
+    const levels: FinancePlanLevel[] = ['semilla', 'profesional', 'enterprise']
+    const reachable = new Set<FinanceTabKey>(levels.flatMap(keys))
+    expect(reachable.size).toBe(10)
   })
 })
 
@@ -86,20 +88,20 @@ const GASTOS = {
 }
 
 describe('SummaryTab plan gating', () => {
-  it('semilla sees neither the expense breakdown nor the enterprise block', () => {
+  it('semilla sees the result breakdown but not the enterprise block', () => {
     render(<SummaryTab summary={BASE_SUMMARY} />)
-    expect(screen.getByText('Patrimonio estimado')).toBeInTheDocument()
-    expect(screen.queryByText('Gastos detallados')).not.toBeInTheDocument()
+    expect(screen.getByText('Valor actual de tu finca')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('profesional sees the expense breakdown only', () => {
+  it('profesional adds its expense lines to the result breakdown', () => {
     render(<SummaryTab summary={{ ...BASE_SUMMARY, plan_level: 'profesional', gastos: GASTOS }} />)
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.queryByText('Estructura de costos y pérdidas')).not.toBeInTheDocument()
   })
 
-  it('enterprise sees the expense breakdown and the cost/loss block', () => {
+  it('enterprise shows the result breakdown and the cost/loss block', () => {
     render(
       <SummaryTab
         summary={{
@@ -112,32 +114,27 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
+    expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     expect(screen.getByText('Estructura de costos y pérdidas')).toBeInTheDocument()
     expect(screen.getByText('Pérdidas')).toBeInTheDocument()
   })
 
-  it('flags fixed and variable costs as not computed instead of showing $0', () => {
+  it('shows the fixed and variable costs the backend computes', () => {
     render(
       <SummaryTab
         summary={{
           ...BASE_SUMMARY,
           plan_level: 'enterprise',
           gastos: GASTOS,
-          costos_fijos: 0,
-          costos_variables: 0,
+          costos_fijos: 120_000,
+          costos_variables: 45_000,
           perdidas: 80_000,
         }}
       />,
     )
-    const fixed = screen.getByText('Costos fijos').parentElement!
-    const variable = screen.getByText('Costos variables').parentElement!
-    expect(fixed).toHaveTextContent('En desarrollo')
-    expect(variable).toHaveTextContent('En desarrollo')
-    expect(fixed).not.toHaveTextContent('$')
-    expect(variable).not.toHaveTextContent('$')
-    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
-    // Losses are real data and keep their amount.
+    expect(screen.getByText('Costos fijos').parentElement).toHaveTextContent('120.000')
+    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('45.000')
+    expect(screen.queryByText(/en desarrollo/i)).not.toBeInTheDocument()
     expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
   })
 
@@ -147,7 +144,7 @@ describe('SummaryTab plan gating', () => {
         summary={{ ...BASE_SUMMARY, plan_level: 'profesional', patrimonio_estimado: 123_456 }}
       />,
     )
-    expect(screen.getByText(/123\.456/)).toBeInTheDocument()
+    expect(screen.getAllByText(/123\.456/)).toHaveLength(1)
   })
 
   it('labels income rows with the production product names', () => {

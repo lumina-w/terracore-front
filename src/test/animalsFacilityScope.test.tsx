@@ -84,7 +84,7 @@ describe('F4.1: AnimalsSummaryCards vaccine fetch with facility scope', () => {
     )
 
     await waitFor(() => {
-      expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/v1/health/vaccines/')
+      expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/v1/health/vaccines/?due_soon=true')
     })
   })
 

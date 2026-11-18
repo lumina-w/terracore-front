@@ -192,12 +192,12 @@ describe('losses offline', () => {
 })
 
 describe('the figures offline are recomputed from Dexie as it changes', () => {
-  it('the summary counts a purchase the moment it is saved on this device', async () => {
+  it('the summary counts a purchase as owed the moment it is saved on this device', async () => {
     signIn('profesional')
     const { result } = renderHook(() => useFinanceSummary())
     await waitFor(() => expect(result.current.summary?.plan_level).toBe('profesional'))
     expect(result.current.source).toBe('local')
-    expect(result.current.summary?.gastos?.insumos).toBe(0)
+    expect(result.current.summary?.saldos?.por_pagar).toBe(0)
 
     await act(async () => {
       await fake.purchases.put({
@@ -205,15 +205,17 @@ describe('the figures offline are recomputed from Dexie as it changes', () => {
         supplier: 's',
         facility: null,
         date: `${month()}-01`,
-        status: 'pagada',
+        status: 'recibida',
         total_amount: '250.00',
         items: [],
         deleted_at: null,
       })
     })
 
-    await waitFor(() => expect(result.current.summary?.gastos?.insumos).toBe(250))
-    expect(result.current.summary?.utilidad_estimada).toBe(-250)
+    // Buying is not an expense: it is owed until it is paid.
+    await waitFor(() => expect(result.current.summary?.saldos?.por_pagar).toBe(250))
+    expect(result.current.summary?.gastos?.insumos).toBe(0)
+    expect(result.current.summary?.utilidad_estimada).toBe(0)
   })
 
   it('the summary respects the plan: no tools on Semilla', async () => {

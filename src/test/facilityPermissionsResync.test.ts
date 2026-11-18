@@ -88,4 +88,19 @@ describe('useFacilityPermissions and the offline data', () => {
 
     expect(requestFullPull).not.toHaveBeenCalled()
   })
+
+  it('synchronizes granted and revoked permissions immediately across mounted hooks without page reload', async () => {
+    const first = await loaded()
+    const second = await loaded()
+
+    await second.result.current.grant('u-other', 'f-2')
+    await waitFor(() =>
+      expect(first.result.current.permissions.some((p) => p.id === 'p-u-other-f-2')).toBe(true),
+    )
+
+    await second.result.current.revoke('p-other')
+    await waitFor(() =>
+      expect(first.result.current.permissions.some((p) => p.id === 'p-other')).toBe(false),
+    )
+  })
 })

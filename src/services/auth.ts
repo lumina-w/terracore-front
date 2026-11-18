@@ -1,6 +1,7 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { clearWeatherCache } from '@/lib/weather'
 import { normalizeEmail } from '@/lib/email'
-import { cacheMerge, isQueueable, queueOfflineWrite, wasQueued } from '@/lib/pendingActions'
+import { cacheMerge, isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { ACCEPT_TERMS_PATH } from '@/lib/terms'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
@@ -13,6 +14,7 @@ import {
   storeResponse,
 } from '@/lib/apiCache'
 import { clearStatusCache } from '@/lib/statusCache'
+import { dropVault, rewrapVault, sealSession } from '@/lib/offlineVault'
 import { announceActivity, mayChangeActivity } from '@/lib/activity'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
@@ -204,9 +206,28 @@ export function getStoredToken(): string | null {
   return getToken('tc_access')
 }
 
-export function clearTokens(): void {
+/** Set when the app signs the user out on its own, so the login page can say why. */
+export const SESSION_ENDED_KEY = 'tc_session_ended'
+
+/**
+ * Ends a session the server refused to renew (expired, revoked, or the user was
+ * deactivated) and goes to the login, which explains it instead of just
+ * appearing.
+ */
+function endRejectedSession(): void {
+  clearTokens()
+  // The sealed tokens are the ones the server just refused: nothing to come back to.
+  dropVault()
+  sessionStorage.setItem(SESSION_ENDED_KEY, '1')
+  window.location.href = '/ingresar'
+}
+
+export function clearTokens({ keepAccountCache = false } = {}): void {
   clearTenantInactive()
-  clearStatusCache()
+  if (!keepAccountCache) {
+    clearStatusCache()
+    clearWeatherCache()
+  }
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
   localStorage.removeItem(REFRESHED_AT_KEY)
@@ -412,10 +433,7 @@ export async function refreshSessionIfDue(): Promise<void> {
     expiry - Date.now() > REFRESH_AHEAD_MS && Date.now() - refreshedAt < REFRESH_EVERY_MS
   if (fresh) return
   try {
-    if ((await refreshSession()) === 'rejected') {
-      clearTokens()
-      window.location.href = '/ingresar'
-    }
+    if ((await refreshSession()) === 'rejected') endRejectedSession()
   } catch {
     // Server not reached: the session is still valid, try again at the next trigger.
   }
@@ -484,6 +502,14 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     // (`lib/pendingActions.ts`); any other write fails with a message the user
     // can act on (see `lib/apiCache.ts`).
     if (!(err instanceof TypeError)) throw err
+    if (err instanceof RequestTimeoutError) {
+      // A write that timed out may have reached the server: queueing it could
+      // apply it twice, so the user decides. A read can still use its saved copy.
+      const cached = method === 'GET' && isCacheable(url, method) ? await readCached(url) : null
+      if (!cached) throw err
+      markStale()
+      return cached
+    }
     if (method !== 'GET' && isQueueable(url, method)) return queueOfflineWrite(url, options)
     return offlineFallback(url, method)
   }
@@ -540,6 +566,56 @@ export async function fetchLive(url: string, options: RequestInit = {}): Promise
   return res
 }
 
+export const REQUEST_TIMEOUT_MESSAGE =
+  'El servidor tardó demasiado en responder. Revisa tu conexión e intenta de nuevo.'
+
+/**
+ * A request that got no answer in time. A `TypeError`, like a dropped
+ * connection, because neither says whether the server got the request: the
+ * outbox and the queue replay treat it the same way, and their writes are
+ * idempotent.
+ */
+export class RequestTimeoutError extends TypeError {
+  constructor() {
+    super(REQUEST_TIMEOUT_MESSAGE)
+    this.name = 'RequestTimeoutError'
+  }
+}
+
+export const REQUEST_TIMEOUT_MS = 30_000
+/** Imports, exports and `/sync/` move whole files or tables in one request. */
+export const LONG_REQUEST_TIMEOUT_MS = 120_000
+
+function timeoutFor(url: string): number {
+  return /\/(import|export|sync)/.test(url) ? LONG_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+}
+
+/**
+ * `fetch` that gives up when the server does not answer in time, so no
+ * spinner waits forever. Only the wait for the response is bounded, not the
+ * read of its body.
+ */
+async function timedFetch(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  const outer = init.signal
+  if (outer?.aborted) controller.abort(outer.reason)
+  else outer?.addEventListener('abort', () => controller.abort(outer.reason), { once: true })
+
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutFor(url))
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (err) {
+    if (timedOut) throw new RequestTimeoutError()
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function fetchRenewingSession(url: string, options: RequestInit): Promise<Response> {
   const makeHeaders = () => ({
     ...getAuthHeader(),
@@ -547,22 +623,19 @@ async function fetchRenewingSession(url: string, options: RequestInit): Promise<
   })
 
   const sentToken = getToken('tc_access')
-  const res = await fetch(url, { ...options, headers: makeHeaders() })
+  const res = await timedFetch(url, { ...options, headers: makeHeaders() })
   if (res.status !== 401) return res
 
   // Another request renewed the session while this one was in flight: retry
   // with the new token instead of spending another refresh.
   const currentToken = getToken('tc_access')
   if (currentToken && currentToken !== sentToken) {
-    return fetch(url, { ...options, headers: makeHeaders() })
+    return timedFetch(url, { ...options, headers: makeHeaders() })
   }
 
   const outcome = await refreshSession()
-  if (outcome === 'refreshed') return fetch(url, { ...options, headers: makeHeaders() })
-  if (outcome === 'rejected') {
-    clearTokens()
-    window.location.href = '/ingresar'
-  }
+  if (outcome === 'refreshed') return timedFetch(url, { ...options, headers: makeHeaders() })
+  if (outcome === 'rejected') endRejectedSession()
   return res
 }
 
@@ -597,6 +670,7 @@ export async function changePassword(
     if (typeof body.access === 'string' && typeof body.refresh === 'string') {
       saveTokens(body.access, body.refresh)
     }
+    await rewrapVault(newPassword).catch(() => {})
     return { detail: typeof body.detail === 'string' ? body.detail : '' }
   } finally {
     passwordChangesInFlight -= 1
@@ -617,18 +691,25 @@ export async function acceptTerms(): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ accept_terms: true }),
   })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new AuthError(res.status, parseErrorMessage(res.status, body))
-  }
-  // Queued: its rule already patched the saved answer.
-  if (!wasQueued(res)) {
-    await cacheMerge('/api/v1/auth/users/me/', { terms_acceptance_required: false }).catch(() => {})
-  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  await cacheMerge('/api/v1/auth/users/me/', { terms_acceptance_required: false })
 }
 
-export async function logoutUser(): Promise<void> {
+/**
+ * `wipe`: "Cerrar y borrar este dispositivo", for a shared device. Without it a password
+ * session is sealed on the device instead of ended, so the same account can sign back in
+ * without a connection (`lib/offlineVault.ts`): the refresh token stays valid and the
+ * offline data, the saved plan and the weather stay for that account.
+ */
+export async function logoutUser({ wipe = false } = {}): Promise<void> {
   const refresh = getToken('tc_refresh')
+  const access = getToken('tc_access')
+  if (!wipe && refresh && access && (await sealSession({ access, refresh }))) {
+    clearTokens({ keepAccountCache: true })
+    return
+  }
+  dropVault()
   const headers = { 'Content-Type': 'application/json', ...getAuthHeader() }
   if (refresh) {
     await fetch(`${BASE_URL}/auth/logout/`, {

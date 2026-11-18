@@ -10,6 +10,7 @@ export interface BackendTool {
   purchase_cost?: string | null
   maintenance_cost?: string | null
   facility?: string | null
+  created_at?: string
 }
 
 export interface Herramienta {
@@ -23,4 +24,5 @@ export interface Herramienta {
   purchase_cost?: number | null
   maintenance_cost?: number | null
   facility?: string | null
+  createdAt?: string
 }

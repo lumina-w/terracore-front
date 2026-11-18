@@ -1,5 +1,6 @@
 import { db } from './db'
 import { dropLegacyApiCache } from './swCache'
+import { clearLocalAvatar } from './localAvatar'
 
 const OWNER_ROW = 'owner'
 
@@ -15,6 +16,14 @@ function localTables() {
     db.suppliers,
     db.purchases,
     db.losses,
+    db.workers,
+    db.sales,
+    db.expenses,
+    db.work_logs,
+    db.payments,
+    db.batch_movements,
+    db.tool_maintenances,
+    db.locations,
     db.pending_actions,
     db.outbox,
     db.sync_meta,
@@ -39,6 +48,7 @@ export async function clearLocalData(): Promise<void> {
   // The API answers an older service worker kept in Cache Storage go with the rest
   // (`swCache.ts`). Not awaited: it never rejects, and the wipe must not wait on it.
   void dropLegacyApiCache()
+  await clearLocalAvatar().catch(() => {})
   const tables = localTables()
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()))

@@ -6,6 +6,7 @@ import {
   refreshSessionIfDue,
   resetPassword,
   saveTokens,
+  SESSION_ENDED_KEY,
   setReferralCodeWithToken,
 } from '@/services/auth'
 
@@ -165,6 +166,8 @@ describe('fetchWithAuth token refresh', () => {
     expect(res.status).toBe(401)
     expect(localStorage.getItem('tc_refresh')).toBeNull()
     expect(hrefSetter).toHaveBeenCalledWith('/ingresar')
+    // The login page reads this to say why the user is back there.
+    expect(sessionStorage.getItem(SESSION_ENDED_KEY)).toBe('1')
   })
 
   it('keeps the session when the refresh cannot reach the server', async () => {
@@ -373,6 +376,7 @@ describe('refreshSessionIfDue (background renewal)', () => {
 
     expect(localStorage.getItem('tc_refresh')).toBeNull()
     expect(hrefSetter).toHaveBeenCalledWith('/ingresar')
+    expect(sessionStorage.getItem(SESSION_ENDED_KEY)).toBe('1')
   })
 
   it('does nothing without a session', async () => {

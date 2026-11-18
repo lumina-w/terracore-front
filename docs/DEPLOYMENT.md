@@ -1,6 +1,6 @@
 # Deployment Guide
 
-Last updated: 2026-10-04
+Last updated: 2026-11-17
 
 ## Hostinger VPS (staging and production)
 
@@ -25,7 +25,7 @@ Actions secrets used as Docker build-args, not runtime env:
 
 | Variable                      | Production                                                                                | Staging                                                                        |
 | ----------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `VITE_API_URL`                | `https://terracoreapp.co/api/v1`                                                          | `https://stg.terracoreapp.co/api/v1`                                           |
+| `VITE_API_URL`                | `/api/v1` (same host as the app; `terracoreapp.co` is the landing)                        | `https://stg.terracoreapp.co/api/v1`                                           |
 | `VITE_GOOGLE_OAUTH_CLIENT_ID` | Google OAuth client with `https://app.terracoreapp.co` as an authorized JavaScript origin | a client with `https://stg.terracoreapp.co` as an authorized JavaScript origin |
 | `VITE_WOMPI_PUBLIC_KEY`       | `pub_prod_*`                                                                              | `pub_test_*`                                                                   |
 | `VITE_WOMPI_BASE_URL`         | the Wompi production API                                                                  | the Wompi sandbox API                                                          |
@@ -88,5 +88,5 @@ branch. To deploy such a digest, run **Deploy on Front Image Update** in
 | Blank screen after deploy    | Stale lazy chunk; hard refresh (Ctrl+Shift+R)                    |
 | Login redirect loop          | Backend not returning valid token or CORS blocked                |
 | 404 on deep links            | SPA fallback missing in `nginx.conf` (`try_files`)               |
-| API calls hit wrong host     | `VITE_API_URL` must be full URL; don't double `/api`             |
+| API calls hit wrong host     | `VITE_API_URL` is `/api/v1` or a full URL; don't double `/api`   |
 | CSP violation in the console | Update the CSP in `terracore-back/backend/nginx/nginx.prod.conf` |

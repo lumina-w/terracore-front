@@ -33,14 +33,14 @@ describe('phone validation by country', () => {
   it('accepts a number with the length of its country', () => {
     expect(phoneError('+57 3001234567')).toBeNull()
     expect(phoneError('+52 5512345678')).toBeNull()
-    expect(phoneError('+34 612345678')).toBeNull()
+    expect(phoneError('+51 912345678')).toBeNull()
     expect(phoneError('+56 912345678')).toBeNull()
   })
 
   it('rejects a number that is too short or too long for its country', () => {
     expect(phoneError('+57 30012345678')).toMatch(/Colombia/)
     expect(phoneError('+52 551234')).toMatch(/México.*10 dígitos/)
-    expect(phoneError('+34 6123456789')).toMatch(/España/)
+    expect(phoneError('+51 9123456789')).toMatch(/Perú/)
   })
 
   it('treats an empty phone as valid unless it is required', () => {
@@ -64,10 +64,13 @@ describe('phone validation by country', () => {
 })
 
 describe('country list', () => {
-  it('puts Colombia first and includes the main markets', () => {
+  it('puts Colombia first and offers only Latin America', () => {
     expect(COUNTRIES[0].iso).toBe('CO')
-    for (const iso of ['MX', 'US', 'ES', 'AR', 'PE', 'EC', 'CL']) {
+    for (const iso of ['MX', 'AR', 'PE', 'EC', 'CL', 'VE', 'DO']) {
       expect(COUNTRIES.some((c) => c.iso === iso)).toBe(true)
+    }
+    for (const iso of ['US', 'ES', 'CA', 'DE', 'GB']) {
+      expect(COUNTRIES.some((c) => c.iso === iso)).toBe(false)
     }
   })
 
@@ -75,7 +78,7 @@ describe('country list', () => {
     expect(searchCountries('mexico').map((c) => c.iso)).toContain('MX')
     expect(searchCountries('peru').map((c) => c.iso)).toEqual(['PE'])
     expect(searchCountries('+593').map((c) => c.iso)).toContain('EC')
-    expect(searchCountries('es').map((c) => c.iso)).toContain('ES')
+    expect(searchCountries('cu').map((c) => c.iso)).toContain('CU')
     expect(searchCountries('zzz')).toHaveLength(0)
   })
 })

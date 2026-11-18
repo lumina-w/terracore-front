@@ -16,6 +16,7 @@ vi.mock('@/hooks/useRole', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }))
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())
@@ -102,9 +103,54 @@ describe('NotificationsPage modules', () => {
     await screen.findByText('Animal creado')
 
     expect(rowOf('Animal creado').querySelector('svg')).toHaveClass('lucide-beef')
-    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-layers')
-    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-clock')
+    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-trending-up')
+    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-credit-card')
     expect(rowOf('Algo que el back no emite').querySelector('svg')).toHaveClass('lucide-bell')
+  })
+
+  it('keeps "Marcar todas como leídas" visible and disabled when all notifications are read', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: results.map((r) => ({ ...r, read: true })),
+      }),
+    } as Response)
+    render(<NotificationsPage />)
+    await screen.findByText('Animal creado')
+
+    const markAllBtn = screen.getByRole('button', { name: /Marcar todas como leídas/ })
+    expect(markAllBtn).toBeDisabled()
+  })
+
+  it('orders module filter options matching sidebar order with non-sidebar entries at the end', async () => {
+    const user = userEvent.setup()
+    render(<NotificationsPage />)
+    await screen.findByText('Animal creado')
+
+    await user.click(screen.getByLabelText('Módulo'))
+    const expected = [
+      'Todos los módulos',
+      'Animales',
+      'Cultivos',
+      'Insumos',
+      'Herramientas',
+      'Producción',
+      'Salud Animal',
+      'Usuarios',
+      'Sedes',
+      'Finanzas',
+      'Suscripción',
+      'Empresa',
+      'Importación CSV',
+      'Exportación CSV',
+    ]
+    const menu =
+      document.body.querySelector('[data-select-menu], ul, [role="listbox"]') ??
+      screen.getAllByText('Exportación CSV').at(-1)!.closest('div')!
+    const rendered = Array.from(menu.querySelectorAll('button'))
+      .map((el) => el.textContent?.trim())
+      .filter(Boolean)
+    expect(rendered).toEqual(expected)
   })
 
   it('filters the subscription notifications by their own module', async () => {
@@ -112,8 +158,9 @@ describe('NotificationsPage modules', () => {
     render(<NotificationsPage />)
     await screen.findByText('Animal creado')
 
-    await user.click(screen.getByRole('button', { name: /todos los módulos/i }))
-    await user.click(await screen.findByText('Suscripción'))
+    await user.click(screen.getByLabelText('Módulo'))
+    // The summary chips also name the module: the option is the copy in the open menu, rendered last.
+    await user.click((await screen.findAllByText('Suscripción')).at(-1)!)
 
     expect(screen.getByText('Tu trial vence en 5 días')).toBeInTheDocument()
     expect(screen.queryByText('Animal creado')).not.toBeInTheDocument()
@@ -125,8 +172,8 @@ describe('NotificationsPage modules', () => {
     render(<NotificationsPage />)
     await screen.findByText('Animal creado')
 
-    await user.click(screen.getByRole('button', { name: /todos los módulos/i }))
-    await user.click(await screen.findByText('Producción'))
+    await user.click(screen.getByLabelText('Módulo'))
+    await user.click((await screen.findAllByText('Producción')).at(-1)!)
 
     expect(screen.getByText('Lote con sobrecosto')).toBeInTheDocument()
     expect(screen.queryByText('Tu trial vence en 5 días')).not.toBeInTheDocument()

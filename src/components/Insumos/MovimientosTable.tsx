@@ -1,35 +1,27 @@
 /**
- * MovimientosTable — tbody rows + mobile cards for the stock-movements list.
+ * MovimientosTable tbody rows + mobile cards for the stock-movements list.
  *
  * Action column rules:
- *   Invertir  — always active for admin
- *             — active for operator only within the first 10 min AND if they created the movement
- *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
- *   Borrar    — always active for admin
- *             — active for operator only within the first 10 min AND if they created the movement
- *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
+ *   Invertir always active for admin
+ *             active for operator only within the first 10 min AND if they created the movement
+ * disabled (grayed, tooltip) for operator after 10 min or if not their movement
+ *   Borrar    always active for admin
+ * active for operator only within the first 10 min AND if they created the movement
+ *            : disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
-import type { ReactNode } from 'react'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { fmtQty } from '@/lib/quantity'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/info-tip'
+import { DataRow } from '@/components/shared/DataTable'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
 const EDIT_WINDOW_MS = 10 * 60 * 1000 // 10 minutes
-
-function TooltipWrap({ tip, children }: { tip: string; children: ReactNode }) {
-  return (
-    <span className="relative group/tip inline-flex">
-      {children}
-      <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-foreground px-2 py-1 text-2xs leading-tight text-background opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150 z-50">
-        {tip}
-      </span>
-    </span>
-  )
-}
 
 function isInEditWindow(m: GlobalMovement): boolean {
   return Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS
@@ -119,7 +111,7 @@ function ActionBtns({
 
   return (
     <>
-      {/* ── Invertir — conditional ──────────────────────────────────── */}
+      {/* ── Invertir: conditional ──────────────────────────────────── */}
       {canInvert ? (
         <IconButton
           variant="ghost"
@@ -131,14 +123,14 @@ function ActionBtns({
           <Icon name="arrow-left-right" size={iconSize} />
         </IconButton>
       ) : (
-        <TooltipWrap tip={disabledTip}>
+        <Tooltip tip={disabledTip}>
           <span className={disabledCls}>
             <Icon name="arrow-left-right" size={iconSize} />
           </span>
-        </TooltipWrap>
+        </Tooltip>
       )}
 
-      {/* ── Borrar — conditional ────────────────────────────────────── */}
+      {/* ── Borrar: conditional ────────────────────────────────────── */}
       {canDelete ? (
         <IconButton
           variant="ghost"
@@ -156,11 +148,11 @@ function ActionBtns({
           )}
         </IconButton>
       ) : (
-        <TooltipWrap tip={disabledTip}>
+        <Tooltip tip={disabledTip}>
           <span className={disabledCls}>
             <Icon name="trash-2" size={iconSize} />
           </span>
-        </TooltipWrap>
+        </Tooltip>
       )}
     </>
   )
@@ -197,8 +189,8 @@ export function MovimientosTable({
 }: MovimientosTableProps) {
   const emptyRow = (
     <tr>
-      <td colSpan={10} className="px-4 py-8 text-center text-sm text-muted-foreground italic">
-        Sin resultados para los filtros aplicados.
+      <td colSpan={10}>
+        <EmptyState icon="search-x" title="Sin resultados" filtered />
       </td>
     </tr>
   )
@@ -210,7 +202,7 @@ export function MovimientosTable({
         {filteredCount === 0
           ? emptyRow
           : paginated.map((m) => (
-              <tr key={m.id} className="border-b border-muted last:border-0 hover:bg-background">
+              <DataRow key={m.id}>
                 {/* Insumo */}
                 <td className="px-4 py-3">
                   <span className="font-medium text-foreground">{m.supplyName}</span>
@@ -236,25 +228,25 @@ export function MovimientosTable({
                 </td>
                 {/* Motivo */}
                 <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                  {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '—'}
+                  {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '-'}
                 </td>
                 {/* Usuario */}
                 <td className="px-4 py-3 text-muted-foreground">
-                  {m.userFullName ?? m.userName ?? '—'}
+                  {m.userFullName ?? m.userName ?? '-'}
                 </td>
                 {/* Fecha */}
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
                   {fmtDateTime(m.createdAt)}
                 </td>
-                {/* Nota */}
+                {/* Notas */}
                 <td
-                  className="px-4 py-3 text-muted-foreground max-w-[160px] truncate"
+                  className="px-4 py-3 text-muted-foreground max-w-[220px] break-words"
                   title={m.nota ?? undefined}
                 >
-                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '—'}
+                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '-'}
                 </td>
                 {/* Acciones */}
-                <td className="px-4 py-3 text-center whitespace-nowrap">
+                <td className="px-4 py-3 text-right whitespace-nowrap">
                   <ActionBtns
                     m={m}
                     isAdmin={isAdmin}
@@ -266,7 +258,7 @@ export function MovimientosTable({
                     onDelete={onDelete}
                   />
                 </td>
-              </tr>
+              </DataRow>
             ))}
       </tbody>
 
@@ -277,7 +269,7 @@ export function MovimientosTable({
   )
 }
 
-// ── MobileCards — separate export for mobile rendering ───────────────────────
+// ── MobileCards: separate export for mobile rendering ───────────────────────
 
 export function MovimientosMobileCards({
   paginated,
@@ -292,11 +284,7 @@ export function MovimientosMobileCards({
   onDelete,
 }: MovimientosTableProps) {
   if (filteredCount === 0) {
-    return (
-      <p className="text-sm text-muted-foreground italic text-center py-4">
-        Sin resultados para los filtros aplicados.
-      </p>
-    )
+    return <EmptyState icon="history" title="Sin movimientos registrados" filtered />
   }
 
   return (
@@ -317,7 +305,9 @@ export function MovimientosMobileCards({
                 {m.tipo === 'entrada' ? '+' : '−'}
                 {fmtQty(m.cantidad)}
               </Badge>
-              <span className="truncate text-md font-semibold text-foreground">{m.supplyName}</span>
+              <span className="break-words text-md font-semibold text-foreground">
+                {m.supplyName}
+              </span>
             </div>
             <span className="text-xs text-muted-foreground shrink-0">
               {fmtDateTime(m.createdAt)}
@@ -338,17 +328,17 @@ export function MovimientosMobileCards({
 
           {/* Nota */}
           {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && (
-            <p className="text-xs text-foreground/80">{m.nota}</p>
+            <p className="text-xs text-foreground/80 break-words">{m.nota}</p>
           )}
 
           {/* Action buttons */}
           <div className="flex gap-1.5 mt-1.5 border-t border-muted pt-2.5">
-            {/* Invertir — conditional */}
+            {/* Invertir: conditional */}
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 className="flex-1 max-md:min-h-10"
                 iconLeft={<Icon name="arrow-left-right" size={12} />}
@@ -357,45 +347,35 @@ export function MovimientosMobileCards({
                 Invertir
               </Button>
             ) : (
-              <TooltipWrap
+              <Tooltip
                 tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}
+                className="flex-1"
               >
                 <span className="flex h-8 flex-1 select-none items-center justify-center gap-2 rounded-md bg-muted/50 text-sm font-semibold text-muted-foreground/30 cursor-not-allowed">
                   <Icon name="arrow-left-right" size={12} /> Invertir
                 </span>
-              </TooltipWrap>
+              </Tooltip>
             )}
 
-            {/* Borrar — conditional */}
+            {/* Borrar: conditional */}
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
-              <Button
-                variant="danger"
+              <DeleteButton
                 size="sm"
                 className="max-md:min-h-10"
                 disabled={deletingId === m.id}
                 onClick={() => onDelete(m)}
                 title="Eliminar movimiento"
-                iconLeft={
-                  deletingId === m.id ? (
-                    <Icon name="loader-circle" size={12} className="animate-spin" />
-                  ) : (
-                    <Icon name="trash-2" size={12} />
-                  )
-                }
-              >
-                Eliminar
-              </Button>
+                loading={deletingId === m.id}
+              />
             ) : (
-              <TooltipWrap
-                tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}
-              >
+              <Tooltip tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}>
                 <span className="flex h-8 select-none items-center justify-center gap-2 rounded-md bg-muted/50 px-3 text-sm font-semibold text-muted-foreground/30 cursor-not-allowed">
                   <Icon name="trash-2" size={12} />
                   Eliminar
                 </span>
-              </TooltipWrap>
+              </Tooltip>
             )}
           </div>
         </div>

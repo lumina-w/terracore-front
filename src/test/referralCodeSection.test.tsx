@@ -111,7 +111,6 @@ describe('ReferralCodeSection', () => {
     vi.mocked(saveReferralCode).mockResolvedValue({ detail: 'ok', referral_code: 'DANI' })
     render(<ReferralCodeSection status={STATUS} onChange={vi.fn()} />)
 
-    expect(screen.getByText(/sin conexión: guardamos tu código/i)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/te recomendó alguien/i), 'dani')
     await userEvent.click(screen.getByRole('button', { name: /guardar código/i }))
 

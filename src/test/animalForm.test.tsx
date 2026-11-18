@@ -90,7 +90,7 @@ async function openForm() {
       <AnimalesPage />
     </MemoryRouter>,
   )
-  await user.click(screen.getAllByRole('button', { name: 'Nuevo animal' })[0])
+  await user.click(screen.getAllByRole('button', { name: 'Agregar animal' })[0])
   await screen.findByRole('heading', { name: 'Nuevo animal' })
   const form = within(
     screen.getByRole('heading', { name: 'Nuevo animal' }).closest('.bg-card') as HTMLElement,
@@ -98,12 +98,32 @@ async function openForm() {
   return { user, form }
 }
 
+/** Tipo is a dropdown (it sets the ID prefix): open it and pick an option. */
+async function pickTipo(user: ReturnType<typeof userEvent.setup>, tipo: string) {
+  await user.click(document.getElementById('animal-tipo') as HTMLElement)
+  await user.click(screen.getByRole('button', { name: tipo }))
+}
+
 describe('New animal form', () => {
+  it('never offers Fallecido as a health status: a death is a Dar de baja', async () => {
+    const { user } = await openForm()
+    await user.click(document.getElementById('animal-salud') as HTMLElement)
+    expect(screen.getByRole('button', { name: 'Enfermo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fallecido' })).not.toBeInTheDocument()
+  })
+
+  it('shows Tipo as a dropdown, not a row of chips', async () => {
+    await openForm()
+    const tipo = document.getElementById('animal-tipo') as HTMLElement
+    expect(tipo.tagName).toBe('BUTTON')
+    expect(screen.queryByRole('button', { name: 'Bovino' })).not.toBeInTheDocument()
+  })
+
   it('suggests the code past every code the tenant has used, not the list on screen', async () => {
-    const { user, form } = await openForm()
+    const { user } = await openForm()
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('POR-005')
 
-    await user.click(form.getByRole('button', { name: 'Otro' }))
+    await pickTipo(user, 'Otro')
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('OTR-003')
   })
 
@@ -120,19 +140,124 @@ describe('New animal form', () => {
     const { form } = await openForm()
     const label = screen.getByText('Fecha de adquisición')
     expect(label.parentElement).toHaveTextContent('*')
-    expect(form.getByRole('button', { name: 'Guardar animal' })).toBeDisabled()
+    expect(form.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  })
+
+  it('marks Finalidad productiva as required on create', async () => {
+    const { form } = await openForm()
+    const label = screen.getByText('Finalidad productiva')
+    expect(label.parentElement).toHaveTextContent('*')
+    expect(form.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
   it('lets "Otro" type the breed, which stays required', async () => {
-    const { user, form } = await openForm()
-    await user.click(form.getByRole('button', { name: 'Otro' }))
+    const { user } = await openForm()
+    await pickTipo(user, 'Otro')
 
     const breed = screen.getByLabelText(/^Raza/, { selector: 'input' })
     expect(breed).toBeEnabled()
     await user.type(breed, 'Cruce criollo')
     expect(breed).toHaveValue('Cruce criollo')
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Guardar animal' })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled(),
     )
+  })
+})
+
+describe('Edit animal form', () => {
+  const lola = {
+    _uuid: 'u-1',
+    id: 'BOV-001',
+    nombre: 'Lola',
+    tipo: 'Bovino' as const,
+    raza: 'Holstein',
+    nacimiento: '2024-03-21',
+    peso: 445,
+    salud: 'Saludable' as const,
+    ubicacion: 'Potrero 1',
+    facility: 'f-1',
+    purchase_price: 2500000,
+    acquired_at: '2024-04-01',
+  }
+
+  function withAnimals(animals: object[]) {
+    vi.mocked(useAnimales).mockReturnValue({
+      ...vi.mocked(useAnimales)(),
+      animals,
+      total: animals.length,
+    } as ReturnType<typeof useAnimales>)
+  }
+
+  async function openEdit(name: string) {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/animales']}>
+        <AnimalesPage />
+      </MemoryRouter>,
+    )
+    await user.click(screen.getAllByRole('button', { name: `Editar ${name}` })[0])
+    const heading = await screen.findByRole('heading', { name: `Editar ${name}` })
+    return { user, form: within(heading.closest('.bg-card') as HTMLElement) }
+  }
+
+  it('offers Dar de baja, which opens the exit form instead of deleting', async () => {
+    withAnimals([lola])
+    const { user, form } = await openEdit('Lola')
+    await user.click(form.getByRole('button', { name: 'Dar de baja' }))
+    expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
+  })
+
+  it('puts Cancelar before Dar de baja in the edit footer', async () => {
+    withAnimals([lola])
+    const { form } = await openEdit('Lola')
+    const cancel = form.getByRole('button', { name: 'Cancelar' })
+    const exit = form.getByRole('button', { name: 'Dar de baja' })
+    expect(cancel.compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('offers notes for any reason and requires them only for Otro', async () => {
+    withAnimals([lola])
+    const { user, form } = await openEdit('Lola')
+    await user.click(form.getByRole('button', { name: 'Dar de baja' }))
+    await screen.findByText('Dar de baja a Lola')
+    expect(document.getElementById('exit-note')).toBeInTheDocument()
+    expect(
+      screen.getByText('(opcional)', { selector: 'label[for="exit-note"] span' }),
+    ).toBeInTheDocument()
+    await user.click(document.getElementById('exit-reason') as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Otro' }))
+    const note = document.getElementById('exit-note') as HTMLElement
+    expect(note).toBeInTheDocument()
+    const submit = within(note.closest('.bg-card') as HTMLElement).getByRole('button', {
+      name: 'Dar de baja',
+    })
+    expect(submit).toBeDisabled()
+    await user.type(note, 'Se donó a la vereda')
+    expect(submit).toBeEnabled()
+    // Any reason shows the result: no sale, so the 2.500.000 purchase is lost.
+    expect(screen.getByText('Pérdida')).toBeInTheDocument()
+    // One row with two columns: result and its breakdown.
+    expect(screen.getByText('Pérdida').closest('.grid')).toHaveClass('grid-cols-2')
+    expect(screen.getByText('Compra: − $2.500.000')).toBeInTheDocument()
+    expect(screen.getByText('Venta: + $0')).toBeInTheDocument()
+  })
+
+  it('offers Revertir baja for an animal that already left', async () => {
+    withAnimals([{ ...lola, exit_reason: 'venta', sale_value: 1, exited_at: '2026-01-02' }])
+    const { form } = await openEdit('Lola')
+    expect(form.getByRole('button', { name: 'Revertir baja' })).toBeInTheDocument()
+  })
+})
+
+describe('form notes', () => {
+  it('shows the required legend and the offline note below the fields', async () => {
+    await openForm()
+    const offline = screen.getByText('Se guarda aunque no tengas conexión.')
+    const legend = screen.getByText(/Los campos marcados con asterisco/)
+    const firstField = document.getElementById('animal-nombre') as HTMLElement
+    const before = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(firstField, legend)).toBe(true)
+    expect(before(legend, offline)).toBe(true)
   })
 })

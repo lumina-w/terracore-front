@@ -1,17 +1,18 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/utils'
 import { toneChip, type Tone } from './tones'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 const MODAL_MAX_W = { sm: 'md:max-w-[460px]', md: 'md:max-w-[640px]', xl: 'md:max-w-5xl' }
 
 /**
- * The look shared by every modal of the Animales page: 18px radius, shadow-xl,
- * header with icon chip, title, subtitle and close button, footer with the
- * actions. `fullScreen` turns it into a full-screen sheet on mobile (forms);
- * the confirmations stay a centered card.
+ * The look shared by the modals of Animales: 18px radius, shadow-xl, header
+ * with icon chip, title and subtitle, footer with the actions. No X: the
+ * footer's Cancelar closes it, and so do the backdrop and Escape. `fullScreen`
+ * turns it into a full-screen sheet on mobile (forms); the confirmations stay
+ * a centered card.
  */
 export function ModalShell({
   icon,
@@ -36,10 +37,11 @@ export function ModalShell({
   fullScreen?: boolean
   children: React.ReactNode
 }) {
+  useEscapeToClose(onClose)
   return (
     <div
       className={cn(
-        'bg-card rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up',
+        'bg-card rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden',
         MODAL_MAX_W[size],
         fullScreen && 'max-md:h-full max-md:max-h-none max-md:max-w-none max-md:rounded-none',
       )}
@@ -58,13 +60,6 @@ export function ModalShell({
           <h2 className="m-0 text-lg font-bold tracking-tight text-foreground">{title}</h2>
           {subtitle && <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-        <IconButton
-          aria-label="Cerrar"
-          onClick={onClose}
-          className="max-md:size-11 max-md:rounded-xl"
-        >
-          <Icon name="x" size={16} />
-        </IconButton>
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1 max-md:px-4">{children}</div>
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-border shrink-0 max-md:px-4 max-md:pb-6">
@@ -95,16 +90,13 @@ export function ModalOverlay({
   onClose: () => void
   children: React.ReactNode
 }) {
-  return createPortal(
-    <div
-      className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40',
-        flush && 'max-md:p-0',
-      )}
-      onClick={onClose}
+  return (
+    <ModalLayer
+      portal
+      className={cn('z-50 p-4 md:p-6 bg-primary-900/40', flush && 'max-md:p-0')}
+      onBackdropClick={onClose}
     >
       {children}
-    </div>,
-    document.body,
+    </ModalLayer>
   )
 }

@@ -13,16 +13,19 @@ Bloque vertical de un único campo. Maneja accesibilidad (`for`/`id`/`aria-descr
 
 ```ts
 type InputGroupProps = {
-  id?: string;                       // generado si se omite
-  label: ReactNode;
-  required?: boolean;
-  optional?: boolean;
-  helper?: ReactNode;                // texto auxiliar permanente
-  error?: ReactNode;                 // si está presente → invalid
-  hint?: ReactNode;                  // hint a la derecha del label (ej. "máx 50")
-  size?: "sm" | "md";                // default "md"
-  children: ReactElement<InputProps>; // <Input/> o <Textarea/>
-};
+  id?: string // generado si se omite
+  label: ReactNode
+  required?: boolean
+  optional?: boolean
+  helper?: ReactNode // texto auxiliar permanente
+  error?: ReactNode // si está presente → invalid
+  hint?: ReactNode // hint a la derecha del label (ej. "máx 50")
+  tip?: ReactNode // explicación tras un ícono de ayuda junto al label
+  disabledTip?: ReactNode // tooltip sobre el control deshabilitado o de solo lectura
+  rules?: FieldRuleItem[] // checks bajo el campo mientras se llena; un error los reemplaza
+  size?: 'sm' | 'md' // default "md"
+  children: ReactElement<InputProps> // <Input/> o <Textarea/>
+}
 ```
 
 ### Comportamiento
@@ -72,27 +75,28 @@ type InputGroupProps = {
 ## 2. `<ButtonGroup>` — varios botones agrupados
 
 Dos modos:
+
 - **Toolbar** (default): botones separados con `gap`, sin tocar bordes. Para barras de acción de páginas (`+ Nuevo animal` / `⬇ CSV`).
-- **Segmented**: botones pegados sin gap, bordes compartidos. Para "tabs ligeras" tipo *Iniciar sesión / Crear cuenta* del login, o el filtro *Alertas / Historial / Por animal* en Salud Animal.
+- **Segmented**: botones pegados sin gap, bordes compartidos. Para "tabs ligeras" tipo _Iniciar sesión / Crear cuenta_ del login, o el filtro _Alertas / Historial / Por animal_ en Salud Animal.
 
 ### Props
 
 ```ts
 type ButtonGroupProps = {
-  variant?: "toolbar" | "segmented";  // default "toolbar"
-  size?: "sm" | "md" | "lg";          // se propaga a hijos
-  align?: "start" | "end" | "between" | "center";   // default "start"
-  fullWidth?: boolean;                // segmented: que ocupe 100%
-  ariaLabel?: string;                 // requerido en segmented
-  children: ReactNode;
-};
+  variant?: 'toolbar' | 'segmented' // default "toolbar"
+  size?: 'sm' | 'md' | 'lg' // se propaga a hijos
+  align?: 'start' | 'end' | 'between' | 'center' // default "start"
+  fullWidth?: boolean // segmented: que ocupe 100%
+  ariaLabel?: string // requerido en segmented
+  children: ReactNode
+}
 
 // Para segmented controlado:
 type SegmentedProps = ButtonGroupProps & {
-  value?: string;
-  onValueChange?: (v: string) => void;
-};
-type SegmentProps = { value: string; children: ReactNode; disabled?: boolean };
+  value?: string
+  onValueChange?: (v: string) => void
+}
+type SegmentProps = { value: string; children: ReactNode; disabled?: boolean }
 ```
 
 ### Comportamiento
@@ -109,20 +113,30 @@ type SegmentProps = { value: string; children: ReactNode; disabled?: boolean };
 ### Ejemplos
 
 ```tsx
-{/* toolbar de página */}
-<ButtonGroup align="end">
-  <Button variant="secondary" iconLeft={<Icon name="download" />}>CSV</Button>
-  <Button variant="primary"   iconLeft={<Icon name="plus" />}>Nuevo animal</Button>
+{
+  /* toolbar de página */
+}
+;<ButtonGroup align="end">
+  <Button variant="secondary" iconLeft={<Icon name="download" />}>
+    CSV
+  </Button>
+  <Button variant="primary" iconLeft={<Icon name="plus" />}>
+    Nuevo animal
+  </Button>
 </ButtonGroup>
 
-{/* segmented (login) */}
-<Segmented value={tab} onValueChange={setTab} fullWidth ariaLabel="Modo de acceso">
+{
+  /* segmented (login) */
+}
+;<Segmented value={tab} onValueChange={setTab} fullWidth ariaLabel="Modo de acceso">
   <Segment value="login">Iniciar sesión</Segment>
   <Segment value="signup">Crear cuenta</Segment>
 </Segmented>
 
-{/* segmented (Salud Animal) */}
-<Segmented value={view} onValueChange={setView} ariaLabel="Vista de salud">
+{
+  /* segmented (Salud Animal) */
+}
+;<Segmented value={view} onValueChange={setView} ariaLabel="Vista de salud">
   <Segment value="alerts">Alertas (12)</Segment>
   <Segment value="history">Historial</Segment>
   <Segment value="byAnimal">Por animal</Segment>
@@ -153,23 +167,23 @@ La tarjeta es **el** primitivo de layout del producto. Página = stack de `Card`
 
 ```ts
 type CardProps = {
-  variant?: "default" | "muted" | "alert-warning" | "alert-error";
-  padded?: boolean;                  // default true → 24 px en body
-  bordered?: boolean;                // default true
-  elevation?: "none" | "sm" | "md";  // default "sm"
-  asChild?: boolean;
-  children: ReactNode;
-};
+  variant?: 'default' | 'muted' | 'alert-warning' | 'alert-error'
+  padded?: boolean // default true → 24 px en body
+  bordered?: boolean // default true
+  elevation?: 'none' | 'sm' | 'md' // default "sm"
+  asChild?: boolean
+  children: ReactNode
+}
 ```
 
 ### Variantes
 
-| Variante | bg | border | uso |
-|---|---|---|---|
-| `default` | `#FFFFFF` | `--color-border` | tarjeta normal |
-| `muted` | `--color-surface-sunken` | `--color-border` | secciones secundarias |
-| `alert-warning` | `--color-warning-bg` | `--color-warning-border` | *Próximas vacunaciones* (ámbar) |
-| `alert-error` | `--color-error-bg` | `--color-error-border` | *Vacunas vencidas* (rojo) |
+| Variante        | bg                       | border                   | uso                             |
+| --------------- | ------------------------ | ------------------------ | ------------------------------- |
+| `default`       | `#FFFFFF`                | `--color-border`         | tarjeta normal                  |
+| `muted`         | `--color-surface-sunken` | `--color-border`         | secciones secundarias           |
+| `alert-warning` | `--color-warning-bg`     | `--color-warning-border` | _Próximas vacunaciones_ (ámbar) |
+| `alert-error`   | `--color-error-bg`       | `--color-error-border`   | _Vacunas vencidas_ (rojo)       |
 
 ### Estilo
 
@@ -216,18 +230,18 @@ Input de búsqueda con icono, opcional shortcut hint y opcional botón de filtro
 
 ```ts
 type SearchBarProps = {
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (v: string) => void;
-  onSubmit?: (v: string) => void;
-  placeholder?: string;              // default "Buscar..."
-  size?: "sm" | "md";                // default "md"
-  shortcut?: string;                 // ej. "⌘K" — chip a la derecha
-  loading?: boolean;                 // spinner reemplaza la lupa
-  clearable?: boolean;               // default true → botón "x" cuando hay valor
-  fullWidth?: boolean;               // default true
-  filters?: ReactNode;               // dropdowns/selects al lado derecho
-};
+  value?: string
+  defaultValue?: string
+  onValueChange?: (v: string) => void
+  onSubmit?: (v: string) => void
+  placeholder?: string // default "Buscar..."
+  size?: 'sm' | 'md' // default "md"
+  shortcut?: string // ej. "⌘K" — chip a la derecha
+  loading?: boolean // spinner reemplaza la lupa
+  clearable?: boolean // default true → botón "x" cuando hay valor
+  fullWidth?: boolean // default true
+  filters?: ReactNode // dropdowns/selects al lado derecho
+}
 ```
 
 ### Comportamiento
@@ -247,8 +261,10 @@ type SearchBarProps = {
 ### Ejemplos
 
 ```tsx
-{/* listado de animales */}
-<SearchBar
+{
+  /* listado de animales */
+}
+;<SearchBar
   placeholder="Buscar nombre, ID o raza..."
   onValueChange={setQuery}
   filters={
@@ -259,8 +275,10 @@ type SearchBarProps = {
   }
 />
 
-{/* búsqueda global con shortcut */}
-<SearchBar shortcut="⌘K" placeholder="Buscar en TerraCore..." />
+{
+  /* búsqueda global con shortcut */
+}
+;<SearchBar shortcut="⌘K" placeholder="Buscar en TerraCore..." />
 ```
 
 ---
@@ -273,21 +291,21 @@ Bloque más alto que `InputGroup`: gestiona un campo dentro de un formulario con
 
 ```ts
 type FormFieldProps<TName extends string = string> = {
-  name: TName;                       // path en RHF
-  label: ReactNode;
-  required?: boolean;
-  optional?: boolean;
-  helper?: ReactNode;
-  hint?: ReactNode;
-  control?: Control<any>;            // RHF control (opcional si hay <FormProvider>)
-  rules?: RegisterOptions;           // RHF rules
-  render?: (field) => ReactNode;     // para controles custom
+  name: TName // path en RHF
+  label: ReactNode
+  required?: boolean
+  optional?: boolean
+  helper?: ReactNode
+  hint?: ReactNode
+  control?: Control<any> // RHF control (opcional si hay <FormProvider>)
+  rules?: RegisterOptions // RHF rules
+  render?: (field) => ReactNode // para controles custom
   // shortcuts: si no se pasa render, FormField renderiza un Input por defecto
-  type?: InputProps["type"];
-  placeholder?: string;
-  prefix?: string;
-  suffix?: string;
-};
+  type?: InputProps['type']
+  placeholder?: string
+  prefix?: string
+  suffix?: string
+}
 ```
 
 ### Comportamiento
@@ -345,23 +363,23 @@ Notificaciones no bloqueantes. Apiladas en la esquina inferior derecha (24 px de
 ### Props
 
 ```ts
-type ToastVariant = "neutral" | "success" | "warning" | "error" | "info";
+type ToastVariant = 'neutral' | 'success' | 'warning' | 'error' | 'info'
 
 type ToastInput = {
-  id?: string;                       // generado si se omite
-  variant?: ToastVariant;            // default "neutral"
-  title: ReactNode;                  // 1 línea, weight 600
-  description?: ReactNode;           // 1–2 líneas
-  duration?: number | null;          // ms; null = persistente
-  action?: { label: string; onClick: () => void };
-  onClose?: () => void;
-};
+  id?: string // generado si se omite
+  variant?: ToastVariant // default "neutral"
+  title: ReactNode // 1 línea, weight 600
+  description?: ReactNode // 1–2 líneas
+  duration?: number | null // ms; null = persistente
+  action?: { label: string; onClick: () => void }
+  onClose?: () => void
+}
 
 // API imperativa (sonner-style):
-toast.success("Animal guardado", { description: "POR-009 · Bovino"});
-toast.error("No se pudo guardar.", { action: { label: "Reintentar", onClick: retry } });
-toast.warning("Vacuna vence en 3 días.");
-toast.info("Sincronización en curso…");
+toast.success('Animal guardado', { description: 'POR-009 · Bovino' })
+toast.error('No se pudo guardar.', { action: { label: 'Reintentar', onClick: retry } })
+toast.warning('Vacuna vence en 3 días.')
+toast.info('Sincronización en curso…')
 ```
 
 ### Comportamiento
@@ -375,13 +393,13 @@ toast.info("Sincronización en curso…");
 
 ### Estilo por variante
 
-| Variante | bg | border-left | icon | uso |
-|---|---|---|---|---|
+| Variante  | bg     | border-left                  | icon                               | uso                 |
+| --------- | ------ | ---------------------------- | ---------------------------------- | ------------------- |
 | `success` | blanco | `4 px solid --color-success` | `check-circle-2` `--color-success` | "Vacuna registrada" |
-| `warning` | blanco | `4 px solid --color-warning` | `alert-triangle` `--color-warning` | "Stock bajo en X" |
-| `error` | blanco | `4 px solid --color-error` | `alert-circle` `--color-error` | "Error al guardar" |
-| `info` | blanco | `4 px solid --color-info` | `info` `--color-info` | "Sincronizando…" |
-| `neutral` | blanco | `4 px solid --color-primary` | `bell` `--color-primary` | aviso genérico |
+| `warning` | blanco | `4 px solid --color-warning` | `alert-triangle` `--color-warning` | "Stock bajo en X"   |
+| `error`   | blanco | `4 px solid --color-error`   | `alert-circle` `--color-error`     | "Error al guardar"  |
+| `info`    | blanco | `4 px solid --color-info`    | `info` `--color-info`              | "Sincronizando…"    |
+| `neutral` | blanco | `4 px solid --color-primary` | `bell` `--color-primary`           | aviso genérico      |
 
 - Wrapper: 360 px de ancho, padding 14 px 16 px, radius `--radius-lg`, `box-shadow: --shadow-lg`.
 - Title: 14 px / 600. Description: 13 px / 400 / `--color-text-secondary`. Margin-top 2 px.
@@ -391,19 +409,19 @@ toast.info("Sincronización en curso…");
 
 ```tsx
 // montar una vez en el root
-<ToastProvider />
+;<ToastProvider />
 
 // en cualquier componente
-toast.success("Vacuna registrada", {
-  description: "Triple Bovina · BOV-013 · Dr. Carlos Menéndez",
-});
+toast.success('Vacuna registrada', {
+  description: 'Triple Bovina · BOV-013 · Dr. Carlos Menéndez',
+})
 
-toast.error("No se pudo guardar el animal.", {
+toast.error('No se pudo guardar el animal.', {
   duration: null,
-  action: { label: "Reintentar", onClick: () => save() },
-});
+  action: { label: 'Reintentar', onClick: () => save() },
+})
 
-toast.warning("Stock bajo: Vacuna Aftosa + Brucella (24 dosis).");
+toast.warning('Stock bajo: Vacuna Aftosa + Brucella (24 dosis).')
 ```
 
 ---

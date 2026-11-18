@@ -114,7 +114,7 @@ TypeScript errors from `npm run type-check`.
 
 **Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7, Dexie (IndexedDB) for offline-first data, Vitest + Testing Library for tests.
 
-**API proxy:** Dev `/api` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+**API proxy:** Dev `/api` and `/media` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
 
 ### Folder structure
 
@@ -128,7 +128,7 @@ src/
 ├── services/      # Cross-feature services (auth.ts)
 ├── pages/         # Top-level pages not tied to a feature module
 └── test/          # Test setup/utilities
-docs/              # API_INTEGRATION, ARCHITECTURE, CONTRIBUTING, DEPLOYMENT, roadmap-2026-10-19, SETUP, TESTING
+docs/              # API_INTEGRATION, ARCHITECTURE, CONTRIBUTING, DEPLOYMENT, DESIGN, roadmap-2026-10-19, SETUP, TESTING
                    # (the design specs components-spec.md, molecules-spec.md and organisms-spec.md sit at the repo root)
 public/            # Static assets
 scripts/           # Repo scripts
@@ -262,12 +262,13 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 
 1. Create `src/features/<name>/` with page, service, types
 2. Add `src/hooks/use<Name>.ts` for state + CRUD
-3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
+3. Add route in `App.tsx` inside the `AuthenticatedShell` group (it wraps `AppLayout` and `ProtectedRoute`), with a Spanish path
 4. Add nav link in `src/components/layout/navigation.ts` (it shows in both menus: the sidebar and the bottom menu) and add its tour step in `tourService.ts`
 
 **Suggested codes.** The read-only code of a new animal or crop is the highest `PREFIX-NNN` plus one over
-`useTakenCodes('animals' | 'crops')` (`hooks/useTakenCodes.ts`): every row in Dexie, deleted and other facilities
-included, not the filtered list on screen. The server keeps a code unique per tenant and a deleted record keeps its code.
+`useTakenCodes('animals' | 'crops')` (`hooks/useTakenCodes.ts`): every live row in Dexie, other facilities
+included, not the filtered list on screen. The server keeps a code unique among the live records of the tenant: a
+deleted record frees its code, so a record deleted because it was loaded wrong can be created or imported again with it.
 Animal type "Otro" has no breed list, so its breed is a free text field (still required: the backend `breed` is).
 
 ### Two independent gating axes
@@ -321,10 +322,13 @@ connection returns**. The one physical exception is paying with a card (Wompi).
 Full detail in `docs/ARCHITECTURE.md § Offline`.
 
 **Dexie + outbox + `/sync/`** (`lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`,
-`lib/sync.ts`): the ten models `backend/sync/` carries, in push order: `facilities`
-(Sedes), `crops` (Cultivos), `suppliers`, `animals`, `supplies`, `tools`,
-`production_batches`, `vaccine_records`, `purchases` (with their `items`, each line
-with a client-made id) and `losses`. A record is pushed after what it points at, the
+`lib/sync.ts`): the eighteen models `backend/sync/` carries, in push order: `facilities`
+(Sedes), `locations` (the places of each sede, `hooks/useLocations.ts`), `crops` (Cultivos),
+`suppliers`, `animals`, `supplies`, `tools`, `tool_maintenances` (the maintenance history of a tool,
+`hooks/useToolMaintenances.ts`), `production_batches`, `batch_movements` (exits
+and adjustments of a batch, `hooks/useBatchMovements.ts`), `vaccine_records`, `purchases` (with their `items`, each line
+with a client-made id), the money records of Finanzas (`workers`, `sales`, `expenses`,
+`work_logs`, `payments`; hooks in `hooks/useMoneyRecords.ts`) and `losses`. A record is pushed after what it points at, the
 same order the backend applies (`SYNC_MODELS`). Their hooks read Dexie with
 `useLiveQuery` and cut with `scopedToFacility`, and write through `offlineMutation`.
 A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
@@ -337,7 +341,7 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
 - **Finanzas** summaries (Resumen, Histórico, Rentabilidad) and the **Panel** are computed
   from Dexie without a connection (`lib/localMetrics.ts`, a mirror of
   `finance/services.py` and `dashboard/services.py`, plan included: no Herramientas in
-  Semilla) and say so (`LocalFigureNotice`); online the server's figure rules and is
+  Semilla) and say so in the one connection strip (`OfflineBanner`, under the header); online the server's figure rules and is
   loaded again when changes sync. The Panel reads Dexie always.
 - **CSV imports** of every module and **stock adjustments** have an offline path
   (`lib/offlineImport.ts`, `queueStockAdjustment`): each row is a pending creation.
@@ -441,13 +445,15 @@ a synced model's REST route (its outbox handles it) nor a payment.
 `DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
 `useDataSynced(refetch)` so screens reload without a page reload.
 
-**Notification preferences** (`/actividad/preferencias`, `NotificationPreferencesPage`,
+**Notification preferences** (`NotificationPreferencesModal`, opened from Notificaciones with
+`/actividad?preferencias=1`; the old `/actividad/preferencias` redirects there,
 `useNotificationPreferences`): the WhatsApp opt-in and its categories, served by
 `/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
 backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
 (`RULES` in `pendingActions.ts`, declared before the `notifications/<id>/` rule, which would
-otherwise read "preferences" as an id). Device (push) notifications of the installed PWA do not
-exist yet: the service worker is the generated Workbox one, with no `push` handler.
+otherwise read "preferences" as an id). The same modal turns on Web Push for this device: `lib/webPush.ts`
+subscribes the browser and POSTs it to `/notifications/webpush/subscribe/` (`unsubscribe/` to turn it off), and
+`public/sw-push.js`, imported into the Workbox service worker (`importScripts` in `vite.config.ts`), shows the push.
 
 **Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
 (Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
@@ -470,7 +476,10 @@ reads of the API come only from `lib/apiCache.ts`. Builds from before left an `a
 Cache Storage that Workbox never deletes: `dropLegacyApiCache()` (`lib/swCache.ts`) deletes
 it at app start (`main.tsx`) and inside `clearLocalData()` (logout, account switch). It does
 nothing without the Cache API, never throws and the wipe does not wait for it.
-`test/swCache.test.ts` fails if the route comes back.
+`test/swCache.test.ts` fails if the route comes back. In dev, `devServiceWorkerReset.ts` (a Vite
+plugin, `apply: 'serve'`) answers `/sw.js` with a worker that deletes every cache and unregisters
+itself, and `/registerSW.js` with an empty script: a worker left by a build opened on the dev origin
+would otherwise keep serving that old build on every reload.
 
 A write that cannot reach the server and matches no rule (a synced model's REST route
 called outside `offlineMutation`, a payment) rejects with `OfflineError` (a `TypeError`
@@ -493,8 +502,8 @@ The refresh token slides (the backend gives each refresh a new 180-day one) and
 `refreshSessionIfDue()` (`services/auth.ts`, run by `AuthProvider` on open, on `online`
 and on `visibilitychange`) renews it in the background when the access token is
 expired, about to expire or a day old; no network, 5xx or 429 keep the session, only a
-400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
-first when there are unsynced changes or no connection.
+400/401 on the refresh ends it. Signing out of a password session keeps the offline data so it
+can sign back in offline (`lib/offlineVault.ts`); a Google one wipes it, so the menu asks first.
 
 **Persistent storage.** IndexedDB is best-effort storage: a browser short of space may evict the
 whole origin, unsynced changes included. `requestPersistentStorage()` (`lib/persistStorage.ts`)
@@ -557,7 +566,8 @@ the backend only looks at whether an acceptance exists.
 Built from the Wompi documentation (docs.wompi.co, Colombia, read on 2026-11-12) and tested
 with mocked `fetch` only. The browser holds the public key alone and makes two requests to
 `VITE_WOMPI_BASE_URL` (`src/lib/wompi.ts`): `fetchAcceptanceTokens()`
-(`GET /merchants/info`, header `x-merchant-public-key`) and `tokenizeCard()`
+(`GET /merchants/{public_key}`, no custom header: Wompi's CORS preflight refuses
+`x-merchant-public-key`, so `GET /merchants/info` is only the fallback on a 404/410) and `tokenizeCard()`
 (`POST /tokens/cards`). `CardForm` loads the tokens when it opens and shows two required
 checkboxes, unchecked by default, each linking its PDF in a new tab: Wompi's terms and
 conditions, and the personal data authorization. The save button stays disabled until the tokens
@@ -576,14 +586,33 @@ renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
 - **Phone** travels as `+<dial> <national number>` (`+57 3001234567`), the backend format.
   `PhoneInput` (`components/ui/phone-input.tsx`) is the one field to use everywhere there is a
   phone (signup, Google onboarding, `ProfileModal`, invite/edit user): a country dropdown with
-  search and bundled SVG flags (`country-flag-icons`, never emoji: Windows does not draw them
-  and the app is offline) plus the national number. Countries and length ranges live in
-  `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
+  search, text only (country name and dial code, no flags), plus the national number. Only Latin America is offered (Colombia
+  first); countries and length ranges live in `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
   code existed is shown as a Colombian number and is not rewritten (nor revalidated) until the
   user edits it.
 - **Identity document**: `DocumentField` (`components/shared/document-field.tsx`) is the type
-  (`CC` / `CE`, the project's `CustomSelect`) plus the number; `lib/document.ts` mirrors the
-  backend format per type (CC 5-12 digits, CE 4-15 letters or digits).
+  (`CC` / `CE` / `PA` / `PPT` / `PEP` / `DIE`, the project's `CustomSelect`) plus the number;
+  `lib/document.ts` mirrors the backend format per type (CC 5-12 digits, CE 4-15 letters or
+  digits, PA 5-20 letters or digits, PPT and PEP 4-20 digits, DIE 4-20 letters or digits). In a
+  form it goes inside `FormGridWide` (`sideBySide`): type and number on one full row.
+- **NIT** (optional, profile Empresarial tab): `lib/nit.ts` mirrors the backend `validate_nit`:
+  base, dash and the DIAN check digit (`900123456-7`), dots and spaces ignored; a NIT saved
+  before the rule is only checked once it is edited.
+- **Profile photo**: each user sets only their own, from `ProfileModal`
+  (`uploadAvatar`/`deleteAvatar` in `usuariosService.ts`, `POST/DELETE /auth/users/me/avatar/`).
+  `avatarFileError` refuses more than 2 MB or a file whose first bytes are not JPEG, PNG or WEBP
+  before sending; the backend re-encodes it. A photo is not queued offline (it would sit in
+  IndexedDB): without a connection the upload fails with a message. `UserPhoto`
+  (`components/ui/user-photo.tsx`) draws it, or the initials when there is none, it fails to load
+  (offline: `/media/` is not cached) or the url is not a same-origin `/media/` path. Vite proxies
+  `/media` to the backend in dev.
+- **Identity and NIT verification** (optional, admins, Empresarial tab of `ProfileModal`):
+  `VerificationSection` sends both sides of the document and, optionally, the RUT to
+  `POST /auth/verification/` (`submitVerification`, `usuariosService.ts`) with the Ley 1581
+  consent; `verificationFileError` refuses more than 5 MB or a file that is not a JPEG, PNG or
+  WEBP photo (the RUT may also be a PDF) by its first bytes. Staff review it by hand; the section
+  shows Sin verificar, En revisión, the verified badge or the refusal reason. Not queued offline,
+  like the photo.
 - **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
 set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
@@ -591,6 +620,13 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
 - **Own profile** (`ProfileModal`): the email is editable by every role (`isValidEmail` + `normalizeEmail`, `lib/email.ts`;
   sent in `PATCH /auth/users/me/` only when it changed; the backend answers 400 `errors.email` if another account has it).
   Name, Cargo and Teléfono are admin-only (disabled for the rest; the backend answers 403 if forced).
+  The role is a chip next to the name, not a field; an admin also gets an `InfoTip` on the plan
+  listing what it brings (`PLAN_HIGHLIGHTS`, `lib/plan.ts`).
+- **Usuarios** is a card grid, not a table. Each former column filter is a `FilterButton` (Cargo is a
+  list of the team's titles, Teléfono takes digits only, date ranges use the same calendar as
+  Animales) plus a sort dropdown. "Accesos por sede" opens `AccessForm` in Usuarios (role dropdown
+  and a switch per facility, saved together through `useFacilityPermissions`) instead of
+  navigating to `/sedes/permisos`. Every role picker is a dropdown.
 - **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
   The license and referral code fields of signup and the Google onboarding use it.
 - **Google signup** asks `openid email profile` plus `user.phonenumbers.read`; the answer of
@@ -606,6 +642,49 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   record with legacy empties is still savable. 0 is a value (cost 0), only empty/null is blank. Label with the
   form's required mark, gate the save (`requiredFilled` / `valid`) or report with `requiredMessage()`.
   Auth, profile and company modals are outside this rule.
+- **Every modal form lays its fields in two columns from md, one column on a phone** (`components/molecules/form-grid.tsx`,
+  `FormGrid`). Only parity decides a field's width: with an odd number of rendered fields the last one takes
+  both columns, otherwise every field (Notas and chip groups included) takes one. Do not span a field by
+  hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count. The one
+  exception is a field that holds two controls side by side (the identity document): wrap it in
+  `FormGridWide`, which takes a whole row and widens a field left alone right before it.
+- **Info modals are `DetailModal`, with a fixed footer order** (`components/molecules/detail-modal.tsx`,
+  `DetailFooter`): Cerrar, Editar (`onEdit`), Eliminar (`onDelete`), then the primary action last. The module's
+  other actions (not Editar, Eliminar, Guardar or Crear) go in `moreActions` (`{ label, icon, onClick, danger? }`):
+  with none, Editar is the primary and goes last (Cerrar, Eliminar, Editar); with one, that action is the
+  primary button and Editar turns outline, second; only with two or more a primary "Más acciones" opens a menu
+  (`components/molecules/more-actions-menu.tsx`, portaled so the card does not clip it; Escape closes the menu
+  only). `danger` (Dar de baja) keeps its icon and goes red, like Eliminar, wherever the action shows. Cerrar is
+  always `ModalCloseButton` (`components/molecules/modal-close.tsx`): orange text with the x icon (`tertiary`),
+  in every modal. Each action runs the same handler the old button did. A modal with its own layout
+  (`CropDetailModal`) renders `DetailFooter` directly. Editar opens the module's edit form; a form's footer
+  follows Cancelar, Eliminar if any, then its save. In Sedes, the card's primary "Gestionar" opens the
+  facility's `DetailModal` (data, its locations as mini cards, users with access) and Editar opens
+  `FacilityEditModal` (tabs Datos, Ubicaciones, Accesos, one Guardar cambios). A location's own modal has
+  "Mover a otra sede" as its primary action, which moves its records too.
+- **Forms never offer more than two options as chips.** A choice of three or more is a dropdown:
+  `CustomSelect` for one value, `MultiSelect` (`components/shared/MultiSelect.tsx`) for several. Chips are
+  for two options at most (and for list filters, which are not forms).
+- **The back button closes the modal on top** (`hooks/useEscapeToClose.ts`). Every modal registers in its
+  stack (Escape and back both close only the top layer): while any is open one guard history entry sits over
+  the page's, popped by the back button or, when the last modal closes with a button, by the stack itself. A
+  modal action that leaves the page goes through `useLeaveTo` (`hooks/useReturnTo.ts`), which removes the guard
+  first and can pass `open` for the next page (`useOpenOnArrival`): the Panel's "Ver en Salud animal" opens
+  that animal's info in Salud animal.
+- **Leaving a modal lands on the one the user was on before** (`hooks/useModalHistory.ts`, `hooks/useReturnTo.ts`). A page keeps its modals with `const [modal, setModal, finishModal] = useModalHistory<ModalState>()`, never a bare `useState`. `setModal(next)` over an open modal stacks it; `setModal(null)` is back (cancel, Escape, a click outside: info, Editar, Cancelar shows the info again); `finishModal()` is for an action that completed and returns to the nearest `detail`/`history` modal, skipping every modal of a record just deleted. The info modal renders the record looked up again from the list, so coming back shows the change. A detail kept in its own state (Producción's batch, Salud animal's animal) is hidden with `!modal`, not cleared, while a modal opened from it is on top. Opening a record in another tab or module carries the way back: Finanzas reopens the summary figure when the record closes, and `useLeaveTo(path, reopen)` with `useReopen()` puts the modal back on browser back (Panel, Finanzas).
+- **Every write tells the user it happened, with one toast** (`lib/toast.ts`, `components/shared/Toaster.tsx`,
+  `hooks/useToast.ts`): `const showToast = useToast()` then `showToast(text, 'ok' | 'error')`. It shows top
+  right, above every modal (`z-[1000]`), on its own root at the end of `document.body`, so it needs no
+  provider and works in a page rendered alone. Never add local toast state or markup. Every create, edit,
+  delete, status change, import and export toasts on success, from whichever button runs it (table, card,
+  detail modal), naming the record with its noun first ("Herramienta Pala agregada", so the participle agrees
+  with the noun and not with the name); imports and exports state the row count. An action that reloads the
+  page uses `toastAfterReload`. Tests: `setup.ts` clears toasts after each test.
+- **Modals have no top-right X.** They close with a text button in the footer (Cancelar on forms and
+  confirmations, Cerrar on detail views: `ModalCloseButton`, `components/molecules/modal-close.tsx`), the
+  backdrop or Escape (`useEscapeToClose`, which closes only the modal on top). `ModalShell` and `ModalFrame`
+  do it on their own, and `ModalFrame` without a `footer` renders Cerrar; a hand-made modal must do the same.
+  `test/modalsNoCloseX.test.tsx` fails on any `IconButton` labelled "Cerrar".
 - **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
   (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
@@ -617,36 +696,103 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `parsePrecioAdqCSV`), so `445,5` is 445.5 and not 4455, and a cell that is ambiguous (`1.500`) or not a number is a
   row error. `Number(raw.replace(/[^\d.-]/g, ''))` drops the decimal comma: do not write it again.
 - **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
-  sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
-  offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
+  sale can have one), date and, for `otro` only, a required `exit_note` travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
+  offline through the outbox; a death also sets `fallecido`, and that is the only way to set it: the form,
+  the import and the server refuse `fallecido` as a plain health status); `revertExit` sends `exit_reason: null` and clears
   the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
   `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a
   record loaded by mistake (it also removes the sale from the P&L).
-- **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py`): income =
-  production sales + animal sales by exit month; expenses = animales (purchase price by `acquired_at` month),
-  insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
-  purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
-  Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
-  (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
-- **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
-  6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
-  `GET /finance/statements/range/?start&end`. The list and the ranges follow the facility of the header
-  (`withFacility`, see "Finanzas is scoped per tab"); a 403 (the consolidated history for a facility-limited user, or
-  a facility that is not theirs) hides the control. Offline the range is `rangeStatement` over Dexie with the same
-  scope: flows exact, Semilla's insumos expense and the
+- **Crops end by "Cerrar ciclo", not by delete** (`features/cultivos/cycleModals.tsx`, `useCultivos.closeCycle` /
+  `reopenCycle` / `savePartialLosses`, offline through the outbox). Reason (`cosecha_final`/`perdida_total`/
+  `renovacion`/`otro`), date, loss cause (total loss only) and note travel together; `status` is derived by the
+  server. The list defaults to open cycles ("Ciclos cerrados" chip); summary cards count open cycles and
+  `activeArea` (area minus `partial_losses`). The import has no Estado column; the export adds the cycle.
+  A batch cannot be dated after its crop's `closed_at` (`cropsForBatch`, `batchAfterClosureError`).
+- **Finanzas uses the same rules in every plan; the plan only adds lines and tabs** (`lib/localMetrics.ts`
+  mirrors `finance/services.py` and `finance/ledger.py`), as three figures that never mix. Insumos counts what
+  was consumed in every plan (Profesional does not switch it to purchases). Result: income = registered sales (Ventas) + animal sales
+  by exit month (a batch's `sale_price` is only an estimate); expenses = animales (purchase price by `acquired_at`
+  month), insumos (consumed outside a batch or a health event, at unit cost, from `lib/localMovements.ts`; buying is
+  a payment, not an expense), salud (supply consumed + extra cost of each event), cultivos (planting + cycle cost in
+  the planting month), producción = cost of sales (units sold x batch unit cost: supplies + `cost` + linked
+  expenses), personal and otros (expenses without a batch), and Herramientas / pérdidas from Profesional /
+  Enterprise. Cash: collections minus payments (`caja`). Balances: still to collect and to pay (`saldos`). The
+  Resumen has its own period (Este mes, Mes anterior, Este año, Personalizado: `?start&end`) and every total
+  opens its records (`FigureDetailModal`, `/finance/summary/detail/`, `localFigureDetail` offline), each one
+  opening its source. Ventas, Gastos and Personal are Semilla tabs; Compras and Proveedores start at
+  Profesional (`tabs.ts`, and the backend answers 403 and `/sync/` refuses them below it); a sale, expense or
+  purchase settles through `PaymentsPanel` (partial payments, never past the balance), and a sale of a batch
+  cannot pass what it has left (`availableToSell`). Rentabilidad is a Profesional tab (`tabs.ts`; Semilla, trial included, never
+  has it, and the backend answers 403 there) and shows cost and margin per production batch (`LoteCostsTab`,
+  `/finance/batch-costs/`, with labor and cost per unit), per sold animal and per crop (`EntityProfitabilityTab`,
+  `useAnimalProfitability` / `useCropProfitability` on `/finance/animal-profitability/` and
+  `/finance/crop-profitability/`).
+- **Recursos tab** (Finanzas, every plan): `ResourcesTab.tsx` explains how Finanzas works for the tenant's plan,
+  which module feeds each figure and the formula of each one (`calculationGuide.ts`), filtered by `planLevel`.
+- **Histórico periods**: "Mensual" (default) is the persisted monthly list, picked month by month in a
+  `CustomSelect` labelled with the month alone; 7 días, 90 días, 180 días and Personalizado (both dates,
+  end >= start, end <= today, max 366 days; same labels as Producción's windows) call
+  `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
+  the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
   equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared
   `components/shared/PeriodBar.tsx` (Producción uses it with `PRODUCTION_PERIODS`, Histórico with `HISTORY_PERIODS`);
   date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
 - **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
   `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
+- **Every table and its parts are shared; a module only declares columns and cells.** The table is
+  `DataTable` + `DataHead` + `ColumnHeads` + `DataRow` + `TD` (`components/shared/DataTable.tsx`), with
+  `SelectAllTh`/`SelectCell`, `IdCell`, `NameCell`, `ActionsCell` + `RowAction` and `NoResultsRow`; never a raw
+  `<table>`, `<thead>` or styled `<tr>` in a page (the Finanzas reports included). Sort and filters come from
+  `useTableControls(rows, columns)` with `col()`/`plainCol()` definitions; the search box is
+  `SearchField variant="toolbar"` over `searchRows(rows, query, columnSearchText(columns))`; paging is
+  `usePagination(rows, resetOn)` (`hooks/usePagination.ts`) spread on `Pagination`. Below `lg`
+  `MobileListFilters` builds its filter buttons and sort chips from the same `columns` (`filters` and `sorts`
+  are column keys). A refactor never changes the order of a module's columns.
+- **Column filters have five kinds** (`FilterKind`, `components/shared/SortableTh.tsx`, helpers in
+  `filterKinds.ts`), the same in headers, `FilterButton` and mobile: `text` (contains, no case or accents),
+  `digits` (numbers only: phones, documents), `number` (Mínimo/Máximo; `format: 'money'` for COP, 2 decimals
+  and `$`), `date` (Desde/Hasta on the calendar, `maxDate`) and `list` (checkboxes, a search box from 9
+  options). `none` is a plain header (Notas, Acciones). The kind also sets the first sort (newest first for
+  `date`, ascending otherwise, `sortFirst` overrides it) and the alignment (`number` to the right).
+- **Every floating layer is `Popover`** (`components/ui/popover.tsx`): select menus (`CustomSelect`, with
+  `{ value, label, sub }` options and `searchable`), `DatePickerInput`, `TimePickerInput` (all in
+  `components/shared/form-fields.tsx`), `MultiSelect`, `ComboInput`, the country list of `PhoneInput`,
+  column filters, the page size of `Pagination`, `MoreActionsMenu` and the row menu of Usuarios (from `md`;
+  below it opens as a bottom sheet). It portals to `body`, follows its trigger, flips above when there is no
+  room, closes on a press outside (a popover opened inside it, like a filter's calendar, counts as inside)
+  or Escape. Options are `PopoverOption`. With `tooltip` it is a non-interactive tooltip (`role="tooltip"`,
+  no pointer, its trigger opens and closes it): `InfoTip` and the hover breakdowns of `KpiCard`, which
+  anchor it to a `DOMRect`. No page builds its own dropdown, calendar or tooltip.
+
+### Producción: rama, origen y existencias
+
+A batch has a branch (`pecuaria`/`agricola`), a production type that sets the ID prefix
+(`HUE-001`) and a free-text product: `features/produccion/catalog.ts` mirrors
+`backend/production/catalog.py` (types, prefixes, product suggestions, which animals or
+crop cycles can produce each one). A livestock batch links the compatible animals of its
+sede and location (`LoteProd.animales`); an agricultural one links one crop cycle, which
+brings its sede and location. `estado` (Disponible, Agotado, Anulado) is the server's;
+what is left is `availableToSell(quantity, sales, id, except, batchMovementsDelta(...))`.
+The form is `BatchForm.tsx` on `FormModal`, the detail `BatchDetailModal.tsx` on
+`DetailModal`, and exits, adjustments and voiding are `BatchStockModals.tsx` (a sale goes
+to `/finanzas?tab=ventas&lote=<id>`). Voiding is online only. Every Ubicación field of
+Animales, Cultivos, Insumos and Producción is `components/shared/LocationField.tsx`, over
+the per-sede catalog. Animales also carries especie, finalidades and madre (the
+"Registrar nacimiento" flow creates the calf linked to its mother).
 
 ### Styling
 
-Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.
+Design rules live in `docs/DESIGN.md`: read it before writing any UI. In short, every piece of UI is a
+shared component (never a custom design), type chips carry their type's icon and colours, KPI cards follow
+one standard, and there is no em-dash anywhere (`src/test/noEmDash.test.ts`).
 
 ### Active facility
 
 `FacilityProvider` (mounted in `App.tsx`) holds the facility picked in the header.
+From `lg` the facility is picked from the farm card of the side menu (`SidebarFacilitySwitcher`); below `lg`,
+from the header (`FacilitySelector`). On Profesional and Enterprise `AppLayout` opens on the first facility when none is
+picked, unless the user chose "Todas las sedes" on purpose (`consolidatedChosen`), and module headers show no
+`ScopeBadge` (`inModule`).
 `useActiveFacility()` returns `{ facilityId, activeFacility, facilities }`, where
 `facilityId === null` means consolidated, every facility.
 
@@ -670,10 +816,11 @@ Two rules that keep the numbers honest:
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
 `/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
 `/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
-`/health/vaccines/`, `/finance/summary/`, `/finance/statements/` and
-`/finance/statements/range/` (the history is saved per facility too),
-`/finance/batch-costs/`, `/finance/purchases/` and `/finance/losses/`. One does not:
-`/finance/suppliers/` ignores the param instead of rejecting it,
+`/health/vaccines/`, `/finance/summary/`, `/finance/summary/detail/`, `/finance/batch-costs/`,
+`/finance/purchases/`, `/finance/losses/` and the money records (`/finance/workers/`,
+`/finance/sales/`, `/finance/expenses/`, `/finance/work-logs/`, `/finance/payments/`). Two do not:
+`/finance/statements/` answers 400, since the persisted history is written
+company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.
 
 Cultivos is offline-first like the rest (Dexie, `scopedToFacility`): `withFacility` only
@@ -702,6 +849,50 @@ button to `/sedes?nueva=1`, or a list to choose from when there are several and 
 `assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
 offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
 
+**Motion, loading and action buttons are shared.** `lib/motion.ts` (installed in `main.tsx`) fades every floating layer in and out: a `fixed inset-0` overlay with its dialog card, or a positioned popover (`fixed`/`absolute` with a shadow or an `animate-tc-*` class). On removal it re-inserts the detached node as an inert ghost until the fade ends, so modals need no exit state of their own; `data-tc-static` opts a node out. In-flow content (tab panels) enters with `animate-tc-fade-up` keyed by the tab, and `Segmented` slides its active pill. While data loads, show `components/ui/skeleton` (`PageSkeleton`, `TableSkeleton`, `ListSkeleton`, `Skeleton`, gray `tc-skeleton` blocks), not a "Cargando" text or a spinner. Save, delete and cancel always use `SaveButton` ("Guardar cambios", or a create label as children), `DeleteButton` and `CancelButton` from `components/ui/action-buttons`. A list, table, card grid or panel with nothing to show renders `EmptyState` (`components/molecules/empty-state`), the only empty state: module icon, "Sin X registrados" and "Agrega tu primer X o impórtalos desde una plantilla." (without "o impórtalos..." where the module has no import), `filtered` for "Sin resultados". A list with no records shows it instead of the table, without column headers; never restyle it or build another one. Every module list sits in `ListPanel` (`components/shared/ListPanel`), and a page only passes its pieces: `toolbar` (a `ListPanelHeader`, the search/filter bar, `centered` for tabs in the middle), the content as children (table, mobile cards, `EmptyState`) and `footer` (one `Pagination` for every width; content that owns its page state, like Movimientos in Insumos, uses `ListPanelFooter`). Never wrap or style these by hand in a page. `ListPanelHeader` adds the full screen toggle (`hooks/useListFullscreen.ts`, from `lg`): the panel covers the window under the page header (and the page's section tabs, `PageTabs` in `components/molecules/page-tabs.tsx`, the Finanzas ones), the toolbar and the footer stay put and only the content scrolls, both ways (`html[data-list-fullscreen]` rules in `index.css`); Escape or the toggle leave it, and so does leaving the page. view switches inside a list are `Segmented` tabs, not chips; a history view opens with `HistoryNotice` (`components/shared/HistoryNotice`). "Limpiar filtros" is always `ClearFiltersButton` (`components/molecules/module-actions`, filter-x icon). A filter outside a table header is `FilterButton` (`components/shared/SortableTh`), whose date range takes `maxDate` (today for past events).
+
+**Every button is `Button` (or a component built on it), picked by role** (`components/ui/button.tsx`):
+`primary` (green) is the main action of a screen or form; `secondary` (orange) only goes next to a primary;
+`outline` is a neutral action (cancel, clear, export); `tertiary` and `ghost` are low-weight actions;
+`danger` and `danger-solid` delete or sign out. A text link that acts is `TextAction` (`components/ui/text-action`),
+an icon alone is `IconButton` with an `aria-label`. A raw `<button>` is only for things that are not a button
+on screen: nav items, tabs, table rows and sort headers, menu items, pagination and calendar cells.
+"Importar CSV o Excel" is `ImportButton` (file-up icon); with export too, `ModuleActions` folds both into one orange `ImportExportButton` menu (green `outline-primary` options) and "Agregar tarjeta" carries the credit-card icon.
+
+**Every CSV/Excel import uses `CsvImportModal`** (`components/shared/CsvImportModal.tsx`), and its `onImport`
+is always `useCsvImport` (`hooks/useCsvImport.ts`): the page only gives the service call, the noun of the toast,
+`finishModal` and its refetch; the animation, sync, toast and activity log are the hook's. The modal has the spec table
+(`ImportSpecTable`, columns Regla / "Sin regla"), "Descargar plantilla", a paged preview of valid and invalid rows
+and the server's per-row errors. Each module keeps its parser and its spec list (`features/<module>/importSpecs`),
+with the columns in the order of its table. Rules shared by every module live in
+`components/shared/importCommon.tsx`: headers compared without case, accents, dots, spaces, underscores or
+hyphens, and "Código" read as "ID" (`headerIndex`); money (`parseMoneyCell`, `moneySpec`: up to 2 decimals, no
+thousands separators); Sede (`facilitySpec`); Notas (`notesSpec`, capped at what each backend accepts); and the ID
+(`idSpec`, `matchesIdFormat`: `PREFIJO-NNN`, prefix per type where the module has one, unique). The modal shows
+live progress: the share of the file read, the rows being checked and, offline, the rows saved on the device
+(`withImportProgress`, `lib/offlineImport.ts`); online the file goes in one request validated as a unit, so that
+step has no figure. Salud animal's CSV export (`VAC_EXPORT_HEADERS`) is its import template plus one
+reading-only column (the animal name), so the exported file imports back.
+
+**A deactivated or deleted facility locks its records** (`lib/facilityLock.ts`). Deactivated: its records
+cannot be edited (they can still be deleted) until it is active again. Deleted: they are paused, no edit and no
+delete, and show no facility (the backend soft-deletes it and the pull drops it from Dexie, so a facility id
+missing on a device that has facilities means deleted). Every module hook calls `assertFacilityAllows` before an
+edit, a stock adjustment, an exit or a delete; pages wrap `setModal` with `useLockedModalSetter` so no button opens
+a blocked form (a toast says why); rows and cards get `lockedRowProps` + `LOCKED_ROW_CLASS`, and
+`FacilityLockTooltip` (mounted in `AppLayout`) shows the reason on hover or tap. Deleting a facility shows what it
+holds per module (`countFacilityRecords`).
+
+**Panel welcome and weather.** The Panel subtitle greets by time of day and first name and adds the
+weather of the facility on screen (`lib/weather.ts`, `useWeather`): Open-Meteo, called from the
+browser, the facility address geocoded by its parts (town first, `countryCode=CO`), else the company
+address, else the device position the user shares with "Ver el clima de mi ubicación". Places and the
+last forecast (30 min) live in localStorage and `clearTokens()` forgets them. Both Open-Meteo hosts
+are in the backend nginx CSP `connect-src`; a new host the browser calls needs the same change there.
+The guided tour also follows the operation type (`resolveSteps(isDesktop, operation)`, steps with
+`needs`), and the Panel starts it only once the tenant status is known. Its buttons are the app's
+(`TourFooter`, mounted by `lib/tourDecor.ts`), never restyled intro.js buttons.
+
 **First-login guide.** `OnboardingGuide` (Panel, admins only) lists the steps profile, users,
 facility, derived from the data (`lib/onboarding.ts`) so it disappears by itself; "Ocultar guía"
 is stored per user. Its steps lead to `/sedes?nueva=1` and `/usuarios?invitar=1`, which open
@@ -710,10 +901,15 @@ the create form once and clear the param.
 Those hooks also stamp `facility` on create while a facility is active. Without
 it a new record lands unassigned and vanishes from the list it was created in.
 
-Salud Animal is the exception to the shape, not to the rule: a vaccine record has
-no `facility` column, so `useSaludAnimal` resolves the animals of the facility in
-Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
-the backend, where the animal is the single source of truth for the location.
+Salud Animal is the exception to the shape, not to the rule: a health event's
+`facility` is where the animal was on the event's date (filled by the backend from
+the animal's location history, never sent by the form), not a scope column, so
+`useSaludAnimal` resolves the animals of the facility in Dexie and keeps the
+records pointing at them. That mirrors `animal__facility` on the backend, the
+filter of the list. The product dose is discounted by the server (`dose_supply`,
+converted to the stock's unit with the same rule as `lib/doseToStock.ts`); the
+client never calls `decrease-stock` for it and only shows it as a local effect
+while offline.
 
 **Finanzas is scoped per tab, because the backend is.** `resumen`, `historico`,
 `rentabilidad`, `compras` and `perdidas` reach endpoints that honour

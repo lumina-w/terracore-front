@@ -1,6 +1,6 @@
 # Setup local — TerraCore Frontend
 
-Última actualización: 2026-10-04
+Última actualización: 2026-11-17
 
 ## Requisitos
 

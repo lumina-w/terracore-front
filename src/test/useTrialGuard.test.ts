@@ -61,6 +61,19 @@ describe('useTrialGuard', () => {
     expect(result.current.isReadOnly).toBe(false)
   })
 
+  it('a failed charge is read-only, not blocked, so guards open the update-card modal', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({
+      ...BASE,
+      billing_status: 'past_due',
+      is_trial: false,
+      active: true,
+      has_payment_method: true,
+    })
+    const { result } = renderHook(() => useTrialGuard())
+    expect(result.current.isBlocked).toBe(false)
+    expect(result.current.isReadOnly).toBe(true)
+  })
+
   it('exposes status from useTenantStatus', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, days_remaining: 7 })
     const { result } = renderHook(() => useTrialGuard())

@@ -13,6 +13,7 @@ const NOUN: Record<OutboxEntry['model'], { module: string; noun: string }> = {
   animals: { module: 'Animales', noun: 'un animal' },
   supplies: { module: 'Insumos', noun: 'un insumo' },
   tools: { module: 'Herramientas', noun: 'una herramienta' },
+  tool_maintenances: { module: 'Herramientas', noun: 'un mantenimiento' },
   production_batches: { module: 'Producción', noun: 'un lote' },
   vaccine_records: { module: 'Salud animal', noun: 'un registro de vacuna' },
   crops: { module: 'Cultivos', noun: 'un cultivo' },
@@ -20,6 +21,13 @@ const NOUN: Record<OutboxEntry['model'], { module: string; noun: string }> = {
   suppliers: { module: 'Finanzas', noun: 'un proveedor' },
   purchases: { module: 'Finanzas', noun: 'una compra' },
   losses: { module: 'Finanzas', noun: 'una pérdida' },
+  workers: { module: 'Finanzas', noun: 'un trabajador' },
+  sales: { module: 'Finanzas', noun: 'una venta' },
+  expenses: { module: 'Finanzas', noun: 'un gasto' },
+  work_logs: { module: 'Finanzas', noun: 'un registro de horas' },
+  payments: { module: 'Finanzas', noun: 'un pago' },
+  locations: { module: 'Sedes', noun: 'una ubicación' },
+  batch_movements: { module: 'Producción', noun: 'una salida de lote' },
 }
 
 const VERB: Record<OutboxEntry['operation'], string> = {
