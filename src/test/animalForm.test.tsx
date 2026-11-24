@@ -13,7 +13,7 @@ vi.mock('@/components/layout/AppLayout', () => ({
 vi.mock('@/components/shared/ScopeBadge', () => ({ ScopeBadge: () => null }))
 vi.mock('@/components/animals/AnimalsSummaryCards', () => ({ AnimalsSummaryCards: () => null }))
 vi.mock('@/hooks/useModuleAccess', () => ({
-  useModuleAccess: () => ({ csvImport: true, csvExport: true }),
+  useModuleAccess: () => ({ csvImport: true, csvExport: true, profitability: true }),
 }))
 vi.mock('@/hooks/useTrialGuard', () => ({
   useTrialGuard: () => ({
@@ -59,6 +59,7 @@ beforeEach(() => {
   create.mockResolvedValue(undefined)
   vi.mocked(useAnimales).mockReturnValue({
     animals: [],
+    allAnimals: [],
     total: 0,
     loading: false,
     error: null,
@@ -209,7 +210,9 @@ describe('Edit animal form', () => {
       </MemoryRouter>,
     )
     await user.click(screen.getAllByText('Lola')[0])
-    await user.click(await screen.findByRole('button', { name: /más acciones/i }))
+    // The row has its own menu too; the detail modal renders after the table.
+    await screen.findByRole('heading', { name: /Lola/ })
+    await user.click(screen.getAllByRole('button', { name: /más acciones/i }).at(-1)!)
     await user.click(screen.getByRole('menuitem', { name: 'Registrar nacimiento' }))
     await screen.findByRole('heading', { name: 'Nacimiento de una cría de Lola' })
 

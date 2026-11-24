@@ -192,6 +192,7 @@ function renderPage() {
 beforeEach(() => {
   vi.mocked(useAnimales).mockReturnValue({
     animals: [animal({ facility: 'fac-1' })],
+    allAnimals: [animal({ facility: 'fac-1' })],
     total: 1,
     loading: false,
     error: null,
@@ -228,7 +229,7 @@ describe('Animales table shows the facility name (Audit 2.1/2.2)', () => {
 describe('Edit form offers a facility selector to reassign the animal (Audit 2.1/2.2)', () => {
   it('shows the Sede selector pre-filled with the row facility', async () => {
     renderPage()
-    await userEvent.click(await screen.findByTitle('Editar'))
+    await userEvent.click(await screen.findByRole('button', { name: /^Editar / }))
     // The table header also reads "Sede" (Audit 2.1/2.2, the table column);
     // scope to the form's <label> to find the selector specifically.
     expect(await screen.findByText('Sede', { selector: 'label' })).toBeInTheDocument()

@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
 import { parseHerramientasCsv } from '@/features/herramientas/herramientasImport'
-import { TOOL_IMPORT_HEADERS, toolImportSpecs } from '@/features/herramientas/importSpecs'
+import {
+  TOOL_IMPORT_HEADERS,
+  TOOL_SALE_HEADERS,
+  toolImportSpecs,
+} from '@/features/herramientas/importSpecs'
 
 /** The headers of the files exported before the rename: they still import. */
 const HEADER = 'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas,Sede'
@@ -132,7 +136,11 @@ describe('Herramientas import columns', () => {
       'Sede',
       'Notas',
     ])
-    expect(toolImportSpecs(['Bueno']).map((s) => s.col)).toEqual([...TOOL_IMPORT_HEADERS])
+    // The spec table also describes the optional sale columns, after the tool's own.
+    expect(toolImportSpecs(['Bueno']).map((s) => s.col)).toEqual([
+      ...TOOL_IMPORT_HEADERS,
+      ...TOOL_SALE_HEADERS,
+    ])
     const res = parse(['HER-040,Pala,Bueno,2026-01-01,10,20,Nota,Bodega Principal'])
     expect(res.rows[0].cells).toEqual([
       'HER-040',
@@ -143,6 +151,10 @@ describe('Herramientas import columns', () => {
       '20',
       'Bodega Principal',
       'Nota',
+      '',
+      '',
+      '',
+      '',
     ])
     // A file with the new headers reads the same.
     const fresh = parseHerramientasCsv(

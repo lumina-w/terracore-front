@@ -30,8 +30,11 @@ vi.mock('@/hooks/useRole', () => ({
     canImport: true,
   }),
 }))
+// One object for every render, as the real context gives: a fresh `facilities`
+// array each call would rerun every effect that depends on it.
+const facilityState = vi.hoisted(() => ({ facilityId: null, facilities: [], loading: false }))
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: null, facilities: [], loading: false }),
+  useActiveFacility: () => facilityState,
 }))
 
 import { useHerramientas } from '@/hooks/useHerramientas'
@@ -151,13 +154,14 @@ describe('Tool maintenance history', () => {
     expect(screen.getByText('2 mantenimientos en total')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Agregar herramienta/ })).toBeNull()
+    // Importar and Agregar herramienta stay mounted (the bar keeps its size) but hidden.
+    expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'false')
 
     const table = screen.getByRole('table')
     expect(within(table).getByText('Afilado')).toBeInTheDocument()
     expect(within(table).getByText('Ana')).toBeInTheDocument()
-    expect(within(table).getByText('10/01/2026')).toBeInTheDocument()
+    // Date of m1 and the creation date of both rows.
+    expect(within(table).getAllByText('10/01/2026')).toHaveLength(3)
 
     await userEvent.click(
       within(table).getByRole('button', {

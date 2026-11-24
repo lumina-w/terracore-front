@@ -721,6 +721,7 @@ type MaintenanceTabState = {
   clear: () => void
   exportCsv: () => void
   exportDisabled: boolean
+  exportRowCount: number
 }
 
 function MantenimientosTab({
@@ -850,6 +851,7 @@ function MantenimientosTab({
       clear: table.reset,
       exportCsv: exportMaintenancesCsv,
       exportDisabled: filtered.length === 0,
+      exportRowCount: filtered.length,
     })
     return () => onStateChange(null)
   }, [table.isDirty, table.reset, exportMaintenancesCsv, filtered.length, onStateChange])
@@ -1019,6 +1021,9 @@ function HerramientasContent() {
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
   const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportTarget, setExportTarget] = useState<'herramientas' | 'mantenimientos'>(
+    'herramientas',
+  )
   const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
@@ -1054,7 +1059,8 @@ function HerramientasContent() {
       current?.hasFilter === state?.hasFilter &&
       current?.clear === state?.clear &&
       current?.exportCsv === state?.exportCsv &&
-      current?.exportDisabled === state?.exportDisabled
+      current?.exportDisabled === state?.exportDisabled &&
+      current?.exportRowCount === state?.exportRowCount
         ? current
         : state,
     )
@@ -1214,6 +1220,13 @@ function HerramientasContent() {
     }
   }
 
+  // Stable: the Mantenimientos tab derives its rows from it and reports them back up,
+  // so a new function every render would loop.
+  const facilityName = useCallback(
+    (id?: string | null) => (id ? (facilities.find((f) => f.id === id)?.name ?? null) : null),
+    [facilities],
+  )
+
   if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
@@ -1242,12 +1255,21 @@ function HerramientasContent() {
       label: tool.nombre,
       value: `Compra ${fmtCOP(amount(tool))} · mant. ${fmtCOP(tool.maintenance_cost ?? 0)}`,
     }))
-  const facilityName = (id?: string | null) =>
-    id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
 
   const doExport = async () => {
     setExportBusy(true)
     try {
+      if (exportTarget === 'mantenimientos') {
+        maintenanceTabState?.exportCsv()
+        const rowCount = maintenanceTabState?.exportRowCount ?? 0
+        showToast(
+          `${rowCount} ${rowCount === 1 ? 'mantenimiento exportado' : 'mantenimientos exportados'} a CSV`,
+        )
+        logCsvActivity('exportacion', 'herramientas', rowCount)
+        if (exportApprovalId) consumeExportApproval(exportApprovalId)
+        setShowExportConfirm(false)
+        return
+      }
       triggerDownload(
         `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
         toCSV(filtered, (id) => facilityName(id) ?? ''),
@@ -1263,7 +1285,7 @@ function HerramientasContent() {
     }
   }
 
-  const onExportClick = async () => {
+  const onExportClick = async (target: 'herramientas' | 'mantenimientos' = 'herramientas') => {
     if (isBlocked) {
       setBlockModal(true)
       return
@@ -1276,6 +1298,7 @@ function HerramientasContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
+    setExportTarget(target)
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -1432,8 +1455,8 @@ function HerramientasContent() {
             onExport={
               canExportCsv
                 ? activeTab === 'mantenimientos'
-                  ? maintenanceTabState?.exportCsv
-                  : onExportClick
+                  ? () => onExportClick('mantenimientos')
+                  : () => onExportClick('herramientas')
                 : undefined
             }
             exportDisabled={
@@ -1796,14 +1819,22 @@ function HerramientasContent() {
       {showExportReq && (
         <ExportRequestModal
           module="herramientas"
-          rowCount={filtered.length}
+          rowCount={
+            exportTarget === 'mantenimientos'
+              ? (maintenanceTabState?.exportRowCount ?? 0)
+              : filtered.length
+          }
           onClose={() => setShowExportReq(false)}
         />
       )}
       {showExportConfirm && (
         <ExportConfirmModal
           module="herramientas"
-          rowCount={filtered.length}
+          rowCount={
+            exportTarget === 'mantenimientos'
+              ? (maintenanceTabState?.exportRowCount ?? 0)
+              : filtered.length
+          }
           busy={exportBusy}
           onClose={() => setShowExportConfirm(false)}
           onConfirm={doExport}

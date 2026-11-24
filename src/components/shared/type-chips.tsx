@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
  * Categorical chip tones from `--color-cat-1..8` in `index.css` (no green, red or
  * yellow so a category never reads as a semantic state).
  */
+// eslint-disable-next-line react-refresh/only-export-components
 export const CAT_CHIP_TONES = [
   'bg-cat-1-100 text-cat-1-foreground',
   'bg-cat-2-100 text-cat-2-foreground',

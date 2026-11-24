@@ -149,7 +149,8 @@ describe('Rentabilidad por animal', () => {
     const row = (await screen.findByText('BOV-001')).closest('tr') as HTMLElement
     expect(screen.getByText('Rentabilidad por animal')).toBeInTheDocument()
     expect(screen.getByText('Texto del servidor.')).toBeInTheDocument()
-    expect(within(row).getByText(/Lucera · Bovino · Holstein/)).toBeInTheDocument()
+    expect(within(row).getByText(/^Lucera/)).toBeInTheDocument()
+    expect(within(row).getByText('Bovino · Holstein')).toBeInTheDocument()
     expect(row).toHaveTextContent('260.000')
     expect(row).toHaveTextContent('37')
     const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))

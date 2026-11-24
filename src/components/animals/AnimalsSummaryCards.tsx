@@ -7,7 +7,7 @@ import {
   KpiDistribution,
   KpiEmpty,
 } from '@/components/molecules/kpi-card'
-import { ChartTooltip, type ChartTooltipRow } from '@/components/molecules/chart-tooltip'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { ANIMAL_TYPES, ANIMAL_TYPE_LABEL, animalTypeItem } from '@/components/molecules/type-items'
@@ -65,15 +65,6 @@ const bump = (m: Record<string, Record<string, number>>, k: string, sub: string)
   m[k][sub] = (m[k][sub] ?? 0) + 1
 }
 
-function sexRows(counts: Record<string, number> | undefined): ChartTooltipRow[] {
-  const rows: ChartTooltipRow[] = [
-    { label: 'Hembras', value: String(counts?.Hembra ?? 0) },
-    { label: 'Machos', value: String(counts?.Macho ?? 0) },
-  ]
-  if (counts?.['']) rows.push({ label: 'Sin registrar', value: String(counts['']) })
-  return rows
-}
-
 const TIPO_KEY: Record<string, string> = {
   Bovino: 'bovino',
   Porcino: 'porcino',
@@ -113,7 +104,6 @@ export function AnimalsSummaryCards({
   totalAnimals,
   animalsLoading,
   refreshTrigger,
-  filterQuery,
   animals,
 }: AnimalsSummaryCardsProps) {
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
@@ -265,9 +255,13 @@ export function AnimalsSummaryCards({
                           })),
                         {
                           label: 'Distribución por sexo',
-                          value: sexRows(stats?.by_type_sex[t])
-                            .map((row) => `${row.value} ${row.label.toLocaleLowerCase('es-CO')}`)
-                            .join(' · '),
+                          value: [
+                            plural(stats?.by_type_sex[t]?.Hembra ?? 0, 'hembra', 'hembras'),
+                            plural(stats?.by_type_sex[t]?.Macho ?? 0, 'macho', 'machos'),
+                            ...(stats?.by_type_sex[t]?.['']
+                              ? [`${stats.by_type_sex[t]['']} sin registrar`]
+                              : []),
+                          ].join(' · '),
                         },
                       ]}
                     />

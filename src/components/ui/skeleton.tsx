@@ -14,6 +14,7 @@ export function InitialSkeletonProvider({ children }: { children: React.ReactNod
 }
 
 /** Shows a component-shaped skeleton briefly every time that component mounts. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useInitialSkeleton(duration = 320) {
   const enabled = useContext(InitialSkeletonContext)
   const [visible, setVisible] = useState(enabled)

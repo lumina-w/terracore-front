@@ -150,6 +150,7 @@ function extractCellText(node: React.ReactNode): string {
  * without truncating or adding ellipsis. Returns `undefined` when the text
  * already fits in 1–2 lines naturally (1–2 short words).
  */
+// eslint-disable-next-line react-refresh/only-export-components
 export function twoLineMinWidth(raw: string): string | undefined {
   const text = raw.trim().replace(/\s+/g, ' ')
   if (!text) return undefined

@@ -87,7 +87,6 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <Emphasis>{title}</Emphasis> {hint}
           </>
         }
-        onRetry={() => window.location.reload()}
         onSignOut={this.requestLogout}
         signingOut={signingOut}
       >

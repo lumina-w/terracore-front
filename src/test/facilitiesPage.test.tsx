@@ -132,8 +132,8 @@ describe('FacilitiesPage', () => {
     mockRole(false)
     renderFacilities()
     expect(screen.queryByText('Agregar sede')).toBeNull()
-    expect(screen.queryByTitle('Editar')).toBeNull()
-    expect(screen.queryByTitle('Eliminar')).toBeNull()
+    expect(screen.queryByLabelText('Editar')).toBeNull()
+    expect(screen.queryByLabelText('Eliminar')).toBeNull()
     expect(screen.queryByRole('button', { name: /Gestionar/ })).toBeNull()
     expect(screen.queryByText('Accesos por sede')).toBeNull()
   })
@@ -145,8 +145,8 @@ describe('FacilitiesPage', () => {
     expect(screen.getByRole('button', { name: 'Gestionar' })).toBeInTheDocument()
     expect(screen.getByText('Accesos por sede')).toBeInTheDocument()
     // Editar, Accesos and the trash icon of each card live inside Gestionar now.
-    expect(screen.queryByTitle('Editar')).toBeNull()
-    expect(screen.queryByTitle('Eliminar')).toBeNull()
+    expect(screen.queryByLabelText('Editar')).toBeNull()
+    expect(screen.queryByLabelText('Eliminar')).toBeNull()
   })
 })
 

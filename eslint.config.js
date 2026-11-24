@@ -8,7 +8,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   // .claude holds agent worktrees: their sources are copies of this repo and
   // their tsconfig.json makes the project root ambiguous for type-aware rules.
-  globalIgnores(['dist', '.claude']),
+  globalIgnores(['dist', 'dev-dist', '.claude']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -30,11 +30,14 @@ export default defineConfig([
       // refs: reading ref.current during render for dirty-check comparisons is intentional.
       'react-hooks/refs': 'off',
       // Ignore intentionally unused identifiers prefixed with _
-      '@typescript-eslint/no-unused-vars': ['error', {
-        varsIgnorePattern: '^_',
-        argsIgnorePattern: '^_',
-        destructuredArrayIgnorePattern: '^_',
-      }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          varsIgnorePattern: '^_',
+          argsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+        },
+      ],
     },
   },
 ])

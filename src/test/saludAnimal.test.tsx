@@ -9,6 +9,9 @@ vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: null }),
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
+vi.mock('@/hooks/useModuleAccess', () => ({
+  useModuleAccess: () => ({ profitability: true }),
+}))
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),

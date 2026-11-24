@@ -75,7 +75,7 @@ export function DocumentField({
         placeholder={documentTakesLetters(type) ? 'Ej. AB123456' : 'Ej. 1032000000'}
         value={number}
         disabled={disabled}
-        invalid={invalid && (Boolean(type) ? true : !number.trim())}
+        invalid={invalid && (type ? true : !number.trim())}
         aria-describedby={describedBy}
         onChange={(e) => onNumber(filterDocumentNumber(type, e.target.value))}
         className={cn(className)}

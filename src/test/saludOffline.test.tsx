@@ -394,7 +394,7 @@ describe('deleting a vaccination online', () => {
 
     renderPage()
     await userEvent.click(await screen.findByText('Historial'))
-    await userEvent.click(await screen.findByTitle('Eliminar'))
+    await userEvent.click(await screen.findByLabelText('Eliminar'))
     await screen.findByText('¿Eliminar este registro?')
     await userEvent.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)
 

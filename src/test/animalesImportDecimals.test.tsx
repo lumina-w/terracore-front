@@ -170,6 +170,7 @@ beforeEach(() => {
   resetFakeDb(fake)
   vi.mocked(useAnimales).mockReturnValue({
     animals: [],
+    allAnimals: [],
     total: 0,
     loading: false,
     error: null,

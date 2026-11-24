@@ -99,6 +99,7 @@ beforeEach(() => {
   vi.mocked(fetchAllPages).mockResolvedValue([])
   vi.mocked(useAnimales).mockReturnValue({
     animals: [LOLA],
+    allAnimals: [LOLA],
     total: 1,
     loading: false,
     error: null,
@@ -206,6 +207,17 @@ describe('Animales table', () => {
         },
         MANCHA,
       ],
+      allAnimals: [
+        {
+          ...LOLA,
+          exit_reason: 'venta',
+          exited_at: '2026-05-10',
+          sale_value: 3200000,
+          exit_note: 'Venta directa',
+          health_before_exit: 'Saludable',
+        },
+        MANCHA,
+      ],
       total: 2,
       loading: false,
       error: null,
@@ -295,8 +307,7 @@ describe('Animales table', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Agregar animal/ })).toBeNull()
+    // Importar and Agregar animal stay mounted (the bar keeps its size) but hidden.
     expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'false')
   })
 })

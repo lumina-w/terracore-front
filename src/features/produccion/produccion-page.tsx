@@ -355,6 +355,7 @@ function ProduccionContent() {
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
   const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportTarget, setExportTarget] = useState<'activos' | 'historial'>('activos')
   const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
@@ -1056,6 +1057,16 @@ function ProduccionContent() {
   const doExport = async () => {
     setExportBusy(true)
     try {
+      if (exportTarget === 'historial') {
+        exportHistoryCsv()
+        showToast(
+          `${historyRows.length} ${historyRows.length === 1 ? 'movimiento exportado' : 'movimientos exportados'} a CSV`,
+        )
+        logCsvActivity('exportacion', 'produccion', historyRows.length)
+        if (exportApprovalId) consumeExportApproval(exportApprovalId)
+        setShowExportConfirm(false)
+        return
+      }
       downloadFile(
         `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
         rowsToCSV(filtered, userNameOf, facilityName, unitCostOf, originOf, availableOf),
@@ -1071,7 +1082,7 @@ function ProduccionContent() {
     }
   }
 
-  const onExportClick = async () => {
+  const onExportClick = async (target: 'activos' | 'historial' = 'activos') => {
     // Not the write guard: an overdue or cancelled account still exports.
     if (isExportBlocked) {
       setBlockModal(true)
@@ -1081,6 +1092,7 @@ function ProduccionContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
+    setExportTarget(target)
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -1247,8 +1259,8 @@ function ProduccionContent() {
               <KpiDistribution
                 label="Mejor día"
                 open={open}
-                empty={<KpiEmpty>Ninguna cantidad de productos registrada en el periodo</KpiEmpty>}
-                note="Cantidad de productos por día del periodo elegido abajo."
+                empty={<KpiEmpty>Ninguna cantidad de productos registrada en el período</KpiEmpty>}
+                note="Cantidad de productos por día del período elegido abajo."
                 items={[
                   bestDay
                     ? periodChip(
@@ -1419,7 +1431,13 @@ function ProduccionContent() {
                   : undefined
               }
               exportLocked={csvExportLocked}
-              onExport={canExportCsv ? (showHistory ? exportHistoryCsv : onExportClick) : undefined}
+              onExport={
+                canExportCsv
+                  ? showHistory
+                    ? () => onExportClick('historial')
+                    : () => onExportClick('activos')
+                  : undefined
+              }
               exportDisabled={
                 showHistory ? historyRows.length === 0 : filtered.length === 0 || exportBusy
               }
@@ -2073,14 +2091,14 @@ function ProduccionContent() {
       {showExportReq && (
         <ExportRequestModal
           module="produccion"
-          rowCount={filtered.length}
+          rowCount={exportTarget === 'historial' ? historyRows.length : filtered.length}
           onClose={() => setShowExportReq(false)}
         />
       )}
       {showExportConfirm && (
         <ExportConfirmModal
           module="produccion"
-          rowCount={filtered.length}
+          rowCount={exportTarget === 'historial' ? historyRows.length : filtered.length}
           busy={exportBusy}
           onClose={() => setShowExportConfirm(false)}
           onConfirm={doExport}

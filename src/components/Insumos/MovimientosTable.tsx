@@ -9,6 +9,7 @@
  * active for operator only within the first 10 min AND if they created the movement
  *            : disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
+import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { fmtQty } from '@/lib/quantity'
 import { Icon } from '@/components/ui/icon'

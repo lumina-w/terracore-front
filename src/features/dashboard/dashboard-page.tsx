@@ -75,12 +75,7 @@ import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from '@/features/facilities/types
 import { knownLevel } from '@/features/finance/localFinance'
 import { periodRange } from '@/features/finance/summaryPeriod'
 import { fmtMoney } from '@/features/finance/format'
-import {
-  KpiCardSkeleton,
-  KpiDistribution,
-  KpiEmpty,
-  KpiRowList,
-} from '@/components/molecules/kpi-card'
+import { KpiCardSkeleton, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
 import { CropDonut } from '@/components/dashboard/CropDonut'
 import { FinanceChartCard } from '@/components/dashboard/FinanceChartCard'
 import type { CropGrouping } from '@/components/dashboard/cropBreakdown'
@@ -552,7 +547,7 @@ export function DashboardPage() {
                   )
                 })
                 .slice(0, 5)
-                .map((batch, index) => ({
+                .map((batch) => ({
                   label: formatDateES(batch.date),
                   value: `${batch.quantity} ${batch.unit ?? ''}`.trim(),
                 }))}

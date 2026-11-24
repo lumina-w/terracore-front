@@ -16,6 +16,7 @@ import { todayInBogota } from '@/lib/dates'
 import { QTY_DECIMALS, fmtQty, quantityFromClean } from '@/lib/quantity'
 import {
   NEXT_DOSE_LABEL,
+  isNextDoseAlert,
   isNextDoseDueWithin,
   isNextDoseExpired,
   localToday,
@@ -2447,6 +2448,20 @@ function SaludContent() {
   const [historialExportDisabled, setHistorialExportDisabled] = useState(true)
   const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [detailAnimal, setDetailAnimal] = useState<AnimalSimple | null>(null)
+  const showToast = useToast()
+  const importRows = useCsvImport<VacunaImportRow>({
+    module: 'salud',
+    noun: { one: 'registro importado', many: 'registros importados' },
+    run: importVacunas,
+    close: finishModal,
+    // Salud Animal reads the local table, so the sync of the flow is what shows the rows.
+    refresh: refetch,
+  })
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: VacunaRecord) =>
+    lockOf(r.sede ?? allAnimales.find((a) => a._uuid === r.animalId)?.sede)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
   // Arrival from Panel ("Ver en Salud animal") or Animales ("Ir a vacuna pendiente" / "Registrar vacuna").
   const arrival = useOpenOnArrival<{
     animalId: string
@@ -2476,20 +2491,6 @@ function SaludContent() {
     }
     setDetailAnimal(animal)
   }, [arrival, animales, data, loading])
-  const showToast = useToast()
-  const importRows = useCsvImport<VacunaImportRow>({
-    module: 'salud',
-    noun: { one: 'registro importado', many: 'registros importados' },
-    run: importVacunas,
-    close: finishModal,
-    // Salud Animal reads the local table, so the sync of the flow is what shows the rows.
-    refresh: refetch,
-  })
-
-  const lockOf = useFacilityLock()
-  const rowLock = (r: VacunaRecord) =>
-    lockOf(r.sede ?? allAnimales.find((a) => a._uuid === r.animalId)?.sede)
-  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   if (loading) return <PageSkeleton label="Cargando salud animal…" cards={3} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
