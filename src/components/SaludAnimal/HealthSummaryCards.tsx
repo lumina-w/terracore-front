@@ -70,7 +70,6 @@ function byVaccine(
     }))
 }
 
-
 /**
  * The four KPI cards of Salud animal. Due states come from the next-dose date and its
  * applied flag only (`doseStatus.ts`), never from the result of the first dose.

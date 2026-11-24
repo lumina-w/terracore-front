@@ -77,7 +77,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     exit_note: b.exit_note ?? '',
     health_before_exit: b.health_before_exit
       ? (HEALTH_MAP[(b.health_before_exit ?? '').toLowerCase() as BackendAnimal['health_status']] ??
-          b.health_before_exit)
+        b.health_before_exit)
       : '',
     created_at: b.created_at ?? '',
     note: b.note ?? null,

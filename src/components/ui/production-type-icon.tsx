@@ -15,15 +15,12 @@ export function ProductionTypeIcon({
   className?: string
 }) {
   const normalized = normalizeType(tipo)
-  const normBranch = rama
-    ?.normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .trim()
+  const normBranch = rama?.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
   const branchLook =
     normalized === 'otro' && (normBranch === 'pecuaria' || normBranch === 'agricola')
       ? PRODUCTION_BRANCH_FALLBACK[normBranch]
       : null
-  const { icon, tone } = branchLook ?? PRODUCTION_TYPE_GLYPH[normalized] ?? PRODUCTION_TYPE_GLYPH.otro
+  const { icon, tone } =
+    branchLook ?? PRODUCTION_TYPE_GLYPH[normalized] ?? PRODUCTION_TYPE_GLYPH.otro
   return <TypeIconChip glyph={icon} tone={tone} label={tipo} size={size} className={className} />
 }

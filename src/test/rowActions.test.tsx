@@ -15,7 +15,13 @@ describe('RowActions', () => {
             <ActionsCell>
               <RowActions
                 extra={[
-                  { key: 'exit', icon: 'log-out', label: 'Dar de baja a Torito', title: 'Dar de baja', onClick: onExit },
+                  {
+                    key: 'exit',
+                    icon: 'log-out',
+                    label: 'Dar de baja a Torito',
+                    title: 'Dar de baja',
+                    onClick: onExit,
+                  },
                 ]}
                 edit={{ label: 'Editar Torito', onClick: onEdit }}
                 remove={{ label: 'Eliminar Torito', onClick: onDelete }}
@@ -61,9 +67,28 @@ describe('RowActions', () => {
             <ActionsCell>
               <RowActions
                 extra={[
-                  { key: 'stock', icon: 'arrow-up-down', variant: 'primary', label: 'Ajustar stock', onClick: onAdjust },
-                  { key: 'sell', icon: 'hand-coins', variant: 'secondary', label: 'Vender Urea', title: 'Registrar venta', onClick: onSell },
-                  { key: 'history', icon: 'history', variant: 'tertiary', label: 'Historial de stock', onClick: onHistory },
+                  {
+                    key: 'stock',
+                    icon: 'arrow-up-down',
+                    variant: 'primary',
+                    label: 'Ajustar stock',
+                    onClick: onAdjust,
+                  },
+                  {
+                    key: 'sell',
+                    icon: 'hand-coins',
+                    variant: 'secondary',
+                    label: 'Vender Urea',
+                    title: 'Registrar venta',
+                    onClick: onSell,
+                  },
+                  {
+                    key: 'history',
+                    icon: 'history',
+                    variant: 'tertiary',
+                    label: 'Historial de stock',
+                    onClick: onHistory,
+                  },
                 ]}
                 edit={{ label: 'Editar Urea', onClick: onEdit }}
                 remove={{ label: 'Eliminar Urea', onClick: onDelete }}
@@ -109,8 +134,20 @@ describe('RowActions', () => {
     render(
       <RowActions
         extra={[
-          { key: 'birth', icon: 'paw-print', variant: 'tertiary', label: 'Registrar cría', onClick: vi.fn() },
-          { key: 'exit', icon: 'log-out', variant: 'primary', label: 'Dar de baja', onClick: vi.fn() },
+          {
+            key: 'birth',
+            icon: 'paw-print',
+            variant: 'tertiary',
+            label: 'Registrar cría',
+            onClick: vi.fn(),
+          },
+          {
+            key: 'exit',
+            icon: 'log-out',
+            variant: 'primary',
+            label: 'Dar de baja',
+            onClick: vi.fn(),
+          },
         ]}
       />,
     )
@@ -118,7 +155,10 @@ describe('RowActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }))
     const dialog = screen.getByRole('dialog', { name: 'Más acciones' })
     const modalButtons = within(dialog).getAllByRole('button')
-    expect(modalButtons.map((el) => el.textContent?.trim())).toEqual(['Registrar cría', 'Dar de baja'])
+    expect(modalButtons.map((el) => el.textContent?.trim())).toEqual([
+      'Registrar cría',
+      'Dar de baja',
+    ])
     // 2nd from right is secondary (orange bg, white text), rightmost is primary (green bg, white text)
     expect(modalButtons[0].className).toContain('bg-accent')
     expect(modalButtons[0].className).toContain('text-white')

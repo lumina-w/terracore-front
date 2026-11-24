@@ -14,13 +14,7 @@ import { usePagination } from '@/hooks/usePagination'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { TableSkeleton } from '@/components/ui/skeleton'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  TD,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -344,7 +338,9 @@ export function LoteCostsTab({
                         )}
                       </div>
                     </td>
-                    <td className={cn(TD, 'text-muted-foreground')}>{productLabel(c.productType)}</td>
+                    <td className={cn(TD, 'text-muted-foreground')}>
+                      {productLabel(c.productType)}
+                    </td>
                     <td className={cn(TD, MONEY)}>{fmtMoney(c.revenue)}</td>
                     <td className={cn(TD, MONEY)}>{fmtMoney(c.suppliesCost)}</td>
                     <td className={cn(TD, MONEY)}>{fmtMoney(c.laborCost)}</td>

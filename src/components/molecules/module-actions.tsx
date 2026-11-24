@@ -138,7 +138,9 @@ export function ModuleActions({
     : lastCreate.current
   const tabDisabled = !actionsVisible
   return (
-    <div className={cn('flex flex-wrap items-center gap-2 max-lg:w-full lg:justify-end', className)}>
+    <div
+      className={cn('flex flex-wrap items-center gap-2 max-lg:w-full lg:justify-end', className)}
+    >
       <div
         data-module-actions
         data-visible={actionsVisible}
@@ -230,56 +232,56 @@ export function ModuleActions({
               )
             }
             if (!hasMissingPrereq) return button
-              const tipMessage =
-                needsLocation && needsVet
-                  ? 'Para registrar en salud animal, primero crea al menos una ubicación y agrega un veterinario.'
-                  : needsVet
-                    ? 'Para registrar en salud animal, primero agrega al menos un veterinario.'
-                    : 'Para agregar registros, primero crea al menos una ubicación.'
-              const ctaLabel =
-                needsLocation && needsVet
-                  ? 'Crear ubicación y veterinario'
-                  : needsVet
-                    ? 'Agregar veterinario'
-                    : 'Crear ubicación'
-              const ctaIcon = needsLocation ? 'map-pin' : 'user-plus'
-              return (
-                <Tooltip
-                  interactive
-                  className="max-lg:flex-1"
-                  tip={
-                    <div className="flex flex-col items-start gap-1.5">
-                      <span>{tipMessage}</span>
-                      {inRouter ? (
-                        <PrerequisiteTourButton
-                          label={ctaLabel}
-                          icon={ctaIcon}
-                          needLocation={needsLocation}
-                          needVet={needsVet}
-                        />
-                      ) : (
-                        <Button
-                          variant="tertiary"
-                          size="sm"
-                          className="h-auto px-0 py-0.5 text-xs"
-                          iconLeft={<Icon name={ctaIcon} size={13} />}
-                          onClick={() => {
-                            startPrerequisiteTour({
-                              needLocation: needsLocation,
-                              needVet: needsVet,
-                            })
-                          }}
-                        >
-                          {ctaLabel}
-                        </Button>
-                      )}
-                    </div>
-                  }
-                >
-                  {button}
-                </Tooltip>
-              )
-            })()}
+            const tipMessage =
+              needsLocation && needsVet
+                ? 'Para registrar en salud animal, primero crea al menos una ubicación y agrega un veterinario.'
+                : needsVet
+                  ? 'Para registrar en salud animal, primero agrega al menos un veterinario.'
+                  : 'Para agregar registros, primero crea al menos una ubicación.'
+            const ctaLabel =
+              needsLocation && needsVet
+                ? 'Crear ubicación y veterinario'
+                : needsVet
+                  ? 'Agregar veterinario'
+                  : 'Crear ubicación'
+            const ctaIcon = needsLocation ? 'map-pin' : 'user-plus'
+            return (
+              <Tooltip
+                interactive
+                className="max-lg:flex-1"
+                tip={
+                  <div className="flex flex-col items-start gap-1.5">
+                    <span>{tipMessage}</span>
+                    {inRouter ? (
+                      <PrerequisiteTourButton
+                        label={ctaLabel}
+                        icon={ctaIcon}
+                        needLocation={needsLocation}
+                        needVet={needsVet}
+                      />
+                    ) : (
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+                        className="h-auto px-0 py-0.5 text-xs"
+                        iconLeft={<Icon name={ctaIcon} size={13} />}
+                        onClick={() => {
+                          startPrerequisiteTour({
+                            needLocation: needsLocation,
+                            needVet: needsVet,
+                          })
+                        }}
+                      >
+                        {ctaLabel}
+                      </Button>
+                    )}
+                  </div>
+                }
+              >
+                {button}
+              </Tooltip>
+            )
+          })()}
       </div>
       {lockOpen && <ExportLockedModal onClose={() => setLockOpen(false)} />}
     </div>

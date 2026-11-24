@@ -74,7 +74,9 @@ describe('AnimalsSummaryCards boosters', () => {
       />,
     )
 
-    await waitFor(() => expect(screen.getByText('por aplicar · 1 en menos de 5 días')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText('por aplicar · 1 en menos de 5 días')).toBeInTheDocument(),
+    )
     const healthBar = screen.getByRole('img', { name: 'Distribución por estado de salud' })
     expect(healthBar.querySelector('[data-key="fallecido"]')).not.toBeNull()
   })

@@ -1425,7 +1425,9 @@ function HerramientasContent() {
               activeTab === 'mantenimientos' ? maintenanceTabState?.hasFilter : hasFilter
             }
             onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
             }
             onExport={
               canExportCsv

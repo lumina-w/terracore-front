@@ -111,8 +111,7 @@ export function CustomSelect({
             'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           FIELD_MOBILE,
           size === 'sm' && 'h-8 rounded-full text-sm',
-          mobileIcon &&
-            'max-sm:!size-9 max-sm:justify-center max-sm:!px-0 max-sm:!rounded-[9px]',
+          mobileIcon && 'max-sm:!size-9 max-sm:justify-center max-sm:!px-0 max-sm:!rounded-[9px]',
           className,
         )}
       >

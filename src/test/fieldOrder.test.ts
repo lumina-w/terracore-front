@@ -77,9 +77,11 @@ describe('fieldOrder helpers', () => {
 
     // Table and CSV order remain unchanged
     expect(
-      orderByFieldKeys([{ key: 'id' }, { key: 'sede' }, { key: 'ubicacion' }], order, (x) => x.key).map(
+      orderByFieldKeys(
+        [{ key: 'id' }, { key: 'sede' }, { key: 'ubicacion' }],
+        order,
         (x) => x.key,
-      ),
+      ).map((x) => x.key),
     ).toEqual(['id', 'ubicacion', 'sede'])
     expect(
       deriveCsvOrder(order, { id: 'ID', ubicacion: 'Ubicación', sede: 'Sede', notas: 'Notas' }),

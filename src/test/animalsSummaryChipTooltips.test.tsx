@@ -52,9 +52,9 @@ describe('AnimalsSummaryCards chip tooltips', () => {
       <AnimalsSummaryCards animalsLoading={false} animals={animals} filterQuery="exited=false" />,
     )
     // Total and Estado de salud count the whole herd (active + exited), so both say it.
-    expect(
-      screen.getAllByText(/Incluye animales activos y dados de baja de la sede/),
-    ).toHaveLength(2)
+    expect(screen.getAllByText(/Incluye animales activos y dados de baja de la sede/)).toHaveLength(
+      2,
+    )
     await waitFor(() =>
       expect(screen.getAllByText(/No sigue los filtros de la lista/)).toHaveLength(3),
     )

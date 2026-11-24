@@ -144,7 +144,8 @@ export function AnimalDetailModal({
     .sort((a, b) => a.proxima.localeCompare(b.proxima))[0]
   const active = !isExited(animal)
   const displayedVaccines = active ? alertVaccines : vaccines
-  const showVaccineSection = active || vacLoading || Boolean(vacError) || displayedVaccines.length > 0
+  const showVaccineSection =
+    active || vacLoading || Boolean(vacError) || displayedVaccines.length > 0
   const netResult = sale - loss.total
   const actionRank = (a: MoreAction) => {
     if (a.variant === 'tertiary') return 0
@@ -275,11 +276,7 @@ export function AnimalDetailModal({
         <InfoTile icon="target" label="Finalidad" value={finalidad} />
         <InfoTile icon="map-pin" label="Ubicación y sede" value={locationText} />
         {!active && animal.health_before_exit && (
-          <InfoTile
-            icon="heart-pulse"
-            label="Salud previa"
-            value={animal.health_before_exit}
-          />
+          <InfoTile icon="heart-pulse" label="Salud previa" value={animal.health_before_exit} />
         )}
         {!active && (
           <InfoTile

@@ -16,7 +16,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Tooltip } from '@/components/ui/info-tip'
-import { ActionsCell, DataRow, DateCell, NoteCell, QtyCell, RowActions, TD } from '@/components/shared/DataTable'
+import {
+  ActionsCell,
+  DataRow,
+  DateCell,
+  NoteCell,
+  QtyCell,
+  RowActions,
+  TD,
+} from '@/components/shared/DataTable'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 

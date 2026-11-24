@@ -8,7 +8,12 @@ vi.mock('@/lib/statusCache', async (orig) => ({
   readStatusCache: () => status.value,
 }))
 
-import { PROFESSIONAL_WAITLIST_URL, isPlanSellable, isPlanWaitlisted, upgradeOffer } from '@/lib/plan'
+import {
+  PROFESSIONAL_WAITLIST_URL,
+  isPlanSellable,
+  isPlanWaitlisted,
+  upgradeOffer,
+} from '@/lib/plan'
 import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 

@@ -41,7 +41,13 @@ describe('Required fields red highlight without messages', () => {
           <Input id="f-name" value="" onChange={() => {}} />
         </FormField>
         <FormField id="f-type" label="Tipo" required>
-          <CustomSelect id="f-type" ariaLabel="Tipo" value="" options={['A', 'B']} onChange={() => {}} />
+          <CustomSelect
+            id="f-type"
+            ariaLabel="Tipo"
+            value=""
+            options={['A', 'B']}
+            onChange={() => {}}
+          />
         </FormField>
         <FormField id="f-date" label="Fecha" required>
           <DatePickerInput id="f-date" ariaLabel="Fecha" value="" onChange={() => {}} />

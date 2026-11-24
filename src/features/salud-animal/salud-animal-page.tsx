@@ -2556,7 +2556,9 @@ function SaludContent() {
                   onClearFilters={() => setHistorialReset((k) => k + 1)}
                   hasActiveFilter={historialFiltered}
                   exportLocked={csvExportLocked}
-                  onExport={canExportCsv ? () => setHistorialExportRequest((k) => k + 1) : undefined}
+                  onExport={
+                    canExportCsv ? () => setHistorialExportRequest((k) => k + 1) : undefined
+                  }
                   exportDisabled={historialExportDisabled}
                 />
               }

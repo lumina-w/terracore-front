@@ -149,7 +149,8 @@ export function AnimalsSummaryCards({
     return { typeById, inactiveIds }
   }, [])
   const typeById = animalMeta?.typeById
-  const scopeNote = 'Incluye animales activos y dados de baja de la sede. No sigue los filtros de la lista.'
+  const scopeNote =
+    'Incluye animales activos y dados de baja de la sede. No sigue los filtros de la lista.'
 
   useEffect(() => {
     let alive = true

@@ -1160,7 +1160,9 @@ function CultivosContent() {
             onClearFilters={clearAll}
             hasActiveFilter={hasActiveFilter}
             onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
             }
             exportLocked={csvExportLocked}
             onExport={canExportCsv ? onExportClick : undefined}

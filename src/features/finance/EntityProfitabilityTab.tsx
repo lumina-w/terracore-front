@@ -4,13 +4,7 @@ import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
 import { Pagination } from '@/components/shared/Pagination'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  IdCell,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable, IdCell } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,

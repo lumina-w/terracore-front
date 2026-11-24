@@ -78,11 +78,7 @@ export function StaticTh({
   align?: 'left' | 'right' | 'center'
   className?: string
 }) {
-  return (
-    <th className={cn(TH_STATIC, 'text-left', colMinWidth(label), className)}>
-      {label}
-    </th>
-  )
+  return <th className={cn(TH_STATIC, 'text-left', colMinWidth(label), className)}>{label}</th>
 }
 
 /**

@@ -218,7 +218,9 @@ describe('animal detail', () => {
     expect(await screen.findByText('Aftosa')).toBeInTheDocument()
     expect(screen.queryByText('Registrar vacuna')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ir a vacuna pendiente' }))
-    expect(onPending).toHaveBeenCalledWith(expect.objectContaining({ _uuid: 'v3', vacuna: 'Aftosa' }))
+    expect(onPending).toHaveBeenCalledWith(
+      expect.objectContaining({ _uuid: 'v3', vacuna: 'Aftosa' }),
+    )
     unmount2()
 
     // 3. Exited animal: neither vaccine action is offered.
@@ -245,7 +247,12 @@ describe('animal detail', () => {
         onClose={() => {}}
         onRegisterVaccine={onRegister}
         moreActions={[
-          { label: 'Registrar nacimiento', icon: 'paw-print', variant: 'tertiary', onClick: () => {} },
+          {
+            label: 'Registrar nacimiento',
+            icon: 'paw-print',
+            variant: 'tertiary',
+            onClick: () => {},
+          },
           { label: 'Dar de baja', icon: 'log-out', variant: 'primary', onClick: () => {} },
         ]}
       />,

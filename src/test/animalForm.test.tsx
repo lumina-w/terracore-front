@@ -294,7 +294,16 @@ describe('Edit animal form', () => {
   })
 
   it('shows Especie when editing an Avícola animal', async () => {
-    withAnimals([{ ...lola, id: 'AVI-001', nombre: 'Pía', tipo: 'Avícola', especie: 'Gallina', raza: 'Criolla' }])
+    withAnimals([
+      {
+        ...lola,
+        id: 'AVI-001',
+        nombre: 'Pía',
+        tipo: 'Avícola',
+        especie: 'Gallina',
+        raza: 'Criolla',
+      },
+    ])
     await openEdit('Pía')
     expect(document.getElementById('animal-especie')).toBeInTheDocument()
     expect(document.getElementById('animal-exit-reason')).not.toBeInTheDocument()

@@ -304,8 +304,7 @@ function buildQueryString(
 
   if (typeof colFilters.madre === 'string' && colFilters.madre.trim())
     p.set('mother', colFilters.madre.trim())
-  else if (Array.isArray(colFilters.madre))
-    for (const m of colFilters.madre) p.append('mother', m)
+  else if (Array.isArray(colFilters.madre)) for (const m of colFilters.madre) p.append('mother', m)
 
   const range = (key: string, min: string, max: string) => {
     const r = colFilters[key] as RangeFilter | undefined
@@ -911,8 +910,7 @@ function AnimalForm({
               onChange={(label) => {
                 const reason =
                   (Object.entries(EXIT_REASON_LABEL).find(([, l]) => l === label)?.[0] as
-                    | ExitReason
-                    | undefined) ?? ''
+                    ExitReason | undefined) ?? ''
                 setD((prev) => ({
                   ...prev,
                   exit_reason: reason,
@@ -1675,12 +1673,10 @@ function AnimalesContent() {
       else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
       else if (col === 'raza') parts.push(`Raza: ${(val as string[]).join(', ')}`)
       else if (col === 'sexo') parts.push(`Sexo: ${(val as string[]).join(', ')}`)
-      else if (col === 'id')
-        parts.push(`ID: ${Array.isArray(val) ? val.join(', ') : `"${val}"`}`)
+      else if (col === 'id') parts.push(`ID: ${Array.isArray(val) ? val.join(', ') : `"${val}"`}`)
       else if (col === 'nombre')
         parts.push(`Nombre: ${Array.isArray(val) ? val.join(', ') : `"${val}"`}`)
-      else if (col === 'nombre_id')
-        parts.push(`Nombre / ID: ${(val as string[]).join(', ')}`)
+      else if (col === 'nombre_id') parts.push(`Nombre / ID: ${(val as string[]).join(', ')}`)
       else if (col === 'peso') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Peso: ${fmtRange(rf, ' kg')}`)
@@ -2050,7 +2046,9 @@ function AnimalesContent() {
             onClearFilters={clearAll}
             hasActiveFilter={hasActiveFilter}
             onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
             }
             exportLocked={csvExportLocked}
             onExport={canExportCsv ? onExportClick : undefined}
@@ -2377,7 +2375,8 @@ function AnimalesContent() {
                                   ? {
                                       label: `Editar ${r.nombre}`,
                                       title: isBlocked ? 'Compra un plan para continuar' : 'Editar',
-                                      onClick: () => guard(() => setModal({ kind: 'edit', row: r })),
+                                      onClick: () =>
+                                        guard(() => setModal({ kind: 'edit', row: r })),
                                     }
                                   : undefined
                               }
@@ -2441,7 +2440,9 @@ function AnimalesContent() {
               isAdmin={isAdmin}
               mothers={metaAnimals.filter((a) => a.sexo === 'Hembra')}
               existingAnimals={
-                modal.kind !== 'edit' || isAdmin ? takenAnimalCodes.map((id) => ({ id })) : undefined
+                modal.kind !== 'edit' || isAdmin
+                  ? takenAnimalCodes.map((id) => ({ id }))
+                  : undefined
               }
               ubicaciones={ubicaciones}
               razas={razas}
@@ -2576,9 +2577,7 @@ function AnimalesContent() {
         <AnimalDetailModal
           animal={fresh}
           motherName={fresh.madre ? motherName.get(fresh.madre) : undefined}
-          motherId={
-            fresh.madre ? metaAnimals.find((a) => a._uuid === fresh.madre)?.id : undefined
-          }
+          motherId={fresh.madre ? metaAnimals.find((a) => a._uuid === fresh.madre)?.id : undefined}
           isOpen
           onClose={() => setModal(null)}
           onEdit={

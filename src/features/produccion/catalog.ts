@@ -75,7 +75,9 @@ export function normalizeType(t: string): ProductionType {
   if (LEGACY_TYPES[t]) return LEGACY_TYPES[t].type
   const target = norm(t)
   if (!target) return 'otro'
-  const byLabel = PRODUCTION_TYPES.find((k) => norm(TYPE_INFO[k].label) === target || norm(k) === target)
+  const byLabel = PRODUCTION_TYPES.find(
+    (k) => norm(TYPE_INFO[k].label) === target || norm(k) === target,
+  )
   if (byLabel) return byLabel
   const byLegacy = Object.entries(LEGACY_TYPES).find(([k]) => norm(k) === target)
   return byLegacy?.[1].type ?? 'otro'
