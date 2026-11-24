@@ -274,6 +274,42 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
   })
 
+  it('orders the columns of each tab like Animales: the closing first among closed cycles', async () => {
+    const user = userEvent.setup()
+    mockCrops([...CROPS, CLOSED])
+    renderPage()
+    const heads = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('columnheader')
+        .map((h) => (h.textContent ?? '').replace(/[▲▼]/g, '').trim())
+        .filter(Boolean)
+    const open = heads()
+    expect(open.slice(0, 7)).toEqual([
+      'ID',
+      'Nombre',
+      'Tipo',
+      'Variedad',
+      'Siembra',
+      'Área',
+      'Pérdidas parciales',
+    ])
+    expect(open).not.toContain('Estado')
+    expect(open).not.toContain('Motivo de cierre')
+
+    await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
+    const closed = heads()
+    expect(closed.slice(0, 5)).toEqual([
+      'Nombre / ID',
+      'Motivo de cierre',
+      'Cierre',
+      'Causa pérdida',
+      'Nota de cierre',
+    ])
+    expect(closed).not.toContain('Estado')
+    expect(closed).not.toContain('ID')
+    expectOneCellPerHeader(screen.getByRole('table'))
+  })
+
   it('lists open cycles in the En curso tab and closed ones in the Ciclos cerrados tab', async () => {
     const user = userEvent.setup()
     mockCrops([...CROPS, CLOSED])
@@ -469,12 +505,37 @@ describe('Cultivos detail, edit and delete', () => {
     expect(await screen.findByLabelText(/Hectáreas perdidas/)).toBeInTheDocument()
   })
 
-  it('shows Estado as read-only in the edit form, since the server derives it', async () => {
+  it('leaves Estado and the closing out of the form of an open crop', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
     await screen.findByRole('heading', { name: 'Editar FRU-001' })
-    expect(document.getElementById('crop-status')).toBeDisabled()
+    expect(document.getElementById('crop-status')).toBeNull()
+    expect(document.getElementById('crop-close-reason')).toBeNull()
+    expect(document.getElementById('crop-closed-at')).toBeNull()
+    expect(document.getElementById('crop-partial-losses')).toBeNull()
+  })
+
+  it('shows the closing in the form of a closed crop', async () => {
+    const user = userEvent.setup()
+    mockCrops([...CROPS, CLOSED])
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
+    await user.click(screen.getAllByRole('button', { name: `Editar ${CLOSED.code}` })[0])
+    await screen.findByRole('heading', { name: `Editar ${CLOSED.code}` })
+    expect(document.getElementById('crop-status')).toBeNull()
+    expect(document.getElementById('crop-close-reason')).toBeInTheDocument()
+    expect(document.getElementById('crop-closed-at')).toBeInTheDocument()
+  })
+
+  it('shows the partial losses in the form only when the crop has some', async () => {
+    const user = userEvent.setup()
+    const loss = { date: '2026-03-01', area_hectares: '0.50', cause: 'clima' as const, note: '' }
+    mockCrops([crop({ partial_losses: [loss] })])
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
+    await screen.findByRole('heading', { name: 'Editar FRU-001' })
+    expect(document.getElementById('crop-partial-losses')).toBeInTheDocument()
   })
 
   it('edits a crop through the shared form and keeps Guardar off until something changed', async () => {

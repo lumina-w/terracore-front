@@ -16,7 +16,7 @@ import {
 import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
-import { CROP_FIELD_ORDER, type CropFieldKey } from './cultivosCsv'
+import { type CropFieldKey } from './cultivosCsv'
 import { isMissing } from '@/lib/requiredFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -37,6 +37,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import type { RangeFilter } from '@/components/shared/SortableTh'
 import {
   ActionsCell,
+  ColumnCells,
   CreatedAtCell,
   ColumnHeads,
   DataHead,
@@ -102,9 +103,6 @@ import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from 
 import {
   CLOSE_REASONS,
   CLOSE_REASON_LABEL,
-  CROP_STATUSES,
-  CROP_STATUS_LABEL,
-  CROP_STATUS_TONE,
   CROP_TYPES,
   CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
@@ -142,7 +140,48 @@ type ModalState =
 
 const TODAY = todayInBogota()
 const NOTE_MAX = 2000
-const CLOSED_ONLY_COLS = ['close_reason', 'closed_at', 'loss_cause', 'close_note']
+const CLOSED_ONLY_COLS = ['code_name', 'close_reason', 'closed_at', 'loss_cause', 'close_note']
+
+const OPEN_ONLY_COLS = ['code', 'name']
+
+type CropTableColKey = CropFieldKey | 'code_name'
+
+const OPEN_TABLE_ORDER: readonly CropTableColKey[] = [
+  'code',
+  'name',
+  'type',
+  'variety',
+  'planting_date',
+  'area',
+  'partial_losses',
+  'planting_cost',
+  'maintenance_cost',
+  'location',
+  'sede',
+  'note',
+  'created_at',
+  'acciones',
+]
+
+const CLOSED_TABLE_ORDER: readonly CropTableColKey[] = [
+  'code_name',
+  'close_reason',
+  'closed_at',
+  'loss_cause',
+  'close_note',
+  'type',
+  'variety',
+  'planting_date',
+  'area',
+  'partial_losses',
+  'planting_cost',
+  'maintenance_cost',
+  'location',
+  'sede',
+  'note',
+  'created_at',
+  'acciones',
+]
 
 function fmtDate(iso: string) {
   if (!iso) return '-'
@@ -214,11 +253,11 @@ const CROP_FORM_ORDER: readonly CropFieldKey[] = [
   'variety',
   'planting_date',
   'area',
+  'partial_losses',
   'planting_cost',
   'maintenance_cost',
   'sede',
   'location',
-  'status',
   'close_reason',
   'closed_at',
   'loss_cause',
@@ -238,6 +277,9 @@ function CropForm({
   onSave,
 }: CropFormProps) {
   const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
+  // Like the exit of an animal: the cycle is closed from its own action, so the form only
+  // shows the closing of a crop that already has one.
+  const showCloseFields = Boolean(initial && isCropClosed(initial))
   const [d, setD] = useState<FormDraft>(() =>
     initial
       ? {
@@ -474,23 +516,7 @@ function CropForm({
             onChange={(v) => set('facility', v)}
           />
         ),
-        status: (
-          <FormField
-            id="crop-status"
-            label="Estado"
-            disabledTip="Se calcula automáticamente según el motivo de cierre."
-          >
-            {/* The server derives it from the close reason and ignores what is sent. */}
-            <CustomSelect
-              id="crop-status"
-              value={CROP_STATUS_LABEL[d.status]}
-              options={CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])}
-              disabled
-              onChange={() => {}}
-            />
-          </FormField>
-        ),
-        close_reason: (
+        close_reason: showCloseFields && (
           <FormField id="crop-close-reason" label="Motivo de cierre">
             <CustomSelect
               id="crop-close-reason"
@@ -510,7 +536,7 @@ function CropForm({
             />
           </FormField>
         ),
-        closed_at: (
+        closed_at: showCloseFields && (
           <FormField
             id="crop-closed-at"
             label="Fecha de cierre"
@@ -528,7 +554,7 @@ function CropForm({
             />
           </FormField>
         ),
-        loss_cause: (
+        loss_cause: showCloseFields && (
           <FormField
             id="crop-loss-cause"
             label="Causa de pérdida"
@@ -551,7 +577,7 @@ function CropForm({
             />
           </FormField>
         ),
-        close_note: (
+        close_note: showCloseFields && (
           <FormField
             id="crop-close-note"
             label="Nota de cierre"
@@ -569,7 +595,7 @@ function CropForm({
             />
           </FormField>
         ),
-        partial_losses: (
+        partial_losses: d.partial_losses.length > 0 && (
           <FormField id="crop-partial-losses" label="Pérdidas parciales">
             <Input
               id="crop-partial-losses"
@@ -793,6 +819,16 @@ function CultivosContent() {
           col<Crop>({ key: 'code', label: 'ID', filter: 'list', value: (c) => c.code }),
           col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
           col<Crop>({
+            key: 'code_name',
+            label: 'Nombre / ID',
+            filter: 'list',
+            value: cropDisplayName,
+            tabs: [
+              { key: 'name', label: 'Nombre', value: cropDisplayName },
+              { key: 'code', label: 'ID', value: (c) => c.code },
+            ],
+          }),
+          col<Crop>({
             key: 'type',
             label: 'Tipo',
             filter: 'list',
@@ -843,13 +879,6 @@ function CultivosContent() {
             value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
           }),
           col<Crop>({
-            key: 'status',
-            label: 'Estado',
-            filter: 'list',
-            options: CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
-            value: (c) => CROP_STATUS_LABEL[c.status],
-          }),
-          col<Crop>({
             key: 'close_reason',
             label: 'Motivo de cierre',
             filter: 'list',
@@ -888,10 +917,10 @@ function CultivosContent() {
           }),
           plainCol<Crop>('acciones', 'Acciones', 'right'),
         ],
-        CROP_FIELD_ORDER,
+        showClosed ? CLOSED_TABLE_ORDER : OPEN_TABLE_ORDER,
         (c) => c.key,
       ),
-    [locations, facilityNameById],
+    [locations, facilityNameById, showClosed],
   )
   const table = useTableControls(listed, columns)
   const { filters: colFilters, setFilter: setColFilter, sortKey, sortDir, rows: data } = table
@@ -1108,12 +1137,14 @@ function CultivosContent() {
     setCycleView(view)
     setSelectedIds(new Set())
     setColFilter('close_reason', [])
-    setColFilter('status', [])
     if (view === 'open') {
       for (const k of CLOSED_ONLY_COLS) setColFilter(k, null)
     }
   }
-  const skippedCols = [...(hasActions ? [] : ['acciones']), ...(showClosed ? [] : CLOSED_ONLY_COLS)]
+  const skippedCols = [
+    ...(hasActions ? [] : ['acciones']),
+    ...(showClosed ? OPEN_ONLY_COLS : CLOSED_ONLY_COLS),
+  ]
   const noneYet = !hasActiveFilter && listed.length === 0
   const emptyState = (
     <EmptyState
@@ -1312,120 +1343,159 @@ function CultivosContent() {
                     onChange={() => toggleSelect(r.id)}
                   />
                 )}
-                <IdCell>
-                  {r.code}
-                  <DirtyIndicator isDirty={r._dirty} />
-                </IdCell>
-                <NameCell
-                  icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
-                  name={cropDisplayName(r)}
-                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                <ColumnCells<Crop, CropTableColKey>
+                  columns={columns}
+                  skip={skippedCols}
+                  cells={{
+                    code: (
+                      <IdCell>
+                        {r.code}
+                        <DirtyIndicator isDirty={r._dirty} />
+                      </IdCell>
+                    ),
+                    name: (
+                      <NameCell
+                        icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
+                        name={cropDisplayName(r)}
+                        onOpen={() => setModal({ kind: 'detail', row: r })}
+                      />
+                    ),
+                    code_name: (
+                      <NameCell
+                        icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
+                        name={cropDisplayName(r)}
+                        code={r.code}
+                        dirty={r._dirty}
+                        onOpen={() => setModal({ kind: 'detail', row: r })}
+                      />
+                    ),
+                    type: <td className={TD}>{CROP_TYPE_LABEL[r.type]}</td>,
+                    variety: (
+                      <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
+                    ),
+                    planting_date: <DateCell value={fmtDate(r.planting_date)} />,
+                    area: (
+                      <td
+                        className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}
+                      >
+                        {fmtHa(Number(r.area_hectares))} ha
+                        {(r.partial_losses ?? []).length > 0 && (
+                          <span className="block text-2xs font-normal text-destructive-700">
+                            {fmtHa(lostArea(r))} ha perdidas
+                          </span>
+                        )}
+                      </td>
+                    ),
+                    planting_cost: (
+                      <MoneyCell
+                        value={r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
+                        tone="cost"
+                      />
+                    ),
+                    maintenance_cost: (
+                      <MoneyCell
+                        value={
+                          r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))
+                        }
+                        tone="cost"
+                      />
+                    ),
+                    location: (
+                      <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
+                    ),
+                    sede: (
+                      <td className={cn(TD, 'text-muted-foreground')}>
+                        {facilityName(r.facility) ?? '-'}
+                      </td>
+                    ),
+                    close_reason: (
+                      <td className={TD}>
+                        <CycleBadge crop={r} />
+                      </td>
+                    ),
+                    closed_at: <DateCell value={fmtDate(r.closed_at ?? '')} />,
+                    loss_cause: (
+                      <td className={cn(TD, 'text-muted-foreground')}>
+                        {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
+                      </td>
+                    ),
+                    close_note: (
+                      <NoteCell note={r.close_note || null} maxWidthClass="max-w-[200px]" />
+                    ),
+                    partial_losses: (
+                      <td className={cn(TD, 'max-w-[220px] text-muted-foreground')}>
+                        {r.partial_losses.length > 0 ? lossesToCell(r.partial_losses) : '-'}
+                      </td>
+                    ),
+                    created_at: <CreatedAtCell value={r.created_at} />,
+                    note: (
+                      <NoteCell
+                        note={r.note || null}
+                        onEdit={() => guard(() => openNoteEditor(r))}
+                        canWrite={canWrite}
+                        maxWidthClass="max-w-[200px]"
+                      />
+                    ),
+                    status: null,
+                    acciones: (
+                      <ActionsCell>
+                        <RowActions
+                          extra={
+                            canWrite
+                              ? [
+                                  ...(!r.close_reason
+                                    ? [
+                                        {
+                                          key: 'loss',
+                                          icon: 'cloud-hail',
+                                          variant: 'secondary' as const,
+                                          label: `Registrar pérdida parcial de ${r.code}`,
+                                          title: 'Registrar pérdida parcial',
+                                          onClick: () =>
+                                            guard(() => setModal({ kind: 'loss', row: r })),
+                                        },
+                                      ]
+                                    : []),
+                                  {
+                                    key: 'cycle',
+                                    icon: r.close_reason ? 'rotate-ccw' : 'flag-triangle-right',
+                                    variant: 'primary' as const,
+                                    label: `${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`,
+                                    title: r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo',
+                                    onClick: () =>
+                                      guard(() =>
+                                        setModal({
+                                          kind: r.close_reason ? 'reopen' : 'close',
+                                          row: r,
+                                        }),
+                                      ),
+                                  },
+                                ]
+                              : []
+                          }
+                          edit={
+                            canWrite
+                              ? {
+                                  label: `Editar ${r.code}`,
+                                  title: isBlocked ? 'Compra un plan para continuar' : 'Editar',
+                                  onClick: () => guard(() => setModal({ kind: 'edit', row: r })),
+                                }
+                              : undefined
+                          }
+                          remove={
+                            canDelete
+                              ? {
+                                  label: `Eliminar ${r.code}`,
+                                  title: isBlocked ? 'Compra un plan para continuar' : 'Eliminar',
+                                  onClick: () => guard(() => setModal({ kind: 'delete', row: r })),
+                                }
+                              : undefined
+                          }
+                        />
+                      </ActionsCell>
+                    ),
+                  }}
                 />
-                <td className={TD}>{CROP_TYPE_LABEL[r.type]}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
-                <DateCell value={fmtDate(r.planting_date)} />
-                <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
-                  {fmtHa(Number(r.area_hectares))} ha
-                  {(r.partial_losses ?? []).length > 0 && (
-                    <span className="block text-2xs font-normal text-destructive-700">
-                      {fmtHa(lostArea(r))} ha perdidas
-                    </span>
-                  )}
-                </td>
-                <MoneyCell
-                  value={r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
-                  tone="cost"
-                />
-                <MoneyCell
-                  value={r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
-                  tone="cost"
-                />
-                <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>
-                  {facilityName(r.facility) ?? '-'}
-                </td>
-                <td className={TD}>
-                  <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
-                </td>
-                {showClosed && (
-                  <>
-                    <td className={TD}>
-                      <CycleBadge crop={r} />
-                    </td>
-                    <DateCell value={fmtDate(r.closed_at ?? '')} />
-                    <td className={cn(TD, 'text-muted-foreground')}>
-                      {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
-                    </td>
-                    <NoteCell note={r.close_note || null} maxWidthClass="max-w-[200px]" />
-                  </>
-                )}
-                <td className={cn(TD, 'max-w-[220px] text-muted-foreground')}>
-                  {r.partial_losses.length > 0 ? lossesToCell(r.partial_losses) : '-'}
-                </td>
-                <CreatedAtCell value={r.created_at} />
-                <NoteCell
-                  note={r.note || null}
-                  onEdit={() => guard(() => openNoteEditor(r))}
-                  canWrite={canWrite}
-                  maxWidthClass="max-w-[200px]"
-                />
-                {hasActions && (
-                  <ActionsCell>
-                    <RowActions
-                      extra={
-                        canWrite
-                          ? [
-                              ...(!r.close_reason
-                                ? [
-                                    {
-                                      key: 'loss',
-                                      icon: 'cloud-hail',
-                                      variant: 'secondary' as const,
-                                      label: `Registrar pérdida parcial de ${r.code}`,
-                                      title: 'Registrar pérdida parcial',
-                                      onClick: () =>
-                                        guard(() => setModal({ kind: 'loss', row: r })),
-                                    },
-                                  ]
-                                : []),
-                              {
-                                key: 'cycle',
-                                icon: r.close_reason ? 'rotate-ccw' : 'flag-triangle-right',
-                                variant: 'primary' as const,
-                                label: `${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`,
-                                title: r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo',
-                                onClick: () =>
-                                  guard(() =>
-                                    setModal({
-                                      kind: r.close_reason ? 'reopen' : 'close',
-                                      row: r,
-                                    }),
-                                  ),
-                              },
-                            ]
-                          : []
-                      }
-                      edit={
-                        canWrite
-                          ? {
-                              label: `Editar ${r.code}`,
-                              title: isBlocked ? 'Compra un plan para continuar' : 'Editar',
-                              onClick: () => guard(() => setModal({ kind: 'edit', row: r })),
-                            }
-                          : undefined
-                      }
-                      remove={
-                        canDelete
-                          ? {
-                              label: `Eliminar ${r.code}`,
-                              title: isBlocked ? 'Compra un plan para continuar' : 'Eliminar',
-                              onClick: () => guard(() => setModal({ kind: 'delete', row: r })),
-                            }
-                          : undefined
-                      }
-                    />
-                  </ActionsCell>
-                )}
               </DataRow>
             ))}
           </tbody>
