@@ -216,4 +216,67 @@ describe('Usuarios page invite form', () => {
     expect(await screen.findByText('Invitación enviada a ana@finca.co')).toBeInTheDocument()
     expect(invite).toHaveBeenCalledTimes(2)
   })
+
+  it('orders Rol, Estado (admin-editable), Fecha de ingreso, Último acceso, ID, and Notas, and highlights empty required fields without messages', async () => {
+    vi.resetModules()
+    vi.doMock('@/hooks/useUsuarios', () => ({
+      useUsuarios: () => ({
+        usuarios: [],
+        loading: false,
+        error: null,
+        refetch: vi.fn(),
+        invite: vi.fn(),
+        update: vi.fn(),
+        remove: vi.fn(),
+      }),
+    }))
+    vi.doMock('@/components/layout/AppLayout', () => ({
+      AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    }))
+    vi.doMock('@/hooks/useRole', () => ({ useRole: () => ({ isAdmin: true }) }))
+    vi.doMock('@/hooks/useTenantStatus', () => ({ useTenantStatus: () => null }))
+    vi.doMock('@/hooks/useTrialGuard', () => ({
+      useTrialGuard: () => ({ isBlocked: false, isReadOnly: false }),
+    }))
+    const { UsuariosPage } = await import('@/features/usuarios/usuarios-page')
+    const { todayInBogota } = await import('@/lib/dates')
+
+    render(
+      <MemoryRouter>
+        <UsuariosPage />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getAllByRole('button', { name: /Invitar/ })[0])
+
+    // Empty required inputs are highlighted in red (aria-invalid) with no error text underneath.
+    const nameInput = screen.getByPlaceholderText('Ej. Carlos Mejía')
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText(/Este campo es obligatorio/i)).toBeNull()
+
+    const [y, m, d] = todayInBogota().split('-')
+    const expectedDate = `${d}/${m}/${y}`
+
+    const rolBtn = screen.getByRole('button', { name: 'Rol' })
+    const estadoBtn = screen.getByRole('button', { name: 'Estado' })
+    expect(estadoBtn).toBeEnabled()
+
+    const fechaInput = screen.getByDisplayValue(expectedDate)
+    expect(fechaInput).toBeDisabled()
+    expect(fechaInput).toHaveAttribute('readonly')
+
+    const lastAccessInput = screen.getByDisplayValue('-')
+    const idInput = screen.getByDisplayValue('USR-001')
+    const notesInput = screen.getByPlaceholderText('Notas internas del usuario…')
+
+    const cells = [rolBtn, estadoBtn, fechaInput, lastAccessInput, idInput, notesInput].map((el) =>
+      el.closest('.min-w-0'),
+    )
+    for (const cell of cells) {
+      expect(cell).not.toBeNull()
+      expect(cell).not.toHaveClass('md:col-span-2')
+    }
+    for (let i = 0; i < cells.length - 1; i++) {
+      expect(cells[i]?.nextElementSibling).toBe(cells[i + 1])
+    }
+  })
 })

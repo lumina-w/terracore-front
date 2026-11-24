@@ -23,6 +23,10 @@ export interface BackendSupply {
   last_purchase: string | null
   is_low_stock: boolean
   unit_cost?: string | null
+  sale_date?: string | null
+  sale_unit_price?: string | null
+  sale_total?: string | null
+  sale_customer?: string
   nota?: string | null
   facility?: string | null
   content_per_unit?: string | null
@@ -50,6 +54,10 @@ export interface BackendStockMovement {
   user_full_name?: string | null
   /** Read-only. An entrada carries the supply's unit cost at that moment; null on older rows. */
   unit_cost?: string | null
+  sale_date?: string | null
+  sale_unit_price?: string | null
+  sale_total?: string | null
+  sale_customer?: string
   created_at: string
 }
 
@@ -67,6 +75,10 @@ export interface StockMovement {
   userFullName: string | null
   /** Unit cost the entrada carried (read-only). Null when the movement has none. */
   unitCost: number | null
+  saleDate?: string | null
+  saleUnitPrice?: number | null
+  saleTotal?: number | null
+  saleCustomer?: string
   createdAt: string
 }
 

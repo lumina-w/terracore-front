@@ -5,13 +5,13 @@ const ALL_HREFS = [
   '/panel',
   '/animales',
   '/cultivos',
-  '/insumos',
-  '/herramientas',
   '/produccion',
   '/salud-animal',
-  '/usuarios',
-  '/sedes',
+  '/insumos',
+  '/herramientas',
   '/finanzas',
+  '/sedes',
+  '/usuarios',
   '/suscripcion',
 ]
 
@@ -52,13 +52,13 @@ describe('tourService.resolveSteps', () => {
       'Animales',
       'Cultivos',
       'Más módulos',
-      'Insumos',
-      'Herramientas',
       'Producción',
       'Salud Animal',
-      'Usuarios',
-      'Sedes',
+      'Insumos',
+      'Herramientas',
       'Finanzas',
+      'Sedes',
+      'Usuarios',
       'Suscripción',
       'Tu perfil',
       'Cerrar sesión',
@@ -170,19 +170,50 @@ describe('tourService.resolveSteps on desktop (sidebar)', () => {
       'Panel Central',
       'Animales',
       'Cultivos',
-      'Insumos',
-      'Herramientas',
       'Producción',
       'Salud Animal',
-      'Usuarios',
-      'Sedes',
+      'Insumos',
+      'Herramientas',
       'Finanzas',
+      'Sedes',
+      'Usuarios',
       'Suscripción',
       'Tu perfil',
       'Cerrar sesión',
       'Modo sin conexión',
       '¡Todo listo!',
     ])
+  })
+
+  it('walks the header controls left to right, including install and active facility', () => {
+    document.body.innerHTML = `
+      <header>
+        <div data-tour="sync"></div>
+        <button data-tour="global-search"></button>
+        <button data-tour="install"></button>
+        <a data-tour="docs"></a>
+        <button data-tour="tour"></button>
+        <button data-tour="facility"></button>
+        <button data-tour="notifications"></button>
+      </header>
+      <a data-tour="whatsapp"></a>`
+    expect(desktopTitles()).toEqual([
+      '¡Hola!',
+      'Modo sin conexión',
+      'Buscador rápido',
+      'Instalar TerraCore',
+      'Documentación oficial',
+      'Tour de la app',
+      'Sede activa',
+      'Notificaciones',
+      'Soporte por WhatsApp',
+      '¡Todo listo!',
+    ])
+    const agricolaText = tourService
+      .resolveSteps(true, 'agricola')
+      .map((s) => s.intro)
+      .join(' ')
+    expect(agricolaText).not.toMatch(/animales|vacunas|potrero|leche/i)
   })
 
   it('points the sidebar, not the bottom bar, and skips the "Más" step', () => {

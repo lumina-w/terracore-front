@@ -46,6 +46,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
         'Todo lo de Semilla',
         'Compras y proveedores',
         'Rentabilidad por lote, animal y cultivo',
+        'Registro de pérdidas',
         'Gasto de herramientas en el estado de resultados',
       ],
     },
@@ -69,7 +70,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
     },
     {
       title: 'Finanzas',
-      items: ['Todo lo de Profesional', 'Registro de pérdidas'],
+      items: ['Todo lo de Profesional', 'Costos fijos y variables'],
     },
     {
       title: 'Datos',

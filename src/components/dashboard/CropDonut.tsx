@@ -88,6 +88,7 @@ export function CropDonut({
         key={`${groupBy}|${activeType ?? ''}`}
         total={area ? fmtHa(sum) : sum}
         totalLabel={area ? 'hectáreas' : groupBy === 'ciclo' ? 'cultivos' : 'en curso'}
+        size="dashboard"
         formatValue={area ? (n) => `${fmtHa(n)} ha` : undefined}
         slices={data}
       />

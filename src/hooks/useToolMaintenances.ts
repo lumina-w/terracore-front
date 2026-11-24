@@ -7,10 +7,12 @@ import { useOnlineStatus } from './useOnlineStatus'
 
 export interface ToolMaintenance {
   id: string
+  tool: string
   date: string
   cost: number
   notes: string
   createdByName: string | null
+  createdAt: string
   pending: boolean
 }
 
@@ -22,12 +24,25 @@ export interface ToolMaintenanceDraft {
 
 const toRow = (m: LocalToolMaintenance): ToolMaintenance => ({
   id: m.id,
+  tool: m.tool,
   date: m.date,
   cost: Number(m.cost) || 0,
   notes: m.notes ?? '',
   createdByName: (m.created_by_name as string | null | undefined) ?? null,
+  createdAt: m.created_at ?? '',
   pending: !!m._dirty,
 })
+
+const refreshLocalTool = async (toolId: string) => {
+  const live = (await db.tool_maintenances.where('tool').equals(toolId).toArray())
+    .filter((m) => !m.deleted_at)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const latest = live[0]
+  await db.tools.update(toolId, {
+    last_maintenance: latest ? latest.date : null,
+    maintenance_cost: latest ? latest.cost : null,
+  })
+}
 
 /**
  * The maintenance history of one tool, newest first. The server moves the tool's
@@ -53,17 +68,6 @@ export function useToolMaintenances(toolId: string) {
     [raw],
   )
 
-  const refreshLocalTool = async () => {
-    const live = (await db.tool_maintenances.where('tool').equals(toolId).toArray())
-      .filter((m) => !m.deleted_at)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    const latest = live[0]
-    await db.tools.update(toolId, {
-      last_maintenance: latest ? latest.date : null,
-      maintenance_cost: latest ? latest.cost : null,
-    })
-  }
-
   const create = async (draft: ToolMaintenanceDraft) => {
     const id = crypto.randomUUID()
     const payload = { tool: toolId, date: draft.date, cost: draft.cost, notes: draft.notes }
@@ -80,7 +84,7 @@ export function useToolMaintenances(toolId: string) {
         }),
       isOnline,
     })
-    await refreshLocalTool()
+    await refreshLocalTool(toolId)
   }
 
   const remove = async (id: string) => {
@@ -93,8 +97,41 @@ export function useToolMaintenances(toolId: string) {
         fetchWithAuth(`/api/v1/inventory/tool-maintenances/${id}/`, { method: 'DELETE' }),
       isOnline,
     })
-    await refreshLocalTool()
+    await refreshLocalTool(toolId)
   }
 
   return { maintenances, loading: raw === undefined, create, remove }
+}
+
+/**
+ * Every live tool maintenance on the device, newest first, for the Mantenimientos
+ * tab of Herramientas. The page scopes them to the tools currently in view.
+ */
+export function useAllToolMaintenances() {
+  const isOnline = useOnlineStatus()
+  const raw = useLiveQuery(() => db.tool_maintenances.filter((m) => !m.deleted_at).toArray(), [])
+  const maintenances = useMemo(
+    () =>
+      (raw ?? [])
+        .map(toRow)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
+    [raw],
+  )
+
+  const remove = async (id: string, toolId?: string) => {
+    const row = toolId ? null : await db.tool_maintenances.get(id)
+    const targetToolId = toolId ?? row?.tool
+    await offlineMutation({
+      model: 'tool_maintenances',
+      operation: 'delete',
+      record_id: id,
+      payload: { id, deleted_at: new Date().toISOString() },
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/inventory/tool-maintenances/${id}/`, { method: 'DELETE' }),
+      isOnline,
+    })
+    if (targetToolId) await refreshLocalTool(targetToolId)
+  }
+
+  return { maintenances, loading: raw === undefined, remove }
 }

@@ -4,7 +4,13 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { getPlanDetails } from '@/lib/planRecommendation'
-import { nextPlanOf, PLAN_DISPLAY_NAME, upgradeOffer } from '@/lib/plan'
+import {
+  isPlanWaitlisted,
+  nextPlanOf,
+  PLAN_DISPLAY_NAME,
+  PROFESSIONAL_WAITLIST_URL,
+  upgradeOffer,
+} from '@/lib/plan'
 
 export type PlanLimitKind = 'facilities' | 'users'
 
@@ -27,12 +33,14 @@ interface Props {
  */
 export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
   const navigate = useNavigate()
-  const next = upgradeOffer(
-    nextPlan === undefined ? nextPlanOf(plan) : nextPlan ? nextPlan.toUpperCase() : null,
-  )
+  const requestedNext =
+    nextPlan === undefined ? nextPlanOf(plan) : nextPlan ? nextPlan.toUpperCase() : null
+  const next = upgradeOffer(requestedNext)
+  const waitlisted = isPlanWaitlisted(requestedNext)
+  const offeredPlan = next ?? (waitlisted ? requestedNext : null)
   const noun = kind === 'facilities' ? 'sedes' : 'usuarios'
-  const nextName = next ? (PLAN_DISPLAY_NAME[next] ?? null) : null
-  const details = next ? getPlanDetails(next) : null
+  const nextName = offeredPlan ? (PLAN_DISPLAY_NAME[offeredPlan] ?? null) : null
+  const details = offeredPlan ? getPlanDetails(offeredPlan) : null
 
   return (
     <DialogCard
@@ -41,7 +49,9 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
       title={`Límite de ${noun} alcanzado`}
       description={
         nextName
-          ? `Mejorar a ${nextName} para poder añadir más ${noun}.`
+          ? waitlisted
+            ? `${nextName} estará disponible pronto. Únete a la lista de espera para conocer su lanzamiento.`
+            : `Mejorar a ${nextName} para poder añadir más ${noun}.`
           : `Tu plan ya alcanzó el máximo de ${noun}.`
       }
       ariaLabel="Límite del plan"
@@ -49,18 +59,27 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
       footer={
         <>
           <ModalCloseButton onClick={onClose} />
-          {nextName && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="sparkles" size={16} />}
-              onClick={() => {
-                onClose()
-                navigate('/suscripcion')
-              }}
-            >
-              Ver planes
-            </Button>
-          )}
+          {nextName &&
+            (waitlisted ? (
+              <Button
+                variant="primary"
+                href={PROFESSIONAL_WAITLIST_URL}
+                iconLeft={<Icon name="list-plus" size={16} />}
+              >
+                Unirme a la lista de espera
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                iconLeft={<Icon name="sparkles" size={16} />}
+                onClick={() => {
+                  onClose()
+                  navigate('/suscripcion')
+                }}
+              >
+                Ver planes
+              </Button>
+            ))}
         </>
       }
     >

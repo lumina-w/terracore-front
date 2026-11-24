@@ -61,7 +61,7 @@ function StatementKpiCards({
     ['Salud animal', statement.healthExpenses],
     ['Cultivos', statement.cropExpenses],
     ['Producción', statement.productionCosts ?? 0],
-    ['Herramientas', statement.toolExpenses ?? 0],
+    ['Herramientas', hasLevel(plan, 'profesional') ? (statement.toolExpenses ?? 0) : 0],
   ]
     .filter(([, value]) => Number(value) > 0)
     .sort(([, a], [, b]) => Number(b) - Number(a)) as Array<[string, number]>
@@ -82,7 +82,7 @@ function StatementKpiCards({
               open={openCards}
               label="Por producto"
               max={4}
-              empty={<KpiEmpty>Sin ingresos en el período</KpiEmpty>}
+              empty={<KpiEmpty>Ningún ingreso financiero registrado en el período</KpiEmpty>}
               items={ingresos.map(([product, amount]) => ({
                 key: product,
                 label: productLabel(product),
@@ -106,7 +106,7 @@ function StatementKpiCards({
               open={openCards}
               label="En qué se fue el gasto"
               max={4}
-              empty={<KpiEmpty>Sin gastos en el período</KpiEmpty>}
+              empty={<KpiEmpty>Ningún gasto financiero registrado en el período</KpiEmpty>}
               items={gastos.map(([category, amount]) => ({
                 key: category,
                 label: category,
@@ -129,7 +129,7 @@ function StatementKpiCards({
             <KpiDistribution
               open={openCards}
               label="Ingresos contra gastos"
-              empty={<KpiEmpty>Sin movimientos en el período</KpiEmpty>}
+              empty={<KpiEmpty>Ningún movimiento financiero registrado en el período</KpiEmpty>}
               items={[
                 {
                   key: 'in',
@@ -258,14 +258,14 @@ function StatementDetail({
                 explain={explain('gastos-produccion', plan)}
               />
             )}
-            {statement.toolExpenses !== null && (
+            {statement.toolExpenses !== null && hasLevel(plan, 'profesional') && (
               <AmountRow
                 label="Mantenimiento de herramientas"
                 value={fmtMoney(statement.toolExpenses)}
                 explain={explain('gastos-herramientas', plan)}
               />
             )}
-            {statement.lossTotal !== null && (
+            {statement.lossTotal !== null && hasLevel(plan, 'profesional') && (
               <AmountRow
                 label="Pérdidas"
                 value={fmtMoney(statement.lossTotal)}
@@ -280,14 +280,14 @@ function StatementDetail({
               explain={explain('gastos-total', plan)}
             />
             {/* A split of the total above (losses apart), so they come after it and add nothing. */}
-            {statement.fixedCosts !== null && (
+            {statement.fixedCosts !== null && hasLevel(plan, 'enterprise') && (
               <AmountRow
                 label="De ellos, costos fijos"
                 value={fmtMoney(statement.fixedCosts)}
                 explain={explain('costos-fijos', plan)}
               />
             )}
-            {statement.variableCosts !== null && (
+            {statement.variableCosts !== null && hasLevel(plan, 'enterprise') && (
               <AmountRow
                 label="De ellos, costos variables"
                 value={fmtMoney(statement.variableCosts)}
@@ -532,6 +532,7 @@ function MonthlyHistory({
         key: 'status',
         label: 'Estado',
         filter: 'list',
+        search: false,
         options: ['Cerrado', 'Abierto'],
         value: (s) => (s.isClosed ? 'Cerrado' : 'Abierto'),
       }),

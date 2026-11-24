@@ -46,7 +46,7 @@ import { ProductionLineChart } from '@/components/dashboard/ProductionLineChart'
 import type { OriginAnimal, OriginCrop } from '@/components/dashboard/productionOriginFilter'
 import { AnimalDonut } from '@/components/dashboard/AnimalDonut'
 import type { AnimalGrouping } from '@/components/dashboard/animalBreakdown'
-import type { ProductionPeriod } from '@/components/dashboard/productionSeries'
+import { batchTypeUnit, type ProductionPeriod } from '@/components/dashboard/productionSeries'
 import type { FinancePeriod } from '@/components/dashboard/FinanceBarChart'
 import type { ConsumptionPeriod } from '@/components/dashboard/supplyConsumption'
 import { EmptyState } from '@/components/molecules/empty-state'
@@ -64,13 +64,14 @@ import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { dashboardMetrics, isHerdAnimal, readSnapshot } from '@/lib/localMetrics'
 import { todayInBogota } from '@/lib/dates'
 import { useDataSynced } from '@/hooks/useDataSynced'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useLeaveTo, useReopen } from '@/hooks/useReturnTo'
 import { withSearch } from '@/hooks/useInitialSearch'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
 import { useFinanceSummary } from '@/hooks/useFinance'
+import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { knownLevel } from '@/features/finance/localFinance'
 import { periodRange } from '@/features/finance/summaryPeriod'
 import { fmtMoney } from '@/features/finance/format'
@@ -160,6 +161,7 @@ export function DashboardPage() {
   const access = useModuleAccess()
   const { isAdmin } = useRole()
   const { usuarios, loading: usersLoading } = useUsuarios()
+  const { permissions: facilityPermissions } = useFacilityPermissions(isAdmin)
   // The finance KPI is the last closed month, the "Mes anterior" of the Resumen of Finanzas.
   const lastMonthRange = periodRange('last_month', todayInBogota(), { from: '', to: '' })
   const { summary: lastMonth, loading: lastMonthLoading } = useFinanceSummary(
@@ -176,7 +178,9 @@ export function DashboardPage() {
   // address, then the company's own address.
   const weatherAddress =
     activeFacility?.address?.trim() ||
-    facilities.find((f) => f.is_active && f.address?.trim())?.address.trim() ||
+    (!activeFacility
+      ? facilities.find((f) => f.is_active && f.address?.trim())?.address.trim()
+      : '') ||
     companyAddress
   const weather = useWeather(weatherAddress)
   const { startTour } = useTour()
@@ -337,6 +341,13 @@ export function DashboardPage() {
   const resultNow = thisMonth?.utilidad_estimada ?? null
   const resultPct = resultVariation(resultNow, lastMonth?.utilidad_estimada ?? null)
   const monthExpenses = (m: NonNullable<typeof thisMonth>) => m.gastos?.total ?? m.gastos_salud_mes
+  // The API always returns a monthly summary, even when nothing has been recorded.
+  // For the Panel's empty copy, an all-zero statement means there is no financial
+  // movement to explain, rather than that the summary failed to load.
+  const hasFinanceMovement = (m: typeof thisMonth) =>
+    m != null && (m.ingresos_mes !== 0 || monthExpenses(m) !== 0)
+  const thisMonthHasFinanceMovement = hasFinanceMovement(thisMonth)
+  const lastMonthHasFinanceMovement = hasFinanceMovement(lastMonth)
 
   // The body of each card: the bar, chips, rows and note of the shared summary
   // cards, with their own empty states. `open` is the summary toggle: the figure
@@ -372,8 +383,9 @@ export function DashboardPage() {
       ;(acc[key(r)] ??= []).push(r)
       return acc
     }, {})
-  const herdByType = group(herd as Array<{ type?: string; sex?: string | null }>, (a) =>
-    String(a.type ?? 'otro'),
+  const herdByType = group(
+    herd as Array<{ id?: string; type?: string; sex?: string | null }>,
+    (a) => String(a.type ?? 'otro'),
   )
   const sexCount = (rows: Array<{ sex?: string | null }>, sex: string) =>
     rows.filter((a) => a.sex === sex).length
@@ -396,20 +408,55 @@ export function DashboardPage() {
       .sort((a, b) => (m.gastos?.[b.key] ?? 0) - (m.gastos?.[a.key] ?? 0))
       .slice(0, 3)
       .map((c) => ({ label: c.label, value: fmtMoney(m.gastos?.[c.key] ?? 0) }))
+  const topRevenueProducts = (() => {
+    if (!thisMonth || !lastMonth) return []
+    const products = new Set([
+      ...Object.keys(thisMonth.ingresos_detalle ?? {}),
+      ...Object.keys(lastMonth.ingresos_detalle ?? {}),
+    ])
+    return [...products]
+      .map((name) => ({
+        name,
+        current: thisMonth.ingresos_detalle?.[name] ?? 0,
+        previous: lastMonth.ingresos_detalle?.[name] ?? 0,
+      }))
+      .sort((a, b) => b.current + b.previous - (a.current + a.previous))
+      .slice(0, 3)
+  })()
   const margin =
     thisMonth && thisMonth.ingresos_mes > 0
       ? Math.round((thisMonth.utilidad_estimada / thisMonth.ingresos_mes) * 100)
       : null
   const resultDiff =
     thisMonth && lastMonth ? thisMonth.utilidad_estimada - lastMonth.utilidad_estimada : null
+  const resultComparisonTooltip =
+    thisMonth && lastMonth ? (
+      <ChartTooltip
+        title="Qué explica el cambio · este mes / mes anterior"
+        rows={[
+          {
+            label: 'Ingresos',
+            value: `${fmtMoney(thisMonth.ingresos_mes)} / ${fmtMoney(lastMonth.ingresos_mes)}`,
+          },
+          {
+            label: 'Gastos',
+            value: `${fmtMoney(monthExpenses(thisMonth))} / ${fmtMoney(monthExpenses(lastMonth))}`,
+          },
+          ...topRevenueProducts.map((product) => ({
+            label: product.name,
+            value: `${fmtMoney(product.current)} / ${fmtMoney(product.previous)}`,
+          })),
+        ]}
+      />
+    ) : null
 
   const kpiBody = (open: boolean): Record<string, React.ReactNode> => ({
     finanzas: (
       <KpiDistribution
         open={open}
         label="Ingresos y gastos del mes"
-        empty={<KpiEmpty>Sin movimientos este mes</KpiEmpty>}
-        note="La misma cifra de «Este mes» en el Resumen de Finanzas."
+        empty={<KpiEmpty>Ningún movimiento financiero este mes</KpiEmpty>}
+        note="El resultado del mes es el total de ingresos registrados menos todos los gastos que calcula tu plan para ese período."
         items={
           thisMonth
             ? [
@@ -421,6 +468,18 @@ export function DashboardPage() {
                   icon: <Icon name="arrow-down-left" size={15} />,
                   chipClass: 'bg-success-100 text-success-foreground',
                   barClass: 'bg-success',
+                  tooltip: (
+                    <ChartTooltip
+                      title="Productos con ingresos este mes"
+                      rows={Object.entries(thisMonth.ingresos_detalle ?? {})
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([product, amount]) => ({
+                          label: product,
+                          value: fmtMoney(amount),
+                        }))}
+                    />
+                  ),
                 },
                 {
                   key: 'gastos',
@@ -444,13 +503,21 @@ export function DashboardPage() {
       <KpiDistribution
         open={open}
         label="Resultado de este mes y del anterior"
-        empty={<KpiEmpty>Sin datos del mes anterior</KpiEmpty>}
-        note="Compara con el resultado del mes anterior completo."
+        empty={
+          <KpiEmpty>Ningún resultado financiero disponible para comparar estos meses</KpiEmpty>
+        }
+        note="Muestra cuánto cambió el resultado de este mes frente al resultado total del mes anterior."
         items={
           thisMonth && lastMonth
             ? [
-                periodChip('este-mes', 'Este mes', thisMonth.utilidad_estimada, 'bg-success'),
-                periodChip('mes-anterior', 'Mes ant.', lastMonth.utilidad_estimada, 'bg-info'),
+                {
+                  ...periodChip('este-mes', 'Este mes', thisMonth.utilidad_estimada, 'bg-success'),
+                  tooltip: resultComparisonTooltip,
+                },
+                {
+                  ...periodChip('mes-anterior', 'Mes ant.', lastMonth.utilidad_estimada, 'bg-info'),
+                  tooltip: resultComparisonTooltip,
+                },
               ]
             : []
         }
@@ -460,8 +527,11 @@ export function DashboardPage() {
       <KpiDistribution
         open={open}
         label={oneUnit ? 'Productos de este mes' : 'Lotes de este mes por producto'}
-        empty={<KpiEmpty>Sin producción este mes</KpiEmpty>}
-        note={prodUnitsNote ?? 'Lotes de este mes; los anulados no cuentan.'}
+        empty={<KpiEmpty>Ningún lote registrado en Producción este mes</KpiEmpty>}
+        note={
+          prodUnitsNote ??
+          'Agrupa los lotes registrados este mes por producto; los lotes anulados no cuentan.'
+        }
         items={prodProducts.map((p) =>
           productionTypeItem(
             p.type,
@@ -470,11 +540,22 @@ export function DashboardPage() {
             // Quantities in different units do not add up: the bar splits the batches then.
             oneUnit ? p.total : p.lots,
             <ChartTooltip
-              title={p.label}
-              rows={[
-                { label: 'Cantidad', value: p.value },
-                { label: 'Lotes', value: String(p.lots) },
-              ]}
+              title={`Lotes de ${p.label}`}
+              rows={batches
+                .filter((batch) => {
+                  const date = String(batch.date).slice(0, 10)
+                  const category = batchTypeUnit(batch)
+                  return (
+                    date.startsWith(thisMonthKey) &&
+                    category.type === p.type &&
+                    category.unit.toLowerCase() === p.unit.toLowerCase()
+                  )
+                })
+                .slice(0, 5)
+                .map((batch, index) => ({
+                  label: formatDateES(batch.date),
+                  value: `${batch.quantity} ${batch.unit ?? ''}`.trim(),
+                }))}
             />,
           ),
         )}
@@ -485,7 +566,7 @@ export function DashboardPage() {
         open={open}
         label="Stock crítico por tipo"
         empty={<KpiEmpty>Ningún insumo bajo su mínimo</KpiEmpty>}
-        note="Existencias por debajo del mínimo de cada insumo."
+        note="Cuenta los insumos cuya existencia actual está por debajo del mínimo configurado; estar justo en el mínimo no activa la alerta."
         items={byCount(criticalByType).map(([t, rows]) => ({
           ...supplyTypeItem(t, rows.length, rows.length),
           tooltip: (
@@ -505,7 +586,7 @@ export function DashboardPage() {
         open={open}
         label="Refuerzos vencidos por tipo"
         empty={<KpiEmpty>Ningún refuerzo vencido</KpiEmpty>}
-        note="Refuerzos con fecha pasada que no se aplicaron."
+        note="Cuenta los refuerzos con fecha pasada que todavía no están marcados como aplicados."
         items={ANIMAL_TYPES.map((t) =>
           animalTypeItem(
             t,
@@ -515,8 +596,8 @@ export function DashboardPage() {
               <ChartTooltip
                 title={`Refuerzos vencidos ${ANIMAL_TYPE_LABEL[t]}`}
                 rows={boostersByType[t].slice(0, 6).map((v) => ({
-                  label: v.vaccine_name,
-                  value: animalById[v.animal]?.code ?? '',
+                  label: animalById[v.animal]?.name || animalById[v.animal]?.code || 'Animal',
+                  value: `${v.vaccine_name} · ${formatDateES(v.expires_at)}`,
                 }))}
               />
             ) : undefined,
@@ -528,8 +609,8 @@ export function DashboardPage() {
       <KpiDistribution
         open={open}
         label="Animales activos por tipo"
-        empty={<KpiEmpty>Sin animales activos</KpiEmpty>}
-        note="No cuenta los fallecidos ni los dados de baja."
+        empty={<KpiEmpty>Ningún animal activo registrado</KpiEmpty>}
+        note="Cuenta los animales vivos que siguen en el hato; excluye los fallecidos y los dados de baja."
         items={ANIMAL_TYPES.map((t) =>
           animalTypeItem(
             t,
@@ -539,8 +620,17 @@ export function DashboardPage() {
               <ChartTooltip
                 title={ANIMAL_TYPE_LABEL[t]}
                 rows={[
-                  { label: 'Hembras', value: String(sexCount(herdByType[t], 'hembra')) },
-                  { label: 'Machos', value: String(sexCount(herdByType[t], 'macho')) },
+                  ...herdByType[t].slice(0, 5).map((animal) => {
+                    const record = animalById[animal.id ?? '']
+                    return {
+                      label: record?.name || record?.code || 'Animal',
+                      value: `${animal.sex ?? 'Sexo sin registrar'} · ${record?.health_status ?? 'Salud sin registrar'}`,
+                    }
+                  }),
+                  {
+                    label: 'Distribución por sexo',
+                    value: `${sexCount(herdByType[t], 'hembra')} hembras · ${sexCount(herdByType[t], 'macho')} machos`,
+                  },
                 ]}
               />
             ) : undefined,
@@ -553,21 +643,18 @@ export function DashboardPage() {
         open={open}
         label="Cultivos en curso por tipo"
         empty={<KpiEmpty>Ningún ciclo en curso</KpiEmpty>}
-        note="Solo los ciclos abiertos; un ciclo cerrado sale del conteo."
+        note="Cuenta los ciclos abiertos por tipo y sus hectáreas; un ciclo cerrado deja de aparecer aquí."
         items={byCount(cropsByType).map(([t, rows]) =>
           cropTypeItem(
             t,
             rows.length,
             rows.length,
             <ChartTooltip
-              title={cropTypeLabel(t)}
-              rows={[
-                { label: 'Ciclos en curso', value: String(rows.length) },
-                {
-                  label: 'Hectáreas',
-                  value: `${fmtHa(rows.reduce((h, c) => h + activeArea(c), 0))} ha`,
-                },
-              ]}
+              title={`Ciclos de ${cropTypeLabel(t)}`}
+              rows={rows.slice(0, 6).map((crop) => ({
+                label: crop.name || cropTypeLabel(t),
+                value: `${fmtHa(activeArea(crop))} ha · ${crop.location || 'Sin ubicación'}`,
+              }))}
             />,
           ),
         )}
@@ -577,10 +664,21 @@ export function DashboardPage() {
       <KpiDistribution
         open={open}
         label="Insumos por tipo"
-        empty={<KpiEmpty>Sin insumos registrados</KpiEmpty>}
-        note="Todos los insumos registrados, con o sin existencias."
+        empty={<KpiEmpty>Ningún insumo registrado</KpiEmpty>}
+        note="Muestra todos los insumos registrados, incluso los que no tienen existencias."
         items={byCount(suppliesByType).map(([t, rows]) =>
-          supplyTypeItem(t, rows.length, rows.length),
+          supplyTypeItem(
+            t,
+            rows.length,
+            rows.length,
+            <ChartTooltip
+              title={`Insumos: ${t}`}
+              rows={rows.slice(0, 6).map((supply) => ({
+                label: supply.nombre,
+                value: `${supply.cantidad} ${supply.unidad ?? ''} · mínimo ${supply.minimo}`,
+              }))}
+            />,
+          ),
         )}
       />
     ),
@@ -594,7 +692,7 @@ export function DashboardPage() {
       value: metrics ? String(animalesActivos) : '-',
       ...kpiSub(
         metrics ? animalesActivos : -1,
-        'Sin animales registrados',
+        '(No hay registros en Animales)',
         `activo · ${plural(sexCount(herdRows, 'hembra'), 'hembra', 'hembras')}, ${plural(sexCount(herdRows, 'macho'), 'macho', 'machos')}`,
         `activos · ${plural(sexCount(herdRows, 'hembra'), 'hembra', 'hembras')}, ${plural(sexCount(herdRows, 'macho'), 'macho', 'machos')}`,
       ),
@@ -608,7 +706,7 @@ export function DashboardPage() {
       value: String(supplies.length),
       ...kpiSub(
         supplies.length,
-        'Sin insumos registrados',
+        '(No hay registros en Insumos)',
         `registrado · ${plural(Object.keys(suppliesByType).length, 'tipo', 'tipos')}`,
         `registrados · ${plural(Object.keys(suppliesByType).length, 'tipo', 'tipos')}`,
       ),
@@ -622,7 +720,7 @@ export function DashboardPage() {
       value: prodFigure.value,
       ...kpiSub(
         batchesThisMonth,
-        'Sin producción registrada',
+        '(No hay registros en Producción)',
         `en 1 lote · ${plural(prodProducts.length, 'producto', 'productos')}`,
         `en ${batchesThisMonth} lotes · ${plural(prodProducts.length, 'producto', 'productos')}`,
         batches.length,
@@ -642,7 +740,7 @@ export function DashboardPage() {
       value: String(alertasCount),
       ...kpiSub(
         alertasCount,
-        'Sin insumos registrados',
+        '(No hay registros en Insumos)',
         `bajo su mínimo · de ${plural(supplies.length, 'insumo', 'insumos')}`,
         `bajo su mínimo · de ${plural(supplies.length, 'insumo', 'insumos')}`,
         supplies.length,
@@ -660,7 +758,7 @@ export function DashboardPage() {
       value: String(vaccinesExpired),
       ...kpiSub(
         vaccinesExpired,
-        'Sin vacunas registradas',
+        '(No hay registros en Salud animal)',
         `vencido · en ${plural(expiredAnimals, 'animal', 'animales')}`,
         `vencidos · en ${plural(expiredAnimals, 'animal', 'animales')}`,
         vaccines.length,
@@ -676,7 +774,7 @@ export function DashboardPage() {
       value: String(openCrops.length),
       ...kpiSub(
         openCrops.length,
-        'Sin cultivos registrados',
+        '(No hay registros en Cultivos)',
         `en curso · ${fmtHa(cropHectares)} ha`,
         `en curso · ${fmtHa(cropHectares)} ha`,
         crops.length,
@@ -690,8 +788,8 @@ export function DashboardPage() {
       label: 'Resultado del mes',
       value: thisMonth ? fmtMoney(thisMonth.utilidad_estimada) : fmtMoney(0),
       ...kpiSub(
-        thisMonth ? 1 : 0,
-        'Sin datos de finanzas',
+        thisMonthHasFinanceMovement ? 1 : 0,
+        '(No hay registros en Finanzas)',
         margin == null ? 'este mes' : `este mes · margen ${margin}%`,
       ),
       icon: 'dollar-sign',
@@ -703,8 +801,8 @@ export function DashboardPage() {
       label: 'Variación vs. mes anterior',
       value: fmtVariation(resultPct),
       ...kpiSub(
-        resultDiff == null ? 0 : 1,
-        'Sin datos de finanzas',
+        thisMonthHasFinanceMovement && lastMonthHasFinanceMovement ? 1 : 0,
+        '(No hay registros en Finanzas)',
         resultDiff == null
           ? ''
           : `frente a ${lastMonthName} · ${resultDiff > 0 ? '+' : ''}${fmtMoney(resultDiff)}`,
@@ -746,11 +844,13 @@ export function DashboardPage() {
     }))
 
   // The detail modals of Insumos and Animales, fed from the same Dexie rows as the lists.
+  const scopedSuppliesForDetail = scopedToFacility(snapshot?.supplies ?? [], facilityId)
+  const scopedAnimalsForDetail = scopedToFacility(snapshot?.animals ?? [], facilityId)
   const supplyRow = detailSupplyId
-    ? snapshot?.supplies.find((r) => r.id === detailSupplyId)
+    ? scopedSuppliesForDetail.find((r) => r.id === detailSupplyId)
     : undefined
   const animalRow = detailAnimalId
-    ? snapshot?.animals.find((r) => r.id === detailAnimalId)
+    ? scopedAnimalsForDetail.find((r) => r.id === detailAnimalId)
     : undefined
   const detailSupply = supplyRow ? supplyFromRow(supplyRow as unknown as BackendSupply) : null
   const detailAnimal = animalRow ? animalFromRow(animalRow as unknown as BackendAnimal) : null
@@ -811,6 +911,7 @@ export function DashboardPage() {
       today={todayInBogota()}
       period={financePeriod}
       onPeriodChange={setFinancePeriod}
+      tall
       action={
         <TextAction
           onClick={() => navigate('/finanzas')}
@@ -822,17 +923,23 @@ export function DashboardPage() {
     />
   )
 
-  const activeFacilities = facilities.filter((f) => f.is_active)
+  const scopedFacilities = activeFacility
+    ? facilities.filter((f) => f.id === activeFacility.id)
+    : facilities
+  const facilityTypeStyles = {
+    farm: { icon: 'tractor', chip: 'bg-success-100 text-success-foreground', bar: 'bg-success' },
+    room: { icon: 'warehouse', chip: 'bg-info-100 text-info-foreground', bar: 'bg-info' },
+    pen: { icon: 'fence', chip: 'bg-accent-100 text-accent-foreground', bar: 'bg-accent' },
+    other: { icon: 'shapes', chip: 'bg-muted text-muted-foreground', bar: 'bg-muted-foreground' },
+  } as const
   const facilitiesCard = (
     <KpiCard
       label="Sedes"
-      value={String(activeFacilities.length)}
+      value={String(scopedFacilities.length)}
       {...kpiSub(
-        activeFacilities.length,
+        scopedFacilities.length,
         'Sin sedes registradas',
-        `activa · ${plural(facilities.length - activeFacilities.length, 'inactiva', 'inactivas')}`,
-        `activas · ${plural(facilities.length - activeFacilities.length, 'inactiva', 'inactivas')}`,
-        facilities.length,
+        plural(scopedFacilities.length, 'sede registrada', 'sedes registradas'),
       )}
       icon={<Icon name="building-2" size={20} />}
       tone="neutral"
@@ -843,30 +950,58 @@ export function DashboardPage() {
         onClick: () => navigate('/sedes'),
       }}
     >
-      <KpiRowList
+      <KpiDistribution
+        label="Sedes por tipo"
         open={kpiOpen}
-        note="La dirección de la sede da el clima del Panel."
-        rows={activeFacilities.map((f) => ({
-          key: f.id,
-          label: f.name,
-          detail: f.address?.trim() || 'Sin dirección',
-        }))}
-        empty={<KpiEmpty>Aquí verás las sedes de la finca y dónde quedan.</KpiEmpty>}
+        note="Muestra la cantidad de sedes registradas según su tipo."
+        empty={<KpiEmpty>Ninguna sede registrada</KpiEmpty>}
+        items={FACILITY_TYPES.map((type) => {
+          const style = facilityTypeStyles[type]
+          const facilitiesOfType = scopedFacilities.filter((facility) => facility.type === type)
+          const tooltipRows = facilitiesOfType.slice(0, 6).map((facility) => ({
+            label: facility.name,
+            value: facility.address?.trim() || 'Sin dirección',
+          }))
+          if (facilitiesOfType.length > 6) {
+            tooltipRows.push({
+              label: 'Más sedes',
+              value: `${facilitiesOfType.length - 6} adicionales`,
+            })
+          }
+          return {
+            key: type,
+            label: FACILITY_TYPE_LABEL[type],
+            count: facilitiesOfType.length,
+            icon: <Icon name={style.icon} size={15} />,
+            chipClass: style.chip,
+            barClass: style.bar,
+            tooltipRows,
+          }
+        })}
       />
     </KpiCard>
   )
 
-  const activeUsers = usuarios.filter((u) => u.activo)
+  const scopedUsuarios = (() => {
+    if (!facilityId) return usuarios
+    const usersWithExplicitPerms = new Set(facilityPermissions.map((p) => p.user))
+    const allowedInFacility = new Set(
+      facilityPermissions.filter((p) => p.facility === facilityId).map((p) => p.user),
+    )
+    return usuarios.filter((u) => {
+      if (u.rol === 'Administrador') return true
+      if (usersWithExplicitPerms.has(u._uuid)) return allowedInFacility.has(u._uuid)
+      return true
+    })
+  })()
   const usersCard = (
     <KpiCard
       label="Usuarios"
-      value={String(activeUsers.length)}
+      value={String(scopedUsuarios.length)}
       {...kpiSub(
-        activeUsers.length,
+        scopedUsuarios.length,
         'Sin usuarios registrados',
-        `activo · ${plural(usuarios.length - activeUsers.length, 'inactivo', 'inactivos')}`,
-        `activos · ${plural(usuarios.length - activeUsers.length, 'inactivo', 'inactivos')}`,
-        usuarios.length,
+        plural(scopedUsuarios.length, 'usuario registrado', 'usuarios registrados'),
       )}
       icon={<Icon name="users" size={20} />}
       tone="neutral"
@@ -879,20 +1014,20 @@ export function DashboardPage() {
     >
       <KpiDistribution
         open={kpiOpen}
-        note="Solo lo ve un administrador."
-        label="Usuarios activos por rol"
-        empty={<KpiEmpty>Aquí verás el equipo por rol.</KpiEmpty>}
+        note="Resume la distribución por rol de las cuentas con acceso a la empresa."
+        label="Usuarios por rol"
+        empty={<KpiEmpty>Ningún usuario registrado</KpiEmpty>}
         items={USER_ROLES.map((r) => ({
           key: r.rol,
           label: r.label,
-          count: activeUsers.filter((u) => u.rol === r.rol).length,
+          count: scopedUsuarios.filter((u) => u.rol === r.rol).length,
           icon: <Icon name={r.icon} size={15} />,
           chipClass: r.chip,
           barClass: r.bar,
           tooltip: (
             <ChartTooltip
               title={r.label}
-              rows={activeUsers
+              rows={scopedUsuarios
                 .filter((u) => u.rol === r.rol)
                 .slice(0, 6)
                 .map((u) => ({ label: u.nombre, value: u.position || '' }))}
@@ -904,7 +1039,7 @@ export function DashboardPage() {
   )
 
   const teamCards = (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1">
       {facilitiesLoading ? <KpiCardSkeleton /> : facilitiesCard}
       {isAdmin && (usersLoading && usuarios.length === 0 ? <KpiCardSkeleton /> : usersCard)}
     </div>
@@ -957,7 +1092,6 @@ export function DashboardPage() {
               </span>
             </span>
           }
-          actions={<ScopeBadge />}
           subtitleClassName="max-w-none"
         />
 
@@ -1019,12 +1153,12 @@ export function DashboardPage() {
         {/* Most important first: the money beside what the farm has, then production
             and supplies. A mixed farm puts its second donut beside production, and the
             facilities and the team go beside the supplies. */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           {financeCard}
           {!statusKnown ? chartSlotSkeleton : access.animals ? animalCard : cropCard}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <SectionCard
             title={`Producción últimos ${prodPeriod} meses`}
             subtitle="Cantidad producida cada mes, por producto y origen."
@@ -1039,17 +1173,18 @@ export function DashboardPage() {
           >
             <ProductionLineChart
               batches={batches}
-              crops={(snapshot?.crops ?? []) as unknown as OriginCrop[]}
-              animals={(snapshot?.animals ?? []) as unknown as OriginAnimal[]}
+              crops={crops as unknown as OriginCrop[]}
+              animals={scopedAnimalsForDetail as unknown as OriginAnimal[]}
               period={prodPeriod}
               onPeriodChange={setProdPeriod}
+              tall
             />
           </SectionCard>
           {!statusKnown ? chartSlotSkeleton : access.animals && access.crops ? cropCard : teamCards}
         </div>
 
         {access.animals && access.crops ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <SectionCard
               title={`Consumo de insumos últimos ${supplyPeriod} días`}
               subtitle="Insumos que usaron los lotes de producción."
@@ -1086,15 +1221,15 @@ export function DashboardPage() {
         {/* Lists: 1 col mobile, 3 col desktop (2 without the animals' boosters). */}
         <div
           className={cn(
-            'grid grid-cols-1 gap-4',
+            'grid grid-cols-1 items-start gap-4',
             access.animals ? 'lg:grid-cols-3' : 'lg:grid-cols-2',
           )}
         >
           {access.animals && (
             <SectionCard
-              className="h-full"
               title="Próximos refuerzos"
               tone={vacunas.length > 0 ? 'info' : undefined}
+              className="border-2"
               subtitle="Vacunas cuyo refuerzo vence en los próximos 30 días."
               action={
                 <TextAction
@@ -1134,9 +1269,9 @@ export function DashboardPage() {
           )}
 
           <SectionCard
-            className="h-full"
             // Yellow while something is near its minimum: a thing to watch.
             tone={stockBajo.length > 0 ? 'warning' : undefined}
+            className="border-2"
             title="Stock bajo"
             subtitle="Insumos cerca de su mínimo, todavía sin llegar a crítico."
             action={
@@ -1177,9 +1312,9 @@ export function DashboardPage() {
           </SectionCard>
 
           <SectionCard
-            className="h-full"
             title="Actividad reciente"
             tone={activityHasData ? 'info' : undefined}
+            className="border-2"
             subtitle="Últimas 5 acciones, primero las pendientes de sincronizar."
             action={
               <TextAction
@@ -1199,6 +1334,7 @@ export function DashboardPage() {
           supply={detailSupply}
           isOpen
           onClose={() => setDetailSupplyId(null)}
+          resolveFacility={(id) => facilities.find((f) => f.id === id)?.name ?? null}
           moreActions={[
             {
               label: 'Ir a Insumos',

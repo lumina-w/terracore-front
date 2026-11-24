@@ -38,6 +38,7 @@ export function CustomSelect({
   searchPlaceholder = 'Buscar…',
   headerAction,
   size = 'md',
+  mobileIcon,
 }: {
   value: string
   options: readonly (string | SelectOption)[]
@@ -60,6 +61,8 @@ export function CustomSelect({
   headerAction?: React.ReactNode | ((query: string, close: () => void) => React.ReactNode)
   /** `sm` is the short pill of a filter row (Panel charts), beside the filter chips. */
   size?: 'md' | 'sm'
+  /** Replaces the trigger label with this icon below the `sm` breakpoint. */
+  mobileIcon?: string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -104,15 +107,20 @@ export function CustomSelect({
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
-          invalid && 'border-destructive',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           FIELD_MOBILE,
           size === 'sm' && 'h-8 rounded-full text-sm',
+          mobileIcon &&
+            'max-sm:!size-9 max-sm:justify-center max-sm:!px-0 max-sm:!rounded-[9px]',
           className,
         )}
       >
+        {mobileIcon && <Icon name={mobileIcon} size={18} className="hidden max-sm:block" />}
         <span
           className={cn(
             'flex min-w-0 items-center gap-2',
+            mobileIcon && 'max-sm:hidden',
             !value && placeholder && 'text-muted-foreground',
           )}
         >
@@ -124,7 +132,7 @@ export function CustomSelect({
         <Icon
           name={open ? 'chevron-up' : 'chevron-down'}
           size={14}
-          className="text-muted-foreground shrink-0 ml-2"
+          className={cn('text-muted-foreground shrink-0 ml-2', mobileIcon && 'max-sm:hidden')}
         />
       </button>
       <Popover
@@ -216,6 +224,7 @@ export function DatePickerInput({
   id,
   ariaLabel,
   disabled = false,
+  invalid,
   className,
 }: {
   value: string
@@ -225,6 +234,7 @@ export function DatePickerInput({
   id?: string
   ariaLabel?: string
   disabled?: boolean
+  invalid?: boolean
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -289,6 +299,7 @@ export function DatePickerInput({
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-invalid={invalid || undefined}
         data-dp-trigger=""
         disabled={disabled}
         onClick={toggle}
@@ -297,6 +308,8 @@ export function DatePickerInput({
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           FIELD_MOBILE,
           className,
         )}
@@ -375,6 +388,7 @@ export function TimePickerInput({
   value,
   onChange,
   max,
+  invalid,
   className,
   ariaLabel,
 }: {
@@ -382,6 +396,7 @@ export function TimePickerInput({
   onChange: (v: string) => void
   /** Latest time accepted (HH:MM), e.g. now for an event dated today. */
   max?: string
+  invalid?: boolean
   className?: string
   ariaLabel?: string
 }) {
@@ -431,12 +446,15 @@ export function TimePickerInput({
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-invalid={invalid || undefined}
         data-tp-trigger=""
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           FIELD_MOBILE,
           className,
         )}

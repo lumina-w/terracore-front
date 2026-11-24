@@ -3,7 +3,7 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO } from './format'
+import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
 import type { Payment } from './moneyTypes'
 import {
   filterByDateRange,
@@ -89,7 +89,7 @@ export function PurchasesCharts({
   const total = visiblePurchases.reduce((sum, purchase) => sum + purchase.totalAmount, 0)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title={`Compras y pagos ${suffix}`}
         subtitle={`Compara lo comprado con el dinero pagado ${inPeriod}.`}
@@ -110,9 +110,11 @@ export function PurchasesCharts({
         subtitle={`Participación, valor comprado y número de compras ${inPeriod}.`}
       >
         <DonutChart
-          total={fmtMoney(total)}
+          size="large"
+          total={fmtMoneyCompact(total)}
           totalLabel="comprado"
-          formatValue={fmtMoney}
+          formatValue={fmtMoneyCompact}
+          formatCenter={fmtMoneyCompact}
           emptyIcon="shopping-cart"
           emptyTitle={`Sin compras ${inPeriod}`}
           emptyDescription="Aquí verás la participación y el valor comprado por proveedor."
@@ -120,7 +122,7 @@ export function PurchasesCharts({
             name,
             value: supplier.total,
             color: chartColor(index),
-            detail: `${fmtMoney(supplier.total)} · ${supplier.count} compra${supplier.count === 1 ? '' : 's'}`,
+            detail: `${fmtMoneyCompact(supplier.total)} · ${supplier.count} compra${supplier.count === 1 ? '' : 's'}`,
           }))}
         />
       </SectionCard>

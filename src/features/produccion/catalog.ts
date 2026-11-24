@@ -72,7 +72,13 @@ export const LEGACY_TYPES: Record<string, { type: ProductionType; product: strin
 
 export function normalizeType(t: string): ProductionType {
   if ((PRODUCTION_TYPES as readonly string[]).includes(t)) return t as ProductionType
-  return LEGACY_TYPES[t]?.type ?? 'otro'
+  if (LEGACY_TYPES[t]) return LEGACY_TYPES[t].type
+  const target = norm(t)
+  if (!target) return 'otro'
+  const byLabel = PRODUCTION_TYPES.find((k) => norm(TYPE_INFO[k].label) === target || norm(k) === target)
+  if (byLabel) return byLabel
+  const byLegacy = Object.entries(LEGACY_TYPES).find(([k]) => norm(k) === target)
+  return byLegacy?.[1].type ?? 'otro'
 }
 
 /** Suggested products of each type; the product stays free text. */

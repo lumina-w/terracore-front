@@ -141,6 +141,13 @@ describe('Finanzas tables show every field the backend takes', () => {
     expect(screen.getAllByText('Solla').length).toBeGreaterThan(0)
   })
 
+  it('Semilla no muestra proveedores dentro de gastos registrados', async () => {
+    render(<ExpensesTab {...tab} planLevel="semilla" />)
+    await screen.findByText('Cerca')
+    expect(heads()).not.toContain('Proveedor')
+    expect(screen.queryByText('Solla')).toBeNull()
+  })
+
   it('Compras has the lines, Sede and Notas', async () => {
     render(<PurchasesTab {...tab} />)
     await screen.findByText('Pedido mensual')

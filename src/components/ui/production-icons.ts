@@ -11,7 +11,9 @@ import {
   LeafyGreen,
   Milk,
   Package,
+  PawPrint,
   Spool,
+  Sprout,
   TreePalm,
   Wheat,
   type LucideIcon,
@@ -32,8 +34,8 @@ export const PRODUCTION_TYPE_GLYPH: Record<
   },
   huevos: {
     icon: Egg,
-    tone: 'bg-crop-ornamentales text-crop-ornamentales-foreground',
-    bar: 'bg-crop-ornamentales-foreground',
+    tone: 'bg-animal-avicola text-animal-avicola-foreground',
+    bar: 'bg-animal-avicola-foreground',
   },
   carnes: {
     icon: Beef,
@@ -99,6 +101,21 @@ export const PRODUCTION_TYPE_GLYPH: Record<
     icon: Package,
     tone: 'bg-crop-otro text-crop-otro-foreground',
     bar: 'bg-crop-otro-foreground',
+  },
+}
+
+/** Fallback icon & tone when `producto` is `otro` and only the branch is known. */
+export const PRODUCTION_BRANCH_FALLBACK: Record<
+  'pecuaria' | 'agricola',
+  { icon: LucideIcon; tone: string }
+> = {
+  pecuaria: {
+    icon: PawPrint,
+    tone: 'bg-animal-bovino text-animal-bovino-foreground',
+  },
+  agricola: {
+    icon: Sprout,
+    tone: 'bg-crop-hortalizas text-crop-hortalizas-foreground',
   },
 }
 

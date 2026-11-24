@@ -50,7 +50,7 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
           <span
             ref={textRef}
             className={cn(
-              'block overflow-hidden break-words transition-[max-height] duration-300 ease-in-out',
+              'block overflow-hidden break-words italic transition-[max-height] duration-300 ease-in-out',
               expanded ? 'max-h-[600px]' : 'max-h-[3em]',
             )}
           >
@@ -61,7 +61,7 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
         <span
           ref={textRef}
           className={cn(
-            'block overflow-hidden break-words text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out',
+            'block overflow-hidden break-words text-xs italic text-muted-foreground transition-[max-height] duration-300 ease-in-out',
             expanded ? 'max-h-[600px]' : 'max-h-[3em]',
           )}
         >

@@ -19,6 +19,17 @@ export function fmtMoney(n: number): string {
   }).format(n)
 }
 
+/** The amounts of every Finanzas donut, centre and legend: "$17.5M", "$850K", "$950". */
+export function fmtMoneyCompact(n: number): string {
+  const sign = n < 0 ? '-' : ''
+  const v = Math.abs(n)
+  const short = (x: number, unit: string) =>
+    `${sign}$${x.toLocaleString('en-US', { maximumFractionDigits: 1 })}${unit}`
+  if (v >= 1_000_000) return short(v / 1_000_000, 'M')
+  if (v >= 1000) return short(v / 1000, 'K')
+  return short(Math.round(v), '')
+}
+
 /** An amount short enough for a chart axis or the middle of a donut: "$ 39,9 M", "$ 850 mil". */
 export function fmtMoneyShort(n: number): string {
   const sign = n < 0 ? '-' : ''

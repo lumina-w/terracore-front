@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@/services/auth', () => ({
@@ -47,13 +47,17 @@ describe('AnimalsSummaryCards chip tooltips', () => {
     expect(tip.getByText('Porcino').nextSibling).toHaveTextContent('1')
   })
 
-  it('says the counts leave out the animals given de baja', async () => {
+  it('says the counts include both active and exited animals', async () => {
     render(
       <AnimalsSummaryCards animalsLoading={false} animals={animals} filterQuery="exited=false" />,
     )
-    // Total and Estado de salud count the same herd, so both say it.
-    expect(screen.getAllByText(/No cuenta los animales dados de baja/)).toHaveLength(2)
-    expect(await screen.findByText(/No sigue los filtros de la lista/)).toBeInTheDocument()
+    // Total and Estado de salud count the whole herd (active + exited), so both say it.
+    expect(
+      screen.getAllByText(/Incluye animales activos y dados de baja de la sede/),
+    ).toHaveLength(2)
+    await waitFor(() =>
+      expect(screen.getAllByText(/No sigue los filtros de la lista/)).toHaveLength(3),
+    )
   })
 
   it('heads the health card with the animals that need attention', () => {
@@ -64,7 +68,7 @@ describe('AnimalsSummaryCards chip tooltips', () => {
 
   it('heads the total and booster cards with their own breakdown', async () => {
     render(<AnimalsSummaryCards animalsLoading={false} animals={animals} />)
-    expect(screen.getByText('activos · 2 hembras, 1 macho')).toBeInTheDocument()
+    expect(screen.getByText('registrados · 2 hembras, 1 macho')).toBeInTheDocument()
     expect(await screen.findByText('por aplicar · 0 en menos de 5 días')).toBeInTheDocument()
   })
 
@@ -99,11 +103,11 @@ describe('AnimalsSummaryCards chip tooltips', () => {
 
   it('keeps the three bars as empty tracks when there is nothing', async () => {
     render(<AnimalsSummaryCards animalsLoading={false} animals={[]} />)
-    // Gray on the white cards, white on Refuerzos, which is tinted.
+    // Gray on every card: with nothing to show none of them is tinted.
     for (const [name, track] of [
       ['Distribución por tipo', 'bg-border'],
       ['Distribución por estado de salud', 'bg-border'],
-      ['Refuerzos por tipo', 'bg-white/70'],
+      ['Refuerzos por tipo', 'bg-border'],
     ]) {
       const bar = await screen.findByRole('img', { name })
       expect(bar.children).toHaveLength(0)

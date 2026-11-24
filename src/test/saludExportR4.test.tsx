@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -189,7 +189,11 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
     await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
-    expect(screen.getByText(/Salud animal/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('dialog', { name: 'Solicitud de exportación' })).getByText(
+        /Salud animal/,
+      ),
+    ).toBeInTheDocument()
     expect(requestExport).not.toHaveBeenCalled()
     expect(approveExport).not.toHaveBeenCalled()
   })
@@ -201,6 +205,11 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
     await userEvent.click(screen.getByText('Exportar CSV'))
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Confirmar exportación' })).getByText(
+        'Exportar CSV',
+      ),
+    )
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
     await screen.findByText(/1 registro exportado a CSV/)
     expect(requestExport).not.toHaveBeenCalled()

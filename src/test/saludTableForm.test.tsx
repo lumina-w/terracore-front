@@ -11,8 +11,9 @@ vi.mock('@/components/layout/AppLayout', () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@/components/shared/ScopeBadge', () => ({ ScopeBadge: () => null }))
+let mockFacilityId: string | null = null
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: null }),
+  useActiveFacility: () => ({ facilityId: mockFacilityId }),
 }))
 vi.mock('@/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({
@@ -114,6 +115,7 @@ function renderPage(url: string) {
 }
 
 beforeEach(() => {
+  mockFacilityId = null
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
@@ -194,6 +196,35 @@ describe('Salud animal Historial table', () => {
     ]) {
       expect(headers.some((h) => h?.includes(label))).toBe(false)
     }
+  })
+
+  it('keeps historical events in the facility where they occurred when an animal rotates facilities', async () => {
+    const rotatedEvents: VacunaRecord[] = [
+      { ...RECORD, _uuid: 'vac-norte', id: 'VAC-001', vacuna: 'Aftosa Norte', sede: 'f-north' },
+      { ...RECORD, _uuid: 'vac-sur', id: 'VAC-002', vacuna: 'Brucelosis Sur', sede: 'f-south' },
+    ]
+    vi.mocked(useSaludAnimal).mockReturnValue({
+      vacunas: rotatedEvents,
+      vets: [VET],
+      vetsLoaded: true,
+      loading: false,
+      error: null,
+      refetch: noop,
+      create: noop,
+      update: noop,
+      remove: noop,
+    })
+
+    mockFacilityId = 'f-north'
+    const { unmount } = renderPage('/salud-animal?tab=historial')
+    await screen.findAllByText('Aftosa Norte')
+    expect(screen.queryByText('Brucelosis Sur')).not.toBeInTheDocument()
+    unmount()
+
+    mockFacilityId = 'f-south'
+    renderPage('/salud-animal?tab=historial')
+    await screen.findAllByText('Brucelosis Sur')
+    expect(screen.queryByText('Aftosa Norte')).not.toBeInTheDocument()
   })
 })
 

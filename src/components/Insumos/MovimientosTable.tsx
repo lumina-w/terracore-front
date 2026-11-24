@@ -15,9 +15,8 @@ import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
-import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/info-tip'
-import { DataRow } from '@/components/shared/DataTable'
+import { ActionsCell, DataRow, DateCell, NoteCell, QtyCell, RowActions, TD } from '@/components/shared/DataTable'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
@@ -56,8 +55,7 @@ function isOwnMovement(
 
 function TipoBadge({ tipo }: { tipo: 'entrada' | 'salida' }) {
   return (
-    <Badge tone={tipo === 'entrada' ? 'success' : 'error'} dot={false} className="gap-1">
-      <Icon name={tipo === 'entrada' ? 'plus' : 'minus'} size={10} />
+    <Badge tone={tipo === 'entrada' ? 'success' : 'error'}>
       {tipo === 'entrada' ? 'Entrada' : 'Salida'}
     </Badge>
   )
@@ -97,64 +95,36 @@ function ActionBtns({
   deletingId,
   onInvert,
   onDelete,
-  size = 'lg',
 }: ActionBtnsProps) {
   const own = isOwnMovement(m, currentUserId, currentUserName, currentUserEmail)
   const inWindow = isInEditWindow(m)
   const canInvert = isAdmin || (own && inWindow)
   const canDelete = isAdmin || (own && inWindow)
   const isDeleting = deletingId === m.id
-  const iconSize = size === 'sm' ? 12 : 14
   const disabledTip = getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)
-  const disabledCls =
-    'inline-flex size-8 items-center justify-center text-muted-foreground/25 cursor-not-allowed'
 
   return (
-    <>
-      {/* ── Invertir: conditional ──────────────────────────────────── */}
-      {canInvert ? (
-        <IconButton
-          variant="ghost"
-          size="sm"
-          title="Crear movimiento opuesto"
-          aria-label="Invertir movimiento"
-          onClick={() => onInvert(m)}
-        >
-          <Icon name="arrow-left-right" size={iconSize} />
-        </IconButton>
-      ) : (
-        <Tooltip tip={disabledTip}>
-          <span className={disabledCls}>
-            <Icon name="arrow-left-right" size={iconSize} />
-          </span>
-        </Tooltip>
-      )}
-
-      {/* ── Borrar: conditional ────────────────────────────────────── */}
-      {canDelete ? (
-        <IconButton
-          variant="ghost"
-          size="sm"
-          title="Eliminar movimiento"
-          aria-label="Eliminar movimiento"
-          disabled={isDeleting}
-          onClick={() => onDelete(m)}
-          className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-        >
-          {isDeleting ? (
-            <Icon name="loader-circle" size={iconSize} className="animate-spin" />
-          ) : (
-            <Icon name="trash-2" size={iconSize} />
-          )}
-        </IconButton>
-      ) : (
-        <Tooltip tip={disabledTip}>
-          <span className={disabledCls}>
-            <Icon name="trash-2" size={iconSize} />
-          </span>
-        </Tooltip>
-      )}
-    </>
+    <RowActions
+      extra={[
+        {
+          key: 'invert',
+          icon: 'arrow-left-right',
+          label: 'Invertir movimiento',
+          title: 'Crear movimiento opuesto',
+          disabled: !canInvert,
+          disabledTip,
+          onClick: () => onInvert(m),
+        },
+      ]}
+      remove={{
+        label: 'Eliminar movimiento',
+        title: 'Eliminar movimiento',
+        disabled: !canDelete,
+        disabledTip,
+        loading: isDeleting,
+        onClick: () => onDelete(m),
+      }}
+    />
   )
 }
 
@@ -215,38 +185,30 @@ export function MovimientosTable({
                   <TipoBadge tipo={m.tipo} />
                 </td>
                 {/* Cantidad */}
-                <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                  {fmtQty(m.cantidad)}
-                </td>
+                <QtyCell value={fmtQty(m.cantidad)} tone="strong" />
                 {/* Anterior */}
-                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                  {fmtQty(m.cantidadAnterior)}
-                </td>
+                <QtyCell value={fmtQty(m.cantidadAnterior)} tone="muted" />
                 {/* Nuevo */}
-                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                  {fmtQty(m.cantidadNueva)}
-                </td>
+                <QtyCell value={fmtQty(m.cantidadNueva)} tone="muted" />
                 {/* Motivo */}
-                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                  {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '-'}
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {m.reason && STOCK_REASON_LABELS[m.reason.trim()]
+                    ? STOCK_REASON_LABELS[m.reason.trim()]
+                    : '-'}
                 </td>
                 {/* Usuario */}
                 <td className="px-4 py-3 text-muted-foreground">
                   {m.userFullName ?? m.userName ?? '-'}
                 </td>
                 {/* Fecha */}
-                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
-                  {fmtDateTime(m.createdAt)}
-                </td>
+                <DateCell value={fmtDateTime(m.createdAt)} className="text-xs" />
                 {/* Notas */}
-                <td
-                  className="px-4 py-3 text-muted-foreground max-w-[220px] break-words"
-                  title={m.nota ?? undefined}
-                >
-                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '-'}
-                </td>
+                <NoteCell
+                  note={m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : null}
+                  maxWidthClass="max-w-[220px]"
+                />
                 {/* Acciones */}
-                <td className="px-4 py-3 text-right whitespace-nowrap">
+                <ActionsCell>
                   <ActionBtns
                     m={m}
                     isAdmin={isAdmin}
@@ -257,7 +219,7 @@ export function MovimientosTable({
                     onInvert={onInvert}
                     onDelete={onDelete}
                   />
-                </td>
+                </ActionsCell>
               </DataRow>
             ))}
       </tbody>

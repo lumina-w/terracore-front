@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
@@ -12,10 +13,15 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
+  MoneyCell,
+  NoteCell,
+  QtyCell,
 } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -62,22 +68,29 @@ interface BatchOption {
   product: string
   unit: string
   quantity: number
+  facility: string | null
 }
 
 function useBatchOptions(): BatchOption[] {
-  const rows = useLiveQuery(() => db.production_batches.filter((r) => !r.deleted_at).toArray(), [])
+  const { facilityId } = useActiveFacility()
+  const rows = useLiveQuery(
+    () => db.production_batches.filter((r) => !r.deleted_at && !r.voided_at).toArray(),
+    [],
+  )
   return useMemo(
     () =>
       (rows ?? [])
+        .filter((r) => !facilityId || String(r.facility ?? '') === facilityId)
         .map((r) => ({
           id: String(r.id),
           code: String(r.batch_code ?? r.id),
           product: String(r.product ?? r.name ?? r.product_type ?? ''),
           unit: String(r.unit ?? ''),
           quantity: Number(r.quantity ?? 0),
+          facility: (r.facility as string | null) ?? null,
         }))
         .sort((a, b) => a.code.localeCompare(b.code)),
-    [rows],
+    [rows, facilityId],
   )
 }
 
@@ -144,7 +157,14 @@ export function SaleForm({
     setDraft((d) => ({ ...d, [key]: value }))
 
   const { movements } = useBatchMovements()
-  const batch = batches.find((b) => b.id === draft.batch) ?? null
+  const scopedBatches = useMemo(
+    () =>
+      draft.facility
+        ? batches.filter((b) => b.facility === draft.facility || b.id === draft.batch)
+        : batches,
+    [batches, draft.facility, draft.batch],
+  )
+  const batch = scopedBatches.find((b) => b.id === draft.batch) ?? null
   // Exits and adjustments of the batch count too, as `ledger.available_quantity`.
   const available = batch
     ? availableToSell(
@@ -157,7 +177,7 @@ export function SaleForm({
     : null
 
   const pickBatch = (id: string) => {
-    const picked = batches.find((b) => b.id === id)
+    const picked = scopedBatches.find((b) => b.id === id)
     setDraft((d) => ({
       ...d,
       batch: id || null,
@@ -223,7 +243,7 @@ export function SaleForm({
             onChange={pickBatch}
             options={[
               { value: '', label: 'Ninguno' },
-              ...batches.map((b) => ({ value: b.id, label: `${b.code} · ${b.product}` })),
+              ...scopedBatches.map((b) => ({ value: b.id, label: `${b.code} · ${b.product}` })),
             ]}
           />
         </Field>
@@ -366,7 +386,7 @@ export function SalesTab({
     () => [
       col<Sale>({ key: 'date', label: 'Fecha', filter: 'date', value: (s) => s.date }),
       col<Sale>({ key: 'product', label: 'Producto', filter: 'list', value: (s) => s.product }),
-      col<Sale>({ key: 'customer', label: 'Cliente', filter: 'text', value: (s) => s.customer }),
+      col<Sale>({ key: 'customer', label: 'Cliente', filter: 'list', value: (s) => s.customer }),
       col<Sale>({
         key: 'batch',
         label: 'Lote',
@@ -421,7 +441,7 @@ export function SalesTab({
         filter: 'date',
         value: (s) => s.createdAt,
       }),
-      plainCol<Sale>('notas', 'Notas'),
+      notesCol<Sale>('notas', (r) => r.notes),
       plainCol<Sale>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -464,6 +484,11 @@ export function SalesTab({
     return [...byProduct.entries()].sort(([, a], [, b]) => b - a)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredSales, payments])
+  const saleRows = (rows: Sale[], amount: (sale: Sale) => number = (sale) => sale.total) =>
+    rows.slice(0, 6).map((sale) => ({
+      label: sale.customer || 'Cliente sin registrar',
+      value: `${fmtDate(sale.date)} · ${sale.quantity} ${sale.unit} · ${fmtMoney(amount(sale))}`,
+    }))
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -505,7 +530,7 @@ export function SalesTab({
                 open={openCards}
                 label="Ventas por producto"
                 max={4}
-                empty={<KpiEmpty>Sin ventas {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna venta registrada {inPeriod}</KpiEmpty>}
                 items={salesByProduct.map(([product, amount]) => ({
                   key: product,
                   label: product,
@@ -514,6 +539,16 @@ export function SalesTab({
                   icon: <Icon name="package" size={15} />,
                   chipClass: 'bg-success-100 text-success-foreground',
                   barClass: 'bg-success',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Ventas de ${product}`}
+                      rows={saleRows(
+                        filteredSales
+                          .filter((sale) => (sale.product || 'Sin producto') === product)
+                          .sort((a, b) => b.total - a.total),
+                      )}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('ventas-total', 'semilla')]} />
@@ -532,7 +567,7 @@ export function SalesTab({
               <KpiDistribution
                 open={openCards}
                 label="Estado de cobro"
-                empty={<KpiEmpty>Sin ventas {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna venta registrada {inPeriod}</KpiEmpty>}
                 items={[
                   {
                     key: 'collected',
@@ -542,6 +577,12 @@ export function SalesTab({
                     icon: <Icon name="circle-check" size={15} />,
                     chipClass: 'bg-success-100 text-success-foreground',
                     barClass: 'bg-success',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Ventas cobradas"
+                        rows={saleRows(filteredSales.filter((sale) => owedOf(sale) === 0))}
+                      />
+                    ),
                   },
                   {
                     key: 'owed',
@@ -551,6 +592,15 @@ export function SalesTab({
                     icon: <Icon name="clock" size={15} />,
                     chipClass: 'bg-warning-100 text-warning-foreground',
                     barClass: 'bg-warning',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Ventas con saldo pendiente"
+                        rows={saleRows(
+                          filteredSales.filter((sale) => owedOf(sale) > 0),
+                          (sale) => owedOf(sale),
+                        )}
+                      />
+                    ),
                   },
                 ]}
               />
@@ -569,7 +619,7 @@ export function SalesTab({
                 open={openCards}
                 label="Pendiente por producto"
                 max={4}
-                empty={<KpiEmpty>Sin saldos pendientes</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna venta con saldo pendiente</KpiEmpty>}
                 items={owedByProduct.map(([product, amount]) => ({
                   key: product,
                   label: product,
@@ -578,6 +628,20 @@ export function SalesTab({
                   icon: <Icon name="clock" size={15} />,
                   chipClass: 'bg-warning-100 text-warning-foreground',
                   barClass: 'bg-warning',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Saldos pendientes de ${product}`}
+                      rows={saleRows(
+                        filteredSales
+                          .filter(
+                            (sale) =>
+                              (sale.product || 'Sin producto') === product && owedOf(sale) > 0,
+                          )
+                          .sort((a, b) => owedOf(b) - owedOf(a)),
+                        (sale) => owedOf(sale),
+                      )}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('ventas-por-cobrar', 'semilla')]} />
@@ -644,22 +708,22 @@ export function SalesTab({
                 <tbody>
                   {pager.rows.map((s) => (
                     <DataRow key={s.id} lock={lockOf(s.facility)}>
-                      <td className={tdCls}>{fmtDate(s.date)}</td>
+                      <DateCell value={fmtDate(s.date)} className="text-foreground" />
                       <td className={cn(tdCls, 'font-medium')}>
                         {s.product}
                         <DirtyIndicator isDirty={s.pending} />
                       </td>
                       <td className={tdCls}>{s.customer || '-'}</td>
-                      <td className={tdCls}>{s.batch ? (batchCode.get(s.batch) ?? '-') : '-'}</td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtNumber(s.quantity)} {s.unit}
+                      <td className={cn(tdCls, 'font-mono text-xs text-muted-foreground')}>
+                        {s.batch ? (batchCode.get(s.batch) ?? '-') : '-'}
                       </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(s.unitPrice)}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                        {fmtMoney(s.total)}
-                      </td>
+                      <QtyCell
+                        value={fmtNumber(s.quantity)}
+                        unit={s.unit}
+                        className="font-normal"
+                      />
+                      <MoneyCell value={fmtMoney(s.unitPrice)} tone="sale" />
+                      <MoneyCell value={fmtMoney(s.total)} tone="strong" />
                       <td className={cn(tdCls, 'text-right')}>
                         <BalanceCell
                           owed={owedOf(s)}
@@ -674,7 +738,7 @@ export function SalesTab({
                       </td>
                       <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
                       <CreatedAtCell value={s.createdAt} />
-                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
+                      <NoteCell note={s.notes || null} maxWidthClass="max-w-[16rem]" />
                       <td className={tdCls}>
                         <RowActions
                           onEdit={

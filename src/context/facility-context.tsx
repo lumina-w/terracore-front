@@ -40,7 +40,7 @@ function readAllChosen(): boolean {
 
 /**
  * The facilities a user could actually pick from the header: never an
- * inactive one. Exported so `FacilitySelector` filters its options with the
+ * inactive one. Exported so `HeaderFacilityPicker` filters its options with the
  * same rule `canChooseFacility` uses to decide whether to show itself.
  */
 // eslint-disable-next-line react-refresh/only-export-components

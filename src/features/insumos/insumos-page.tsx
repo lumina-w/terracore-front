@@ -1,11 +1,11 @@
 import { commaDecimal } from '@/components/shared/importCommon'
 import { useInitialSearch } from '@/hooks/useInitialSearch'
-import React, { useState, useMemo, useEffect, useRef } from 'react'
+import React, { useCallback, useState, useMemo, useEffect, useRef } from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
 import { HistoryNotice } from '@/components/shared/HistoryNotice'
 import { ListPanel, ListPanelFooter, ListPanelHeader } from '@/components/shared/ListPanel'
 import type { ColFilterVal } from '@/components/shared/SortableTh'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { col, notesCol, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
@@ -22,10 +22,11 @@ import {
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
-import { FormFacility, NotesInput } from '@/components/molecules/form-modal'
+import { FormFacility, FormField, NotesInput } from '@/components/molecules/form-modal'
 import {
   controlledFieldIsFilled,
   useReportRequiredField,
+  withInvalidControl,
 } from '@/components/molecules/form-validity'
 import { ComboInput } from '@/components/molecules/combo-input'
 import {
@@ -35,9 +36,14 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
   IdCell,
+  MoneyCell,
   NameCell,
+  NoteCell,
+  QtyCell,
   RowAction,
+  RowActions,
   SelectAllTh,
   SelectCell,
   TD,
@@ -83,11 +89,13 @@ import {
   deleteMovimiento,
   StockReason,
   STOCK_REASON_LABELS,
+  sellInsumo,
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
+import { ExportConfirmModal } from '@/components/ExportConfirmModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
@@ -102,7 +110,6 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards'
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
-import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
 import { useToast } from '@/hooks/useToast'
@@ -116,6 +123,7 @@ type ModalState =
   | { kind: 'edit'; row: Insumo }
   | { kind: 'delete'; row: Insumo }
   | { kind: 'stock'; row: Insumo }
+  | { kind: 'sell'; row: Insumo }
   | { kind: 'history'; row: Insumo }
   | { kind: 'import' }
   | { kind: 'detail'; row: Insumo }
@@ -273,7 +281,9 @@ function Field({
   children: React.ReactNode
 }) {
   const fieldId = React.useId()
-  useReportRequiredField(fieldId, Boolean(required), controlledFieldIsFilled(children))
+  const filled = controlledFieldIsFilled(children)
+  useReportRequiredField(fieldId, Boolean(required), filled)
+  const missingRequired = Boolean(required) && filled === false
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <span className="text-sm font-semibold text-foreground">
@@ -285,7 +295,7 @@ function Field({
         )}
         {optional && <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>}
       </span>
-      {children}
+      {withInvalidControl(children, missingRequired)}
     </div>
   )
 }
@@ -320,6 +330,23 @@ type InsumoDraft = {
 function normalizeInsumoName(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
+
+const INSUMO_FORM_ORDER: readonly InsumoFieldKey[] = [
+  'id',
+  'nombre',
+  'categoria',
+  'proveedor',
+  'cantidad',
+  'contenido',
+  'minimo',
+  '_stock',
+  'sede',
+  'ubicacion',
+  'unit_cost',
+  'ultimaCompra',
+  'nota',
+  'created_at',
+]
 
 export function InsumoForm({
   title,
@@ -446,7 +473,7 @@ export function InsumoForm({
       />
       <div className="flex-1 overflow-y-auto px-6 py-5">
         <FormGrid>
-          {orderFormFields<InsumoFieldKey>(INSUMO_FIELD_ORDER, {
+          {orderFormFields<InsumoFieldKey>(INSUMO_FORM_ORDER, {
             id: (
               <InputGroup label="ID" required>
                 <Input className={cn('font-mono', MOBILE_FIELD)} value={d.id} disabled readOnly />
@@ -760,6 +787,85 @@ function StockAdjustForm({
   )
 }
 
+function SellSupplyForm({
+  row,
+  onCancel,
+  onSave,
+}: {
+  row: Insumo
+  onCancel: () => void
+  onSave: (sale: {
+    quantity: number
+    unitPrice: number
+    saleDate: string
+    customer: string
+    note: string
+  }) => Promise<void>
+}) {
+  const [quantity, setQuantity] = useState('')
+  const [unitPrice, setUnitPrice] = useState('')
+  const [saleDate, setSaleDate] = useState(new Date().toISOString().slice(0, 10))
+  const [customer, setCustomer] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const qty = Number(quantity)
+  const price = Number(unitPrice)
+  const valid = qty > 0 && qty <= Number(row.cantidad) && price >= 0 && saleDate
+  return (
+    <>
+      <ModalHeader
+        icon="hand-coins"
+        tone="success"
+        title={`Vender: ${row.nombre}`}
+        subtitle={`Disponible: ${fmtQty(row.cantidad)} ${row.unidad}`}
+        onClose={onCancel}
+      />
+      <div className="space-y-4 px-6 py-5">
+        <FormGrid>
+          <FormField id="supply-sale-quantity" label={`Cantidad (${row.unidad})`} required>
+            <NumberInput id="supply-sale-quantity" value={quantity} onValueChange={setQuantity} />
+          </FormField>
+          <FormField id="supply-sale-price" label="Precio por unidad" required>
+            <NumberInput id="supply-sale-price" value={unitPrice} onValueChange={setUnitPrice} />
+          </FormField>
+          <FormField id="supply-sale-date" label="Fecha de venta" required>
+            <DatePickerInput id="supply-sale-date" value={saleDate} onChange={setSaleDate} />
+          </FormField>
+          <FormField id="supply-sale-customer" label="Cliente" optional>
+            <Input
+              id="supply-sale-customer"
+              value={customer}
+              onChange={(e) => setCustomer(e.target.value)}
+            />
+          </FormField>
+        </FormGrid>
+        <FormField id="supply-sale-note" label="Motivo o nota" optional>
+          <NotesInput
+            id="supply-sale-note"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </FormField>
+      </div>
+      <ModalFooter>
+        <CancelButton disabled={busy} onClick={onCancel} />
+        <SaveButton
+          disabled={!valid || busy}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await onSave({ quantity: qty, unitPrice: price, saleDate, customer, note })
+            } finally {
+              setBusy(false)
+            }
+          }}
+        />
+      </ModalFooter>
+    </>
+  )
+}
+
 // ── StockHistoryModal ──────────────────────────────────────────────────────
 function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void }) {
   const [movements, setMovements] = useState<StockMovement[]>([])
@@ -944,7 +1050,18 @@ const INSUMO_DELETE_GUIDANCE =
   'Úsalo solo si lo cargaste por error: también borra sus movimientos de stock y el gasto que sumaban en el estado de resultados. Si el insumo se agotó o ya no lo usas, registra una salida con «Ajustar stock».'
 
 // ── MovimientosTab ─────────────────────────────────────────────────────────
-function MovimientosTab() {
+type MovementFilterState = {
+  hasFilter: boolean
+  clear: () => void
+  exportCsv: () => void
+  exportDisabled: boolean
+}
+
+function MovimientosTab({
+  onFilterStateChange,
+}: {
+  onFilterStateChange: (state: MovementFilterState | null) => void
+}) {
   const { isAdmin, currentUserId, currentUserName } = useRole()
   // Same scope as the ScopeBadge above the tabs: the facility on screen, or
   // every facility when none is picked.
@@ -1043,6 +1160,7 @@ function MovimientosTab() {
         key: 'tipo',
         label: 'Tipo',
         filter: 'list',
+        search: false,
         options: ['entrada', 'salida'],
         optionLabels: { entrada: 'Entrada', salida: 'Salida' },
         value: (r) => r.tipo,
@@ -1090,7 +1208,7 @@ function MovimientosTab() {
         maxDate: TODAY,
         value: (r) => r.createdAt,
       }),
-      plainCol<GlobalMovement>('notas', 'Notas'),
+      notesCol<GlobalMovement>('notas', (m) => m.nota),
       plainCol<GlobalMovement>('acciones', 'Acciones', 'right'),
     ],
     [userOptions],
@@ -1105,6 +1223,50 @@ function MovimientosTab() {
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const hasFilter = table.isDirty
+  const exportMovementsCsv = useCallback(() => {
+    const headers = [
+      'ID insumo',
+      'Insumo',
+      'Tipo',
+      'Cantidad',
+      'Motivo',
+      'Fecha venta',
+      'Precio unitario venta',
+      'Total venta',
+      'Cliente',
+      'Nota',
+      'Registrado',
+    ]
+    const content = [
+      headers,
+      ...filtered.map((m) => [
+        m.supplyCode ?? '',
+        m.supplyName,
+        m.tipo,
+        m.cantidad,
+        m.reason ?? '',
+        m.saleDate ?? '',
+        m.saleUnitPrice ?? '',
+        m.saleTotal ?? '',
+        m.saleCustomer ?? '',
+        m.nota ?? '',
+        m.createdAt,
+      ]),
+    ]
+      .map((line) => line.map(csvEscape).join(','))
+      .join('\n')
+    triggerDownload('movimientos-insumos.csv', content)
+  }, [filtered])
+
+  useEffect(() => {
+    onFilterStateChange({
+      hasFilter,
+      clear: table.reset,
+      exportCsv: exportMovementsCsv,
+      exportDisabled: filtered.length === 0,
+    })
+    return () => onFilterStateChange(null)
+  }, [hasFilter, onFilterStateChange, table.reset, exportMovementsCsv, filtered.length])
 
   function fmtDateTime(iso: string) {
     if (!iso) return '-'
@@ -1124,8 +1286,6 @@ function MovimientosTab() {
           shown={filtered.length}
           total={movements.length}
           noun={['movimiento', 'movimientos']}
-          hasFilter={hasFilter}
-          onClearFilters={() => table.reset()}
         >
           Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por
           producción y aplicación de vacunas.
@@ -1255,11 +1415,13 @@ function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
   const stampFacility = useStampImportFacility()
   const { canWrite, canDelete, canExport, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv, csvExportLocked } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
+  const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -1289,6 +1451,17 @@ function InsumosContent() {
   const [activeTab, setActiveTab] = useState<'inventario' | 'movimientos'>(
     tabParam === 'movimientos' ? 'movimientos' : 'inventario',
   )
+  const [movementFilterState, setMovementFilterState] = useState<MovementFilterState | null>(null)
+  const onMovementFilterStateChange = useCallback((state: MovementFilterState | null) => {
+    setMovementFilterState((current) =>
+      current?.hasFilter === state?.hasFilter &&
+      current?.clear === state?.clear &&
+      current?.exportCsv === state?.exportCsv &&
+      current?.exportDisabled === state?.exportDisabled
+        ? current
+        : state,
+    )
+  }, [])
   useEffect(() => {
     if (tabParam === 'inventario' || tabParam === 'movimientos') setActiveTab(tabParam)
   }, [tabParam])
@@ -1335,7 +1508,13 @@ function InsumosContent() {
     [facilities],
   )
   const facilityName = (id?: string | null) => (id ? (facilityNameById.get(id) ?? '') : '')
-  const sedeOptions = useMemo(() => facilities.map((f) => f.name).sort(), [facilities])
+  const sedeOptions = useMemo(
+    () =>
+      (facilityId ? facilities.filter((f) => f.id === facilityId) : facilities)
+        .map((f) => f.name)
+        .sort(),
+    [facilities, facilityId],
+  )
   const ubicaciones = useMemo(
     () => [...new Set(data.map((r) => r.ubicacion ?? '').filter(Boolean))].sort(),
     [data],
@@ -1372,11 +1551,11 @@ function InsumosContent() {
     () =>
       orderByFieldKeys(
         [
-          col<InsumoRow>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<InsumoRow>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
           col<InsumoRow>({
             key: 'nombre',
             label: 'Nombre',
-            filter: 'text',
+            filter: 'list',
             value: (r) => r.nombre,
           }),
           col<InsumoRow>({
@@ -1451,10 +1630,10 @@ function InsumosContent() {
           col<InsumoRow>({
             key: 'created_at',
             label: 'Fecha creación',
-            filter: 'text',
+            filter: 'date',
             value: (r) => r.createdAt ?? '',
           }),
-          plainCol<InsumoRow>('nota', 'Notas'),
+          notesCol<InsumoRow>('nota', (r) => r.nota),
           plainCol<InsumoRow>('acciones', 'Acciones', 'right'),
         ],
         INSUMO_FIELD_ORDER,
@@ -1468,7 +1647,8 @@ function InsumosContent() {
 
   useEffect(() => {
     setPage(1)
-  }, [query, colFilters])
+    setSelectedIds(new Set())
+  }, [query, colFilters, facilityId])
   const hasActiveFilter = query.trim() !== '' || table.isDirty
   const clearAll = () => {
     table.reset()
@@ -1536,6 +1716,24 @@ function InsumosContent() {
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const doExport = async () => {
+    setExportBusy(true)
+    try {
+      triggerDownload(
+        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+        toCSV(filtered, facilityName),
+      )
+      showToast(
+        `${filtered.length} ${filtered.length === 1 ? 'insumo exportado' : 'insumos exportados'} a CSV`,
+      )
+      logCsvActivity('exportacion', 'insumos', filtered.length)
+      if (exportApprovalId) consumeExportApproval(exportApprovalId)
+      setShowExportConfirm(false)
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   const onExportClick = async () => {
     if (isBlocked) {
       setBlockModal(true)
@@ -1549,21 +1747,6 @@ function InsumosContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
-    const doExport = async () => {
-      setExportBusy(true)
-      try {
-        triggerDownload(
-          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-          toCSV(filtered, facilityName),
-        )
-        showToast(
-          `${filtered.length} ${filtered.length === 1 ? 'insumo exportado' : 'insumos exportados'} a CSV`,
-        )
-        logCsvActivity('exportacion', 'insumos', filtered.length)
-      } finally {
-        setExportBusy(false)
-      }
-    }
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -1573,8 +1756,8 @@ function InsumosContent() {
       setShowExportReq(true)
       return
     }
-    await doExport()
-    if (id) consumeExportApproval(id)
+    setExportApprovalId(id)
+    setShowExportConfirm(true)
   }
 
   const emptyProps = {
@@ -1611,32 +1794,46 @@ function InsumosContent() {
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
-      <PageHeader
-        title="Inventario de insumos"
-        subtitle={INSUMOS_SUBTITLE}
-        actions={
-          <ModuleActions
-            {...tabActions}
-            selectedCount={selectedIds.size}
-            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
-            itemLabel={['insumo', 'insumos']}
-            onClearFilters={clearAll}
-            hasActiveFilter={hasActiveFilter}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={filtered.length === 0 || exportBusy}
-          />
-        }
-      />
+      <PageHeader title="Inventario de insumos" subtitle={INSUMOS_SUBTITLE} />
 
       <SuppliesSummaryCards insumos={data} loading={false} />
 
       <ListPanel
         // Search on the left, the tabs centred between it and the stock chips on the right.
+        actions={
+          <ModuleActions
+            {...tabActions}
+            persistClearFilters
+            persistExport
+            selectedCount={activeTab === 'inventario' ? selectedIds.size : 0}
+            onDeleteSelected={
+              activeTab === 'inventario' && canDelete
+                ? () => setModal({ kind: 'bulk-delete' })
+                : undefined
+            }
+            itemLabel={['insumo', 'insumos']}
+            onClearFilters={activeTab === 'movimientos' ? movementFilterState?.clear : clearAll}
+            hasActiveFilter={
+              activeTab === 'movimientos' ? movementFilterState?.hasFilter : hasActiveFilter
+            }
+            onImport={
+              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+            }
+            exportLocked={csvExportLocked}
+            onExport={
+              canExportCsv
+                ? activeTab === 'movimientos'
+                  ? movementFilterState?.exportCsv
+                  : onExportClick
+                : undefined
+            }
+            exportDisabled={
+              activeTab === 'movimientos'
+                ? (movementFilterState?.exportDisabled ?? true)
+                : filtered.length === 0 || exportBusy
+            }
+          />
+        }
         toolbar={
           <ListPanelHeader centered>
             <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
@@ -1707,7 +1904,7 @@ function InsumosContent() {
 
         {activeTab === 'movimientos' && (
           <div key="movimientos" className="animate-tc-fade-up flex flex-col">
-            <MovimientosTab />
+            <MovimientosTab onFilterStateChange={onMovementFilterStateChange} />
           </div>
         )}
 
@@ -1765,6 +1962,14 @@ function InsumosContent() {
                     </div>
                     {hasActions && (
                       <div className="mt-3 flex gap-2 border-t border-muted pt-3">
+                        {canWrite && (
+                          <RowAction
+                            icon="hand-coins"
+                            label={`Vender ${r.nombre}`}
+                            title="Registrar venta"
+                            onClick={() => guard(() => setModal({ kind: 'sell', row: r }))}
+                          />
+                        )}
                         {canWrite && (
                           <Button
                             variant="outline"
@@ -1838,29 +2043,19 @@ function InsumosContent() {
                       dirty={r._dirty}
                       onOpen={() => setModal({ kind: 'detail', row: r })}
                     />
-                    <td className={cn(TD, 'text-foreground')}>{r.categoria}</td>
+                    <td className={TD}>{r.categoria || '-'}</td>
                     <td className={cn(TD, 'text-muted-foreground')}>{r.proveedor || '-'}</td>
-                    <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
-                      {fmtQty(r.cantidad)} {r.unidad}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                      )}
-                    >
-                      {r.contenidoPorUnidad != null
-                        ? `${fmtQty(r.contenidoPorUnidad)} ${r.contenidoUnidad} / ${r.unidad}`
-                        : '-'}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                      )}
-                    >
-                      {fmtQty(r.minimo)} {r.unidad}
-                    </td>
+                    <QtyCell value={fmtQty(r.cantidad)} unit={r.unidad} />
+                    <QtyCell
+                      value={r.contenidoPorUnidad != null ? fmtQty(r.contenidoPorUnidad) : '-'}
+                      unit={
+                        r.contenidoPorUnidad != null
+                          ? `${r.contenidoUnidad} / ${r.unidad}`
+                          : undefined
+                      }
+                      tone="muted"
+                    />
+                    <QtyCell value={fmtQty(r.minimo)} unit={r.unidad} tone="muted" />
                     <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion || '-'}</td>
                     <td className={cn(TD, 'text-muted-foreground')}>
                       {facilityName(r.facility) || '-'}
@@ -1868,67 +2063,78 @@ function InsumosContent() {
                     <td className={TD}>
                       <StockPill level={r._stock} />
                     </td>
-                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                      {fmtDate(r.ultimaCompra)}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                      )}
-                    >
-                      {fmtCOP(r.unit_cost)}
-                    </td>
+                    <DateCell value={fmtDate(r.ultimaCompra)} />
+                    <MoneyCell value={fmtCOP(r.unit_cost)} tone="cost" />
                     <CreatedAtCell value={r.createdAt} />
-                    <td className={cn(TD, 'max-w-[200px]')}>
-                      <ExpandableNote
-                        note={r.nota ?? null}
-                        onEdit={() =>
-                          guard(() => {
-                            setNoteText(r.nota ?? '')
-                            setModal({ kind: 'note', row: r })
-                          })
-                        }
-                        canWrite={canWrite}
-                      />
-                    </td>
+                    <NoteCell
+                      note={r.nota ?? null}
+                      onEdit={() =>
+                        guard(() => {
+                          setNoteText(r.nota ?? '')
+                          setModal({ kind: 'note', row: r })
+                        })
+                      }
+                      canWrite={canWrite}
+                      maxWidthClass="max-w-[200px]"
+                    />
                     {hasActions && (
                       <ActionsCell>
-                        {canWrite && (
-                          <RowAction
-                            icon="arrow-up-down"
-                            label={`Ajustar stock de ${r.nombre}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Ajustar stock'}
-                            onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
-                          />
-                        )}
-                        <RowAction
-                          icon="history"
-                          label={`Historial de stock de ${r.nombre}`}
-                          title="Historial de stock"
-                          onClick={() => setModal({ kind: 'history', row: r })}
+                        <RowActions
+                          extra={[
+                            ...(canWrite
+                              ? [
+                                  {
+                                    key: 'sell',
+                                    icon: 'hand-coins',
+                                    variant: 'secondary' as const,
+                                    label: `Vender ${r.nombre}`,
+                                    title: isBlocked
+                                      ? 'Compra un plan para continuar'
+                                      : 'Registrar venta',
+                                    onClick: () => guard(() => setModal({ kind: 'sell', row: r })),
+                                  },
+                                  {
+                                    key: 'stock',
+                                    icon: 'arrow-up-down',
+                                    variant: 'primary' as const,
+                                    label: `Ajustar stock de ${r.nombre}`,
+                                    title: isBlocked
+                                      ? 'Compra un plan para continuar'
+                                      : 'Ajustar stock',
+                                    onClick: () => guard(() => setModal({ kind: 'stock', row: r })),
+                                  },
+                                ]
+                              : []),
+                            {
+                              key: 'history',
+                              icon: 'history',
+                              variant: 'tertiary' as const,
+                              label: `Historial de stock de ${r.nombre}`,
+                              title: 'Historial de stock',
+                              onClick: () => setModal({ kind: 'history', row: r }),
+                            },
+                          ]}
+                          edit={
+                            canWrite
+                              ? {
+                                  label: `Editar ${r.nombre}`,
+                                  title: isBlocked ? 'Compra un plan para continuar' : 'Editar',
+                                  onClick: () => guard(() => setModal({ kind: 'edit', row: r })),
+                                }
+                              : undefined
+                          }
+                          remove={
+                            canDelete
+                              ? {
+                                  label: `Eliminar ${r.nombre}`,
+                                  title: isBlocked
+                                    ? 'Compra un plan para continuar'
+                                    : 'Eliminar (solo para un registro cargado por error)',
+                                  onClick: () => guard(() => setModal({ kind: 'delete', row: r })),
+                                }
+                              : undefined
+                          }
                         />
-                        {canWrite && (
-                          <RowAction
-                            icon="pencil"
-                            label={`Editar ${r.nombre}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          />
-                        )}
-                        {canDelete && (
-                          <RowAction
-                            icon="trash-2"
-                            danger
-                            label={`Eliminar ${r.nombre}`}
-                            title={
-                              isBlocked
-                                ? 'Compra un plan para continuar'
-                                : 'Eliminar (solo para un registro cargado por error)'
-                            }
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          />
-                        )}
                       </ActionsCell>
                     )}
                   </DataRow>
@@ -2091,6 +2297,25 @@ function InsumosContent() {
                     }}
                   />
                 )}
+                {modal.kind === 'sell' && (
+                  <SellSupplyForm
+                    row={modal.row}
+                    onCancel={() => setModal(null)}
+                    onSave={async (sale) => {
+                      try {
+                        await sellInsumo(modal.row._uuid, sale)
+                        await refetch()
+                        finishModal()
+                        showToast(`Venta de ${modal.row.nombre} registrada`)
+                      } catch (e) {
+                        showToast(
+                          e instanceof Error ? e.message : 'Error al registrar venta',
+                          'error',
+                        )
+                      }
+                    }}
+                  />
+                )}
                 {modal.kind === 'history' && (
                   <StockHistoryModal row={modal.row} onClose={() => setModal(null)} />
                 )}
@@ -2148,6 +2373,15 @@ function InsumosContent() {
           module="insumos"
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
+        />
+      )}
+      {showExportConfirm && (
+        <ExportConfirmModal
+          module="insumos"
+          rowCount={filtered.length}
+          busy={exportBusy}
+          onClose={() => setShowExportConfirm(false)}
+          onConfirm={doExport}
         />
       )}
     </div>

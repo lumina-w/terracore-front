@@ -146,7 +146,7 @@ async function upload(file: File) {
     </MemoryRouter>,
   )
   await openImportExport()
-  await userEvent.click(await screen.findByText('Importar CSV o Excel'))
+  await userEvent.click(await screen.findByText('Importar CSV'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   await userEvent.upload(input, file)
 }

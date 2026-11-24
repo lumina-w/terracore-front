@@ -10,7 +10,13 @@ import {
 import { deriveCsvOrder } from '@/lib/fieldOrder'
 
 /** Herramientas import columns that may be left empty; every other one is required. */
-export const TOOL_OPTIONAL_COLS = ['Notas']
+export const TOOL_OPTIONAL_COLS = [
+  'Notas',
+  'Motivo salida',
+  'Fecha salida',
+  'Valor venta',
+  'Nota salida',
+]
 
 /** Longest text the backend takes for a tool name; Notas is capped here. */
 export const TOOL_NAME_MAX = 255
@@ -57,6 +63,13 @@ export const TOOL_IMPORT_HEADERS: readonly string[] = deriveCsvOrder(
   TOOL_FIELD_ORDER,
   TOOL_CSV_BY_KEY,
 )
+export const TOOL_SALE_HEADERS = [
+  'Motivo salida',
+  'Fecha salida',
+  'Valor venta',
+  'Nota salida',
+] as const
+export const TOOL_EXPORT_HEADERS = [...TOOL_IMPORT_HEADERS, ...TOOL_SALE_HEADERS] as const
 
 /** The ID, Sede and Notas columns of Herramientas, described by the shared base. */
 export function toolSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {
@@ -113,6 +126,35 @@ export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[]
       ...moneySpec('Costo mantenimiento', 'Costo del último mantenimiento en pesos COP', '350000'),
       context: ['Finanzas lo cuenta como gasto en el mes del Último mantenimiento'],
     },
+    {
+      col: 'Motivo salida',
+      type: 'option',
+      desc: 'Motivo de salida de la herramienta',
+      ex: 'Venta',
+      rule: optionsRule(['Venta', 'Baja', 'Otro']),
+    },
+    {
+      col: 'Fecha salida',
+      type: 'date',
+      desc: 'Fecha de salida',
+      ex: '2026-04-01',
+      rule: dateRule(['No puede ser futura']),
+    },
+    {
+      ...moneySpec(
+        'Valor venta',
+        'Valor recibido al vender la herramienta en pesos COP',
+        '85000000',
+      ),
+      context: ['Solo se completa cuando el Motivo salida es Venta'],
+    },
+    {
+      col: 'Nota salida',
+      type: 'text',
+      desc: 'Motivo o nota de la salida',
+      ex: 'Venta a finca vecina',
+      rule: textRule(TOOL_NOTES_MAX),
+    },
   ]
   return specs.map((s) => ({ ...s, required: !TOOL_OPTIONAL_COLS.includes(s.col) }))
 }
@@ -123,7 +165,7 @@ export function toolImportSpecs(
   facilityNames: string[] = [],
 ): ImportColumnSpec[] {
   return buildImportSpecs(
-    TOOL_IMPORT_HEADERS,
+    [...TOOL_IMPORT_HEADERS, ...TOOL_SALE_HEADERS],
     toolOwnSpecs(CONDICIONES),
     toolSharedColumns(facilityNames),
   )

@@ -12,13 +12,18 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
+  IdCell,
+  MoneyCell,
   NameCell,
-  RowAction,
+  NoteCell,
+  QtyCell,
+  RowActions,
   SelectAllTh,
   SelectCell,
   TD,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { col, notesCol, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -42,6 +47,7 @@ import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes, productTypeFromLabel } from '@/features/produccion/produccionService'
 import { productionTypeItem } from '@/components/molecules/type-items'
 import { productionTypeColor } from '@/components/ui/production-icons'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { DonutChart } from '@/components/molecules/donut-chart'
@@ -57,6 +63,7 @@ import { orderByFieldKeys } from '@/lib/fieldOrder'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
+import { ExportConfirmModal } from '@/components/ExportConfirmModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
   createErrorMessage,
@@ -96,7 +103,6 @@ import {
 import type { StockLine } from '@/features/produccion/BatchDetailModal'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -108,7 +114,6 @@ import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import {
   KpiCard,
-  KpiChip,
   KpiDistribution,
   KpiEmpty,
   type KpiDistributionItem,
@@ -312,14 +317,23 @@ const STATUS_TONE: Record<BatchStatus, 'success' | 'neutral' | 'error'> = {
 
 // ── KPI Card components ────────────────────────────────────────────────────────
 /** A product of a KPI card as a chip, with the icon and colours of its type. */
-const productChip = (product: string, count: React.ReactNode): KpiDistributionItem =>
-  productionTypeItem(productTypeFromLabel(product), product, count, 1)
+const productChip = (
+  product: string,
+  count: React.ReactNode,
+  tooltip?: React.ReactNode,
+): KpiDistributionItem =>
+  productionTypeItem(productTypeFromLabel(product), product, count, 1, tooltip)
 
 /** The chart colour of a product, the same as its chip. */
 const productColor = (product: string) => productionTypeColor(productTypeFromLabel(product))
 
 /** A period figure of a KPI card as a chip. */
-function periodChip(key: string, label: string, count: React.ReactNode): KpiDistributionItem {
+function periodChip(
+  key: string,
+  label: string,
+  count: React.ReactNode,
+  tooltip?: React.ReactNode,
+): KpiDistributionItem {
   return {
     key,
     label,
@@ -327,18 +341,21 @@ function periodChip(key: string, label: string, count: React.ReactNode): KpiDist
     value: 1,
     icon: <Icon name="calendar-days" size={15} />,
     chipClass: 'bg-muted text-foreground',
+    tooltip,
   }
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv, csvExportLocked } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
+  const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -467,6 +484,7 @@ function ProduccionContent() {
   const [pageSize, setPageSize] = useState(25)
   const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
+  const batchByUuid = useMemo(() => new Map(data.map((l) => [l._uuid, l])), [data])
   const freshBatch = selectedBatch
     ? (data.find((l) => l._uuid === selectedBatch._uuid) ?? selectedBatch)
     : null
@@ -593,12 +611,13 @@ function ProduccionContent() {
     const cost = (r: LoteProd) => batchProductionCost(r, unitCostOf)
     return orderByFieldKeys(
       [
-        col<LoteProd>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
-        col<LoteProd>({ key: 'nombre', label: 'Nombre', filter: 'text', value: (r) => r.nombre }),
+        col<LoteProd>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
+        col<LoteProd>({ key: 'nombre', label: 'Nombre', filter: 'list', value: (r) => r.nombre }),
         col<LoteProd>({
           key: 'rama',
           label: 'Rama',
           filter: 'list',
+          search: false,
           options: ['pecuaria', 'agricola'],
           optionLabels: BRANCH_LABEL,
           value: (r) => r.rama,
@@ -654,6 +673,7 @@ function ProduccionContent() {
           key: 'area',
           label: 'Área',
           filter: 'number',
+          format: 'area',
           rangeDecimals: 2,
           value: (r) => r.area ?? null,
         }),
@@ -673,8 +693,13 @@ function ProduccionContent() {
           optionLabels: BATCH_STATUS_LABEL,
           value: stateOf,
         }),
-        plainCol<LoteProd>('voidedAt', 'Fecha anulación'),
-        plainCol<LoteProd>('voidReason', 'Motivo anulación'),
+        col<LoteProd>({
+          key: 'voidedAt',
+          label: 'Fecha anulación',
+          filter: 'date',
+          value: (r) => r.voidedAt?.slice(0, 10) ?? '',
+        }),
+        notesCol<LoteProd>('voidReason', (r) => r.voidReason, 'Motivo anulación'),
         col<LoteProd>({
           key: 'costo',
           label: 'Costo extra',
@@ -719,16 +744,17 @@ function ProduccionContent() {
           key: 'horas',
           label: 'Horas',
           filter: 'number',
+          format: 'hours',
           rangeDecimals: 2,
           value: (r) => r.horas,
         }),
         col<LoteProd>({
           key: 'created_at',
           label: 'Fecha creación',
-          filter: 'text',
+          filter: 'date',
           value: (r) => r.createdAt ?? '',
         }),
-        plainCol<LoteProd>('notas', 'Notas'),
+        notesCol<LoteProd>('notas', (r) => r.notas),
         plainCol<LoteProd>('acciones', 'Acciones', 'right'),
       ],
       PROD_FIELD_ORDER,
@@ -744,7 +770,7 @@ function ProduccionContent() {
   }, [query, colFilters])
   useEffect(() => {
     setSelectedIds(new Set())
-  }, [page, query, colFilters])
+  }, [page, query, colFilters, activeFacilityId])
 
   // Historial: every stock movement of the batches, with its reason, like Movimientos of Insumos.
   const historySearched = useMemo(() => {
@@ -829,7 +855,8 @@ function ProduccionContent() {
         filter: 'list',
         value: (h) => userNameOf(h.user) ?? '',
       }),
-      plainCol<BatchHistoryRow>('notas', 'Notas'),
+      notesCol<BatchHistoryRow>('notas', (h) => h.note),
+      plainCol<BatchHistoryRow>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [productosDisponibles, teamUsers],
@@ -969,6 +996,19 @@ function ProduccionContent() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
   }, [data, prevMonthDate])
+  const productLotsTooltip = (product: string, month: string) => (
+    <ChartTooltip
+      title={`Lotes de ${product} · ${monthName(month)}`}
+      rows={data
+        .filter((row) => row.producto === product && row.fecha.slice(0, 7) === month)
+        .sort((a, b) => b.cantidad - a.cantidad)
+        .slice(0, 5)
+        .map((row) => ({
+          label: fmtFecha(row.fecha),
+          value: `${fmtQty(row.cantidad)} ${row.unidad}`.trim(),
+        }))}
+    />
+  )
 
   // Mes vs Mes
   const mvmRows = useMemo((): MonthComparisonRow[] => {
@@ -1013,6 +1053,24 @@ function ProduccionContent() {
   if (loading) return <PageSkeleton label="Cargando producción…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const doExport = async () => {
+    setExportBusy(true)
+    try {
+      downloadFile(
+        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+        rowsToCSV(filtered, userNameOf, facilityName, unitCostOf, originOf, availableOf),
+      )
+      showToast(
+        `${filtered.length} ${filtered.length === 1 ? 'lote exportado' : 'lotes exportados'} a CSV`,
+      )
+      logCsvActivity('exportacion', 'produccion', filtered.length)
+      if (exportApprovalId) consumeExportApproval(exportApprovalId)
+      setShowExportConfirm(false)
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   const onExportClick = async () => {
     // Not the write guard: an overdue or cancelled account still exports.
     if (isExportBlocked) {
@@ -1023,21 +1081,6 @@ function ProduccionContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
-    const doExport = async () => {
-      setExportBusy(true)
-      try {
-        downloadFile(
-          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-          rowsToCSV(filtered, userNameOf, facilityName, unitCostOf, originOf, availableOf),
-        )
-        showToast(
-          `${filtered.length} ${filtered.length === 1 ? 'lote exportado' : 'lotes exportados'} a CSV`,
-        )
-        logCsvActivity('exportacion', 'produccion', filtered.length)
-      } finally {
-        setExportBusy(false)
-      }
-    }
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -1047,8 +1090,52 @@ function ProduccionContent() {
       setShowExportReq(true)
       return
     }
-    await doExport()
-    if (id) consumeExportApproval(id)
+    setExportApprovalId(id)
+    setShowExportConfirm(true)
+  }
+
+  const exportHistoryCsv = () => {
+    const esc = (v: unknown) => {
+      const s = v == null ? '' : String(v)
+      return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    }
+    const headers = [
+      'Fecha',
+      'ID lote',
+      'Nombre lote',
+      'Tipo',
+      'Movimiento',
+      'Cantidad',
+      'Unidad',
+      'Anterior',
+      'Nuevo',
+      'Motivo',
+      'Responsable',
+      'Notas',
+    ]
+    const content = [
+      headers,
+      ...historyRows.map((h) => [
+        h.date,
+        h.batchCode ?? '',
+        h.batchName ?? '',
+        h.producto,
+        HISTORY_KIND_LABEL[h.kind],
+        h.quantity,
+        h.unidad,
+        h.before,
+        h.after,
+        h.reason,
+        userNameOf(h.user) ?? '',
+        h.note ?? '',
+      ]),
+    ]
+      .map((line) => line.map(esc).join(','))
+      .join('\n')
+    downloadFile(
+      `historial_produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+      '\uFEFF' + content,
+    )
   }
 
   return (
@@ -1057,25 +1144,6 @@ function ProduccionContent() {
       <PageHeader
         title="Lotes de producción"
         subtitle="Registra lo que produce tu finca (leche, huevos, carne, cosechas y más) en lotes, con su cantidad, horas de trabajo e insumos usados. TerraCore calcula el costo total y por unidad, y descuenta los insumos del inventario."
-        actions={
-          <ModuleActions
-            {...tabActions}
-            selectedCount={selectedIds.size}
-            onDeleteSelected={
-              canDelete ? () => guard(() => setModal({ kind: 'bulk-delete' })) : undefined
-            }
-            itemLabel={['lote', 'lotes']}
-            onClearFilters={clearAll}
-            hasActiveFilter={hasFilter}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={filtered.length === 0 || exportBusy}
-          />
-        }
       />
 
       {/* KPI cards */}
@@ -1089,12 +1157,13 @@ function ProduccionContent() {
               status={{ kind: 'compare', value: totalCurrentMonth, reference: totalPrevMonth }}
             >
               <KpiDistribution
-                bar={false}
                 label="Productos de este mes"
                 open={open}
-                empty={<KpiEmpty>Sin producción este mes</KpiEmpty>}
+                empty={<KpiEmpty>Ningún lote de producción registrado este mes</KpiEmpty>}
                 note="Los tres productos con más cantidad registrada este mes."
-                items={top3Current.map(([p, qty]) => productChip(p, fmtQty(qty)))}
+                items={top3Current.map(([p, qty]) =>
+                  productChip(p, fmtQty(qty), productLotsTooltip(p, monthCurrent)),
+                )}
               />
             </KpiCard>
             <KpiCard
@@ -1104,12 +1173,13 @@ function ProduccionContent() {
               status={{ kind: 'info' }}
             >
               <KpiDistribution
-                bar={false}
                 label="Productos del mes anterior"
                 open={open}
-                empty={<KpiEmpty>Sin producción el mes anterior</KpiEmpty>}
+                empty={<KpiEmpty>Ningún lote de producción registrado el mes anterior</KpiEmpty>}
                 note="Los tres productos con más cantidad registrada el mes anterior."
-                items={top3Prev.map(([p, qty]) => productChip(p, fmtQty(qty)))}
+                items={top3Prev.map(([p, qty]) =>
+                  productChip(p, fmtQty(qty), productLotsTooltip(p, prevMonthDate)),
+                )}
               />
             </KpiCard>
             <KpiCard
@@ -1132,14 +1202,39 @@ function ProduccionContent() {
               status={{ kind: 'sign', value: variationPct }}
             >
               <KpiDistribution
-                bar={false}
                 label="Este mes y el anterior"
                 open={open}
-                empty={null}
+                empty={
+                  <KpiEmpty>
+                    Ningún lote de producción registrado en este mes ni el anterior
+                  </KpiEmpty>
+                }
                 note="Cantidad total de este mes frente a la del mes anterior."
                 items={[
-                  periodChip('este-mes', 'Este mes', fmtQty(totalCurrentMonth)),
-                  periodChip('mes-anterior', 'Mes ant.', fmtQty(totalPrevMonth)),
+                  {
+                    ...periodChip('este-mes', 'Este mes', fmtQty(totalCurrentMonth)),
+                    tooltip: (
+                      <ChartTooltip
+                        title={`Productos principales · ${monthName(monthCurrent)} / ${monthName(prevMonthDate)}`}
+                        rows={mvmRows.slice(0, 3).map((row) => ({
+                          label: row.producto,
+                          value: `${fmtQty(row.actual)} ${row.unidad} / ${fmtQty(row.anterior)} ${row.unidad} · ${row.delta > 0 ? '+' : ''}${row.delta.toFixed(0)}%`,
+                        }))}
+                      />
+                    ),
+                  },
+                  {
+                    ...periodChip('mes-anterior', 'Mes ant.', fmtQty(totalPrevMonth)),
+                    tooltip: (
+                      <ChartTooltip
+                        title={`Productos principales · ${monthName(monthCurrent)} / ${monthName(prevMonthDate)}`}
+                        rows={mvmRows.slice(0, 3).map((row) => ({
+                          label: row.producto,
+                          value: `${fmtQty(row.actual)} ${row.unidad} / ${fmtQty(row.anterior)} ${row.unidad} · ${row.delta > 0 ? '+' : ''}${row.delta.toFixed(0)}%`,
+                        }))}
+                      />
+                    ),
+                  },
                 ]}
               />
             </KpiCard>
@@ -1150,17 +1245,33 @@ function ProduccionContent() {
               status={{ kind: 'info' }}
             >
               <KpiDistribution
-                bar={false}
                 label="Mejor día"
                 open={open}
-                empty={null}
-                note="Cantidad por día del periodo elegido abajo."
+                empty={<KpiEmpty>Ninguna cantidad de productos registrada en el periodo</KpiEmpty>}
+                note="Cantidad de productos por día del periodo elegido abajo."
                 items={[
                   bestDay
                     ? periodChip(
                         'mejor-dia',
                         'Mejor día',
                         `${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`,
+                        <ChartTooltip
+                          title={`Productos del ${fmtFecha(bestDay.fecha)}`}
+                          rows={Object.entries(
+                            inRange
+                              .filter((row) => row.fecha === bestDay.fecha)
+                              .reduce<Record<string, number>>((totals, row) => {
+                                totals[row.producto] = (totals[row.producto] ?? 0) + row.cantidad
+                                return totals
+                              }, {}),
+                          )
+                            .sort((a, b) => b[1] - a[1])
+                            .slice(0, 5)
+                            .map(([product, quantity]) => ({
+                              label: product,
+                              value: fmtQty(quantity),
+                            }))}
+                        />,
                       )
                     : periodChip('dias', 'Días con datos', inRange.length),
                 ]}
@@ -1188,7 +1299,6 @@ function ProduccionContent() {
         className="grid grid-cols-1 items-start gap-4 animate-tc-fade-up min-[1350px]:grid-cols-[2fr_1fr]"
       >
         <SectionCard
-          divided={false}
           className="min-w-0"
           title={granularity === 'month' ? 'Producción por mes' : 'Producción por semana'}
           subtitle={`${fmtFecha(range.from)} a ${fmtFecha(range.to)} · ${productosEnRango.length} ${
@@ -1246,7 +1356,6 @@ function ProduccionContent() {
         </SectionCard>
 
         <SectionCard
-          divided={false}
           className="min-w-0"
           title="Distribución por producto"
           subtitle={`Qué parte de los ${inRange.length} ${
@@ -1290,6 +1399,32 @@ function ProduccionContent() {
 
         {/* Table area */}
         <ListPanel
+          actions={
+            <ModuleActions
+              {...tabActions}
+              persistClearFilters
+              persistExport
+              selectedCount={showHistory ? 0 : selectedIds.size}
+              onDeleteSelected={
+                !showHistory && canDelete
+                  ? () => guard(() => setModal({ kind: 'bulk-delete' }))
+                  : undefined
+              }
+              itemLabel={['lote', 'lotes']}
+              onClearFilters={clearAll}
+              hasActiveFilter={hasFilter}
+              onImport={
+                canImport && canImportCsv
+                  ? () => guard(() => setModal({ kind: 'import' }))
+                  : undefined
+              }
+              exportLocked={csvExportLocked}
+              onExport={canExportCsv ? (showHistory ? exportHistoryCsv : onExportClick) : undefined}
+              exportDisabled={
+                showHistory ? historyRows.length === 0 : filtered.length === 0 || exportBusy
+              }
+            />
+          }
           toolbar={
             <ListPanelHeader centered>
               <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
@@ -1402,8 +1537,6 @@ function ProduccionContent() {
                   shown={historyRows.length}
                   total={historySearched.length}
                   noun={['movimiento', 'movimientos']}
-                  hasFilter={!!(query || categoryGroup !== 'all' || historyTable.isDirty)}
-                  onClearFilters={clearAll}
                 >
                   Cada entrada, venta, salida, ajuste y anulación de tus lotes, con su motivo.
                 </HistoryNotice>
@@ -1429,39 +1562,42 @@ function ProduccionContent() {
                 <tbody>
                   {historyPage.map((h) => (
                     <DataRow key={h.id}>
-                      <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(h.date)}</td>
-                      <td className={TD}>
-                        {h.batchName && (
-                          <span className="mr-1.5 font-medium text-foreground">{h.batchName}</span>
-                        )}
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {h.batchCode || 'Sin ID aún'}
-                        </span>
-                      </td>
-                      <td className={TD}>
-                        <KpiChip
-                          label={h.producto}
-                          count={null}
-                          icon={productChip(h.producto, null).icon}
-                          className={productChip(h.producto, null).chipClass}
-                        />
-                      </td>
+                      <DateCell value={fmtFecha(h.date)} className="text-foreground" />
+                      <NameCell
+                        icon={<ProductionTypeIcon tipo={h.producto} />}
+                        name={h.batchName || h.batchCode || 'Sin ID aún'}
+                        code={h.batchName ? h.batchCode || 'Sin ID aún' : undefined}
+                      />
+                      <td className={TD}>{h.producto}</td>
                       <td className={TD}>
                         <Badge tone={HISTORY_KIND_TONE[h.kind]}>{HISTORY_KIND_LABEL[h.kind]}</Badge>
                       </td>
-                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                        {h.kind === 'entrada' || h.after > h.before ? '+' : '-'}
-                        {fmtQty(h.quantity)} {h.unidad}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                        {fmtQty(h.before)}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums')}>{fmtQty(h.after)}</td>
-                      <td className={TD}>{h.reason}</td>
+                      <QtyCell
+                        value={`${h.kind === 'entrada' || h.after > h.before ? '+' : '-'}${fmtQty(h.quantity)}`}
+                        unit={h.unidad}
+                      />
+                      <QtyCell value={fmtQty(h.before)} tone="muted" />
+                      <QtyCell value={fmtQty(h.after)} />
+                      <td className={TD}>{h.reason || '-'}</td>
                       <td className={TD}>{userNameOf(h.user) ?? '-'}</td>
-                      <td className={cn(TD, 'max-w-[200px]')}>
-                        <ExpandableNote note={h.note || null} />
-                      </td>
+                      <NoteCell note={h.note || null} maxWidthClass="max-w-[200px]" />
+                      <ActionsCell>
+                        <RowActions
+                          extra={
+                            batchByUuid.has(h.batchId)
+                              ? [
+                                  {
+                                    key: 'view',
+                                    icon: 'eye',
+                                    label: `Ver lote ${h.batchCode || h.batchName || ''}`.trim(),
+                                    title: 'Ver lote',
+                                    onClick: () => setSelectedBatch(batchByUuid.get(h.batchId)!),
+                                  },
+                                ]
+                              : []
+                          }
+                        />
+                      </ActionsCell>
                     </DataRow>
                   ))}
                 </tbody>
@@ -1525,7 +1661,7 @@ function ProduccionContent() {
                         </p>
                       </div>
                       <div className="mt-1.5 flex items-center gap-2.5">
-                        <ProductionTypeIcon tipo={r.producto} size={36} />
+                        <ProductionTypeIcon tipo={r.producto} rama={batchBranch(r)} size={36} />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-foreground">
                             {r.nombre || r.productoNombre || r.producto}
@@ -1612,106 +1748,80 @@ function ProduccionContent() {
                           }
                         />
                       )}
-                      <td className={TD}>
-                        <span className="inline-flex items-center gap-0">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBatch(r)}
-                            className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                          >
-                            {r.id || 'Sin ID aún'}
-                          </button>
-                          <DirtyIndicator isDirty={r._dirty} />
-                        </span>
-                      </td>
+                      <IdCell dirty={r._dirty}>{r.id || 'Sin ID aún'}</IdCell>
                       <NameCell
-                        icon={<ProductionTypeIcon tipo={r.producto} />}
+                        icon={<ProductionTypeIcon tipo={r.producto} rama={batchBranch(r)} />}
                         name={r.nombre || '-'}
                         onOpen={() => setSelectedBatch(r)}
                       />
                       <td className={TD}>{batchBranch(r)}</td>
                       <td className={TD}>{r.producto}</td>
-                      <td className={TD}>{r.productoNombre || '-'}</td>
-                      <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
+                      <td className={cn(TD, 'text-muted-foreground')}>{r.productoNombre || '-'}</td>
+                      <DateCell value={fmtFecha(r.fecha)} className="text-foreground" />
                       <td className={cn(TD, 'max-w-[220px] break-words')}>{originOf(r) || '-'}</td>
                       <td className={TD}>{r.ubicacion || '-'}</td>
                       <td className={TD}>{facilityName(r.facility) ?? '-'}</td>
-                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                        <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
-                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          'text-right tabular-nums whitespace-nowrap text-muted-foreground',
-                        )}
-                      >
-                        {r.area == null ? '-' : `${commaDecimal(r.area)} ha`}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                        {availableOf(r).toLocaleString('es-CO')}{' '}
-                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                      </td>
+                      <QtyCell
+                        value={r.cantidad.toLocaleString('es-CO')}
+                        unit={r.unidad}
+                        tone="strong"
+                      />
+                      <QtyCell
+                        value={r.area == null ? '-' : commaDecimal(r.area)}
+                        unit={r.area != null ? 'ha' : undefined}
+                        tone="muted"
+                      />
+                      <QtyCell value={availableOf(r).toLocaleString('es-CO')} unit={r.unidad} />
                       <td className={TD}>
                         <Badge tone={STATUS_TONE[stateOf(r)]}>
                           {BATCH_STATUS_LABEL[stateOf(r)]}
                         </Badge>
                       </td>
-                      <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
-                        {r.voidedAt ? r.voidedAt.slice(0, 10) : '-'}
-                      </td>
+                      <DateCell value={r.voidedAt ? r.voidedAt.slice(0, 10) : '-'} />
                       <td className={cn(TD, 'max-w-[200px] truncate text-muted-foreground')}>
                         {r.voidReason || '-'}
                       </td>
                       <td className={cn(TD, 'max-w-[260px]')}>
                         <ExpandableSupplies supplies={r.suppliesUsed} />
                       </td>
-                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                        {r.costo == null ? '-' : fmtCOP(r.costo)}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums')}>
-                        {fmtCOP(batchProductionCost(r, unitCostOf).total)}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums')}>
-                        {(() => {
+                      <MoneyCell value={r.costo == null ? '-' : fmtCOP(r.costo)} tone="cost" />
+                      <MoneyCell
+                        value={fmtCOP(batchProductionCost(r, unitCostOf).total)}
+                        tone="cost"
+                      />
+                      <MoneyCell
+                        value={(() => {
                           const u = batchProductionCost(r, unitCostOf).perUnit
                           return u != null ? fmtCOP(u) : '-'
                         })()}
-                      </td>
-                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                        {r.sale_price == null ? '-' : fmtCOP(r.sale_price)}
-                      </td>
+                        tone="cost"
+                      />
+                      <MoneyCell
+                        value={r.sale_price == null ? '-' : fmtCOP(r.sale_price)}
+                        tone="sale"
+                      />
                       <td className={TD}>
                         {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
                           r.responsable) ||
                           '-'}
                       </td>
-                      <td className={cn(TD, 'text-right tabular-nums')}>
-                        {r.horas == null ? '-' : r.horas}
-                      </td>
+                      <QtyCell value={r.horas == null ? '-' : r.horas} />
                       <CreatedAtCell value={r.createdAt} />
-                      <td className={cn(TD, 'max-w-[200px]')}>
-                        <ExpandableNote note={r.notas || null} />
-                      </td>
+                      <NoteCell note={r.notas || null} maxWidthClass="max-w-[200px]" />
                       {hasActions && (
                         <ActionsCell>
-                          {canWrite && r.estado !== 'anulado' && (
-                            <RowAction
-                              icon="pencil"
-                              label="Editar"
-                              title="Editar"
-                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                            />
-                          )}
-                          {canDelete && (
-                            <RowAction
-                              icon="trash-2"
-                              danger
-                              label="Eliminar"
-                              title="Eliminar"
-                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                            />
-                          )}
+                          <RowActions
+                            edit={
+                              canWrite && r.estado !== 'anulado'
+                                ? () => guard(() => setModal({ kind: 'edit', row: r }))
+                                : undefined
+                            }
+                            remove={
+                              canDelete
+                                ? () => guard(() => setModal({ kind: 'delete', row: r }))
+                                : undefined
+                            }
+                          />
                         </ActionsCell>
                       )}
                     </DataRow>
@@ -1965,6 +2075,15 @@ function ProduccionContent() {
           module="produccion"
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
+        />
+      )}
+      {showExportConfirm && (
+        <ExportConfirmModal
+          module="produccion"
+          rowCount={filtered.length}
+          busy={exportBusy}
+          onClose={() => setShowExportConfirm(false)}
+          onConfirm={doExport}
         />
       )}
     </div>

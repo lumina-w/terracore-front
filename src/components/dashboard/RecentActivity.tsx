@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { fetchWithAuth } from '@/services/auth'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ListRow } from '@/components/molecules/list-row'
 import { Notice } from '@/components/molecules/notice'
@@ -42,8 +41,8 @@ export function RecentActivity({
     // carries one either: an animal's entry has `ubicacion` (free text), not
     // its facility FK, and batch/supply/tool entries carry none at all. There
     // is nothing here to scope by, so this widget always shows tenant-wide
-    // activity regardless of the active facility; `<ScopeBadge scoped={false}>`
-    // below says so instead of silently implying it follows the picker.
+    // activity regardless of the active facility (the active facility scope chip
+    // itself lives in the app header next to SyncIndicator).
     //
     // `?global=true` is admin-only on the backend (Notificaciones task): a
     // non-admin gets it ignored and their own notifications instead. Both
@@ -129,11 +128,11 @@ export function RecentActivity({
             key={p.id}
             data-testid="pending-activity"
             icon={<Icon name="cloud-upload" size={14} />}
-            iconTone="warning"
+            iconTone="pending"
             title={p.text}
             meta={
               <>
-                <span className="font-semibold text-warning-foreground">Pendiente</span>
+                <span className="font-semibold text-pending-foreground">Pendiente</span>
                 {` · ${p.module} · ${relativeTime(p.created_at)}`}
               </>
             }
@@ -154,9 +153,6 @@ export function RecentActivity({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex justify-end px-5 pt-3 pb-1">
-        <ScopeBadge scoped={false} />
-      </div>
       {body}
       {detail && <NotificationDetailModal notification={detail} onClose={() => setDetail(null)} />}
     </div>

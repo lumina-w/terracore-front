@@ -16,7 +16,7 @@ type Tab = 'ventas' | 'gastos' | 'resumen'
 
 function Header({ tab, actions }: { tab: Tab; actions: Partial<Record<Tab, TabCreateAction>> }) {
   const tabActions = useTabActions(tab, actions)
-  return <ModuleActions showScope={false} {...tabActions} />
+  return <ModuleActions {...tabActions} />
 }
 
 const fold = (container: HTMLElement) =>
@@ -46,11 +46,11 @@ describe('useTabActions + ModuleActions', () => {
     expect(onExpense).toHaveBeenCalled()
   })
 
-  it('folds away on a tab without actions, keeping the last button while it folds', () => {
+  it('keeps the last button visible and disabled on a tab without actions', () => {
     const { rerender, container } = render(<Header tab="gastos" actions={actions} />)
     rerender(<Header tab="resumen" actions={actions} />)
     expect(fold(container).dataset.visible).toBe('false')
-    expect(fold(container).textContent).toContain('Nuevo gasto')
+    expect(screen.getByRole('button', { name: 'Nuevo gasto' })).toBeDisabled()
   })
 
   it('disables the button when the tab says so, and leaves it out without permission', () => {

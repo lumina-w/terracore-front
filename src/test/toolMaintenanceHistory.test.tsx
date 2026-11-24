@@ -16,7 +16,10 @@ vi.mock('@/hooks/useTrialGuard', () => ({
 }))
 vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
 vi.mock('@/hooks/useHerramientas', () => ({ useHerramientas: vi.fn() }))
-vi.mock('@/hooks/useToolMaintenances', () => ({ useToolMaintenances: vi.fn() }))
+vi.mock('@/hooks/useToolMaintenances', () => ({
+  useToolMaintenances: vi.fn(),
+  useAllToolMaintenances: vi.fn(),
+}))
 vi.mock('@/hooks/useRole', () => ({
   useRole: () => ({
     role: 'admin',
@@ -32,15 +35,17 @@ vi.mock('@/context/facility-context', () => ({
 }))
 
 import { useHerramientas } from '@/hooks/useHerramientas'
-import { useToolMaintenances } from '@/hooks/useToolMaintenances'
+import { useAllToolMaintenances, useToolMaintenances } from '@/hooks/useToolMaintenances'
 import { HerramientasPage } from '@/features/herramientas/herramientas-page'
 
 const create = vi.fn()
 const remove = vi.fn()
+const removeAll = vi.fn()
 
 beforeEach(() => {
   create.mockReset().mockResolvedValue(undefined)
   remove.mockReset().mockResolvedValue(undefined)
+  removeAll.mockReset().mockResolvedValue(undefined)
   vi.mocked(useHerramientas).mockReturnValue({
     herramientas: [
       {
@@ -62,28 +67,38 @@ beforeEach(() => {
     remove: vi.fn(),
     bulkDelete: vi.fn(),
   })
+  const sampleMaintenances = [
+    {
+      id: 'm2',
+      tool: 't1',
+      date: '2026-03-01',
+      cost: 80000,
+      notes: 'Afilado',
+      createdByName: null,
+      createdAt: '2026-01-10T12:00:00Z',
+      pending: false,
+    },
+    {
+      id: 'm1',
+      tool: 't1',
+      date: '2026-01-10',
+      cost: 50000,
+      notes: '',
+      createdByName: 'Ana',
+      createdAt: '2026-01-10T12:00:00Z',
+      pending: false,
+    },
+  ]
   vi.mocked(useToolMaintenances).mockReturnValue({
-    maintenances: [
-      {
-        id: 'm2',
-        date: '2026-03-01',
-        cost: 80000,
-        notes: 'Afilado',
-        createdByName: null,
-        pending: false,
-      },
-      {
-        id: 'm1',
-        date: '2026-01-10',
-        cost: 50000,
-        notes: '',
-        createdByName: 'Ana',
-        pending: false,
-      },
-    ],
+    maintenances: sampleMaintenances,
     loading: false,
     create,
     remove,
+  })
+  vi.mocked(useAllToolMaintenances).mockReturnValue({
+    maintenances: sampleMaintenances,
+    loading: false,
+    remove: removeAll,
   })
 })
 
@@ -119,5 +134,39 @@ describe('Tool maintenance history', () => {
       within(dialog).getByRole('button', { name: 'Eliminar mantenimiento del 10/01/2026' }),
     )
     expect(remove).toHaveBeenCalledWith('m1')
+  })
+
+  it('shows the Mantenimientos tab with all maintenances, opens tool detail and deletes', async () => {
+    render(
+      <MemoryRouter>
+        <HerramientasPage />
+      </MemoryRouter>,
+    )
+    const tab = screen.getByRole('tab', { name: /Mantenimientos/ })
+    await userEvent.click(tab)
+
+    expect(
+      screen.getByText(/Registro de todos los mantenimientos realizados a tus herramientas/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('2 mantenimientos en total')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Exportar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agregar herramienta/ })).toBeNull()
+
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Afilado')).toBeInTheDocument()
+    expect(within(table).getByText('Ana')).toBeInTheDocument()
+    expect(within(table).getByText('10/01/2026')).toBeInTheDocument()
+
+    await userEvent.click(
+      within(table).getByRole('button', {
+        name: 'Eliminar mantenimiento de Guadaña del 10/01/2026',
+      }),
+    )
+    expect(removeAll).toHaveBeenCalledWith('m1', 't1')
+
+    await userEvent.click(within(table).getAllByRole('button', { name: 'Guadaña' })[0])
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

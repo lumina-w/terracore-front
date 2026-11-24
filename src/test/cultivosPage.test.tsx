@@ -274,37 +274,40 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
   })
 
-  it('lists every cycle by default, the open ones and the closed ones behind their chip', async () => {
+  it('lists open cycles in the En curso tab and closed ones in the Ciclos cerrados tab', async () => {
     const user = userEvent.setup()
     mockCrops([...CROPS, CLOSED])
     renderPage()
     const table = screen.getByRole('table')
-    expect(screen.getAllByRole('button', { name: /^Todos\s*3$/ })[0]).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(within(table).getByText('FRU-001')).toBeInTheDocument()
-    expect(within(table).getByText('CER-001')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /^En curso\s*2$/ }))
-    expect(screen.getByRole('button', { name: /^En curso\s*2$/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('tab', { name: /En curso/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(table).getByText('FRU-001')).toBeInTheDocument()
     expect(within(table).queryByText('CER-001')).not.toBeInTheDocument()
-    // The lost maize keeps its row but not its hectares.
+    // Closed-only columns are hidden on the active tab.
+    expect(within(table).queryByRole('columnheader', { name: /Causa pérdida/ })).toBeNull()
     expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
 
-    await user.click(screen.getAllByRole('button', { name: /^Ciclos cerrados\s*1$/ })[0])
+    await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
+    expect(screen.getByRole('tab', { name: /Ciclos cerrados/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Importar\/Exportar/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Agregar cultivo/ })).toBeDisabled()
+    expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'false')
     expect(within(table).getByText('CER-001')).toBeInTheDocument()
     expect(within(table).queryByText('FRU-001')).not.toBeInTheDocument()
     expect(within(table).getByText('01/04/2026')).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: /Causa pérdida/ })).toBeInTheDocument()
+    expectOneCellPerHeader(table)
     // Among closed cycles the reasons become chips.
     expect(screen.getByRole('button', { name: /^Pérdida total\s*1$/ })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: /^Pérdida total\s*1$/ }))
+    expect(within(table).getByText('CER-001')).toBeInTheDocument()
+
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
-    expect(within(table).getByText('FRU-001')).toBeInTheDocument()
+    expect(within(table).getByText('CER-001')).toBeInTheDocument()
   })
 
   it('shows the name with the icon of its category, and Tipo and Ubicación as columns', () => {
@@ -428,7 +431,7 @@ describe('Cultivos detail, edit and delete', () => {
     reopenCycle.mockResolvedValue(undefined)
     mockCrops([...CROPS, CLOSED])
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: /^Ciclos cerrados\s*1$/ })[0])
+    await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
     await user.click(screen.getAllByRole('button', { name: 'Reabrir ciclo de CER-001' })[0])
     expect(await screen.findByText(/Pérdida total, 01\/04\/2026/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reabrir ciclo' }))
@@ -442,9 +445,8 @@ describe('Cultivos detail, edit and delete', () => {
     mockCrops([crop({ partial_losses: [earlier] })])
     renderPage()
     expect(screen.getAllByText('0,5 ha perdidas').length).toBeGreaterThan(0)
-    await user.click(
-      screen.getAllByRole('button', { name: 'Registrar pérdida parcial de FRU-001' })[0],
-    )
+    await user.click(screen.getAllByRole('button', { name: 'Más acciones' })[0])
+    await user.click(screen.getByRole('button', { name: 'Registrar pérdida parcial' }))
     await user.type(screen.getByLabelText(/Hectáreas perdidas/), '1')
     await user.click(document.getElementById('loss-cause') as HTMLElement)
     await user.click(screen.getByRole('button', { name: 'Plaga o enfermedad' }))

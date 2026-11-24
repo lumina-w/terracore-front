@@ -4,14 +4,26 @@ import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/
 import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  CreatedAtCell,
+  DateCell,
+  NoteCell,
+  QtyCell,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -29,6 +41,7 @@ import { NumberValueInput } from '@/components/ui/number-input'
 import { Input } from '@/components/ui/input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
+import { db } from '@/lib/db'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { useExpenses, useWorkLogs, useWorkers } from '@/hooks/useMoneyRecords'
 import { useRole } from '@/hooks/useRole'
@@ -36,6 +49,7 @@ import { useUsuarios } from '@/hooks/useUsuarios'
 import type { Usuario } from '@/features/usuarios/types'
 import { useExpenseLinks } from './useRecordLinks'
 import { blocks } from '@/lib/facilityLock'
+import { writableFacilities } from '@/lib/facilityGuard'
 import { FinancePeriodBar } from './FinancePeriodBar'
 import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
@@ -433,13 +447,20 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const { workers } = workersApi
+  const allWorkers = useLiveQuery(() => db.workers.filter((r) => !r.deleted_at).toArray(), [])
   const syncedUsersRef = useRef<Set<string>>(new Set())
 
   // Registered system users appear as workers by default unless explicitly dismissed.
   useEffect(() => {
-    if (workersApi.loading || usuariosLoading || !canWrite) return
+    if (workersApi.loading || usuariosLoading || allWorkers === undefined || !canWrite) return
+    const writable = writableFacilities(facilities)
+    const targetFacility = facilityId ?? (writable.length === 1 ? writable[0].id : null)
+    if (!targetFacility) return
     const dismissed = readDismissedWorkerUsers()
-    const linkedUsers = new Set(workers.map((w) => w.user).filter(Boolean) as string[])
+    const linkedUsers = new Set([
+      ...(workers.map((w) => w.user).filter(Boolean) as string[]),
+      ...(allWorkers.map((w) => (w.user ? String(w.user) : '')).filter(Boolean) as string[]),
+    ])
     for (const u of usuarios) {
       if (!u.activo) continue
       if (
@@ -450,19 +471,23 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         continue
       }
       syncedUsersRef.current.add(u._uuid)
-      void workersApi.create({
-        facility: facilityId ?? null,
-        name: u.nombre || u.correo || u.id,
-        document: u.documento || '',
-        phone: u.telefono || '',
-        user: u._uuid,
-        payType: 'salario',
-        rate: null,
-        isActive: true,
-        notes: u.position ? `Cargo: ${u.position}` : '',
-      })
+      void workersApi
+        .create({
+          facility: targetFacility,
+          name: u.nombre || u.correo || u.id,
+          document: u.documento || '',
+          phone: u.telefono || '',
+          user: u._uuid,
+          payType: 'salario',
+          rate: null,
+          isActive: true,
+          notes: u.position ? `Cargo: ${u.position}` : '',
+        })
+        .catch(() => {
+          syncedUsersRef.current.delete(u._uuid)
+        })
     }
-  }, [workersApi, usuarios, usuariosLoading, workers, canWrite, facilityId])
+  }, [workersApi, usuarios, usuariosLoading, workers, allWorkers, canWrite, facilityId, facilities])
 
   const myWorker = useMemo(
     () => (currentUserId ? (workers.find((w) => w.user === currentUserId) ?? null) : null),
@@ -527,14 +552,14 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
 
   const workerColumns = useMemo(
     () => [
-      col<Worker>({ key: 'name', label: 'Nombre', filter: 'text', value: (w) => w.name }),
+      col<Worker>({ key: 'name', label: 'Nombre', filter: 'list', value: (w) => w.name }),
       col<Worker>({
         key: 'document',
         label: 'Documento',
-        filter: 'text',
+        filter: 'list',
         value: (w) => w.document,
       }),
-      col<Worker>({ key: 'phone', label: 'Teléfono', filter: 'digits', value: (w) => w.phone }),
+      col<Worker>({ key: 'phone', label: 'Teléfono', filter: 'list', value: (w) => w.phone }),
       col<Worker>({
         key: 'pay',
         label: 'Forma de pago',
@@ -560,6 +585,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         key: 'hours',
         label: 'Horas',
         filter: 'number',
+        format: 'hours',
         rangeDecimals: 2,
         value: (w) => hoursOf.get(w.id) ?? 0,
       }),
@@ -588,7 +614,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (w) => w.createdAt ?? '',
       }),
-      plainCol<Worker>('notas', 'Notas'),
+      notesCol<Worker>('notas', (r) => r.notes),
       plainCol<Worker>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -622,7 +648,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       col<ModuleWorkEntry>({
         key: 'activity',
         label: 'Actividad',
-        filter: 'text',
+        filter: 'list',
         value: (l) => l.activity,
       }),
       col<ModuleWorkEntry>({
@@ -641,6 +667,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         key: 'hours',
         label: 'Horas',
         filter: 'number',
+        format: 'hours',
         rangeDecimals: 2,
         value: (l) => l.hours,
       }),
@@ -650,7 +677,13 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'list',
         value: (l) => facilityNameOf(l.facility),
       }),
-      plainCol<ModuleWorkEntry>('notas', 'Notas'),
+      col<ModuleWorkEntry>({
+        key: 'createdAt',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (l) => l.createdAt,
+      }),
+      notesCol<ModuleWorkEntry>('notas', (r) => r.notes),
       plainCol<ModuleWorkEntry>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -713,7 +746,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
               <KpiDistribution
                 open={openCards}
                 label="Estado del equipo"
-                empty={<KpiEmpty>Sin trabajadores registrados</KpiEmpty>}
+                empty={<KpiEmpty>Ningún trabajador registrado en Personal</KpiEmpty>}
                 items={[
                   {
                     key: 'active',
@@ -723,6 +756,23 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                     icon: <Icon name="circle-check" size={15} />,
                     chipClass: 'bg-success-100 text-success-foreground',
                     barClass: 'bg-success',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Personal activo"
+                        rows={workers
+                          .filter((worker) => worker.isActive)
+                          .slice(0, 6)
+                          .map((worker) => ({
+                            label: worker.name,
+                            value:
+                              worker.payType === 'jornal'
+                                ? 'Jornal'
+                                : worker.payType === 'contratista'
+                                  ? 'Contratista'
+                                  : 'Salario',
+                          }))}
+                      />
+                    ),
                   },
                   {
                     key: 'inactive',
@@ -730,8 +780,24 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                     count: inactiveWorkers,
                     value: inactiveWorkers,
                     icon: <Icon name="user" size={15} />,
-                    chipClass: 'bg-muted text-muted-foreground',
-                    barClass: 'bg-muted-foreground/40',
+                    barClass: 'bg-destructive',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Personal inactivo"
+                        rows={workers
+                          .filter((worker) => !worker.isActive)
+                          .slice(0, 6)
+                          .map((worker) => ({
+                            label: worker.name,
+                            value:
+                              worker.payType === 'jornal'
+                                ? 'Jornal'
+                                : worker.payType === 'contratista'
+                                  ? 'Contratista'
+                                  : 'Salario',
+                          }))}
+                      />
+                    ),
                   },
                 ]}
               />
@@ -752,7 +818,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                 open={openCards}
                 label="Por trabajador"
                 max={4}
-                empty={<KpiEmpty>Sin horas {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ningún registro de horas de Personal {inPeriod}</KpiEmpty>}
                 items={hoursByWorker.map(([worker, hours]) => ({
                   key: worker,
                   label: worker,
@@ -761,6 +827,23 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                   icon: <Icon name="clock" size={15} />,
                   chipClass: 'bg-info-100 text-info-foreground',
                   barClass: 'bg-info',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Registros de ${worker}`}
+                      rows={filteredWorkLogs
+                        .filter((log) => {
+                          const owner = log.workerId ?? log.userId
+                          return (
+                            (name.get(owner) ?? userName.get(owner) ?? 'Sin trabajador') === worker
+                          )
+                        })
+                        .slice(0, 6)
+                        .map((log) => ({
+                          label: log.activity || 'Actividad sin descripción',
+                          value: `${fmtDate(log.date)} · ${fmtNumber(log.hours)} h`,
+                        }))}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('personal-horas', 'semilla')]} />
@@ -780,7 +863,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                 open={openCards}
                 label="Por trabajador"
                 max={4}
-                empty={<KpiEmpty>Sin pagos {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ningún pago de Personal registrado {inPeriod}</KpiEmpty>}
                 items={payrollByWorker.map(([worker, amount]) => ({
                   key: worker,
                   label: worker,
@@ -789,6 +872,21 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                   icon: <Icon name="dollar-sign" size={15} />,
                   chipClass: 'bg-destructive-100 text-destructive-900',
                   barClass: 'bg-destructive',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Pagos a ${worker}`}
+                      rows={personnelExpenses
+                        .filter(
+                          (expense) =>
+                            (expense.worker ? name.get(expense.worker) : undefined) === worker,
+                        )
+                        .slice(0, 6)
+                        .map((expense) => ({
+                          label: expense.description || 'Pago de personal',
+                          value: `${fmtDate(expense.date)} · ${fmtMoney(expense.amount)}`,
+                        }))}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('personal-costo', 'semilla')]} />
@@ -890,23 +988,22 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                       l.source === 'personal' ? logsApi.workLogs.find((w) => w.id === l.id) : null
                     return (
                       <DataRow key={l.id} lock={lockOf(l.facility)}>
-                        <td className={tdCls}>{fmtDate(l.date)}</td>
+                        <DateCell value={fmtDate(l.date)} className="text-foreground" />
                         <td className={tdCls}>{workerLabelOf(l) || '-'}</td>
                         <td className={cn(tdCls, 'font-medium')}>
                           {l.activity}
                           <DirtyIndicator isDirty={manualLog?.pending} />
                         </td>
-                        <td className={cn(tdCls, 'font-mono text-xs')}>
+                        <td className={cn(tdCls, 'font-mono text-xs text-muted-foreground')}>
                           {(l.batch && batchLabel.get(l.batch)) || '-'}
                         </td>
                         <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                           {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
                         </td>
-                        <td className={cn(tdCls, 'text-right tabular-nums')}>
-                          {fmtNumber(l.hours)}
-                        </td>
+                        <QtyCell value={fmtNumber(l.hours)} className="font-normal" />
                         <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
-                        <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
+                        <CreatedAtCell value={l.createdAt} />
+                        <NoteCell note={l.notes || null} maxWidthClass="max-w-[16rem]" />
                         <td className={tdCls}>
                           {manualLog ? (
                             <RowActions

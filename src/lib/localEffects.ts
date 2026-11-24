@@ -148,12 +148,16 @@ export async function matchDoseSupply(
   if (candidates.length === 0) return undefined
   const animal = typeof animalId === 'string' && animalId ? await db.animals.get(animalId) : null
   const facility = (animal as Row | null | undefined)?.facility ?? null
+  const scopedCandidates = facility
+    ? candidates.filter((row) => (row.facility ?? null) === facility)
+    : candidates
+  if (scopedCandidates.length === 0) return undefined
   const rank = (row: Row): [number, string, string] => [
     (row.facility ?? null) === facility ? 0 : 1,
     String(row.code ?? ''),
     String(row.id),
   ]
-  return [...candidates].sort((a, b) => {
+  return [...scopedCandidates].sort((a, b) => {
     const [fa, ca, ia] = rank(a)
     const [fb, cb, ib] = rank(b)
     if (fa !== fb) return fa - fb

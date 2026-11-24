@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
+import { useActiveFacility } from '@/context/facility-context'
 import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 import { VacunacionesSemanal } from './VacunacionesSemanal'
 import { VacunacionesMensual } from './VacunacionesMensual'
@@ -42,15 +43,27 @@ export function CalendarioVacunaciones({
     }
   }, [subTab, weekStart, monthView])
 
+  const { facilityId } = useActiveFacility()
+  const animalIdsInScope = useMemo(() => new Set(animals.map((a) => a._uuid)), [animals])
   const records = useMemo(
     () =>
       vaccineRecords.filter((r) => {
+        const inCurrentHerdScope = !facilityId || animalIdsInScope.has(r.animalId)
+        const inHistoricalScope =
+          !facilityId || (r.sede ? r.sede === facilityId : animalIdsInScope.has(r.animalId))
         const p =
-          !r.proximaAplicada && r.proxima && r.proxima !== '-' ? r.proxima.slice(0, 10) : null
-        const a = r.aplicada && r.aplicada !== '-' ? r.aplicada.slice(0, 10) : null
+          inCurrentHerdScope &&
+          r.enHato !== false &&
+          !r.proximaAplicada &&
+          r.proxima &&
+          r.proxima !== '-'
+            ? r.proxima.slice(0, 10)
+            : null
+        const a =
+          inHistoricalScope && r.aplicada && r.aplicada !== '-' ? r.aplicada.slice(0, 10) : null
         return (p && p >= fechaMin && p <= fechaMax) || (a && a >= fechaMin && a <= fechaMax)
       }),
-    [vaccineRecords, fechaMin, fechaMax],
+    [vaccineRecords, fechaMin, fechaMax, facilityId, animalIdsInScope],
   )
 
   // ── Navigation ────────────────────────────────────────────────────────────

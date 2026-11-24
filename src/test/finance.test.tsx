@@ -32,23 +32,24 @@ describe('finance tabs by plan level', () => {
     'personal',
     'historico',
     'rentabilidad',
+    'perdidas',
   ]
 
   it('semilla gets the money records, the history and resources', () => {
     expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
-  it('profesional adds purchases and suppliers', () => {
+  it('profesional adds purchases, suppliers, profitability and losses', () => {
     expect(keys('profesional')).toEqual([...PROFESIONAL, 'recursos'])
   })
 
-  it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas', 'recursos'])
+  it('enterprise adds no tab of its own', () => {
+    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'recursos'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {
     expect(resolveActiveTab('semilla', 'perdidas')).toBe('resumen')
-    expect(resolveActiveTab('profesional', 'perdidas')).toBe('resumen')
+    expect(resolveActiveTab('profesional', 'perdidas')).toBe('perdidas')
     expect(resolveActiveTab('semilla', 'compras')).toBe('resumen')
     expect(resolveActiveTab('semilla', 'proveedores')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'compras')).toBe('compras')
@@ -229,7 +230,7 @@ describe('statementFromBackend', () => {
     expect(stmt.lossTotal).toBeNull()
   })
 
-  it('keeps the profesional lines of a profesional row and drops the enterprise ones', () => {
+  it('keeps the profesional lines of a profesional row, losses included, and drops the enterprise ones', () => {
     const stmt = statementFromBackend({
       ...SEMILLA_STATEMENT,
       plan_level: 'profesional',
@@ -240,7 +241,8 @@ describe('statementFromBackend', () => {
     })
     expect(stmt.supplyExpenses).toBe(200_000)
     expect(stmt.productionCosts).toBe(0)
-    expect(stmt.lossTotal).toBeNull()
+    expect(stmt.lossTotal).toBe(0)
+    expect(stmt.fixedCosts).toBeNull()
   })
 
   it('reads the enterprise detail when the backend sends it', () => {

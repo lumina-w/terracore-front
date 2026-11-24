@@ -506,7 +506,14 @@ export function parseProduccionRows(
         .filter(Boolean)
       const codes: string[] = []
       for (const name of names) {
-        const matches = animalsByName.get(nameKey(name)) ?? []
+        let matches = animalsByName.get(nameKey(name)) ?? []
+        if (sede.id) {
+          matches = matches.filter(
+            (m) =>
+              !(m as { facility?: string | null }).facility ||
+              (m as { facility?: string | null }).facility === sede.id,
+          )
+        }
         if (matches.length === 0)
           rowErrors.push(`Columna Animales: "${name}" no está registrado en Animales`)
         else if (matches.length > 1)
@@ -529,10 +536,8 @@ export function parseProduccionRows(
       let matches = rawCultivo
         ? origins.crops.filter((c) => nameKey(c.name) === nameKey(rawCultivo))
         : []
-      // A repeated name: the crop of the row's sede, then the open one.
-      if (matches.length > 1 && sede.id) {
-        const inSede = matches.filter((c) => c.facility === sede.id)
-        if (inSede.length) matches = inSede
+      if (sede.id) {
+        matches = matches.filter((c) => !c.facility || c.facility === sede.id)
       }
       if (matches.length > 1) {
         const open = matches.filter((c) => !c.closedAt)

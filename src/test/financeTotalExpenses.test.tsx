@@ -78,12 +78,12 @@ describe('SummaryTab total expenses in Enterprise', () => {
 })
 
 describe('SummaryTab total expenses below Enterprise', () => {
-  it('profesional shows the total without any loss clarification', () => {
+  it('profesional shows its losses inside the total, without the fixed and variable split', () => {
     render(<SummaryTab summary={PROFESIONAL} />)
 
     expect(screen.getAllByText('Total gastos')[0].parentElement).toHaveTextContent('375.000')
-    expect(screen.queryByText(/pérdidas/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/no se suman otra vez/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/pérdidas/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Costos fijos')).not.toBeInTheDocument()
   })
 
   it('semilla keeps the total but has no loss clarification', () => {

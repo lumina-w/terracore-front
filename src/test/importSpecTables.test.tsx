@@ -234,7 +234,7 @@ describe('import spec on a phone', () => {
       'transition-[grid-template-rows,opacity]',
     )
     expect(id).toHaveTextContent('Regla')
-    expect(id).toHaveTextContent('BOV-001')
+    expect(id).toHaveTextContent('AVI-001')
     expect(container.querySelector('table')?.parentElement).toHaveClass('max-md:hidden')
   })
 })

@@ -13,12 +13,13 @@ import type { Tone } from './tones'
  * - `good`: things that are fine (income, tools in good shape). 0 white, more green.
  * - `compare`: a figure against its reference (this month against the previous one).
  *   Above green, below red, equal white.
+ * - `pending`: changes waiting to sync or to be approved. 0 white, 1 or more violet.
  * - `info`: a reference or a count that only informs (previous month, daily average,
  *   upcoming doses, recent activity, facilities, users). Always blue.
  */
 export type KpiStatus =
   | { kind: 'sign'; value: number | null | undefined }
-  | { kind: 'alert' | 'warn' | 'good'; count: number | null | undefined }
+  | { kind: 'alert' | 'warn' | 'good' | 'pending'; count: number | null | undefined }
   | { kind: 'compare'; value: number | null | undefined; reference: number | null | undefined }
   | { kind: 'info'; count?: number | null }
 
@@ -41,7 +42,9 @@ export function kpiStatusTone(status: KpiStatus): Tone {
       return status.value > status.reference ? 'success' : 'danger'
     default: {
       if (!has(status.count) || status.count <= 0) return 'neutral'
-      return status.kind === 'alert' ? 'danger' : status.kind === 'warn' ? 'warning' : 'success'
+      if (status.kind === 'alert') return 'danger'
+      if (status.kind === 'warn') return 'warning'
+      return status.kind === 'pending' ? 'pending' : 'success'
     }
   }
 }

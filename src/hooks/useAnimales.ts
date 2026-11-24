@@ -62,6 +62,11 @@ export function applyAnimalFilters(
     filtered = filtered.filter((a) => statuses.includes(String(a.health_status ?? '')))
   }
 
+  const healthBefore = params.getAll('health_before_exit')
+  if (healthBefore.length > 0) {
+    filtered = filtered.filter((a) => healthBefore.includes(String(a.health_before_exit ?? '')))
+  }
+
   const locations = params.getAll('location')
   if (locations.length > 0) {
     filtered = filtered.filter((a) =>
@@ -99,12 +104,17 @@ export function applyAnimalFilters(
   if (purposes.length > 0)
     filtered = filtered.filter((a) => (a.purposes ?? []).some((x) => purposes.includes(x)))
 
-  const mother = params.get('mother')?.trim().toLowerCase()
-  if (mother) {
+  const mothers = params
+    .getAll('mother')
+    .map((m) => m.trim().toLowerCase())
+    .filter(Boolean)
+  if (mothers.length > 0) {
     const byId = new Map(rows.map((a) => [a.id, a]))
     filtered = filtered.filter((a) => {
       const m = a.mother ? byId.get(a.mother) : undefined
-      return !!m && `${m.code} ${m.name}`.toLowerCase().includes(mother)
+      if (!m) return false
+      const label = `${m.code} ${m.name}`.toLowerCase()
+      return mothers.some((q) => label.includes(q))
     })
   }
 
@@ -158,6 +168,18 @@ export function applyAnimalFilters(
     filtered = filtered.filter((a) => String(a.created_at ?? '').slice(0, 7) === createdMonth)
   }
 
+  between('created_at_min', 'created_at_max', (a) => String(a.created_at ?? '').slice(0, 10))
+  const createdAt = params.get('created_at')?.trim().toLowerCase()
+  if (createdAt) {
+    filtered = filtered.filter((a) => {
+      const raw = String(a.created_at ?? '')
+      if (!raw) return false
+      const [y, m, d] = raw.slice(0, 10).split('-')
+      const display = y && m && d ? `${d}/${m}/${y}` : ''
+      return raw.toLowerCase().includes(createdAt) || display.includes(createdAt)
+    })
+  }
+
   // `?exited=true|false` of the REST list: animals given de baja, or the active ones.
   const exited = params.get('exited')
   if (exited === 'true') filtered = filtered.filter((a) => a.exit_reason != null)
@@ -203,14 +225,15 @@ export function useAnimales() {
 
   const rawAnimals = useLiveQuery(() => db.animals.filter((r) => !r.deleted_at).toArray(), [])
 
-  const { animals, total } = useMemo(() => {
-    if (!rawAnimals) return { animals: [] as Animal[], total: 0 }
+  const { animals, allAnimals, total } = useMemo(() => {
+    if (!rawAnimals) return { animals: [] as Animal[], allAnimals: [] as Animal[], total: 0 }
 
     const scoped = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId)
     const filtered = applyAnimalFilters(scoped, activeParams)
 
     return {
       animals: filtered.map((r) => fromBackend(r)),
+      allAnimals: scoped.map((r) => fromBackend(r)),
       total: filtered.length,
     }
   }, [rawAnimals, activeParams, facilityId])
@@ -340,6 +363,7 @@ export function useAnimales() {
 
   return {
     animals,
+    allAnimals,
     total,
     loading,
     error,

@@ -5,12 +5,18 @@ import userEvent from '@testing-library/user-event'
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/features/billing/billingService', () => ({ saveReferralCode: vi.fn() }))
+const statusCache = vi.hoisted(() => ({ value: null as unknown }))
+vi.mock('@/lib/statusCache', async (orig) => ({
+  ...(await orig<typeof import('@/lib/statusCache')>()),
+  readStatusCache: () => statusCache.value,
+}))
 
 import { PlanStatusSection } from '@/components/billing/PlanStatusSection'
 import { ReferralCodeSection } from '@/components/billing/ReferralCodeSection'
 import { planTerm, suggestedPlan } from '@/features/billing/planDetails'
 import { useRole } from '@/hooks/useRole'
 import type { BillingStatus } from '@/hooks/useBilling'
+import { PROFESSIONAL_WAITLIST_URL } from '@/lib/plan'
 
 const ACTIVE: BillingStatus = {
   plan: 'semilla',
@@ -40,6 +46,7 @@ const asAdmin = (isAdmin: boolean) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  statusCache.value = null
   asAdmin(true)
 })
 
@@ -97,11 +104,18 @@ describe('PlanStatusSection', () => {
     expect(screen.getByText(/no se borra nada/i)).toBeInTheDocument()
   })
 
-  it('invites Semilla to upgrade to Profesional', () => {
+  it('invites Semilla to upgrade to Profesional when it is available', () => {
     render(<PlanStatusSection status={ACTIVE} />)
     const link = screen.getByRole('link', { name: /conocer el plan profesional/i })
     expect(link).toHaveAttribute('href', 'https://terracoreapp.co/#precios')
     expect(screen.getByText(/mejora al plan profesional/i)).toBeInTheDocument()
+  })
+
+  it('puts Profesional on the waitlist when it is not available yet', () => {
+    statusCache.value = { plan: 'semilla', sellable_plans: ['semilla'] }
+    render(<PlanStatusSection status={ACTIVE} />)
+    const link = screen.getByRole('link', { name: /lista de espera/i })
+    expect(link).toHaveAttribute('href', PROFESSIONAL_WAITLIST_URL)
   })
 
   it('invites Profesional to try Enterprise', () => {

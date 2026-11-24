@@ -106,27 +106,39 @@ export function useSaludAnimal() {
   const [vetsLoaded, setVetsLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // The record has no facility of its own: it follows its animal, same rule the
-  // backend applies with `animal__facility` on /health/vaccines/.
-  // A record whose animal left the herd (given de baja, dead or deleted) is
-  // tagged here: its next dose no longer alerts, like `animal_in_herd` on the
-  // backend. An animal missing from the cache is not known to have left.
+  // Historical events carry the facility where they occurred (`r.facility`),
+  // falling back to the animal's facility for legacy/offline rows (`v.facility ?? animal.facility`).
+  // Booster alerts (vencidas / por vencer) belong to the animal's current facility
+  // (`animal.facility === facilityId`) and only alert while the animal is in the herd.
   const rawRecords = useLiveQuery(async () => {
     const all = await db.vaccine_records.filter((r) => !r.deleted_at).toArray()
     const animals = await db.animals.toArray()
     const outOfHerd = new Set(
       animals.filter((a) => a.deleted_at || !isHerdAnimal(a)).map((a) => String(a.id)),
     )
-    const tagged = all.map((r) =>
-      outOfHerd.has(String(r.animal)) ? { ...r, [OUT_OF_HERD]: true } : r,
-    )
-    if (!facilityId) return tagged
-    const inFacility = new Set(
-      animals
-        .filter((a) => !a.deleted_at && String(a.facility ?? '') === facilityId)
-        .map((a) => a.id),
-    )
-    return tagged.filter((r) => inFacility.has(String(r.animal)))
+    const inFacility = facilityId
+      ? new Set(
+          animals
+            .filter((a) => !a.deleted_at && String(a.facility ?? '') === facilityId)
+            .map((a) => String(a.id)),
+        )
+      : null
+    const tagged = all.map((r) => {
+      const animalId = String(r.animal)
+      const notInCurrentFacilityHerd =
+        outOfHerd.has(animalId) || (inFacility !== null && !inFacility.has(animalId))
+      return notInCurrentFacilityHerd ? { ...r, [OUT_OF_HERD]: true } : r
+    })
+    if (!facilityId || !inFacility) return tagged
+    return tagged.filter((r) => {
+      const evFacility = typeof r.facility === 'string' && r.facility ? r.facility : null
+      if (evFacility) {
+        // Historical event occurred in facilityId, or its animal is currently in facilityId
+        // (needed so pending booster alerts of rotated animals appear in their current facility).
+        return evFacility === facilityId || inFacility.has(String(r.animal))
+      }
+      return inFacility.has(String(r.animal))
+    })
   }, [facilityId])
 
   const vacunas = useMemo(

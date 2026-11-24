@@ -119,7 +119,14 @@ export function BatchDetailModal({
 
   return (
     <DetailModal
-      icon={<ProductionTypeIcon tipo={batch.producto} size={48} className="rounded-[14px]" />}
+      icon={
+        <ProductionTypeIcon
+          tipo={batch.producto}
+          rama={batchBranch(batch)}
+          size={48}
+          className="rounded-[14px]"
+        />
+      }
       title={batch.nombre || batch.productoNombre || batch.producto}
       meta={`${batch.id || 'Sin ID aún'} · ${batch.producto}`}
       badge={

@@ -8,13 +8,18 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import {
   ColumnHeads,
   CreatedAtCell,
+  NoteCell,
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
+  MoneyCell,
+  QtyCell,
 } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -33,6 +38,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { db } from '@/lib/db'
 import { useLosses } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
@@ -41,6 +47,7 @@ import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
 import { FacilityField } from './FacilityField'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import { CalcExplainer } from './CalcExplainer'
@@ -69,6 +76,7 @@ function emptyDraft(facilityId: string | null): LossDraft {
     // another. null (consolidated view) leaves the loss unassigned.
     facility: facilityId,
     description: '',
+    notes: '',
     estimatedValue: 0,
     occurredAt: todayISO(),
     animal: null,
@@ -88,10 +96,12 @@ type Option = { value: string; label: string }
 const NONE: Option = { value: '', label: 'Ninguno' }
 
 /** Option lists for the optional links come from the local (offline) mirror. */
-function useLinkOptions() {
+function useLinkOptions(facilityOverride?: string | null) {
+  const { facilityId: activeFacilityId } = useActiveFacility()
+  const targetFacility = facilityOverride !== undefined ? facilityOverride : activeFacilityId
   const animals = useLiveQuery(() => db.animals.filter((r) => !r.deleted_at).toArray(), [])
   const batches = useLiveQuery(
-    () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
+    () => db.production_batches.filter((r) => !r.deleted_at && !r.voided_at).toArray(),
     [],
   )
   const supplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
@@ -101,7 +111,7 @@ function useLinkOptions() {
     label: (row: Record<string, unknown>) => string,
   ): Option[] => [
     NONE,
-    ...(rows ?? [])
+    ...scopedToFacility(rows ?? [], targetFacility)
       .map((row) => ({ value: String(row.id), label: label(row) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ]
@@ -115,7 +125,8 @@ function useLinkOptions() {
       batches: build(batches, (r) => String(r.batch_code ?? r.id)),
       supplies: build(supplies, (r) => String(r.name ?? r.id)),
     }),
-    [animals, batches, supplies],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [animals, batches, supplies, targetFacility],
   )
 }
 
@@ -137,7 +148,7 @@ function LossForm({
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const links = useLinkOptions()
+  const links = useLinkOptions(draft.facility)
 
   const set = <K extends keyof LossDraft>(key: K, value: LossDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
@@ -256,6 +267,15 @@ function LossForm({
             onChange={(e) => set('description', e.target.value)}
           />
         </Field>
+        <Field id="loss-notes" label="Notas" optional>
+          <NotesInput
+            id="loss-notes"
+            rows={3}
+            className={inputCls}
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+          />
+        </Field>
       </FormGrid>
     </ModalShell>
   )
@@ -352,6 +372,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (l) => l.createdAt,
       }),
+      notesCol<LossRecord>('notas', (l) => l.notes),
       plainCol<LossRecord>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -400,6 +421,14 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
       )
       .entries(),
   ].sort((x, y) => y[1] - x[1])
+  const countByCause = [
+    ...filteredLosses
+      .reduce(
+        (acc, l) => acc.set(l.cause, (acc.get(l.cause) ?? 0) + 1),
+        new Map<LossCause, number>(),
+      )
+      .entries(),
+  ].sort((x, y) => y[1] - x[1])
 
   return (
     <div className="space-y-6">
@@ -421,7 +450,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
               <KpiDistribution
                 open={openCards}
                 label="Pérdidas por causa"
-                empty={<KpiEmpty>Sin pérdidas {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna pérdida registrada {inPeriod}</KpiEmpty>}
                 items={byCause.map(([cause, amount]) => ({
                   key: cause,
                   label: CAUSE_LABELS[cause] ?? cause,
@@ -430,9 +459,22 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                   icon: <Icon name="triangle-alert" size={15} />,
                   chipClass: 'bg-danger-100 text-danger-foreground',
                   barClass: 'bg-danger',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Registros: ${CAUSE_LABELS[cause] ?? cause}`}
+                      rows={filteredLosses
+                        .filter((loss) => loss.cause === cause)
+                        .sort((a, b) => b.estimatedValue - a.estimatedValue)
+                        .slice(0, 6)
+                        .map((loss) => ({
+                          label: loss.description || 'Pérdida sin descripción',
+                          value: `${fmtDate(loss.occurredAt)} · ${fmtMoney(loss.estimatedValue)}`,
+                        }))}
+                    />
+                  ),
                 }))}
               />
-              <CalcExplainer items={explainAll(['perdida-valor'], 'enterprise')} />
+              <CalcExplainer items={explainAll(['perdida-valor'], 'profesional')} />
             </KpiCard>
             <KpiCard
               label={`Registros ${suffix}`}
@@ -443,8 +485,34 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                   : `Sin pérdidas ${inPeriod}`
               }
               icon={<Icon name="list" size={20} />}
-              status={{ kind: 'info' }}
-            />
+              status={{ kind: 'info', count: filteredLosses.length }}
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Registros por causa"
+                empty={<KpiEmpty>Ningún registro de pérdida {inPeriod}</KpiEmpty>}
+                note="Cuenta cada pérdida registrada en el período según su causa, sin importar su valor."
+                items={countByCause.map(([cause, count]) => ({
+                  key: cause,
+                  label: CAUSE_LABELS[cause] ?? cause,
+                  count: fmtNumber(count),
+                  value: count,
+                  icon: <Icon name="list" size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Pérdidas: ${CAUSE_LABELS[cause] ?? cause}`}
+                      rows={filteredLosses
+                        .filter((loss) => loss.cause === cause)
+                        .slice(0, 6)
+                        .map((loss) => ({
+                          label: loss.description || 'Pérdida sin descripción',
+                          value: `${fmtDate(loss.occurredAt)} · ${fmtMoney(loss.estimatedValue)}`,
+                        }))}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
           </>
         )}
       </SummaryCards>
@@ -501,7 +569,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                 <tbody>
                   {pager.rows.map((l) => (
                     <DataRow key={l.id} lock={lockOf(l.facility)}>
-                      <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
+                      <DateCell value={fmtDate(l.occurredAt)} className="text-foreground" />
                       <td className={cn(tdCls, 'font-medium')}>
                         {CAUSE_LABELS[l.cause] ?? l.cause}
                         <DirtyIndicator isDirty={l.pending} />
@@ -509,23 +577,18 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                         {l.description || '-'}
                       </td>
-                      <td
-                        className={cn(
-                          tdCls,
-                          'text-right tabular-nums font-semibold text-destructive-900',
-                        )}
-                      >
-                        {fmtMoney(l.estimatedValue)}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {l.quantity === null ? '-' : fmtNumber(l.quantity)}
-                      </td>
+                      <MoneyCell value={fmtMoney(l.estimatedValue)} tone="danger" />
+                      <QtyCell
+                        value={l.quantity === null ? '-' : fmtNumber(l.quantity)}
+                        className="font-normal"
+                      />
                       <td className={tdCls}>
                         <LinkedTo loss={l} links={links} />
                       </td>
                       <td className={tdCls}>{l.recordedByName || '-'}</td>
                       <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
                       <CreatedAtCell value={l.createdAt} />
+                      <NoteCell note={l.notes || null} maxWidthClass="max-w-[16rem]" />
                       <td className={tdCls}>
                         <RowActions
                           onEdit={

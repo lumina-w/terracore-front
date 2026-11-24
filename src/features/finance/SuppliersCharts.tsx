@@ -72,12 +72,13 @@ export function SuppliersCharts({
   }, [payments, purchases, suppliers])
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title="Estado de proveedores"
         subtitle="Proveedores activos disponibles para registrar nuevas compras."
       >
         <DonutChart
+          size="large"
           total={String(suppliers.length)}
           totalLabel="proveedores"
           formatValue={(n) => `${n}`}

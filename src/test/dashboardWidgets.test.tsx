@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -18,8 +18,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { resetFakeDb, type FakeDb } from './fakeDexie'
 import { FacilityProvider } from '@/context/facility-context'
-import { FacilitySelector } from '@/components/layout/FacilitySelector'
-import { SidebarFacilitySwitcher } from '@/components/layout/SidebarFacilitySwitcher'
+import { HeaderFacilityPicker } from '@/components/layout/HeaderFacilityPicker'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { todayInBogota } from '@/lib/dates'
 import { RecentActivity } from '@/components/dashboard/RecentActivity'
@@ -182,26 +181,20 @@ describe('SuppliesBarChart', () => {
     expect(screen.queryByText(/^LOTE-S/)).toBeNull()
   })
 
-  it('the side menu farm card opens the facilities and switches the active one', async () => {
+  it('the header facility dialog switches the active one, without "Todas las sedes"', async () => {
     localStorage.setItem(STORAGE_KEY, NORTH.id)
-    render(<SidebarFacilitySwitcher farmName="El Rancho" expanded allowAll={false} />, { wrapper })
-    const card = await screen.findByRole('button', { name: /Sede activa: Finca Norte/ })
-    await userEvent.click(card)
-    expect(screen.queryByText('Todas las sedes')).toBeNull()
-    await userEvent.click(screen.getByText('Finca Sur'))
+    render(<HeaderFacilityPicker allowAll={false} />, { wrapper })
+    const trigger = await screen.findByRole('button', { name: 'Sede activa' })
+    await userEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Elige la sede' })
+    expect(within(dialog).queryByText('Todas las sedes')).toBeNull()
+    expect(within(dialog).getByText('Finca Norte').closest('button')).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await userEvent.click(within(dialog).getByText('Finca Sur'))
     expect(localStorage.getItem(STORAGE_KEY)).toBe(SOUTH.id)
-    expect(
-      await screen.findByRole('button', { name: /Sede activa: Finca Sur/ }),
-    ).toBeInTheDocument()
-  })
-
-  it('without allowAll only switches between facilities, no "Todas las sedes"', async () => {
-    localStorage.setItem(STORAGE_KEY, NORTH.id)
-    render(<FacilitySelector allowAll={false} />, { wrapper })
-    const picker = await screen.findByRole('combobox', { name: 'Sede activa' })
-    expect(screen.queryByRole('option', { name: 'Todas las sedes' })).toBeNull()
-    await userEvent.selectOptions(picker, SOUTH.id)
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(SOUTH.id)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('follows the facility picker: switching it cuts the batches without a request', async () => {
@@ -209,7 +202,7 @@ describe('SuppliesBarChart', () => {
     await fake.production_batches.put(batch('LOTE-S', SOUTH.id, today()))
     render(
       <>
-        <FacilitySelector />
+        <HeaderFacilityPicker />
         <SuppliesBarChart />
       </>,
       { wrapper },
@@ -217,7 +210,8 @@ describe('SuppliesBarChart', () => {
     await screen.findByText('Lote')
 
     await act(async () => {
-      await userEvent.selectOptions(screen.getByLabelText('Sede activa'), SOUTH.id)
+      await userEvent.click(screen.getByRole('button', { name: 'Sede activa' }))
+      await userEvent.click(within(screen.getByRole('dialog')).getByText('Finca Sur'))
     })
     await act(async () => {
       await userEvent.click(screen.getByText('Lote'))
@@ -265,11 +259,11 @@ describe('RecentActivity', () => {
     } as Response)
   })
 
-  it('always shows "Todas las sedes", even with a facility active', async () => {
+  it('shows tenant-wide notifications without rendering an inline facility chip, even with a facility active', async () => {
     localStorage.setItem(STORAGE_KEY, NORTH.id)
     render(<RecentActivity />, { wrapper })
     await screen.findByText('Se registró un nuevo animal')
-    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
     expect(screen.queryByText('Finca Norte · Finca')).toBeNull()
   })
 

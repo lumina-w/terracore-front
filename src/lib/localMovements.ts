@@ -27,6 +27,8 @@ export interface LedgerEntry {
   day: string
   /** Why the stock moved (`StockMovement.reason`); empty for a manual change. */
   reason?: string
+  sale_date?: string | null
+  sale_total?: number | null
 }
 
 type Row = Record<string, unknown>
@@ -61,6 +63,8 @@ export async function readMovementLedger(): Promise<LedgerEntry[]> {
       unit_cost: costOf(m.unit_cost),
       day: dayOf(m.created_at),
       ...(m.reason ? { reason: String(m.reason) } : {}),
+      ...(m.sale_date ? { sale_date: String(m.sale_date) } : {}),
+      ...(m.sale_total != null ? { sale_total: num(m.sale_total) } : {}),
     })
   }
 

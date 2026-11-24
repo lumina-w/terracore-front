@@ -20,6 +20,7 @@ export function animalesToCsv(
       [
         r.id,
         r.nombre,
+        r.salud,
         r.tipo,
         r.especie ?? '',
         r.raza,
@@ -28,20 +29,18 @@ export function animalesToCsv(
           .map((p) => (PURPOSE_LABEL as Record<string, string>)[p] ?? p)
           .join(','),
         commaDecimal(r.peso),
+        r.nacimiento,
         r.ubicacion,
         r.facility ? (facilityNameById.get(r.facility) ?? '') : '',
-        r.salud,
-        r.nacimiento,
         r.madre ? (motherNameById.get(r.madre) ?? '') : '',
         commaDecimal(r.purchase_price),
         r.acquired_at ?? '',
+        r.note ?? '',
         r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '',
         r.exited_at ?? '',
         r.exit_reason != null ? commaDecimal(r.sale_value) : '',
         r.exit_note ?? '',
         r.health_before_exit ?? '',
-        r.created_at ?? '',
-        r.note ?? '',
       ]
         .map(csvEscape)
         .join(','),

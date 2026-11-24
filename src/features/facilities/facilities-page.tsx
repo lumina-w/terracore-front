@@ -11,6 +11,8 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
+import { FilterButton, type ColFilterVal } from '@/components/shared/SortableTh'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
@@ -25,6 +27,7 @@ import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
 import { useFacilities } from '@/hooks/useFacilities'
+import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTour } from '@/hooks/useTour'
@@ -73,10 +76,10 @@ const TYPE_ICON: Record<FacilityType, string> = {
 }
 
 const TYPE_BAR: Record<FacilityType, string> = {
-  farm: 'bg-success',
-  room: 'bg-info',
-  pen: 'bg-accent',
-  other: 'bg-muted-foreground',
+  farm: 'bg-cat-1',
+  room: 'bg-cat-2',
+  pen: 'bg-cat-3',
+  other: 'bg-cat-4',
 }
 
 const TYPE_TONE: Record<FacilityType, Tone> = {
@@ -201,6 +204,11 @@ function FacilitiesContent() {
     update,
     remove,
   } = useFacilities()
+  const { facilityId } = useActiveFacility()
+  const scopedFacilities = useMemo(
+    () => (facilityId ? facilities.filter((f) => f.id === facilityId) : facilities),
+    [facilities, facilityId],
+  )
 
   // `limits.facilities` of /billing/status/ says whether the plan is at its cap
   // and which plan is next, so the upgrade modal opens before the request
@@ -218,9 +226,11 @@ function FacilitiesContent() {
   const atFacilityLimit = facilityLimit?.reached === true
   const seatLimit = facilityLimit?.limit ?? null
   const facilitiesUsed = facilityLimit?.used ?? facilities.length
-  const activeCount = facilities.filter((f) => f.is_active).length
+  const activeCount = scopedFacilities.filter((f) => f.is_active).length
 
   const [query, setQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<ColFilterVal>(null)
+  const [statusFilter, setStatusFilter] = useState<ColFilterVal>(null)
   const [modal, setModal, finishModal] = useModalHistory<ModalState>()
   // `undefined`: closed; otherwise the facility to open it on (`''` picks the first).
   const [accessFor, setAccessFor] = useState<string | undefined>(undefined)
@@ -237,6 +247,10 @@ function FacilitiesContent() {
     move: moveLocation,
     remove: removeLocation,
   } = useLocations()
+  const scopedLocations = useMemo(
+    () => (facilityId ? allLocations.filter((l) => l.facility === facilityId) : allLocations),
+    [allLocations, facilityId],
+  )
   const { usuarios } = useUsuarios()
   const { permissions } = useFacilityPermissions()
   // Admins enter every facility by role; the rest only where they hold an access.
@@ -370,11 +384,23 @@ function FacilitiesContent() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return facilities
-    return facilities.filter((f) =>
-      [f.name, f.address, FACILITY_TYPE_LABEL[f.type]].some((v) => v.toLowerCase().includes(q)),
-    )
-  }, [facilities, query])
+    return scopedFacilities.filter((f) => {
+      const matchesQuery =
+        !q ||
+        [f.name, f.address, FACILITY_TYPE_LABEL[f.type]].some((v) => v.toLowerCase().includes(q))
+      const typeLabel = FACILITY_TYPE_LABEL[f.type]
+      const matchesType =
+        !typeFilter ||
+        (Array.isArray(typeFilter) ? typeFilter.includes(typeLabel) : typeFilter === typeLabel)
+      const statusLabel = f.is_active ? 'Activa' : 'Inactiva'
+      const matchesStatus =
+        !statusFilter ||
+        (Array.isArray(statusFilter)
+          ? statusFilter.includes(statusLabel)
+          : statusFilter === statusLabel)
+      return matchesQuery && matchesType && matchesStatus
+    })
+  }, [scopedFacilities, query, typeFilter, statusFilter])
 
   if (loading) return <PageSkeleton label="Cargando sedes…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -402,7 +428,7 @@ function FacilitiesContent() {
           <>
             {isAdmin && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="md"
                 iconLeft={<Icon name="users" size={15} />}
                 onClick={() => setAccessFor('')}
@@ -436,9 +462,9 @@ function FacilitiesContent() {
       <SummaryCards
         columns={seatLimit !== null ? 3 : 2}
         tiles={[
-          { value: facilities.length, label: 'Sedes' },
+          { value: scopedFacilities.length, label: 'Sedes' },
           { value: activeCount, label: 'Activas' },
-          { value: allLocations.length, label: 'Ubicaciones', tone: 'accent' },
+          { value: scopedLocations.length, label: 'Ubicaciones', tone: 'info' },
         ]}
       >
         {(open) => (
@@ -446,17 +472,16 @@ function FacilitiesContent() {
             <KpiCard
               label="Sedes"
               icon={<Icon name="building-2" size={20} />}
-              value={facilities.length}
-              sub={`${activeCount} ${activeCount === 1 ? 'activa' : 'activas'} · ${facilities.length - activeCount} ${facilities.length - activeCount === 1 ? 'inactiva' : 'inactivas'}`}
+              value={scopedFacilities.length}
+              sub={`${activeCount} ${activeCount === 1 ? 'activa' : 'activas'} · ${scopedFacilities.length - activeCount} ${scopedFacilities.length - activeCount === 1 ? 'inactiva' : 'inactivas'}`}
             >
               <KpiDistribution
                 label="Sedes por tipo"
                 open={open}
-                empty={<KpiEmpty>No hay sedes registradas</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna sede registrada</KpiEmpty>}
                 note="Una sede inactiva guarda sus registros, pero no se pueden editar hasta activarla."
                 items={FACILITY_TYPES.map((t) => {
-                  const ofType = facilities.filter((f) => f.type === t)
-                  const active = ofType.filter((f) => f.is_active).length
+                  const ofType = scopedFacilities.filter((f) => f.type === t)
                   return {
                     key: t,
                     label: FACILITY_TYPE_LABEL[t],
@@ -466,10 +491,15 @@ function FacilitiesContent() {
                     icon: <Icon name={TYPE_ICON[t]} size={15} />,
                     tooltip: (
                       <ChartTooltip
-                        title={FACILITY_TYPE_LABEL[t]}
+                        title={`Sedes: ${FACILITY_TYPE_LABEL[t]}`}
                         rows={[
-                          { label: 'Activas', value: String(active) },
-                          { label: 'Inactivas', value: String(ofType.length - active) },
+                          ...ofType.slice(0, 6).map((facility) => ({
+                            label: facility.name,
+                            value: `${facility.address?.trim() || 'Sin dirección'} · ${facility.is_active ? 'Activa' : 'Inactiva'}`,
+                          })),
+                          ...(ofType.length > 6
+                            ? [{ label: 'Más sedes', value: `${ofType.length - 6} adicionales` }]
+                            : []),
                         ]}
                       />
                     ),
@@ -481,21 +511,30 @@ function FacilitiesContent() {
             <KpiCard
               label="Ubicaciones"
               icon={<Icon name="map-pin" size={20} />}
-              value={allLocations.length}
+              value={scopedLocations.length}
               sub="potreros, galpones y demás lugares de las sedes"
             >
               <KpiDistribution
                 label="Ubicaciones por sede"
                 open={open}
-                empty={<KpiEmpty>No hay ubicaciones registradas</KpiEmpty>}
-                note="Los lugares que ofrecen los formularios de Animales, Cultivos, Insumos y Producción."
-                items={facilities.map((f) => ({
+                empty={<KpiEmpty>Ninguna ubicación registrada</KpiEmpty>}
+                note="Son los lugares disponibles para seleccionar en los formularios de registro."
+                items={scopedFacilities.map((f) => ({
                   key: f.id,
                   label: f.name,
-                  count: allLocations.filter((l) => l.facility === f.id).length,
+                  count: scopedLocations.filter((l) => l.facility === f.id).length,
                   barClass: TYPE_BAR[f.type],
                   chipClass: toneChip[TYPE_TONE[f.type]],
                   icon: <Icon name={TYPE_ICON[f.type]} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Ubicaciones de ${f.name}`}
+                      rows={scopedLocations
+                        .filter((location) => location.facility === f.id)
+                        .slice(0, 6)
+                        .map((location) => ({ label: location.name, value: f.name }))}
+                    />
+                  ),
                 }))}
               />
             </KpiCard>
@@ -504,7 +543,13 @@ function FacilitiesContent() {
               <KpiCard
                 label="Cupo del plan"
                 icon={<Icon name="map-pin-plus" size={20} />}
-                status={{ kind: 'warn', count: atFacilityLimit ? 1 : 0 }}
+                // Full quota: yellow. Otherwise the count of used seats only informs; a
+                // `warn` count of 0 would read as "no data" and blank the bar and chips.
+                status={
+                  atFacilityLimit
+                    ? { kind: 'warn', count: facilitiesUsed }
+                    : { kind: 'info', count: facilitiesUsed }
+                }
                 value={`${facilitiesUsed} de ${seatLimit}`}
                 sub={
                   atFacilityLimit
@@ -515,22 +560,20 @@ function FacilitiesContent() {
                 <KpiDistribution
                   label="Cupo de sedes del plan"
                   open={open}
-                  empty={<KpiEmpty>Sin sedes en el plan</KpiEmpty>}
+                  empty={<KpiEmpty>Ninguna sede incluida en el cupo actual del plan</KpiEmpty>}
                   note="Cuenta todas las sedes de la empresa, activas e inactivas."
                   items={[
                     {
                       key: 'usadas',
                       label: 'Usadas',
                       count: facilitiesUsed,
-                      barClass: 'bg-primary',
-                      chipClass: toneChip.primary,
+                      barClass: atFacilityLimit ? 'bg-destructive' : undefined,
                     },
                     {
                       key: 'libres',
                       label: 'Disponibles',
                       count: Math.max(seatLimit - facilitiesUsed, 0),
-                      barClass: 'bg-border-strong',
-                      chipClass: 'bg-muted text-foreground',
+                      barClass: 'bg-success',
                     },
                   ]}
                 />
@@ -540,12 +583,53 @@ function FacilitiesContent() {
         )}
       </SummaryCards>
 
-      <SearchField
-        variant="toolbar"
-        placeholder="Buscar sede, tipo o dirección…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <SearchField
+            variant="toolbar"
+            placeholder="Buscar por nombre, tipo o dirección…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <ChipGroup
+            className="md:gap-2"
+            all={{
+              active: !typeFilter,
+              count: scopedFacilities.length,
+              onClick: () => setTypeFilter(null),
+            }}
+          >
+            {FACILITY_TYPES.map((type) => {
+              const label = FACILITY_TYPE_LABEL[type]
+              const count = scopedFacilities.filter((f) => f.type === type).length
+              const active =
+                typeFilter === label || (Array.isArray(typeFilter) && typeFilter.includes(label))
+              return (
+                <Chip
+                  key={type}
+                  active={active}
+                  count={count}
+                  onClick={() => setTypeFilter(active ? null : label)}
+                  className="max-md:h-9"
+                >
+                  {label}
+                </Chip>
+              )
+            })}
+          </ChipGroup>
+        </div>
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
+          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
+            <FilterButton
+              label="Estado"
+              kind="list"
+              options={['Activa', 'Inactiva']}
+              value={statusFilter}
+              onChange={setStatusFilter}
+            />
+          </div>
+        </div>
+      </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-border bg-white">
@@ -561,7 +645,7 @@ function FacilitiesContent() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
+        <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
           {filtered.map((f) => (
             <article
               key={f.id}

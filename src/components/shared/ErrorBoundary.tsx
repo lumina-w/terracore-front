@@ -1,16 +1,11 @@
 import { Notice } from '@/components/molecules/notice'
 import { Emphasis } from '@/components/molecules/screen-header'
-import { StatusScreen } from '@/components/molecules/status-screen'
-import { TextAction } from '@/components/ui/text-action'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import React from 'react'
-import { Home, LogOut, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { logoutWarning } from '@/components/layout/useNavSession'
 import { logoutUser } from '@/services/auth'
 import { canSealSession } from '@/lib/offlineVault'
 import { pendingCount } from '@/lib/localData'
-
-const SUPPORT_URL = 'https://www.terracoreapp.co/soporte/'
 
 interface State {
   error: Error | null
@@ -85,53 +80,23 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     const { title, hint } = describeError(error)
 
     return (
-      <StatusScreen
-        icon={<TriangleAlert size={26} strokeWidth={1.75} aria-hidden="true" />}
-        title="Algo salió mal"
-        description={
+      <ErrorScreen
+        contained={false}
+        message={
           <>
             <Emphasis>{title}</Emphasis> {hint}
           </>
         }
-        actions={
-          <>
-            <Button
-              variant="tertiary"
-              iconLeft={<LogOut size={16} />}
-              disabled={signingOut}
-              onClick={this.requestLogout}
-            >
-              Cerrar sesión
-            </Button>
-            <Button
-              variant="outline"
-              iconLeft={<RefreshCw size={16} />}
-              onClick={() => window.location.reload()}
-            >
-              Recargar
-            </Button>
-            <Button
-              variant="primary"
-              iconLeft={<Home size={16} />}
-              onClick={() => {
-                window.location.href = '/panel'
-              }}
-            >
-              Ir al panel
-            </Button>
-          </>
-        }
+        onRetry={() => window.location.reload()}
+        onSignOut={this.requestLogout}
+        signingOut={signingOut}
       >
-        <p className="m-0">
-          ¿Sigue pasando?{' '}
-          <TextAction href={SUPPORT_URL}>Contacta a soporte de TerraCore</TextAction>
-        </p>
         {confirmLogout && (
           <Notice tone="error" role="alert">
             {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
           </Notice>
         )}
-      </StatusScreen>
+      </ErrorScreen>
     )
   }
 }

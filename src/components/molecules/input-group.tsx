@@ -49,10 +49,12 @@ export function InputGroup({
   const uid = React.useId()
   const fieldId = id ?? uid
   const effectiveRequired = label === 'ID' ? true : Boolean(required)
-  useReportRequiredField(fieldId, effectiveRequired, controlledFieldIsFilled(children))
+  const filled = controlledFieldIsFilled(children)
+  useReportRequiredField(fieldId, effectiveRequired, filled)
   const helpId = `${fieldId}-help`
   const hasError = Boolean(error)
   const isReadOnlyOrDisabled = Boolean(children.props.readOnly || children.props.disabled)
+  const missingRequired = effectiveRequired && filled === false && !isReadOnlyOrDisabled
   const effectiveDisabledTip =
     disabledTip ?? (label === 'ID' && isReadOnlyOrDisabled ? DEFAULT_ID_DISABLED_TIP : undefined)
   const effectiveTip =
@@ -61,7 +63,7 @@ export function InputGroup({
   const child = React.cloneElement(children, {
     id: fieldId,
     ...(size && { size }),
-    invalid: hasError || children.props.invalid,
+    invalid: hasError || missingRequired || children.props.invalid,
     ...(helper || error ? { 'aria-describedby': helpId } : {}),
   } as Partial<InputProps>)
 

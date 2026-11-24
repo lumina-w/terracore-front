@@ -55,7 +55,7 @@ const SOURCE_ROWS: SourceRow[] = [
     ingresos: '-',
     gastos: 'Valor estimado de cada pérdida registrada en el período',
     patrimonio: '-',
-    minLevel: 'enterprise',
+    minLevel: 'profesional',
   },
   {
     module: 'Animales',
@@ -280,7 +280,6 @@ function FormulaGroupCard({
 
 export function ResourcesTab({ planLevel }: { planLevel: FinancePlanLevel }) {
   const showTools = hasLevel(planLevel, 'profesional')
-  const isEnterprise = hasLevel(planLevel, 'enterprise')
   const guideTabs = FINANCE_TABS.filter(
     (t) => t.key !== 'recursos' && hasLevel(planLevel, t.minLevel),
   )
@@ -293,9 +292,8 @@ export function ResourcesTab({ planLevel }: { planLevel: FinancePlanLevel }) {
       <Notice tone="brand" icon={<Icon name="book-open" size={16} className="shrink-0" />}>
         Estás viendo el funcionamiento de Finanzas para <strong>{PLAN_LABELS[planLevel]}</strong>.
         Aquí combinas tus registros de Ventas, Gastos y Personal
-        {showTools ? ', Compras y Proveedores' : ''}
-        {isEnterprise ? ' y Pérdidas' : ''} con los datos que ya cargas en Animales, Insumos, Salud
-        animal, Cultivos, Producción{showTools ? ' y Herramientas' : ''}.
+        {showTools ? ', Compras, Proveedores y Pérdidas' : ''} con los datos que ya cargas en
+        Animales, Insumos, Salud animal, Cultivos, Producción{showTools ? ' y Herramientas' : ''}.
       </Notice>
 
       <div className="space-y-4">
@@ -303,7 +301,7 @@ export function ResourcesTab({ planLevel }: { planLevel: FinancePlanLevel }) {
           title="Tres cifras que conviene distinguir"
           subtitle="Una venta sin cobrar ya cuenta en el resultado, pero todavía no en tu caja."
         />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
           <SectionCard
             title="Resultado de la operación"
             subtitle="Ingresos − Total gastos"
@@ -472,7 +470,7 @@ export function ResourcesTab({ planLevel }: { planLevel: FinancePlanLevel }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         <SectionCard title="Cómo funcionan las sedes" className="min-h-0">
           <div className="p-5">
             <InfoCard>

@@ -6,7 +6,14 @@ export type ChipProps = {
   count?: number | string
 } & React.ButtonHTMLAttributes<HTMLButtonElement>
 
-export function Chip({ active, count, children, className, type = 'button', ...props }: ChipProps) {
+export function Chip({
+  active,
+  count,
+  children,
+  className,
+  type = 'button',
+  ...props
+}: ChipProps) {
   const hasCount = count !== undefined
   return (
     <button
@@ -28,7 +35,9 @@ export function Chip({ active, count, children, className, type = 'button', ...p
         <span
           className={cn(
             'flex h-5 shrink-0 items-center rounded-pill px-1.5 text-2xs font-semibold tabular-nums',
-            active ? 'bg-white/16 text-white' : 'bg-muted text-muted-foreground',
+            active
+              ? 'bg-white/20 text-white'
+              : 'bg-muted text-muted-foreground',
           )}
         >
           {count}

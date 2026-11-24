@@ -77,14 +77,16 @@ describe('Panel charts', () => {
 
   it('production chips pick the period and hide a product', () => {
     const now = todayInBogota()
-    render(
+    const { container } = render(
       <ProductionLineChart
+        tall
         batches={[
           { date: now, product_type: 'leche', quantity: 5 },
           { date: now, product_type: 'huevo', quantity: 3 },
         ]}
       />,
     )
+    expect(container.querySelector('.md\\:h-80')).not.toBeNull()
     expect(screen.getByRole('button', { name: '6 meses' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '12 meses' }))
     expect(screen.getByRole('button', { name: '12 meses' })).toHaveAttribute('aria-pressed', 'true')

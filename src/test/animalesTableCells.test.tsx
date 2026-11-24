@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
 
@@ -124,17 +124,179 @@ beforeEach(() => {
 })
 
 describe('Animales table', () => {
-  it('renders one cell per header, with the creation date right before Notas', async () => {
+  it('renders one cell per header, hiding exit columns in En el hato and showing them in Dados de baja', async () => {
     renderPage()
     await screen.findAllByText('Lola')
     const table = document.querySelector('table')!
     const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
     const cells = [...table.querySelectorAll('tbody tr:first-child td')]
     expect(cells).toHaveLength(headers.length)
-    const at = headers.findIndex((h) => h?.startsWith('Fecha creación'))
-    expect(at).toBeGreaterThan(-1)
-    expect(headers[at + 1]).toMatch(/^Notas/)
-    expect(cells[at].textContent).toBe('03/02/2026')
-    expect(cells[at + 1].textContent).toContain('Mansa')
+    expect(headers.some((h) => h?.startsWith('Motivo baja'))).toBe(false)
+
+    const cellFor = (prefix: string) => {
+      const idx = headers.findIndex((h) => h?.startsWith(prefix))
+      expect(idx, `header starting with ${prefix}`).toBeGreaterThan(-1)
+      return cells[idx].textContent?.trim()
+    }
+
+    expect(cellFor('ID')).toBe('BOV-001')
+    expect(cellFor('Nombre')).toBe('Lola')
+    expect(cellFor('Salud')).toBe('Saludable')
+    expect(cellFor('Tipo')).toBe('Bovino')
+    expect(cellFor('Raza')).toBe('Holstein')
+    expect(cellFor('Peso')).toBe('445kg')
+    expect(cellFor('Ubicación')).toBe('Potrero 1')
+    expect(cellFor('Nacimiento')).toBe('21/03/2024')
+    expect(headers.some((h) => h?.startsWith('Edad (años)'))).toBe(false)
+    expect(cellFor('Edad')).toMatch(/año|mes|semana|día/)
+    expect(cellFor('Fecha adq.')).toBe('01/04/2024')
+    expect(cellFor('Fecha creación')).toBe('03/02/2026')
+    expect(cellFor('Notas')).toContain('Mansa')
+
+    // En el hato column order (after the selection checkbox column)
+    const expectedHatHeaders = [
+      'ID',
+      'Nombre',
+      'Salud',
+      'Tipo',
+      'Especie',
+      'Raza',
+      'Sexo',
+      'Finalidad',
+      'Peso',
+      'Edad',
+      'Nacimiento',
+      'Ubicación',
+      'Sede',
+      'Madre',
+      'Precio adq.',
+      'Fecha adq.',
+      'Notas',
+      'Fecha creación',
+      'Acciones',
+    ]
+    const dataHeaders = headers.slice(1)
+    expect(dataHeaders).toHaveLength(expectedHatHeaders.length)
+    expectedHatHeaders.forEach((label, i) => {
+      expect(dataHeaders[i]?.startsWith(label), `col ${i} should start with ${label}`).toBe(true)
+    })
+  })
+
+  it('shows exit columns, combined Nombre / ID with dual-tab filter, and hides Salud in Dados de baja', async () => {
+    const MANCHA: Animal = {
+      ...LOLA,
+      _uuid: 'u2',
+      id: 'BOV-002',
+      nombre: 'Mancha',
+      exit_reason: 'muerte',
+      exited_at: '2026-05-12',
+      sale_value: null,
+      exit_note: 'Accidente',
+      health_before_exit: 'Enfermo',
+    }
+    vi.mocked(useAnimales).mockReturnValue({
+      animals: [
+        {
+          ...LOLA,
+          exit_reason: 'venta',
+          exited_at: '2026-05-10',
+          sale_value: 3200000,
+          exit_note: 'Venta directa',
+          health_before_exit: 'Saludable',
+        },
+        MANCHA,
+      ],
+      total: 2,
+      loading: false,
+      error: null,
+      load,
+      refetch: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      registerExit: vi.fn(),
+      revertExit: vi.fn(),
+      remove: vi.fn(),
+      bulkDelete: vi.fn(),
+    })
+    renderPage('/animales?tab=bajas')
+    await screen.findAllByText('Lola')
+    const table = document.querySelector('table')!
+    const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
+    const cells = [...table.querySelectorAll('tbody tr:first-child td')]
+    expect(cells).toHaveLength(headers.length)
+    expect(headers.some((h) => h?.startsWith('Motivo baja'))).toBe(true)
+    // Salud is hidden in Dados de baja (only Salud previa is shown)
+    expect(headers.filter((h) => h?.startsWith('Salud'))).toHaveLength(1)
+    expect(headers.some((h) => h?.startsWith('Salud previa'))).toBe(true)
+
+    // Dados de baja column order (after the selection checkbox column)
+    const expectedExitedHeaders = [
+      'Nombre / ID',
+      'Motivo baja',
+      'Fecha baja',
+      'Valor venta',
+      'Nota baja',
+      'Salud previa',
+      'Tipo',
+      'Especie',
+      'Raza',
+      'Sexo',
+      'Finalidad',
+      'Peso',
+      'Edad',
+      'Nacimiento',
+      'Ubicación',
+      'Sede',
+      'Madre',
+      'Precio adq.',
+      'Fecha adq.',
+      'Notas',
+      'Fecha creación',
+      'Acciones',
+    ]
+    const dataHeaders = headers.slice(1)
+    expect(dataHeaders).toHaveLength(expectedExitedHeaders.length)
+    expectedExitedHeaders.forEach((label, i) => {
+      expect(dataHeaders[i]?.startsWith(label), `col ${i} should start with ${label}`).toBe(true)
+    })
+
+    const cellFor = (prefix: string) => {
+      const idx = headers.findIndex((h) => h?.startsWith(prefix))
+      expect(idx, `header starting with ${prefix}`).toBeGreaterThan(-1)
+      return cells[idx].textContent?.trim()
+    }
+
+    // Combined Nombre / ID cell shows name above and ID below
+    expect(cellFor('Nombre / ID')).toBe('LolaBOV-001')
+    expect(cellFor('Motivo baja')).toBe('Venta')
+    expect(cellFor('Fecha baja')).toBe('10/05/2026')
+    expect(cellFor('Nota baja')).toContain('Venta directa')
+    expect(cellFor('Salud previa')).toBe('Saludable')
+    expect(cellFor('Tipo')).toBe('Bovino')
+    expect(cellFor('Nacimiento')).toBe('21/03/2024')
+    expect(headers.some((h) => h?.startsWith('Edad (años)'))).toBe(false)
+    expect(cellFor('Edad')).toMatch(/año|mes|semana|día/)
+    expect(cellFor('Fecha adq.')).toBe('01/04/2024')
+    expect(cellFor('Fecha creación')).toBe('03/02/2026')
+
+    // Dual-tab filter with search on Nombre / ID
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar Nombre / ID' }))
+    expect(screen.getByRole('tab', { name: 'Nombre' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'ID' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Buscar en Nombre / ID')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'ID' }))
+    fireEvent.click(screen.getByLabelText('BOV-002'))
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(table.querySelector('tbody tr')?.textContent).toContain('Mancha')
+
+    expect(
+      screen.getByText(/Animales que salieron del hato por venta, muerte, beneficio/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Exportar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agregar animal/ })).toBeNull()
+    expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'false')
   })
 })

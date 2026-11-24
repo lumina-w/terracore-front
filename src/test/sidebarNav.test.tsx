@@ -180,7 +180,6 @@ describe('SidebarNav profile request', () => {
     render(<SidebarNav moduleAccess={ALL_ACCESS} />)
 
     expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
-    expect(screen.getByText('La Aurora')).toBeInTheDocument()
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/v1/auth/users/me/')
   })
 

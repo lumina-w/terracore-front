@@ -36,7 +36,8 @@ describe('finance resources tab', () => {
     expect(screen.getAllByText('Finanzas > Compras').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Herramientas').length).toBeGreaterThan(0)
     expect(screen.getByText('Rentabilidad, compras y proveedores')).toBeInTheDocument()
-    expect(screen.queryByText('Finanzas > Pérdidas')).not.toBeInTheDocument()
+    // Pérdidas is sold from Profesional.
+    expect(screen.getAllByText('Finanzas > Pérdidas').length).toBeGreaterThan(0)
 
     rerender(<ResourcesTab planLevel="enterprise" />)
     expect(screen.getAllByText('Finanzas > Pérdidas').length).toBeGreaterThan(0)

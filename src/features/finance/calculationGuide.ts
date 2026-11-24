@@ -164,7 +164,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     how: 'El valor estimado de lo que perdiste en el mes (mortalidad, desperdicio, robo, clima). Ya van incluidas en el total de gastos: no se suman otra vez.',
     sources: 'Finanzas > Pérdidas',
     formula: 'valor estimado de cada pérdida ocurrida en el mes, sumados',
-    minLevel: 'enterprise',
+    minLevel: 'profesional',
   },
   {
     key: 'costos-fijos',
@@ -495,7 +495,7 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     sources: 'Finanzas > Pérdidas',
     formula: 'valor estimado de cada pérdida ocurrida en el período, sumados',
     example: 'Tres terneros perdidos a $400.000 cada uno son $1.200.000.',
-    minLevel: 'enterprise',
+    minLevel: 'profesional',
   },
   // Proveedores.
   {

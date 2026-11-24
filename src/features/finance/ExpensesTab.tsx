@@ -6,6 +6,7 @@ import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -15,10 +16,14 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
+  MoneyCell,
+  NoteCell,
 } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -61,6 +66,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
+import type { FinancePlanLevel } from './types'
 import { ExpensesCharts } from './ExpensesCharts'
 
 function emptyDraft(facilityId: string | null): ExpenseDraft {
@@ -105,7 +111,7 @@ export function ExpenseForm({
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const links = useExpenseLinks()
+  const links = useExpenseLinks(draft.facility)
   const { usuarios } = useUsuarios()
   const { workLogs } = useWorkLogs()
   const moduleWorkEntries = useModuleWorkHours()
@@ -279,12 +285,14 @@ export function ExpenseForm({
 }
 
 export function ExpensesTab({
+  planLevel = 'profesional',
   focusId,
   onFocused,
   onFocusClosed,
   creating,
   onCreatingChange,
 }: TabCreateProps & {
+  planLevel?: FinancePlanLevel
   focusId?: string | null
   onFocused?: () => void
   /** The record opened by `focusId` was closed: back to where it was opened from. */
@@ -351,7 +359,12 @@ export function ExpensesTab({
   const columns = useMemo(
     () => [
       col<Expense>({ key: 'date', label: 'Fecha', filter: 'date', value: (e) => e.date }),
-      col<Expense>({ key: 'period', label: 'Periodo', filter: 'text', value: periodOf }),
+      col<Expense>({
+        key: 'period',
+        label: 'Periodo',
+        filter: 'date',
+        value: (e) => e.periodStart ?? e.periodEnd ?? '',
+      }),
       col<Expense>({
         key: 'category',
         label: 'Categoría',
@@ -372,12 +385,16 @@ export function ExpensesTab({
         filter: 'list',
         value: (e) => (e.worker ? (workerName.get(e.worker) ?? '') : ''),
       }),
-      col<Expense>({
-        key: 'supplier',
-        label: 'Proveedor',
-        filter: 'list',
-        value: (e) => (e.supplier ? (supplierName.get(e.supplier) ?? '') : ''),
-      }),
+      ...(planLevel === 'semilla'
+        ? []
+        : [
+            col<Expense>({
+              key: 'supplier',
+              label: 'Proveedor',
+              filter: 'list',
+              value: (e) => (e.supplier ? (supplierName.get(e.supplier) ?? '') : ''),
+            }),
+          ]),
       col<Expense>({
         key: 'batch',
         label: 'Lote',
@@ -411,11 +428,11 @@ export function ExpensesTab({
         filter: 'date',
         value: (e) => e.createdAt,
       }),
-      plainCol<Expense>('notas', 'Notas'),
+      notesCol<Expense>('notas', (r) => r.notes),
       plainCol<Expense>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workerName, payments, supplierName, batchLabel, eventLabel, facilities],
+    [workerName, payments, supplierName, batchLabel, eventLabel, facilities, planLevel],
   )
   const periodFilter = useFinancePeriod('month')
   const filteredExpenses = useMemo(
@@ -453,6 +470,11 @@ export function ExpensesTab({
     return [...byCategory.entries()].sort(([, a], [, b]) => b - a)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filteredExpenses, payments])
+  const expenseRows = (rows: Expense[], amount: (expense: Expense) => number = (e) => e.amount) =>
+    rows.slice(0, 6).map((expense) => ({
+      label: expense.description || EXPENSE_CATEGORY_LABEL[expense.category] || 'Gasto',
+      value: `${fmtDate(expense.date)} · ${supplierName.get(expense.supplier ?? '') || workerName.get(expense.worker ?? '') || 'Sin tercero'} · ${fmtMoney(amount(expense))}`,
+    }))
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -494,7 +516,7 @@ export function ExpensesTab({
                 open={openCards}
                 label="Por categoría"
                 max={4}
-                empty={<KpiEmpty>Sin gastos {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ningún gasto registrado {inPeriod}</KpiEmpty>}
                 items={expensesByCategory.map(([category, amount]) => ({
                   key: category,
                   label: category,
@@ -503,6 +525,20 @@ export function ExpensesTab({
                   icon: <Icon name="receipt" size={15} />,
                   chipClass: 'bg-destructive-100 text-destructive-900',
                   barClass: 'bg-destructive',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Registros: ${category}`}
+                      rows={expenseRows(
+                        filteredExpenses
+                          .filter(
+                            (expense) =>
+                              (EXPENSE_CATEGORY_LABEL[expense.category] ?? expense.category) ===
+                              category,
+                          )
+                          .sort((a, b) => b.amount - a.amount),
+                      )}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('gastos-tab-total', 'semilla')]} />
@@ -521,7 +557,7 @@ export function ExpensesTab({
               <KpiDistribution
                 open={openCards}
                 label="Estado de pago"
-                empty={<KpiEmpty>Sin gastos {inPeriod}</KpiEmpty>}
+                empty={<KpiEmpty>Ningún gasto registrado {inPeriod}</KpiEmpty>}
                 items={[
                   {
                     key: 'paid',
@@ -531,6 +567,15 @@ export function ExpensesTab({
                     icon: <Icon name="circle-check" size={15} />,
                     chipClass: 'bg-success-100 text-success-foreground',
                     barClass: 'bg-success',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Gastos pagados"
+                        rows={expenseRows(
+                          filteredExpenses.filter((expense) => owedOf(expense) === 0),
+                          (expense) => expense.amount - owedOf(expense),
+                        )}
+                      />
+                    ),
                   },
                   {
                     key: 'owed',
@@ -540,6 +585,15 @@ export function ExpensesTab({
                     icon: <Icon name="clock" size={15} />,
                     chipClass: 'bg-warning-100 text-warning-foreground',
                     barClass: 'bg-warning',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Gastos con saldo pendiente"
+                        rows={expenseRows(
+                          filteredExpenses.filter((expense) => owedOf(expense) > 0),
+                          (expense) => owedOf(expense),
+                        )}
+                      />
+                    ),
                   },
                 ]}
               />
@@ -558,7 +612,7 @@ export function ExpensesTab({
                 open={openCards}
                 label="Pendiente por categoría"
                 max={4}
-                empty={<KpiEmpty>Sin saldos pendientes</KpiEmpty>}
+                empty={<KpiEmpty>Ningún gasto con saldo pendiente</KpiEmpty>}
                 items={owedByCategory.map(([category, amount]) => ({
                   key: category,
                   label: category,
@@ -567,6 +621,21 @@ export function ExpensesTab({
                   icon: <Icon name="clock" size={15} />,
                   chipClass: 'bg-warning-100 text-warning-foreground',
                   barClass: 'bg-warning',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Saldos pendientes: ${category}`}
+                      rows={expenseRows(
+                        filteredExpenses
+                          .filter(
+                            (expense) =>
+                              (EXPENSE_CATEGORY_LABEL[expense.category] ?? expense.category) ===
+                                category && owedOf(expense) > 0,
+                          )
+                          .sort((a, b) => owedOf(b) - owedOf(a)),
+                        (expense) => owedOf(expense),
+                      )}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={[explain('gastos-tab-por-pagar', 'semilla')]} />
@@ -583,11 +652,11 @@ export function ExpensesTab({
       />
       <div className="space-y-3">
         <ListPanelTitle
-          title={`Gastos ${suffix}`}
+          title={`Gastos registrados ${suffix}`}
           subtitle={
             filteredExpenses.length
               ? `${filteredExpenses.length} gasto(s) ${inPeriod} · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
-              : `Sin gastos ${inPeriod}. Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.`
+              : `Sin gastos registrados ${inPeriod}. Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.`
           }
         />
         <ListPanel
@@ -617,10 +686,10 @@ export function ExpensesTab({
           {filteredExpenses.length === 0 ? (
             <EmptyState
               icon="receipt"
-              title={`Sin gastos ${inPeriod}`}
+              title={`Sin gastos registrados ${inPeriod}`}
               description={
                 expenses.length === 0
-                  ? 'Agrega tu primer gasto para comenzar.'
+                  ? 'Agrega tu primer gasto registrado para comenzar.'
                   : 'No hay gastos registrados para el período seleccionado.'
               }
             />
@@ -633,7 +702,7 @@ export function ExpensesTab({
                 <tbody>
                   {pager.rows.map((e) => (
                     <DataRow key={e.id} lock={lockOf(e.facility)}>
-                      <td className={tdCls}>{fmtDate(e.date)}</td>
+                      <DateCell value={fmtDate(e.date)} className="text-foreground" />
                       <td className={cn(tdCls, 'whitespace-nowrap')}>{periodOf(e) || '-'}</td>
                       <td className={tdCls}>{EXPENSE_CATEGORY_LABEL[e.category] ?? e.category}</td>
                       <td className={cn(tdCls, 'font-medium')}>
@@ -643,18 +712,18 @@ export function ExpensesTab({
                       <td className={tdCls}>
                         {e.worker ? (workerName.get(e.worker) ?? '-') : '-'}
                       </td>
-                      <td className={tdCls}>
-                        {(e.supplier && supplierName.get(e.supplier)) || '-'}
-                      </td>
-                      <td className={cn(tdCls, 'font-mono text-xs')}>
+                      {planLevel !== 'semilla' && (
+                        <td className={tdCls}>
+                          {(e.supplier && supplierName.get(e.supplier)) || '-'}
+                        </td>
+                      )}
+                      <td className={cn(tdCls, 'font-mono text-xs text-muted-foreground')}>
                         {(e.batch && batchLabel.get(e.batch)) || '-'}
                       </td>
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                         {eventsOf(e) || '-'}
                       </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                        {fmtMoney(e.amount)}
-                      </td>
+                      <MoneyCell value={fmtMoney(e.amount)} tone="cost" />
                       <td className={cn(tdCls, 'text-right')}>
                         <BalanceCell
                           owed={owedOf(e)}
@@ -664,7 +733,7 @@ export function ExpensesTab({
                       </td>
                       <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
                       <CreatedAtCell value={e.createdAt} />
-                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{e.notes || '-'}</td>
+                      <NoteCell note={e.notes || null} maxWidthClass="max-w-[16rem]" />
                       <td className={tdCls}>
                         <RowActions
                           onEdit={

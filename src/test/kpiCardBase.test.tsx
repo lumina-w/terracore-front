@@ -13,22 +13,21 @@ describe('summary card base', () => {
     expect(screen.getByText('Nota')).toBeInTheDocument()
   })
 
-  it('draws no bar with bar={false} and shows the empty text with nothing to count', () => {
+  it('keeps the common bar and shows the empty text with nothing to count', () => {
     render(
       <KpiDistribution
-        bar={false}
         label="Chips"
         open
         empty="Sin datos"
         items={[{ key: 'a', label: 'A', count: 0 }]}
       />,
     )
-    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Chips' })).toBeInTheDocument()
     expect(screen.getByText('Sin datos')).toBeInTheDocument()
   })
 
   it('puts the phone tiles before the collapse toggle', () => {
-    render(
+    const { container } = render(
       <SummaryCards tiles={[{ value: 3, label: 'Total' }]}>
         {() => <div>tarjeta</div>}
       </SummaryCards>,
@@ -36,5 +35,17 @@ describe('summary card base', () => {
     expect(screen.getByText('Total')).toBeInTheDocument()
     // Closed by default, like every collapsible card.
     expect(screen.getByText('Ver resumen').closest('.max-md\\:hidden')).not.toBeNull()
+    const summary = container.firstElementChild
+    const tiles = summary?.children[0]
+    const cards = summary?.children[2]
+    expect(tiles).toHaveClass('columns-3', '-mb-2', 'gap-2', '[&>*]:break-inside-avoid')
+    expect(cards).toHaveClass(
+      'columns-2',
+      '-mb-2',
+      'gap-2',
+      '[&>*]:break-inside-avoid',
+      'md:gap-4',
+      'md:[&>*]:mb-4',
+    )
   })
 })

@@ -136,7 +136,8 @@ export function PhoneInput({
           'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
           'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
-          invalid && 'border-destructive',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           className,
         )}
       >
@@ -160,7 +161,8 @@ export function PhoneInput({
           'transition-[border-color,box-shadow] duration-[120ms]',
           'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
           'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
-          invalid && 'border-destructive',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           className,
         )}
       />

@@ -41,7 +41,7 @@ export function DetailFooter({
       {onDelete && <DeleteButton onClick={onDelete}>Eliminar</DeleteButton>}
       {single ? (
         <Button
-          variant={single.danger ? 'danger-solid' : 'primary'}
+          variant={single.variant ?? (single.danger ? 'danger-solid' : 'primary')}
           iconLeft={<Icon name={single.icon} size={16} />}
           onClick={single.onClick}
         >

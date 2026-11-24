@@ -26,7 +26,6 @@ import { buildAnimalSummary } from './animalSummary'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
-import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NumberInput } from '@/components/ui/number-input'
@@ -39,6 +38,7 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { PageHeader } from '@/components/molecules/page-header'
 import { Segmented, Segment } from '@/components/molecules/segmented'
@@ -51,18 +51,32 @@ import type { Usuario } from '@/features/usuarios/types'
 import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useInsumos } from '@/hooks/useInsumos'
-import { useFacilities } from '@/hooks/useFacilities'
-import { col, plainCol, searchRows, useTableControls } from '@/components/shared/useTableControls'
+import { useActiveFacility } from '@/context/facility-context'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
+import { fromBackend as animalFromRow } from '@/features/animales/animalesService'
+import type { BackendAnimal } from '@/features/animales/types'
+import {
+  col,
+  notesCol,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import {
   ActionsCell,
   ColumnHeads,
   CreatedAtCell,
   DataHead,
   DataRow,
+  DateCell,
   IdCell,
   DataTable,
+  MoneyCell,
   NameCell,
-  RowAction,
+  NoteCell,
+  QtyCell,
+  RowActions,
   TD,
 } from '@/components/shared/DataTable'
 import { usePagination } from '@/hooks/usePagination'
@@ -86,11 +100,11 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
-import { ExportButton } from '@/components/shared/ExportButton'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { triggerDownload } from '@/lib/csv'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
+import { ExportConfirmModal } from '@/components/ExportConfirmModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
@@ -443,6 +457,7 @@ function HistorialTab({
   animals,
   vets,
   tabs,
+  actions,
   onEdit,
   onDelete,
   canWrite,
@@ -455,11 +470,16 @@ function HistorialTab({
   onPastDue,
   rowLock = () => null,
   onToast,
+  resetKey = 0,
+  exportRequestKey = 0,
+  onHasFilter,
+  onExportDisabledChange,
 }: {
   historial: VacunaRecord[]
   animals: AnimalSimple[]
   vets: Usuario[]
   tabs: React.ReactNode
+  actions?: React.ReactNode
   onEdit: (r: VacunaRecord) => void
   onDelete: (r: VacunaRecord) => void
   canWrite?: boolean
@@ -473,14 +493,21 @@ function HistorialTab({
   onPastDue?: () => void
   rowLock?: (r: VacunaRecord) => FacilityLock | null
   onToast?: (text: string, kind?: 'ok' | 'error') => void
+  resetKey?: number
+  exportRequestKey?: number
+  onHasFilter?: (active: boolean) => void
+  onExportDisabledChange?: (disabled: boolean) => void
 }) {
   const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
   const [q, setQ] = useState('')
+  const [eventType, setEventType] = useState<TipoEvento | 'all'>('all')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [exportBusy, setExportBusy] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
-  const { facilities } = useFacilities()
+  const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
+  const { facilities = [], facilityId } = useActiveFacility()
 
   const animalMap = useMemo(() => new Map(animals.map((a) => [a._uuid, a])), [animals])
   const vetMap = useMemo(() => new Map(vets.map((v) => [v._uuid, v.nombre])), [vets])
@@ -500,8 +527,19 @@ function HistorialTab({
   const withDose = (r: VacunaRecord) =>
     (r.tipo ?? 'vacunacion') in { vacunacion: 1, tratamiento: 1 }
 
+  // Historial shows historical events that occurred in the selected facility (`r.sede`),
+  // falling back to the animal's facility for legacy/offline records without `r.sede`.
+  const historialInFacility = useMemo(() => {
+    if (!facilityId) return historial
+    return historial.filter((r) => {
+      if (r.sede) return r.sede === facilityId
+      const a = animalMap.get(r.animalId)
+      return a?.sede === facilityId
+    })
+  }, [historial, facilityId, animalMap])
+
   const searched = useMemo(() => {
-    const rows = [...historial].sort((a, b) => b.aplicada.localeCompare(a.aplicada))
+    const rows = [...historialInFacility].sort((a, b) => b.aplicada.localeCompare(a.aplicada))
     if (!q) return rows
     const t = q.toLowerCase()
     return rows.filter((r) => {
@@ -512,7 +550,7 @@ function HistorialTab({
         a?.id.toLowerCase().includes(t)
       )
     })
-  }, [historial, q, animalMap])
+  }, [historialInFacility, q, animalMap])
 
   // The supply the event discounted from Insumos and how much of its stock unit it used.
   const { insumos } = useInsumos()
@@ -533,7 +571,7 @@ function HistorialTab({
     () =>
       orderByFieldKeys(
         [
-          col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
           col<VacunaRecord>({
             key: 'animal',
             label: 'Nombre / ID',
@@ -576,6 +614,7 @@ function HistorialTab({
             key: 'proxima',
             label: 'Próxima dosis',
             filter: 'date',
+            future: true,
             value: (r) => r.proxima || null,
           }),
           col<VacunaRecord>({
@@ -622,6 +661,7 @@ function HistorialTab({
             key: 'horas',
             label: 'Horas',
             filter: 'number',
+            format: 'hours',
             rangeDecimals: 2,
             value: (r) => r.horas ?? null,
           }),
@@ -645,11 +685,11 @@ function HistorialTab({
             format: 'money',
             value: (r) => r.total_cost ?? r.treatment_cost ?? null,
           }),
-          plainCol<VacunaRecord>('notas', 'Notas'),
+          notesCol<VacunaRecord>('notas', (r) => r.notas),
           col<VacunaRecord>({
             key: 'created_at',
             label: 'Fecha creación',
-            filter: 'text',
+            filter: 'date',
             value: (r) => r.createdAt ?? '',
           }),
           plainCol<VacunaRecord>('acciones', 'Acciones', 'right'),
@@ -660,18 +700,27 @@ function HistorialTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [animalMap, vetMap, sedeOf, supplyName],
   )
-  const table = useTableControls(searched, columns)
+  const typeFiltered = useMemo(
+    () =>
+      eventType === 'all'
+        ? searched
+        : searched.filter((record) => (record.tipo ?? 'vacunacion') === eventType),
+    [searched, eventType],
+  )
+  const table = useTableControls(typeFiltered, columns)
   const filtered = table.rows
-  const hasFilter = !!q || table.isDirty
+  const resetTable = table.reset
+  const hasFilter = !!q || eventType !== 'all' || table.isDirty
 
   useEffect(() => {
     setPage(1)
-  }, [q, table.filters])
+  }, [q, eventType, table.filters])
 
-  const clearAll = () => {
+  const clearAll = useCallback(() => {
     setQ('')
-    table.reset()
-  }
+    setEventType('all')
+    resetTable()
+  }, [resetTable])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const hasActions = canWrite || canDelete
@@ -682,43 +731,79 @@ function HistorialTab({
     pendiente: 'neutral',
   }
 
-  const exportButton = canExportCsv && (
-    <ExportButton
-      disabled={filtered.length === 0 || exportBusy}
-      onClick={async () => {
-        if (isBlocked) {
-          onBlocked?.()
-          return
-        }
-        if (isReadOnly) {
-          onPastDue?.()
-          return
-        }
-        if (!canExport) {
-          onToast?.(EXPORT_ROLE_BLOCKED_MSG, 'error')
-          return
-        }
-        // The server decides who needs approval: a Profesional or Enterprise
-        // admin is approved on the spot (`checkExportApproval`).
-        setExportBusy(true)
-        const { approved, id } = await checkExportApproval('salud')
-        setExportBusy(false)
-        if (!approved) {
-          setShowExportReq(true)
-          return
-        }
-        triggerDownload(
-          `salud_animal_${todayInBogota()}.csv`,
-          vacunasToCSV(filtered, animals, vets, facilityMap),
-        )
-        onToast?.(
-          `${filtered.length} ${filtered.length === 1 ? 'registro exportado' : 'registros exportados'} a CSV`,
-        )
-        logCsvActivity('exportacion', 'salud', filtered.length)
-        if (id) consumeExportApproval(id)
-      }}
-    />
-  )
+  const doExport = () => {
+    setExportBusy(true)
+    try {
+      triggerDownload(
+        `salud_animal_${todayInBogota()}.csv`,
+        vacunasToCSV(filtered, animals, vets, facilityMap),
+      )
+      onToast?.(
+        `${filtered.length} ${filtered.length === 1 ? 'registro exportado' : 'registros exportados'} a CSV`,
+      )
+      logCsvActivity('exportacion', 'salud', filtered.length)
+      if (exportApprovalId) consumeExportApproval(exportApprovalId)
+      setShowExportConfirm(false)
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  const exportCsv = useCallback(async () => {
+    if (filtered.length === 0 || exportBusy) return
+    if (isBlocked) {
+      onBlocked?.()
+      return
+    }
+    if (isReadOnly) {
+      onPastDue?.()
+      return
+    }
+    if (!canExport) {
+      onToast?.(EXPORT_ROLE_BLOCKED_MSG, 'error')
+      return
+    }
+    setExportBusy(true)
+    const { approved, id } = await checkExportApproval('salud')
+    setExportBusy(false)
+    if (!approved) {
+      setShowExportReq(true)
+      return
+    }
+    setExportApprovalId(id)
+    setShowExportConfirm(true)
+  }, [
+    animals,
+    canExport,
+    exportBusy,
+    facilityMap,
+    filtered,
+    isBlocked,
+    isReadOnly,
+    onBlocked,
+    onPastDue,
+    onToast,
+    vets,
+  ])
+
+  const exportRequestRef = useRef(exportRequestKey)
+  useEffect(() => {
+    if (exportRequestKey === exportRequestRef.current) return
+    exportRequestRef.current = exportRequestKey
+    void exportCsv()
+  }, [exportRequestKey, exportCsv])
+
+  useEffect(() => {
+    if (resetKey > 0) clearAll()
+  }, [resetKey, clearAll])
+
+  useEffect(() => {
+    onHasFilter?.(hasFilter)
+  }, [hasFilter, onHasFilter])
+
+  useEffect(() => {
+    onExportDisabledChange?.(!canExportCsv || filtered.length === 0 || exportBusy)
+  }, [canExportCsv, filtered.length, exportBusy, onExportDisabledChange])
 
   const noResults = (
     <EmptyState
@@ -731,6 +816,7 @@ function HistorialTab({
 
   return (
     <ListPanel
+      actions={actions}
       toolbar={
         <TabCardHeader
           tabs={tabs}
@@ -744,14 +830,35 @@ function HistorialTab({
           }
           right={
             <div className="flex items-center gap-2">
-              <ClearFiltersButton size="sm" disabled={!hasFilter} onClick={clearAll} />
-              {exportButton}
+              <ChipGroup
+                label="Tipo de evento"
+                className="hidden lg:flex"
+                all={{
+                  active: eventType === 'all',
+                  count: historialInFacility.length,
+                  onClick: () => setEventType('all'),
+                }}
+              >
+                {(Object.keys(TIPO_EVENTO_LABEL) as TipoEvento[]).map((type) => (
+                  <Chip
+                    key={type}
+                    active={eventType === type}
+                    count={
+                      historialInFacility.filter((record) => (record.tipo ?? 'vacunacion') === type)
+                        .length
+                    }
+                    onClick={() => setEventType(type)}
+                  >
+                    {TIPO_EVENTO_LABEL[type]}
+                  </Chip>
+                ))}
+              </ChipGroup>
             </div>
           }
         />
       }
       footer={
-        historial.length > 0 && (
+        historialInFacility.length > 0 && (
           <Pagination
             total={filtered.length}
             pageSize={pageSize}
@@ -762,7 +869,7 @@ function HistorialTab({
         )
       }
     >
-      {historial.length === 0 ? (
+      {historialInFacility.length === 0 ? (
         <EmptyState
           icon="syringe"
           title="Sin eventos registrados"
@@ -771,9 +878,9 @@ function HistorialTab({
       ) : (
         <>
           <p className="text-xs text-muted-foreground shrink-0 lg:px-4 lg:pt-3">
-            {filtered.length !== historial.length
-              ? `${filtered.length} de ${historial.length} registros`
-              : `${historial.length} ${historial.length === 1 ? 'registro' : 'registros'} en total`}
+            {filtered.length !== historialInFacility.length
+              ? `${filtered.length} de ${historialInFacility.length} registros`
+              : `${historialInFacility.length} ${historialInFacility.length === 1 ? 'registro' : 'registros'} en total`}
           </p>
 
           {/* Mobile cards */}
@@ -917,12 +1024,11 @@ function HistorialTab({
                 return (
                   <DataRow key={r._uuid} lock={rowLock(r)}>
                     <IdCell>{r.id || '-'}</IdCell>
-                    <td className={TD}>
-                      <p className="font-semibold text-foreground">{a?.nombre ?? '-'}</p>
-                      <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                        {a?.id ?? '-'}
-                      </p>
-                    </td>
+                    <NameCell
+                      icon={a ? <AnimalTypeIcon tipo={a.especie} /> : undefined}
+                      name={a?.nombre ?? '-'}
+                      code={a?.id ?? '-'}
+                    />
                     <td className={cn(TD, 'whitespace-nowrap')}>{tipoOf(r)}</td>
                     <td className={cn(TD, 'font-medium max-w-[260px]')}>
                       <span className="inline-flex items-center gap-0 break-words">
@@ -930,29 +1036,30 @@ function HistorialTab({
                         <DirtyIndicator isDirty={r._dirty} />
                       </span>
                     </td>
-                    <td className={cn(TD, 'whitespace-nowrap')}>{fmtDateTime(r.aplicada)}</td>
+                    <DateCell value={fmtDateTime(r.aplicada)} className="text-foreground" />
                     <td className={cn(TD, 'whitespace-nowrap')}>{sedeOf(r) || '-'}</td>
                     <td className={cn(TD, 'whitespace-nowrap')}>{r.ubicacion || '-'}</td>
-                    <td className={cn(TD, 'whitespace-nowrap')}>
-                      <span
-                        className={cn(
-                          proxRel?.kind === 'overdue' && 'text-destructive-700 font-semibold',
-                          (proxRel?.kind === 'today' || proxRel?.kind === 'tomorrow') &&
-                            'text-warning-700 font-semibold',
-                        )}
-                      >
-                        {fmtDate(r.proxima)}
-                        {r.proxima && r.proximaHora ? ` ${r.proximaHora}` : ''}
-                        {proxRel && (
-                          <span className="block text-[10px] font-normal opacity-70">
-                            {proxRel.text}
-                          </span>
-                        )}
-                      </span>
-                    </td>
-                    <td className={cn(TD, 'whitespace-nowrap')}>
-                      {dose ? `${fmtQty(r.dosis)} ${r.unidad}` : '-'}
-                    </td>
+                    <DateCell
+                      value={
+                        <>
+                          {fmtDate(r.proxima)}
+                          {r.proxima && r.proximaHora ? ` ${r.proximaHora}` : ''}
+                        </>
+                      }
+                      tone={
+                        proxRel?.kind === 'overdue'
+                          ? 'danger'
+                          : proxRel?.kind === 'today' || proxRel?.kind === 'tomorrow'
+                            ? 'warning'
+                            : 'default'
+                      }
+                      subtext={proxRel?.text}
+                      className={proxRel ? undefined : 'text-foreground'}
+                    />
+                    <QtyCell
+                      value={dose ? fmtQty(r.dosis) : '-'}
+                      unit={dose ? r.unidad : undefined}
+                    />
                     <td className={cn(TD, 'text-muted-foreground')}>{suppliedOf(r) || '-'}</td>
                     <td className={cn(TD, 'font-mono text-xs text-muted-foreground')}>
                       {r.lote || '-'}
@@ -970,41 +1077,20 @@ function HistorialTab({
                     <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                       {vetMap.get(r.veterinario) ?? '-'}
                     </td>
-                    <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                      {r.horas == null ? '-' : r.horas}
-                    </td>
+                    <QtyCell value={r.horas == null ? '-' : r.horas} tone="muted" />
                     <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                       {(r.aplicadaPor && vetMap.get(r.aplicadaPor)) || '-'}
                     </td>
-                    <td className={cn(TD, 'text-right whitespace-nowrap text-muted-foreground')}>
-                      {fmtCOP(r.treatment_cost)}
-                    </td>
-                    <td className={cn(TD, 'text-right whitespace-nowrap')}>
-                      {fmtCOP(r.total_cost ?? r.treatment_cost)}
-                    </td>
+                    <MoneyCell value={fmtCOP(r.treatment_cost)} tone="cost" />
+                    <MoneyCell value={fmtCOP(r.total_cost ?? r.treatment_cost)} tone="cost" />
                     <CreatedAtCell value={r.createdAt} />
-                    <td className={cn(TD, 'text-muted-foreground max-w-[240px] break-words')}>
-                      {r.notas || '-'}
-                    </td>
+                    <NoteCell note={r.notas || null} maxWidthClass="max-w-[240px]" />
                     {hasActions && (
                       <ActionsCell>
-                        {canWrite && (
-                          <RowAction
-                            icon="pencil"
-                            label="Editar"
-                            title="Editar"
-                            onClick={() => onEdit(r)}
-                          />
-                        )}
-                        {canDelete && (
-                          <RowAction
-                            icon="trash-2"
-                            danger
-                            label="Eliminar"
-                            title="Eliminar"
-                            onClick={() => onDelete(r)}
-                          />
-                        )}
+                        <RowActions
+                          edit={canWrite ? () => onEdit(r) : undefined}
+                          remove={canDelete ? () => onDelete(r) : undefined}
+                        />
                       </ActionsCell>
                     )}
                   </DataRow>
@@ -1020,6 +1106,15 @@ function HistorialTab({
           module="salud"
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
+        />
+      )}
+      {showExportConfirm && (
+        <ExportConfirmModal
+          module="salud"
+          rowCount={filtered.length}
+          busy={exportBusy}
+          onClose={() => setShowExportConfirm(false)}
+          onConfirm={doExport}
         />
       )}
     </ListPanel>
@@ -1048,6 +1143,7 @@ function PorAnimalTab({
   canWrite,
   onDetail,
   tabs,
+  actions,
   resetKey = 0,
   onHasFilter,
 }: {
@@ -1059,11 +1155,13 @@ function PorAnimalTab({
   canWrite?: boolean
   onDetail: (a: AnimalSimple) => void
   tabs: React.ReactNode
+  actions?: React.ReactNode
   /** Bumped by the page header's Limpiar filtros: clears this tab's search and filters. */
   resetKey?: number
   onHasFilter?: (active: boolean) => void
 }) {
   const [q, setQ] = useState('')
+  const [healthFilter, setHealthFilter] = useState<'all' | 'expired' | 'due' | 'current'>('all')
 
   const base = useMemo(() => animals.filter((a) => a.estado !== 'Fallecido'), [animals])
   const vetMap = useMemo(() => new Map(vets.map((v) => [v._uuid, v.nombre])), [vets])
@@ -1116,6 +1214,7 @@ function PorAnimalTab({
         label: 'Próxima dosis',
         filter: 'date',
         sortFirst: 'asc',
+        future: true,
         value: (a) => sum(a).proxima ?? '',
       }),
       col<AnimalSimple>({
@@ -1124,19 +1223,31 @@ function PorAnimalTab({
         filter: 'list',
         value: (a) => sum(a).responsable,
       }),
-      plainCol<AnimalSimple>('notas', 'Notas'),
+      notesCol<AnimalSimple>('notas', (a) => sum(a).notas),
       plainCol<AnimalSimple>('acciones', 'Acciones', 'right'),
     ]
   }, [summaries])
 
   const searched = useMemo(() => searchRows(base, q, (a) => [a.nombre, a.id, a.especie]), [base, q])
-  const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
-  const pager = usePagination(table.rows, [q, table.filters])
-  const hasFilter = !!q || table.isDirty
+  const healthFiltered = useMemo(
+    () =>
+      searched.filter((animal) => {
+        const summary = summaries.get(animal._uuid)!
+        if (healthFilter === 'expired') return summary.hasExpired
+        if (healthFilter === 'due') return !summary.hasExpired && summary.hasDueSoon
+        if (healthFilter === 'current') return !summary.hasExpired && !summary.hasDueSoon
+        return true
+      }),
+    [searched, summaries, healthFilter],
+  )
+  const table = useTableControls(healthFiltered, columns, {}, { key: 'nombre', dir: 'asc' })
+  const pager = usePagination(table.rows, [q, healthFilter, table.filters])
+  const hasFilter = !!q || healthFilter !== 'all' || table.isDirty
   const resetTable = table.reset
 
   const clearFilters = useCallback(() => {
     setQ('')
+    setHealthFilter('all')
     resetTable()
   }, [resetTable])
 
@@ -1162,6 +1273,7 @@ function PorAnimalTab({
 
   return (
     <ListPanel
+      actions={actions}
       toolbar={
         <TabCardHeader
           tabs={tabs}
@@ -1172,6 +1284,47 @@ function PorAnimalTab({
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+          }
+          right={
+            <ChipGroup
+              label="Estado de dosis"
+              className="hidden lg:flex"
+              all={{
+                active: healthFilter === 'all',
+                count: base.length,
+                onClick: () => setHealthFilter('all'),
+              }}
+            >
+              <Chip
+                active={healthFilter === 'expired'}
+                count={[...summaries.values()].filter((summary) => summary.hasExpired).length}
+                onClick={() => setHealthFilter('expired')}
+              >
+                Con dosis vencida
+              </Chip>
+              <Chip
+                active={healthFilter === 'due'}
+                count={
+                  [...summaries.values()].filter(
+                    (summary) => !summary.hasExpired && summary.hasDueSoon,
+                  ).length
+                }
+                onClick={() => setHealthFilter('due')}
+              >
+                Próxima dosis en 30 días
+              </Chip>
+              <Chip
+                active={healthFilter === 'current'}
+                count={
+                  [...summaries.values()].filter(
+                    (summary) => !summary.hasExpired && !summary.hasDueSoon,
+                  ).length
+                }
+                onClick={() => setHealthFilter('current')}
+              >
+                Al día
+              </Chip>
+            </ChipGroup>
           }
         />
       }
@@ -1274,45 +1427,37 @@ function PorAnimalTab({
                   onOpen={() => onDetail(a)}
                 />
                 <td className={TD}>
-                  <p>{a.especie}</p>
-                  <p className="text-xs text-muted-foreground font-mono mt-0.5">{a.id}</p>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <span>{a.especie}</span>
+                    <span className="text-xs text-muted-foreground font-mono">{a.id}</span>
+                  </div>
                 </td>
-                <td className={TD}>{a.raza || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{a.raza || '-'}</td>
                 <td className={TD}>
                   <AnimalStateBadge estado={a.estado} />
                 </td>
-                <td className={cn(TD, 'text-right font-semibold')}>{s.aplicadas}</td>
-                <td
-                  className={cn(
-                    TD,
-                    'text-right font-semibold',
-                    s.vencidas > 0 && 'text-destructive-700',
-                  )}
-                >
-                  {s.vencidas}
-                </td>
+                <QtyCell value={s.aplicadas} tone="strong" />
+                <QtyCell value={s.vencidas} tone={s.vencidas > 0 ? 'danger' : 'strong'} />
                 <td className={TD}>{s.proximaVacuna || '-'}</td>
-                <td className={cn(TD, 'whitespace-nowrap')}>
-                  <span
-                    className={cn(
-                      s.hasExpired && 'text-destructive-700 font-semibold',
-                      s.hasDueSoon && 'text-warning-700 font-semibold',
-                    )}
-                  >
-                    {fmtDate(s.proxima ?? '')}
-                  </span>
-                </td>
+                <DateCell
+                  value={fmtDate(s.proxima ?? '')}
+                  tone={s.hasExpired ? 'danger' : s.hasDueSoon ? 'warning' : 'default'}
+                  className={!s.hasExpired && !s.hasDueSoon ? 'text-foreground' : undefined}
+                />
                 <td className={TD}>{s.responsable || '-'}</td>
-                <td className={cn(TD, 'text-muted-foreground max-w-[240px]')}>
-                  {s.notas ? <ExpandableNote note={s.notas} /> : '-'}
-                </td>
+                <NoteCell note={s.notas || null} maxWidthClass="max-w-[240px]" />
                 {canWrite && (
                   <ActionsCell>
-                    <RowAction
-                      icon="syringe"
-                      label="Agregar vacuna"
-                      title="Agregar vacuna"
-                      onClick={() => onNew(a._uuid)}
+                    <RowActions
+                      extra={[
+                        {
+                          key: 'vaccinate',
+                          icon: 'syringe',
+                          label: 'Agregar vacuna',
+                          title: 'Agregar vacuna',
+                          onClick: () => onNew(a._uuid),
+                        },
+                      ]}
                     />
                   </ActionsCell>
                 )}
@@ -1483,7 +1628,7 @@ function VacunaForm({
   )
   const initialRef = useRef(d)
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
-  const { facilities } = useFacilities()
+  const { facilities = [] } = useActiveFacility()
   const isOnline = useOnlineStatus()
   const place = useEventPlace(d.animalId, d.aplicada, animals, isOnline, initial)
   const sedeName = place.sede
@@ -1495,8 +1640,13 @@ function VacunaForm({
   const isVac = d.tipo === 'vacunacion'
   const isTrat = d.tipo === 'tratamiento'
   const withProduct = isVac || isTrat
-  const vacunaInsumos = insumos.filter((i) => i.categoria === 'Vacuna' && i.cantidad > 0)
-  const medInsumos = insumos.filter((i) => i.categoria === 'Medicamento')
+  const selectedAnimalFacility =
+    place.sede || animals.find((a) => a._uuid === d.animalId)?.sede || null
+  const scopedInsumos = selectedAnimalFacility
+    ? insumos.filter((i) => !i.facility || i.facility === selectedAnimalFacility)
+    : insumos
+  const vacunaInsumos = scopedInsumos.filter((i) => i.categoria === 'Vacuna' && i.cantidad > 0)
+  const medInsumos = scopedInsumos.filter((i) => i.categoria === 'Medicamento')
   const matchedVacInsumo = vacunaInsumos.find((i) => i.nombre === d.vacuna) ?? null
   // The product supply the dose comes out of: the Vacuna named like the vaccine,
   // or the medication picked for a treatment.
@@ -1620,7 +1770,7 @@ function VacunaForm({
         {(() => {
           const sort = (arr: { label: string; value: string; sub?: string }[]) =>
             [...arr].sort((a, b) => a.label.localeCompare(b.label, 'es'))
-          const supplyInsumos = insumos.filter((i) => i.categoria === 'Medicamento')
+          const supplyInsumos = scopedInsumos.filter((i) => i.categoria === 'Medicamento')
           const vacunaOptions = sort([
             ...vacunaInsumos.map((i) => ({
               value: i.nombre,
@@ -2208,7 +2358,7 @@ function VacunaForm({
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv, csvExportLocked } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -2240,8 +2390,21 @@ function SaludContent() {
   useEffect(() => {
     loadAnimales('')
   }, [loadAnimales])
+  // Unscoped animals from Dexie so Historial can still resolve the name/code of an
+  // animal that had a health event in this facility and was later rotated to another.
+  const allDbAnimals = useLiveQuery(() => db.animals.filter((r) => !r.deleted_at).toArray(), [])
   const { insumos } = useInsumos()
-  const animales: AnimalSimple[] = animalesRaw.map((a) => ({
+  const toSimple = (a: {
+    _uuid: string
+    id: string
+    nombre: string
+    tipo: string
+    raza: string
+    salud: string
+    facility?: string | null
+    ubicacion: string
+    exited_at?: string | null
+  }): AnimalSimple => ({
     _uuid: a._uuid,
     id: a.id,
     nombre: a.nombre,
@@ -2251,7 +2414,18 @@ function SaludContent() {
     sede: a.facility ?? null,
     ubicacion: a.ubicacion,
     salida: a.exited_at ?? null,
-  }))
+  })
+  const animales: AnimalSimple[] = animalesRaw.map(toSimple)
+  const allAnimales: AnimalSimple[] = useMemo(() => {
+    if (!allDbAnimals || allDbAnimals.length === 0) return animales
+    const byId = new Map(animales.map((a) => [a._uuid, a]))
+    for (const raw of allDbAnimals) {
+      const mapped = toSimple(animalFromRow(raw as unknown as BackendAnimal))
+      if (!byId.has(mapped._uuid)) byId.set(mapped._uuid, mapped)
+    }
+    return [...byId.values()]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allDbAnimals, animalesRaw])
 
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
@@ -2267,18 +2441,41 @@ function SaludContent() {
   const [porAnimalReset, setPorAnimalReset] = useState(0)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [porAnimalFiltered, setPorAnimalFiltered] = useState(false)
+  const [historialReset, setHistorialReset] = useState(0)
+  const [historialExportRequest, setHistorialExportRequest] = useState(0)
+  const [historialFiltered, setHistorialFiltered] = useState(false)
+  const [historialExportDisabled, setHistorialExportDisabled] = useState(true)
   const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [detailAnimal, setDetailAnimal] = useState<AnimalSimple | null>(null)
-  // "Ver en Salud animal" from the Panel: this animal's info opens on arrival.
-  const arrival = useOpenOnArrival<{ animalId: string }>()
+  // Arrival from Panel ("Ver en Salud animal") or Animales ("Ir a vacuna pendiente" / "Registrar vacuna").
+  const arrival = useOpenOnArrival<{
+    animalId: string
+    action?: 'new' | 'pending'
+    vaccineId?: string
+  }>()
   const arrivalShown = useRef(false)
   useEffect(() => {
-    if (!arrival || arrivalShown.current) return
+    if (!arrival || arrivalShown.current || loading) return
     const animal = animales.find((a) => a._uuid === arrival.animalId)
     if (!animal) return
     arrivalShown.current = true
+    if (arrival.action === 'new') {
+      guard(() => setModal({ kind: 'new', animalId: animal._uuid }))
+      return
+    }
+    if (arrival.action === 'pending') {
+      const pending =
+        (arrival.vaccineId ? data.find((r) => r._uuid === arrival.vaccineId) : undefined) ??
+        data
+          .filter((r) => r.animalId === animal._uuid && isNextDoseAlert(r))
+          .sort((a, b) => a.proxima.localeCompare(b.proxima))[0]
+      if (pending) {
+        guard(() => setModal({ kind: 'edit', row: pending }))
+        return
+      }
+    }
     setDetailAnimal(animal)
-  }, [arrival, animales])
+  }, [arrival, animales, data, loading])
   const showToast = useToast()
   const importRows = useCsvImport<VacunaImportRow>({
     module: 'salud',
@@ -2291,7 +2488,7 @@ function SaludContent() {
 
   const lockOf = useFacilityLock()
   const rowLock = (r: VacunaRecord) =>
-    lockOf(animalesRaw.find((a) => a._uuid === r.animalId)?.facility)
+    lockOf(r.sede ?? allAnimales.find((a) => a._uuid === r.animalId)?.sede)
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   if (loading) return <PageSkeleton label="Cargando salud animal…" cards={3} />
@@ -2333,23 +2530,6 @@ function SaludContent() {
       <PageHeader
         title="Salud y sanidad animal"
         subtitle="Vacunaciones, tratamientos, revisiones y cambios de estado de cada animal. El calendario te muestra las próximas dosis y, si el registro usa un insumo, la cantidad se descuenta del inventario."
-        actions={
-          <ModuleActions
-            actionsVisible={tab === 'por-animal'}
-            onClearFilters={() => setPorAnimalReset((k) => k + 1)}
-            hasActiveFilter={porAnimalFiltered}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            createLabel="Agregar vacuna"
-            createIcon="syringe"
-            createRequirement="vet"
-            createMissing={vetsLoaded && vets.length === 0}
-            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-          />
-        }
       />
 
       <HealthSummaryCards historial={data} animals={animales} />
@@ -2371,8 +2551,17 @@ function SaludContent() {
           {tab === 'historial' && (
             <HistorialTab
               tabs={tabsEl}
+              actions={
+                <ModuleActions
+                  onClearFilters={() => setHistorialReset((k) => k + 1)}
+                  hasActiveFilter={historialFiltered}
+                  exportLocked={csvExportLocked}
+                  onExport={canExportCsv ? () => setHistorialExportRequest((k) => k + 1) : undefined}
+                  exportDisabled={historialExportDisabled}
+                />
+              }
               historial={data}
-              animals={animales}
+              animals={allAnimales}
               vets={vets}
               onEdit={(row) => guard(() => setModal({ kind: 'edit', row }))}
               onDelete={(row) => guard(() => setModal({ kind: 'delete', row }))}
@@ -2384,12 +2573,33 @@ function SaludContent() {
               isBlocked={isBlocked}
               isReadOnly={isReadOnly}
               onBlocked={() => setBlockModal(true)}
+              onPastDue={() => setPastDueModal(true)}
               onToast={showToast}
+              resetKey={historialReset}
+              exportRequestKey={historialExportRequest}
+              onHasFilter={setHistorialFiltered}
+              onExportDisabledChange={setHistorialExportDisabled}
             />
           )}
           {tab === 'por-animal' && (
             <PorAnimalTab
               tabs={tabsEl}
+              actions={
+                <ModuleActions
+                  onClearFilters={() => setPorAnimalReset((k) => k + 1)}
+                  hasActiveFilter={porAnimalFiltered}
+                  onImport={
+                    canImport && canImportCsv
+                      ? () => guard(() => setModal({ kind: 'import' }))
+                      : undefined
+                  }
+                  createLabel="Agregar vacuna"
+                  createIcon="syringe"
+                  createRequirement="vet"
+                  createMissing={vetsLoaded && vets.length === 0}
+                  onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
+                />
+              }
               resetKey={porAnimalReset}
               onHasFilter={setPorAnimalFiltered}
               historial={data}
@@ -2554,18 +2764,32 @@ function SaludContent() {
           return (
             <AnimalDetailModal
               animal={fullAnimal}
+              motherName={
+                fullAnimal.madre
+                  ? animalesRaw.find((a) => a._uuid === fullAnimal.madre)?.nombre
+                  : undefined
+              }
+              motherId={
+                fullAnimal.madre
+                  ? animalesRaw.find((a) => a._uuid === fullAnimal.madre)?.id
+                  : undefined
+              }
               isOpen={!!detailAnimal}
               onClose={() => setDetailAnimal(null)}
-              moreActions={
+              onGoToPendingVaccine={
                 canWrite
-                  ? [
-                      {
-                        label: 'Agregar vacuna',
-                        icon: 'syringe',
-                        onClick: () =>
-                          guard(() => setModal({ kind: 'new', animalId: detailAnimal._uuid })),
-                      },
-                    ]
+                  ? (vaccine) => {
+                      setDetailAnimal(null)
+                      guard(() => setModal({ kind: 'edit', row: vaccine }))
+                    }
+                  : undefined
+              }
+              onRegisterVaccine={
+                canWrite
+                  ? () => {
+                      setDetailAnimal(null)
+                      guard(() => setModal({ kind: 'new', animalId: detailAnimal._uuid }))
+                    }
                   : undefined
               }
             />

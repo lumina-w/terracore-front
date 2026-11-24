@@ -1,15 +1,18 @@
 import { commaDecimal } from '@/components/shared/importCommon'
 import { useInitialSearch } from '@/hooks/useInitialSearch'
-import { useState, useMemo, useEffect, useRef } from 'react'
-import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
+import { FormGrid } from '@/components/molecules/form-grid'
+import { useCallback, useState, useMemo, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { HistoryNotice } from '@/components/shared/HistoryNotice'
+import { ListPanel, ListPanelFooter, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
-import { PageSkeleton } from '@/components/ui/skeleton'
+import { PageSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { HerramientasImportModal } from './herramientasImport'
 import {
   TOOL_FIELD_ORDER,
-  TOOL_IMPORT_HEADERS,
+  TOOL_EXPORT_HEADERS,
   TOOL_NOTES_MAX,
   DUPLICATE_TOOL_CODE_MSG,
   type ToolFieldKey,
@@ -17,6 +20,7 @@ import {
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { facilityFieldState } from '@/lib/facilityField'
 import { FormFacility, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import { ModalOverlay } from '@/components/molecules/modal-shell'
 import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { matchesIdFormat } from '@/components/shared/importCommon'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
@@ -27,6 +31,7 @@ import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
+import { ExportConfirmModal } from '@/components/ExportConfirmModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
@@ -42,6 +47,7 @@ import { SummaryCards } from '@/components/molecules/summary-cards'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Chip, ChipGroup } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
@@ -53,8 +59,9 @@ import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
+import { Segmented, Segment } from '@/components/molecules/segmented'
+import { useTabActions } from '@/hooks/useTabActions'
 import { cn } from '@/lib/utils'
-import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import {
   ActionsCell,
@@ -63,9 +70,12 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
   IdCell,
+  MoneyCell,
   NameCell,
-  RowAction,
+  NoteCell,
+  RowActions,
   SelectAllTh,
   SelectCell,
   TD,
@@ -73,6 +83,7 @@ import {
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -86,7 +97,11 @@ import {
   InfoGrid,
   InfoTile,
 } from '@/components/molecules/detail-modal'
-import { useToolMaintenances } from '@/hooks/useToolMaintenances'
+import {
+  useAllToolMaintenances,
+  useToolMaintenances,
+  type ToolMaintenance,
+} from '@/hooks/useToolMaintenances'
 import { useToast } from '@/hooks/useToast'
 import { useCsvImport } from '@/hooks/useCsvImport'
 import { useModalHistory } from '@/hooks/useModalHistory'
@@ -121,7 +136,7 @@ function csvEscape(v: unknown) {
 
 /** Same columns as the import template, so an exported file imports back. */
 function toCSV(rows: Herramienta[], facilityName: (id?: string | null) => string) {
-  const head = TOOL_IMPORT_HEADERS.join(',')
+  const head = TOOL_EXPORT_HEADERS.join(',')
   const body = rows
     .map((r) =>
       [
@@ -133,6 +148,10 @@ function toCSV(rows: Herramienta[], facilityName: (id?: string | null) => string
         commaDecimal(r.maintenance_cost),
         facilityName(r.facility),
         r.notas,
+        r.motivoSalida ?? '',
+        r.fechaSalida ?? '',
+        commaDecimal(r.valorVenta),
+        r.notaSalida ?? '',
       ]
         .map(csvEscape)
         .join(','),
@@ -224,6 +243,10 @@ type HerramientaDraft = {
   notas: string
   purchase_cost: string
   maintenance_cost: string
+  motivoSalida: string
+  fechaSalida: string
+  valorVenta: string
+  notaSalida: string
 }
 
 function HerramientaForm({
@@ -251,6 +274,10 @@ function HerramientaForm({
           facility: initial.facility ?? facilityState.defaultId,
           purchase_cost: String(initial.purchase_cost ?? ''),
           maintenance_cost: String(initial.maintenance_cost ?? ''),
+          motivoSalida: initial.motivoSalida ?? '',
+          fechaSalida: initial.fechaSalida ?? '',
+          valorVenta: initial.valorVenta == null ? '' : String(initial.valorVenta),
+          notaSalida: initial.notaSalida ?? '',
         }
       : {
           id: '',
@@ -261,6 +288,10 @@ function HerramientaForm({
           notas: '',
           purchase_cost: '',
           maintenance_cost: '',
+          motivoSalida: '',
+          fechaSalida: '',
+          valorVenta: '',
+          notaSalida: '',
         },
   )
   const initialRef = useRef(d)
@@ -281,7 +312,8 @@ function HerramientaForm({
     d.nombre.trim() &&
     d.ultimoMantenimiento &&
     d.purchase_cost !== '' &&
-    d.maintenance_cost !== ''
+    d.maintenance_cost !== '' &&
+    (!d.motivoSalida || (d.fechaSalida && (d.motivoSalida !== 'venta' || d.valorVenta !== '')))
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   return (
@@ -303,6 +335,10 @@ function HerramientaForm({
                 facility: d.facility || undefined,
                 purchase_cost: d.purchase_cost === '' ? null : Number(d.purchase_cost),
                 maintenance_cost: d.maintenance_cost === '' ? null : Number(d.maintenance_cost),
+                motivoSalida: (d.motivoSalida || null) as Herramienta['motivoSalida'],
+                fechaSalida: d.fechaSalida || null,
+                valorVenta: d.valorVenta === '' ? null : Number(d.valorVenta),
+                notaSalida: d.notaSalida,
               })
             }
           />
@@ -396,6 +432,55 @@ function HerramientaForm({
           />
         ),
       })}
+      {initial && (
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="mb-3 text-sm font-semibold">Salida de la herramienta</p>
+          <FormGrid>
+            <FormField id="tool-exit-reason" label="Motivo" optional>
+              <CustomSelect
+                id="tool-exit-reason"
+                value={d.motivoSalida}
+                options={[
+                  { value: '', label: 'Sin salida' },
+                  { value: 'venta', label: 'Venta' },
+                  { value: 'baja', label: 'Baja' },
+                  { value: 'otro', label: 'Otro' },
+                ]}
+                onChange={(v) => set('motivoSalida', v)}
+              />
+            </FormField>
+            {d.motivoSalida && (
+              <FormField id="tool-exit-date" label="Fecha de salida" required>
+                <DatePickerInput
+                  id="tool-exit-date"
+                  value={d.fechaSalida}
+                  onChange={(v) => set('fechaSalida', v)}
+                  max={TODAY}
+                />
+              </FormField>
+            )}
+            {d.motivoSalida === 'venta' && (
+              <FormField id="tool-sale-value" label="Valor de venta" required>
+                <NumberInput
+                  id="tool-sale-value"
+                  prefix="$"
+                  value={d.valorVenta}
+                  onValueChange={(v) => set('valorVenta', v)}
+                />
+              </FormField>
+            )}
+          </FormGrid>
+          {d.motivoSalida && (
+            <NotesField
+              id="tool-exit-note"
+              placeholder="Motivo o nota de salida…"
+              maxLength={TOOL_NOTES_MAX}
+              value={d.notaSalida}
+              onChange={(v) => set('notaSalida', v)}
+            />
+          )}
+        </div>
+      )}
     </FormModal>
   )
 }
@@ -589,7 +674,7 @@ function ToolDetailModal({
 }) {
   return (
     <DetailModal
-      icon={<ToolTypeIcon size={48} />}
+      icon={<ToolTypeIcon name={tool.nombre} size={48} />}
       title={tool.nombre}
       meta={tool.id}
       badge={<CondicionBadge value={tool.condicion} />}
@@ -623,6 +708,306 @@ function ToolDetailModal({
   )
 }
 
+// ── MantenimientosTab ──────────────────────────────────────────────────────
+type GlobalToolMaintenance = ToolMaintenance & {
+  toolObj: Herramienta
+  toolName: string
+  toolCode: string
+  sede: string
+}
+
+type MaintenanceTabState = {
+  hasFilter: boolean
+  clear: () => void
+  exportCsv: () => void
+  exportDisabled: boolean
+}
+
+function MantenimientosTab({
+  tools,
+  facilityName,
+  canDelete,
+  guard,
+  onOpenTool,
+  onStateChange,
+}: {
+  tools: Herramienta[]
+  facilityName: (id?: string | null) => string | null
+  canDelete: boolean
+  guard: (action: () => void) => void
+  onOpenTool: (tool: Herramienta) => void
+  onStateChange: (state: MaintenanceTabState | null) => void
+}) {
+  const { maintenances: allMaintenances, loading, remove } = useAllToolMaintenances()
+  const showToast = useToast()
+
+  const toolById = useMemo(() => new Map(tools.map((t) => [t._uuid, t])), [tools])
+
+  const scopedRows = useMemo<GlobalToolMaintenance[]>(() => {
+    const out: GlobalToolMaintenance[] = []
+    for (const m of allMaintenances) {
+      const t = toolById.get(m.tool)
+      if (!t) continue
+      out.push({
+        ...m,
+        toolObj: t,
+        toolName: t.nombre,
+        toolCode: t.id,
+        sede: facilityName(t.facility) ?? '',
+      })
+    }
+    return out
+  }, [allMaintenances, toolById, facilityName])
+
+  const columns = useMemo(
+    () => [
+      col<GlobalToolMaintenance>({
+        key: 'herramienta',
+        label: 'Herramienta / ID',
+        filter: 'list',
+        value: (r) => r.toolName,
+        tabs: [
+          { key: 'nombre', label: 'Herramienta', value: (r) => r.toolName },
+          { key: 'id', label: 'ID', value: (r) => r.toolCode },
+        ],
+      }),
+      col<GlobalToolMaintenance>({
+        key: 'fecha',
+        label: 'Fecha',
+        filter: 'date',
+        maxDate: TODAY,
+        value: (r) => r.date,
+      }),
+      col<GlobalToolMaintenance>({
+        key: 'costo',
+        label: 'Costo',
+        filter: 'number',
+        format: 'money',
+        value: (r) => r.cost,
+      }),
+      col<GlobalToolMaintenance>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (r) => r.sede,
+      }),
+      col<GlobalToolMaintenance>({
+        key: 'usuario',
+        label: 'Responsable',
+        filter: 'list',
+        value: (r) => r.createdByName ?? '',
+      }),
+      col<GlobalToolMaintenance>({
+        key: 'created_at',
+        label: 'Fecha creación',
+        filter: 'date',
+        value: (m) => m.createdAt,
+      }),
+      notesCol<GlobalToolMaintenance>('notas', (m) => m.notes),
+      plainCol<GlobalToolMaintenance>('acciones', 'Acciones', 'right'),
+    ],
+    [],
+  )
+
+  const table = useTableControls(scopedRows, columns)
+  const { filters: colFilters, sortKey, sortDir, rows: filtered } = table
+  const pager = usePagination(filtered, [colFilters, sortKey, sortDir])
+  const paginated = pager.rows
+
+  const exportMaintenancesCsv = useCallback(() => {
+    const headers = [
+      'ID herramienta',
+      'Herramienta',
+      'Fecha',
+      'Costo',
+      'Sede',
+      'Responsable',
+      'Notas',
+    ]
+    const content = [
+      headers,
+      ...filtered.map((m) => [
+        m.toolCode,
+        m.toolName,
+        m.date,
+        m.cost,
+        m.sede,
+        m.createdByName ?? '',
+        m.notes,
+      ]),
+    ]
+      .map((line) => line.map(csvEscape).join(','))
+      .join('\n')
+    triggerDownload(
+      `mantenimientos_herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+      '\uFEFF' + content,
+    )
+  }, [filtered])
+
+  useEffect(() => {
+    onStateChange({
+      hasFilter: table.isDirty,
+      clear: table.reset,
+      exportCsv: exportMaintenancesCsv,
+      exportDisabled: filtered.length === 0,
+    })
+    return () => onStateChange(null)
+  }, [table.isDirty, table.reset, exportMaintenancesCsv, filtered.length, onStateChange])
+
+  const handleDelete = (m: GlobalToolMaintenance) =>
+    guard(async () => {
+      try {
+        await remove(m.id, m.tool)
+        showToast(`Mantenimiento del ${fmtDate(m.date)} eliminado`)
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : String(e), 'error')
+      }
+    })
+
+  if (loading) return <TableSkeleton rows={5} label="Cargando mantenimientos…" />
+
+  return (
+    <div className="flex flex-col max-lg:gap-3">
+      <div className="lg:px-4 lg:pt-4 lg:pb-3">
+        <HistoryNotice
+          shown={filtered.length}
+          total={scopedRows.length}
+          noun={['mantenimiento', 'mantenimientos']}
+        >
+          Registro de todos los mantenimientos realizados a tus herramientas, con su fecha, costo y
+          responsable.
+        </HistoryNotice>
+      </div>
+
+      {scopedRows.length === 0 ? (
+        <EmptyState
+          icon="history"
+          title="Sin mantenimientos registrados"
+          description="Abre una herramienta y registra su mantenimiento para verlo aquí."
+        />
+      ) : (
+        <>
+          {/* Mobile cards */}
+          <div className="flex flex-col gap-2 lg:hidden">
+            {filtered.length === 0 ? (
+              <EmptyState icon="history" title="Sin mantenimientos que coincidan" filtered />
+            ) : (
+              paginated.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-col gap-1.5 rounded-xl border border-border bg-white p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ToolTypeIcon
+                        name={m.toolName}
+                        size={36}
+                        className="size-9 rounded-lg shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onOpenTool(m.toolObj)}
+                          className="inline-flex cursor-pointer items-center gap-0 truncate text-left text-base font-semibold text-foreground"
+                        >
+                          {m.toolName}
+                          <DirtyIndicator isDirty={m.pending} />
+                        </button>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[m.toolCode, m.sede].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                      {fmtCOP(m.cost)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="tabular-nums font-medium text-foreground">
+                      {fmtDate(m.date)}
+                    </span>
+                    {m.createdByName && <span>· {m.createdByName}</span>}
+                  </div>
+                  {m.notes && <p className="text-xs text-foreground/80 break-words">{m.notes}</p>}
+                  {canDelete && (
+                    <div className="mt-1.5 flex gap-1.5 border-t border-muted pt-2.5">
+                      <DeleteButton
+                        size="sm"
+                        className="max-md:min-h-10 flex-1"
+                        aria-label={`Eliminar mantenimiento de ${m.toolName} del ${fmtDate(m.date)}`}
+                        onClick={() => handleDelete(m)}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <DataTable
+            className="hidden lg:block"
+            isEmpty={filtered.length === 0}
+            emptyState={<EmptyState icon="search-x" title="Sin resultados" filtered />}
+          >
+            <DataHead>
+              <ColumnHeads
+                columns={columns}
+                controls={table}
+                skip={canDelete ? [] : ['acciones']}
+              />
+            </DataHead>
+            <tbody>
+              {paginated.map((m) => (
+                <DataRow key={m.id}>
+                  <td className={TD}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenTool(m.toolObj)}
+                      className="inline-flex cursor-pointer items-center gap-0 font-medium text-foreground hover:text-primary"
+                    >
+                      {m.toolName}
+                      <DirtyIndicator isDirty={m.pending} />
+                    </button>
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                      {m.toolCode}
+                    </span>
+                  </td>
+                  <DateCell value={fmtDate(m.date)} className="text-foreground" />
+                  <MoneyCell value={fmtCOP(m.cost)} tone="cost" />
+                  <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                    {m.sede || '-'}
+                  </td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{m.createdByName ?? '-'}</td>
+                  <CreatedAtCell value={m.createdAt} />
+                  <NoteCell note={m.notes || null} maxWidthClass="max-w-[320px]" />
+                  {canDelete && (
+                    <ActionsCell>
+                      <RowActions
+                        remove={{
+                          label: `Eliminar mantenimiento de ${m.toolName} del ${fmtDate(m.date)}`,
+                          title: 'Eliminar mantenimiento',
+                          onClick: () => handleDelete(m),
+                        }}
+                      />
+                    </ActionsCell>
+                  )}
+                </DataRow>
+              ))}
+            </tbody>
+          </DataTable>
+
+          {filtered.length > 0 && (
+            <ListPanelFooter>
+              <Pagination {...pager.props} />
+            </ListPanelFooter>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
   const { facilities, facilityId } = useActiveFacility()
@@ -633,6 +1018,8 @@ function HerramientasContent() {
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
+  const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -656,6 +1043,34 @@ function HerramientasContent() {
     bulkDelete,
     refetch,
   } = useHerramientas()
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState<'herramientas' | 'mantenimientos'>(
+    tabParam === 'mantenimientos' ? 'mantenimientos' : 'herramientas',
+  )
+  const [maintenanceTabState, setMaintenanceTabState] = useState<MaintenanceTabState | null>(null)
+  const onMaintenanceTabStateChange = useCallback((state: MaintenanceTabState | null) => {
+    setMaintenanceTabState((current) =>
+      current?.hasFilter === state?.hasFilter &&
+      current?.clear === state?.clear &&
+      current?.exportCsv === state?.exportCsv &&
+      current?.exportDisabled === state?.exportDisabled
+        ? current
+        : state,
+    )
+  }, [])
+  useEffect(() => {
+    if (tabParam === 'herramientas' || tabParam === 'mantenimientos') setActiveTab(tabParam)
+  }, [tabParam])
+  const newTool = () => guard(() => setModal({ kind: 'new' }))
+  // Mantenimientos is a log: the header actions belong to the tools inventory.
+  const tabActions = useTabActions(activeTab, {
+    herramientas: {
+      label: 'Agregar herramienta',
+      icon: 'wrench',
+      onCreate: canWrite ? newTool : undefined,
+    },
+  })
   const [query, setQuery] = useInitialSearch()
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
@@ -685,11 +1100,11 @@ function HerramientasContent() {
     () =>
       orderByFieldKeys(
         [
-          col<Herramienta>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+          col<Herramienta>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
           col<Herramienta>({
             key: 'nombre',
-            label: 'Herramienta',
-            filter: 'text',
+            label: 'Nombre',
+            filter: 'list',
             value: (r) => r.nombre,
           }),
           col<Herramienta>({
@@ -730,10 +1145,10 @@ function HerramientasContent() {
           col<Herramienta>({
             key: 'created_at',
             label: 'Fecha creación',
-            filter: 'text',
+            filter: 'date',
             value: (r) => r.createdAt ?? '',
           }),
-          plainCol<Herramienta>('notas', 'Notas'),
+          notesCol<Herramienta>('notas', (r) => r.notas),
           plainCol<Herramienta>('acciones', 'Acciones', 'right'),
         ],
         TOOL_FIELD_ORDER,
@@ -746,9 +1161,12 @@ function HerramientasContent() {
     return searchRows(data, query, (r) => [...text(r), r.notas])
   }, [data, query, columns])
   const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
-  const { sortKey, sortDir, rows: filtered } = table
-  const pager = usePagination(filtered, [query, table.filters, sortKey, sortDir])
+  const { filters: colFilters, setFilter: setColFilter, sortKey, sortDir, rows: filtered } = table
+  const pager = usePagination(filtered, [query, table.filters, sortKey, sortDir, facilityId])
   const paginated = pager.rows
+  useEffect(() => {
+    setSelectedIds(new Set())
+  }, [query, table.filters, facilityId])
 
   const hasFilter = !!(query || table.isDirty)
 
@@ -801,7 +1219,14 @@ function HerramientasContent() {
 
   const countOf = (c: Condicion) => data.filter((r) => r.condicion === c).length
 
-  const newTool = () => guard(() => setModal({ kind: 'new' }))
+  const activeCondicion = (colFilters.condicion as string[] | undefined) ?? []
+  const toggleCondicion = (c: Condicion) =>
+    setColFilter(
+      'condicion',
+      activeCondicion.includes(c)
+        ? activeCondicion.filter((x) => x !== c)
+        : [...activeCondicion, c],
+    )
 
   const staleTools = filtered.filter(
     (r) => r.ultimoMantenimiento && (daysSince(r.ultimoMantenimiento) ?? 0) > STALE_DAYS,
@@ -811,10 +1236,32 @@ function HerramientasContent() {
   const outOfUse = countOf('En mantenimiento') + countOf('Fuera de servicio')
   const sumCost = (rows: Herramienta[], c: Condicion) =>
     rows.filter((r) => r.condicion === c).reduce((sum, r) => sum + (r.purchase_cost ?? 0), 0)
-  const valueOf = (c: Condicion) => sumCost(data, c)
   const filteredValueOf = (c: Condicion) => sumCost(filtered, c)
+  const toolRows = (rows: Herramienta[], amount: (tool: Herramienta) => number) =>
+    rows.slice(0, 6).map((tool) => ({
+      label: tool.nombre,
+      value: `Compra ${fmtCOP(amount(tool))} · mant. ${fmtCOP(tool.maintenance_cost ?? 0)}`,
+    }))
   const facilityName = (id?: string | null) =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
+
+  const doExport = async () => {
+    setExportBusy(true)
+    try {
+      triggerDownload(
+        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+        toCSV(filtered, (id) => facilityName(id) ?? ''),
+      )
+      showToast(
+        `${filtered.length} ${filtered.length === 1 ? 'herramienta exportada' : 'herramientas exportadas'} a CSV`,
+      )
+      logCsvActivity('exportacion', 'herramientas', filtered.length)
+      if (exportApprovalId) consumeExportApproval(exportApprovalId)
+      setShowExportConfirm(false)
+    } finally {
+      setExportBusy(false)
+    }
+  }
 
   const onExportClick = async () => {
     if (isBlocked) {
@@ -829,21 +1276,6 @@ function HerramientasContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
-    const doExport = async () => {
-      setExportBusy(true)
-      try {
-        triggerDownload(
-          `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-          toCSV(filtered, (id) => facilityName(id) ?? ''),
-        )
-        showToast(
-          `${filtered.length} ${filtered.length === 1 ? 'herramienta exportada' : 'herramientas exportadas'} a CSV`,
-        )
-        logCsvActivity('exportacion', 'herramientas', filtered.length)
-      } finally {
-        setExportBusy(false)
-      }
-    }
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -853,8 +1285,8 @@ function HerramientasContent() {
       setShowExportReq(true)
       return
     }
-    await doExport()
-    if (id) consumeExportApproval(id)
+    setExportApprovalId(id)
+    setShowExportConfirm(true)
   }
 
   const emptyState = (
@@ -875,25 +1307,6 @@ function HerramientasContent() {
       <PageHeader
         title="Herramientas y equipos"
         subtitle="El equipo agrícola de tu finca con su condición, sede y costo de compra. Abre una herramienta para registrar cada mantenimiento con su fecha y costo."
-        actions={
-          <ModuleActions
-            selectedCount={selectedIds.size}
-            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
-            itemLabel={['herramienta', 'herramientas']}
-            onClearFilters={clearAll}
-            hasActiveFilter={hasFilter}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={filtered.length === 0 || exportBusy}
-            createLabel="Agregar herramienta"
-            createIcon="wrench"
-            onCreate={canWrite ? newTool : undefined}
-          />
-        }
       />
 
       <SummaryCards
@@ -901,7 +1314,7 @@ function HerramientasContent() {
         tiles={[
           { value: data.length, label: 'Herramientas' },
           { value: outOfUse, label: 'Sin uso', tone: 'error' },
-          { value: staleTools.length, label: 'Sin mant.', tone: 'accent' },
+          { value: staleTools.length, label: 'Sin mant.', tone: 'warning' },
         ]}
       >
         {(open) => (
@@ -915,7 +1328,7 @@ function HerramientasContent() {
               <KpiDistribution
                 label="Distribución por condición"
                 open={open}
-                empty={<KpiEmpty>No hay herramientas registradas</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna herramienta registrada</KpiEmpty>}
                 note="Condición actual de cada herramienta de la sede. No sigue los filtros de la lista."
                 items={CONDICIONES.map((c) => ({
                   key: c,
@@ -926,11 +1339,11 @@ function HerramientasContent() {
                   icon: <Icon name={CONDICION_META[c].icon} size={15} />,
                   tooltip: (
                     <ChartTooltip
-                      title={c}
-                      rows={[
-                        { label: 'Herramientas', value: String(countOf(c)) },
-                        { label: 'Costo de compra', value: fmtCOP(valueOf(c)) },
-                      ]}
+                      title={`Herramientas: ${c}`}
+                      rows={toolRows(
+                        data.filter((tool) => tool.condicion === c),
+                        (tool) => tool.purchase_cost ?? 0,
+                      )}
                     />
                   ),
                 }))}
@@ -946,7 +1359,7 @@ function HerramientasContent() {
               <KpiDistribution
                 label="Valor por condición"
                 open={open}
-                empty={<KpiEmpty>Sin costos de compra registrados</KpiEmpty>}
+                empty={<KpiEmpty>Ninguna herramienta con costo de compra registrado</KpiEmpty>}
                 note="Suma el costo de compra de las herramientas que muestra la lista, con sus filtros."
                 items={CONDICIONES.map((c) => ({
                   key: c,
@@ -956,6 +1369,17 @@ function HerramientasContent() {
                   barClass: CONDICION_META[c].bar,
                   chipClass: CONDICION_META[c].chip,
                   icon: <Icon name={CONDICION_META[c].icon} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Valor del equipo: ${c}`}
+                      rows={toolRows(
+                        filtered.filter(
+                          (tool) => tool.condicion === c && (tool.purchase_cost ?? 0) > 0,
+                        ),
+                        (tool) => tool.purchase_cost ?? 0,
+                      )}
+                    />
+                  ),
                 }))}
               />
             </KpiCard>
@@ -968,8 +1392,9 @@ function HerramientasContent() {
               sub="más de 6 meses sin mantenimiento"
             >
               <KpiRowList
+                label="Herramientas con mantenimiento vencido"
                 open={open}
-                empty={<KpiEmpty>Todas las herramientas tienen el mantenimiento al día</KpiEmpty>}
+                empty={<KpiEmpty>Ningún mantenimiento vencido</KpiEmpty>}
                 note="Cuenta desde el último mantenimiento registrado, de las herramientas que muestra la lista, con sus filtros."
                 rows={staleTools.map((r) => ({
                   key: r._uuid,
@@ -982,190 +1407,281 @@ function HerramientasContent() {
         )}
       </SummaryCards>
 
-      {/* Condition and sorting (mobile) */}
-      <div className="lg:hidden">
-        <MobileListFilters
-          columns={columns}
-          controls={table}
-          filters={['condicion']}
-          sorts={['nombre', 'ultimoMantenimiento']}
-        />
-      </div>
-
       <ListPanel
+        actions={
+          <ModuleActions
+            {...tabActions}
+            persistClearFilters
+            persistExport
+            selectedCount={activeTab === 'herramientas' ? selectedIds.size : 0}
+            onDeleteSelected={
+              activeTab === 'herramientas' && canDelete
+                ? () => setModal({ kind: 'bulk-delete' })
+                : undefined
+            }
+            itemLabel={['herramienta', 'herramientas']}
+            onClearFilters={activeTab === 'mantenimientos' ? maintenanceTabState?.clear : clearAll}
+            hasActiveFilter={
+              activeTab === 'mantenimientos' ? maintenanceTabState?.hasFilter : hasFilter
+            }
+            onImport={
+              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+            }
+            onExport={
+              canExportCsv
+                ? activeTab === 'mantenimientos'
+                  ? maintenanceTabState?.exportCsv
+                  : onExportClick
+                : undefined
+            }
+            exportDisabled={
+              activeTab === 'mantenimientos'
+                ? (maintenanceTabState?.exportDisabled ?? true)
+                : filtered.length === 0 || exportBusy
+            }
+          />
+        }
         toolbar={
-          <ListPanelHeader>
-            <div className="flex flex-wrap items-center gap-2">
-              <SearchField
-                variant="toolbar"
-                placeholder="Buscar herramienta, condición o notas…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {selectedIds.size > 0 && (
+          <ListPanelHeader centered>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              {activeTab === 'herramientas' && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar herramienta, condición o notas…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {activeTab === 'herramientas' && selectedIds.size > 0 && (
                 <Badge tone="info" dot={false}>
                   {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
                 </Badge>
               )}
             </div>
+
+            <Segmented
+              ariaLabel="Sección de herramientas"
+              value={activeTab}
+              onValueChange={(nv) => setActiveTab(nv as 'herramientas' | 'mantenimientos')}
+              className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
+            >
+              <Segment value="herramientas">
+                <Icon name="wrench" size={15} /> Herramientas
+              </Segment>
+              <Segment value="mantenimientos">
+                <Icon name="history" size={15} /> Mantenimientos
+              </Segment>
+            </Segmented>
+
+            <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
+              {activeTab === 'herramientas' && (
+                <ChipGroup
+                  all={{
+                    active: activeCondicion.length === 0,
+                    count: data.length,
+                    onClick: () => setColFilter('condicion', null),
+                  }}
+                >
+                  {CONDICIONES.map((c) => (
+                    <Chip
+                      key={c}
+                      active={activeCondicion.includes(c)}
+                      count={countOf(c)}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => toggleCondicion(c)}
+                    >
+                      {c}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              )}
+            </div>
           </ListPanelHeader>
         }
-        footer={filtered.length > 0 && <Pagination {...pager.props} />}
+        footer={
+          activeTab === 'herramientas' && filtered.length > 0 && <Pagination {...pager.props} />
+        }
       >
-        {filtered.length === 0 && emptyState}
+        {activeTab === 'herramientas' && (
+          <MobileListFilters
+            columns={columns}
+            controls={table}
+            filters={['condicion']}
+            sorts={['nombre', 'ultimoMantenimiento']}
+          />
+        )}
 
-        {/* Mobile card list */}
-        {filtered.length > 0 && (
-          <div className="flex flex-col gap-2 lg:hidden">
-            {paginated.map((r) => (
-              <div
-                key={r._uuid}
-                {...lockedRowProps(rowLock(r))}
-                className={cn(
-                  'rounded-xl border border-border bg-white p-3.5',
-                  r.condicion === 'Fuera de servicio' &&
-                    'border-destructive-300 bg-destructive-100/30',
-                  rowLock(r) && LOCKED_ROW_CLASS,
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <ToolTypeIcon size={40} className="size-11 rounded-xl" />
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setModal({ kind: 'detail', row: r })}
-                        className="inline-flex cursor-pointer items-center gap-0 truncate text-left text-base font-semibold text-foreground"
-                      >
-                        {r.nombre}
-                        <DirtyIndicator isDirty={r._dirty} />
-                      </button>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
-                    {fmtCOP(r.purchase_cost)}
-                  </span>
-                </div>
-                <div className="mt-2.5 flex items-center gap-2.5">
-                  <CondicionBadge value={r.condicion} />
-                  <MaintenanceDate iso={r.ultimoMantenimiento} inline />
-                </div>
-                {hasActions && (
-                  <div className="mt-3 flex gap-2 border-t border-muted pt-3">
-                    {canWrite && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-md:min-h-10 flex-1"
-                        iconLeft={<Icon name="pencil" size={13} />}
-                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                      >
-                        Editar
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <DeleteButton
-                        size="sm"
-                        className="max-md:min-h-10 flex-1"
-                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
+        {activeTab === 'mantenimientos' && (
+          <div key="mantenimientos" className="animate-tc-fade-up flex flex-col">
+            <MantenimientosTab
+              tools={data}
+              facilityName={facilityName}
+              canDelete={canDelete}
+              guard={guard}
+              onOpenTool={(tool) => setModal({ kind: 'detail', row: tool })}
+              onStateChange={onMaintenanceTabStateChange}
+            />
           </div>
         )}
 
-        {/* Table: hidden on mobile */}
-        <DataTable className="hidden lg:block" isEmpty={filtered.length === 0} emptyState={null}>
-          <DataHead>
-            {canDelete && (
-              <SelectAllTh
-                checkRef={headerCheckRef}
-                checked={allSelectedOnPage}
-                onChange={toggleSelectAll}
-              />
+        {activeTab === 'herramientas' && (
+          <div key="herramientas" className="animate-tc-fade-up flex min-h-0 flex-1 flex-col">
+            {filtered.length === 0 && emptyState}
+
+            {/* Mobile card list */}
+            {filtered.length > 0 && (
+              <div className="flex flex-col gap-2 lg:hidden">
+                {paginated.map((r) => (
+                  <div
+                    key={r._uuid}
+                    {...lockedRowProps(rowLock(r))}
+                    className={cn(
+                      'rounded-xl border border-border bg-white p-3.5',
+                      r.condicion === 'Fuera de servicio' &&
+                        'border-destructive-300 bg-destructive-100/30',
+                      rowLock(r) && LOCKED_ROW_CLASS,
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ToolTypeIcon name={r.nombre} size={40} className="size-11 rounded-xl" />
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setModal({ kind: 'detail', row: r })}
+                            className="inline-flex cursor-pointer items-center gap-0 truncate text-left text-base font-semibold text-foreground"
+                          >
+                            {r.nombre}
+                            <DirtyIndicator isDirty={r._dirty} />
+                          </button>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                        {fmtCOP(r.purchase_cost)}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 flex items-center gap-2.5">
+                      <CondicionBadge value={r.condicion} />
+                      <MaintenanceDate iso={r.ultimoMantenimiento} inline />
+                    </div>
+                    {hasActions && (
+                      <div className="mt-3 flex gap-2 border-t border-muted pt-3">
+                        {canWrite && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="max-md:min-h-10 flex-1"
+                            iconLeft={<Icon name="pencil" size={13} />}
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <DeleteButton
+                            size="sm"
+                            className="max-md:min-h-10 flex-1"
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
-            <ColumnHeads columns={columns} controls={table} skip={hasActions ? [] : ['acciones']} />
-          </DataHead>
-          <tbody>
-            {paginated.map((r) => (
-              <DataRow
-                key={r._uuid}
-                selected={selectedIds.has(r._uuid)}
-                lock={rowLock(r)}
-                className={cn(
-                  r.condicion === 'Fuera de servicio' &&
-                    'bg-destructive-100/30 hover:bg-destructive-100/60',
-                )}
-              >
+
+            {/* Table: hidden on mobile */}
+            <DataTable
+              className="hidden lg:block"
+              isEmpty={filtered.length === 0}
+              emptyState={null}
+            >
+              <DataHead>
                 {canDelete && (
-                  <SelectCell
-                    label={r.nombre}
-                    checked={selectedIds.has(r._uuid)}
-                    onChange={() => toggleSelect(r._uuid)}
+                  <SelectAllTh
+                    checkRef={headerCheckRef}
+                    checked={allSelectedOnPage}
+                    onChange={toggleSelectAll}
                   />
                 )}
-                <IdCell>{r.id}</IdCell>
-                <NameCell
-                  icon={<ToolTypeIcon />}
-                  name={r.nombre}
-                  dirty={r._dirty}
-                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                <ColumnHeads
+                  columns={columns}
+                  controls={table}
+                  skip={hasActions ? [] : ['acciones']}
                 />
-                <td className={TD}>
-                  <CondicionBadge value={r.condicion} />
-                </td>
-                <td className={cn(TD, 'whitespace-nowrap')}>
-                  <MaintenanceDate iso={r.ultimoMantenimiento} />
-                </td>
-                <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
-                  {fmtCOP(r.purchase_cost)}
-                </td>
-                <td
-                  className={cn(
-                    TD,
-                    'whitespace-nowrap text-right tabular-nums text-muted-foreground',
-                  )}
-                >
-                  {fmtCOP(r.maintenance_cost)}
-                </td>
-                <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
-                  {facilityName(r.facility) ?? '-'}
-                </td>
-                <CreatedAtCell value={r.createdAt} />
-                <td className={cn(TD, 'max-w-[320px]')}>
-                  <ExpandableNote note={r.notas || null} />
-                </td>
-                {hasActions && (
-                  <ActionsCell>
-                    {canWrite && (
-                      <RowAction
-                        icon="pencil"
-                        label={`Editar ${r.nombre}`}
-                        title="Editar"
-                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                      />
+              </DataHead>
+              <tbody>
+                {paginated.map((r) => (
+                  <DataRow
+                    key={r._uuid}
+                    selected={selectedIds.has(r._uuid)}
+                    lock={rowLock(r)}
+                    className={cn(
+                      r.condicion === 'Fuera de servicio' &&
+                        'bg-destructive-100/30 hover:bg-destructive-100/60',
                     )}
+                  >
                     {canDelete && (
-                      <RowAction
-                        icon="trash-2"
-                        label={`Eliminar ${r.nombre}`}
-                        title="Eliminar"
-                        danger
-                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      <SelectCell
+                        label={r.nombre}
+                        checked={selectedIds.has(r._uuid)}
+                        onChange={() => toggleSelect(r._uuid)}
                       />
                     )}
-                  </ActionsCell>
-                )}
-              </DataRow>
-            ))}
-          </tbody>
-        </DataTable>
+                    <IdCell>{r.id}</IdCell>
+                    <NameCell
+                      icon={<ToolTypeIcon name={r.nombre} />}
+                      name={r.nombre}
+                      dirty={r._dirty}
+                      onOpen={() => setModal({ kind: 'detail', row: r })}
+                    />
+                    <td className={TD}>
+                      <CondicionBadge value={r.condicion} />
+                    </td>
+                    <td className={cn(TD, 'whitespace-nowrap')}>
+                      <MaintenanceDate iso={r.ultimoMantenimiento} />
+                    </td>
+                    <MoneyCell value={fmtCOP(r.purchase_cost)} tone="cost" />
+                    <MoneyCell value={fmtCOP(r.maintenance_cost)} tone="cost" />
+                    <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                      {facilityName(r.facility) ?? '-'}
+                    </td>
+                    <CreatedAtCell value={r.createdAt} />
+                    <NoteCell note={r.notas || null} maxWidthClass="max-w-[320px]" />
+                    {hasActions && (
+                      <ActionsCell>
+                        <RowActions
+                          edit={
+                            canWrite
+                              ? {
+                                  label: `Editar ${r.nombre}`,
+                                  title: 'Editar',
+                                  onClick: () => guard(() => setModal({ kind: 'edit', row: r })),
+                                }
+                              : undefined
+                          }
+                          remove={
+                            canDelete
+                              ? {
+                                  label: `Eliminar ${r.nombre}`,
+                                  title: 'Eliminar',
+                                  onClick: () => guard(() => setModal({ kind: 'delete', row: r })),
+                                }
+                              : undefined
+                          }
+                        />
+                      </ActionsCell>
+                    )}
+                  </DataRow>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+        )}
       </ListPanel>
 
       {/* Modals */}
@@ -1186,47 +1702,53 @@ function HerramientasContent() {
         />
       )}
       {modal?.kind === 'import' && (
-        <HerramientasImportModal
-          existingIds={takenCodes}
-          facilities={facilities}
-          onCancel={() => setModal(null)}
-          onImport={importRows}
-        />
+        <ModalOverlay flush onClose={() => setModal(null)}>
+          <HerramientasImportModal
+            existingIds={takenCodes}
+            facilities={facilities}
+            onCancel={() => setModal(null)}
+            onImport={importRows}
+          />
+        </ModalOverlay>
       )}
       {modal?.kind === 'new' && (
-        <HerramientaForm
-          title="Nueva herramienta"
-          sub="Completa los datos de la herramienta a registrar."
-          takenCodes={takenCodes}
-          onCancel={() => setModal(null)}
-          onSave={async (h) => {
-            try {
-              await create(h)
-              finishModal()
-              showToast(`Herramienta ${h.nombre} agregada`)
-            } catch (e) {
-              showToast(e instanceof Error ? e.message : String(e), 'error')
-            }
-          }}
-        />
+        <ModalOverlay flush onClose={() => setModal(null)}>
+          <HerramientaForm
+            title="Nueva herramienta"
+            sub="Completa los datos de la herramienta a registrar."
+            takenCodes={takenCodes}
+            onCancel={() => setModal(null)}
+            onSave={async (h) => {
+              try {
+                await create(h)
+                finishModal()
+                showToast(`Herramienta ${h.nombre} agregada`)
+              } catch (e) {
+                showToast(e instanceof Error ? e.message : String(e), 'error')
+              }
+            }}
+          />
+        </ModalOverlay>
       )}
       {modal?.kind === 'edit' && (
-        <HerramientaForm
-          title={`Editar ${modal.row.nombre}`}
-          sub="Modifica los campos y guarda los cambios."
-          initial={modal.row}
-          takenCodes={takenCodes}
-          onCancel={() => setModal(null)}
-          onSave={async (h) => {
-            try {
-              await update(h)
-              finishModal()
-              showToast(`Herramienta ${h.nombre} actualizada`)
-            } catch (e) {
-              showToast(e instanceof Error ? e.message : String(e), 'error')
-            }
-          }}
-        />
+        <ModalOverlay flush onClose={() => setModal(null)}>
+          <HerramientaForm
+            title={`Editar ${modal.row.nombre}`}
+            sub="Modifica los campos y guarda los cambios."
+            initial={modal.row}
+            takenCodes={takenCodes}
+            onCancel={() => setModal(null)}
+            onSave={async (h) => {
+              try {
+                await update(h)
+                finishModal()
+                showToast(`Herramienta ${h.nombre} actualizada`)
+              } catch (e) {
+                showToast(e instanceof Error ? e.message : String(e), 'error')
+              }
+            }}
+          />
+        </ModalOverlay>
       )}
       {modal?.kind === 'delete' && (
         <DeleteConfirmModal
@@ -1274,6 +1796,15 @@ function HerramientasContent() {
           module="herramientas"
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
+        />
+      )}
+      {showExportConfirm && (
+        <ExportConfirmModal
+          module="herramientas"
+          rowCount={filtered.length}
+          busy={exportBusy}
+          onClose={() => setShowExportConfirm(false)}
+          onConfirm={doExport}
         />
       )}
     </div>

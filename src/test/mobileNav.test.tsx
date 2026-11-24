@@ -113,10 +113,14 @@ describe('MobileNav, the menu below the desktop breakpoint', () => {
     expect(hasLink('/insumos')).toBe(true)
   })
 
-  it('hides Herramientas when the plan does not include it, shows it when it does', () => {
+  it('keeps Herramientas with a lock when the plan does not include it, hides it while the plan is unknown', () => {
     const { unmount } = renderNav({ ...ALL_ACCESS, tools: false })
-    expect(hasLink('/herramientas')).toBe(false)
+    // Locked: the page says it is Profesional's and how to get it.
+    expect(hasLink('/herramientas')).toBe(true)
     unmount()
+    const unknown = renderNav({ ...ALL_ACCESS, tools: false, planKnown: false })
+    expect(hasLink('/herramientas')).toBe(false)
+    unknown.unmount()
     renderNav({ ...ALL_ACCESS, tools: true })
     expect(hasLink('/herramientas')).toBe(true)
   })

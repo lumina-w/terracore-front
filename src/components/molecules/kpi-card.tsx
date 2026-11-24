@@ -2,6 +2,7 @@ import React from 'react'
 import { Popover } from '@/components/ui/popover'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
+import { SkeletonStatus, useInitialSkeleton } from '@/components/ui/skeleton'
 import { ChartTooltip } from './chart-tooltip'
 import { Collapse } from './collapse'
 import { kpiStatusTone, type KpiStatus } from './kpiStatus'
@@ -13,6 +14,8 @@ import { toneChip, type Tone } from './tones'
  */
 type KpiCardProps = {
   label: React.ReactNode
+  /** Module name used when there are no records and the label does not identify it. */
+  emptyStateModule?: string
   /** Big figure. Omit when the body is a custom visual (e.g. a health bar as children). */
   value?: React.ReactNode
   sub?: React.ReactNode
@@ -55,39 +58,89 @@ type KpiCardProps = {
 /** True inside a tinted card: its chips, empty bars and info cards turn white to stand out. */
 const KpiTint = React.createContext(false)
 
+/**
+ * True inside a card whose figure is 0 or has no records: its bar stays an empty
+ * track and its chips give way to the empty text, whatever the module passes.
+ */
+const KpiNoData = React.createContext(false)
+
+/** True when the figure reads as 0: a number, or a text that starts with one ("0 de 4", "$ 0"). */
+function isZeroFigure(value: React.ReactNode): boolean {
+  if (typeof value === 'number') return value === 0
+  if (typeof value !== 'string') return false
+  const first = value.match(/-?\d[\d.,]*/)?.[0]
+  return first !== undefined && Number(first.replace(/[.,]/g, '')) === 0
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export function useKpiTint() {
   return React.useContext(KpiTint)
+}
+
+function sourceModule(label: React.ReactNode): string {
+  const text = String(label).toLocaleLowerCase('es-CO')
+  if (/estado de salud|distribución por estado de salud/.test(text)) return 'Animales'
+  if (/vacuna|refuerzo|salud/.test(text)) return 'Salud animal'
+  if (/animal|hato/.test(text)) return 'Animales'
+  if (/insumo|inventario|stock/.test(text)) return 'Insumos'
+  if (/cultivo|ciclo|hectárea|área/.test(text)) return 'Cultivos'
+  if (/producción|lote|promedio diario|mes anterior|variación/.test(text)) return 'Producción'
+  if (/finanza|resultado|ingreso|gasto|utilidad/.test(text)) return 'Finanzas'
+  if (/herramienta|mantenimiento|equipo/.test(text)) return 'Herramientas'
+  if (/personal|trabajador|hora registrada|costo de personal/.test(text)) return 'Personal'
+  if (/compra|pagado/.test(text)) return 'Compras'
+  if (/venta|cobrado|por cobrar/.test(text)) return 'Ventas'
+  if (/proveedor/.test(text)) return 'Proveedores'
+  if (/pérdida|registro/.test(text)) return 'Pérdidas'
+  if (/usuario|operario|colaborador|acceso|cupo/.test(text)) return 'Usuarios'
+  if (/sede|ubicación/.test(text)) return 'Sedes'
+  if (/notificación/.test(text)) return 'Notificaciones'
+  return 'este módulo'
+}
+
+function withoutRepeatedValue(value: React.ReactNode, sub: React.ReactNode): React.ReactNode {
+  if ((typeof value !== 'string' && typeof value !== 'number') || typeof sub !== 'string')
+    return sub
+  const figure = String(value).trim()
+  if (!figure) return sub
+  const escaped = figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return sub.replace(new RegExp(`^${escaped}(?=\\s|$)[\\s·,-]*`, 'u'), '').trimStart()
 }
 
 const shell: Partial<Record<Tone, string>> = {
   success: 'bg-success-100 border-success-300',
   danger: 'bg-destructive-100 border-destructive-300',
   warning: 'bg-warning-100 border-warning-300',
-  accent: 'bg-accent-50 border-accent-100',
   info: 'bg-info-100 border-info-300',
+  pending: 'bg-pending-100 border-pending-300',
 }
 const valueColor: Partial<Record<Tone, string>> = {
   success: 'text-success-foreground',
   danger: 'text-destructive-900',
   warning: 'text-warning-foreground',
-  accent: 'text-accent-900',
   info: 'text-info-foreground',
+  pending: 'text-pending-foreground',
 }
 const subColor: Partial<Record<Tone, string>> = {
   success: 'text-success-foreground',
   danger: 'text-destructive-900',
   warning: 'text-warning-foreground',
-  accent: 'text-accent-800',
   info: 'text-info-foreground',
+  pending: 'text-pending-foreground',
 }
+
+/** Tones a card can take: the states. The brand colours (`primary`, `accent`) read as white. */
+const STATE_TONES: ReadonlySet<Tone> = new Set(['success', 'danger', 'warning', 'info', 'pending'])
+const asStateTone = (t: Tone): Tone => (STATE_TONES.has(t) ? t : 'neutral')
+const IDLE_CHIP = 'bg-idle-100 text-idle-foreground'
 
 export function KpiCard({
   label,
+  emptyStateModule,
   value,
   sub,
   icon,
-  tone: toneProp = 'primary',
+  tone: toneProp = 'neutral',
   status,
   tinted: tintedProp,
   onClick,
@@ -102,6 +155,8 @@ export function KpiCard({
   tooltip,
   className,
 }: KpiCardProps) {
+  const initialSkeleton = useInitialSkeleton()
+  if (initialSkeleton) return <KpiCardSkeleton className={className} />
   const compact = density === 'compact'
   const action =
     actionProp ??
@@ -115,17 +170,24 @@ export function KpiCard({
       </TextAction>
     ))
   // A state colours the whole card; white (neutral) is a zero, an untinted card.
-  const tone = status ? kpiStatusTone(status) : toneProp
-  const tinted = status
-    ? tone !== 'neutral'
-    : (tintedProp ?? (tone !== 'success' && tone !== 'info' && tone in shell))
+  // A status count, when given, says whether there is something to show (a full
+  // quota reads "0 de 10" and still has information); otherwise the figure does.
+  const statusCount = status && 'count' in status ? status.count : undefined
+  const hasInformation =
+    !subEmpty && !(statusCount != null ? statusCount === 0 : isZeroFigure(value))
+  const tone = !hasInformation ? 'neutral' : asStateTone(status ? kpiStatusTone(status) : toneProp)
+  const tinted = !hasInformation
+    ? false
+    : status
+      ? tone !== 'neutral'
+      : (tintedProp ?? (tone !== 'success' && tone !== 'info' && tone in shell))
   const clickable = Boolean(onClick) && !action
   const Root = clickable ? 'button' : 'div'
   const iconChip = (
     <span
       className={cn(
         'flex size-10 shrink-0 items-center justify-center rounded-lg',
-        tinted ? cn('bg-white', valueColor[tone]) : toneChip.accent,
+        tinted ? cn('bg-white', valueColor[tone]) : tone === 'neutral' ? IDLE_CHIP : toneChip[tone],
         hideIconOnMobile && 'max-md:hidden',
       )}
     >
@@ -147,30 +209,37 @@ export function KpiCard({
           {value}
         </span>
       )}
-      {sub && (
+      {(sub || !hasInformation) && (
         <span
           className={cn(
             'text-xs font-medium',
-            subEmpty
+            !hasInformation
               ? 'text-muted-foreground italic opacity-70'
               : (subColor[tone] ?? 'text-muted-foreground'),
             compact && 'line-clamp-2',
           )}
         >
-          {sub}
+          {!hasInformation
+            ? `(No hay registros en ${emptyStateModule ?? sourceModule(label)})`
+            : withoutRepeatedValue(value, sub)}
         </span>
       )}
     </span>
   )
+  // A KPI never renders as an isolated number. When a module does not provide its
+  // own breakdown, the base component still preserves the shared skeleton: bar,
+  // state and an explanatory info card.
+  const detail = children ?? (
+    <KpiDistribution
+      open
+      label={`Desglose de ${String(label)}`}
+      items={[]}
+      empty={<KpiEmpty>Sin registros para este indicador</KpiEmpty>}
+      note={`Resume ${String(label).toLocaleLowerCase('es-CO')} con los datos disponibles.`}
+    />
+  )
   const labelText = (
-    <span
-      className={cn(
-        'text-sm font-medium',
-        tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground',
-      )}
-    >
-      {label}
-    </span>
+    <span className={cn('text-sm font-medium', 'text-muted-foreground')}>{label}</span>
   )
   const hover = tooltip && (
     <span className="pointer-events-none absolute top-0 left-full z-20 ml-3 opacity-0 transition-opacity duration-150 group-hover:opacity-100 max-md:hidden">
@@ -192,19 +261,15 @@ export function KpiCard({
           {labelText}
           {action}
         </span>
-        {/* Without a body the figure sits on the bottom line; with one it follows the
-            label and the icon tops the figure, so a row of cards keeps both level
-            whatever the length of each sub or body. */}
-        <span
-          className={cn(
-            'flex w-full justify-between gap-2',
-            children ? 'items-start' : 'mt-auto items-end',
-          )}
-        >
+        {/* Every KPI has the shared detail skeleton, so its figure always aligns with
+            the top of its icon before the bar, state and information card. */}
+        <span className={cn('flex w-full justify-between gap-2', 'items-start')}>
           {figures}
           {iconChip}
         </span>
-        <KpiTint.Provider value={tinted}>{children}</KpiTint.Provider>
+        <KpiNoData.Provider value={!hasInformation}>
+          <KpiTint.Provider value={tinted}>{detail}</KpiTint.Provider>
+        </KpiNoData.Provider>
         {hover}
       </div>
     )
@@ -230,7 +295,11 @@ export function KpiCard({
       </span>
       {figures}
       {/* Children may hold controls, which cannot live inside a button. */}
-      {!clickable && <KpiTint.Provider value={tinted}>{children}</KpiTint.Provider>}
+      {!clickable && (
+        <KpiNoData.Provider value={!hasInformation}>
+          <KpiTint.Provider value={tinted}>{detail}</KpiTint.Provider>
+        </KpiNoData.Provider>
+      )}
       {hover}
     </Root>
   )
@@ -408,9 +477,21 @@ export function KpiBar({
   )
 }
 
-/** The small print at the bottom of a KpiCard: what the figures count and what they leave out. */
+/** Informative explanation under a KPI's detail, visually consistent with Finanzas. */
 export function KpiNote({ children }: { children: React.ReactNode }) {
-  return <p className="m-0 text-2xs text-muted-foreground">{children}</p>
+  const onTint = React.useContext(KpiTint)
+  return (
+    <p
+      className={cn(
+        'm-0 rounded-lg border px-3 py-2 text-2xs leading-relaxed',
+        onTint
+          ? 'border-border bg-white text-foreground'
+          : 'border-info-300 bg-info-100 text-info-foreground',
+      )}
+    >
+      {children}
+    </p>
+  )
 }
 
 /** What a card says when its detail has nothing to show. */
@@ -418,10 +499,17 @@ export function KpiEmpty({ children }: { children: React.ReactNode }) {
   return <span className="text-xs italic text-muted-foreground">{children}</span>
 }
 
+/**
+ * The phrase between an empty bar and its note when the module gives none: a card
+ * never shows an empty bar without saying why.
+ */
+const defaultEmpty = (label: string) => `Sin registros de ${label.toLocaleLowerCase('es-CO')}`
+
 /** The placeholder of a KpiCard while its data loads. */
 export function KpiCardSkeleton({ className }: { className?: string }) {
   return (
-    <div
+    <SkeletonStatus
+      label="Cargando indicador…"
       className={cn(
         'flex h-fit min-h-36 flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]',
         className,
@@ -435,11 +523,29 @@ export function KpiCardSkeleton({ className }: { className?: string }) {
           <div key={i} className="h-6 w-16 rounded-pill tc-skeleton" />
         ))}
       </div>
-    </div>
+    </SkeletonStatus>
   )
 }
 
 export type KpiRow = { key: string; label: React.ReactNode; detail?: React.ReactNode }
+
+function tooltipText(value: React.ReactNode, fallback: string): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback
+}
+
+function rowTooltip(row: KpiRow): React.ReactNode {
+  return (
+    <ChartTooltip
+      title={tooltipText(row.label, row.key)}
+      rows={[
+        {
+          label: 'Detalle',
+          value: tooltipText(row.detail, 'Registro incluido'),
+        },
+      ]}
+    />
+  )
+}
 
 /** Up to `max` rows "label ... detail", then "y N más": the detail of a card that lists records. */
 export function KpiRowList({
@@ -447,37 +553,55 @@ export function KpiRowList({
   open,
   empty,
   note,
+  label = 'Desglose del indicador',
   max = 3,
 }: {
   rows: KpiRow[]
   open: boolean
   empty: React.ReactNode
   note?: React.ReactNode
+  /** Accessible label for the common distribution bar. */
+  label?: string
   max?: number
 }) {
+  const noData = React.useContext(KpiNoData)
+  if (noData) rows = []
+  const explanatoryNote =
+    note ?? `Resume ${label.toLocaleLowerCase('es-CO')} con los datos disponibles.`
   return (
-    <Collapse open={open}>
-      <div className="flex flex-col gap-2.5">
-        {rows.length === 0 ? (
-          empty
-        ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs">
-            {rows.slice(0, max).map((r) => (
-              <li key={r.key} className="flex justify-between gap-2">
-                <span className="truncate text-foreground">{r.label}</span>
-                {r.detail != null && (
-                  <span className="shrink-0 tabular-nums text-muted-foreground">{r.detail}</span>
-                )}
-              </li>
-            ))}
-            {rows.length > max && (
-              <li className="text-muted-foreground">y {rows.length - max} más</li>
-            )}
-          </ul>
-        )}
-        {note && <KpiNote>{note}</KpiNote>}
-      </div>
-    </Collapse>
+    <div>
+      <KpiBar
+        label={label}
+        segments={rows.map((row) => ({
+          key: row.key,
+          value: 1,
+          className: 'bg-info',
+          tooltip: rowTooltip(row),
+        }))}
+      />
+      <Collapse open={open}>
+        <div className="flex flex-col gap-2.5 pt-3.5">
+          {rows.length === 0 ? (
+            (empty ?? <KpiEmpty>{defaultEmpty(label)}</KpiEmpty>)
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs">
+              {rows.slice(0, max).map((r) => (
+                <li key={r.key} className="flex justify-between gap-2">
+                  <span className="truncate text-foreground">{r.label}</span>
+                  {r.detail != null && (
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{r.detail}</span>
+                  )}
+                </li>
+              ))}
+              {rows.length > max && (
+                <li className="text-muted-foreground">y {rows.length - max} más</li>
+              )}
+            </ul>
+          )}
+          <KpiNote>{explanatoryNote}</KpiNote>
+        </div>
+      </Collapse>
+    </div>
   )
 }
 
@@ -488,45 +612,129 @@ export type KpiDistributionItem = {
   count: React.ReactNode
   /** Size of its bar segment; a part with 0 is left out of bar and chips. Defaults to `count` when it is a number. */
   value?: number
-  /** Colour of its bar segment. */
+  /**
+   * Its state, as a bar class: `bg-success` (positive), `bg-destructive` (negative),
+   * `bg-warning`, `bg-info`, `bg-pending` or `bg-idle` (a zero or a remainder). Any
+   * other value, or none, makes it a category with the next categorical colour.
+   */
   barClass?: string
-  /** Colour of its chip. */
+  /** Ignored: the chip always takes the colour of its segment. */
   chipClass?: string
   icon?: React.ReactNode
   /** The breakdown shown on hover, over the chip and over the segment alike. */
   tooltip?: React.ReactNode
+  /** Extra rows for the shared tooltip when a category has richer source data. */
+  tooltipRows?: { label: string; value: string; color?: string }[]
 }
 
 const itemValue = (i: KpiDistributionItem) => i.value ?? (typeof i.count === 'number' ? i.count : 1)
+
+function distributionTooltip(item: KpiDistributionItem): React.ReactNode {
+  const countText = tooltipText(item.count, '')
+  if (item.tooltip) {
+    if (React.isValidElement(item.tooltip) && item.tooltip.type === ChartTooltip) {
+      const chartTip = item.tooltip as React.ReactElement<{
+        rows: { label: string; value: string; color?: string }[]
+        omitValues?: string[]
+      }>
+      const rows = chartTip.props.rows.filter((row) => row.value !== countText)
+      if (rows.length === 0) return null
+      return React.cloneElement(chartTip, { rows, omitValues: countText ? [countText] : [] })
+    }
+    return item.tooltip
+  }
+  const detailRows = (item.tooltipRows ?? []).filter((row) => row.value !== countText)
+  if (detailRows.length === 0) return null
+  return (
+    <ChartTooltip
+      title={tooltipText(item.label, item.key)}
+      rows={detailRows}
+      omitValues={countText ? [countText] : []}
+    />
+  )
+}
 
 /**
  * Bar plus chips of one distribution, linked: hovering a part, in the bar or in the
  * chips, fades the rest and shows its breakdown (the way the Panel's donut does). The
  * bar stays when the summary is collapsed; the chips, `children` and the note fold away.
- * `bar={false}` keeps only the chips, for parts that are not shares of one whole.
+ * Every KPI uses this same bar so its visual structure remains consistent across modules.
  */
-/** Colours for a part with no bar colour of its own, or one already taken in the bar. */
-const SPARE_BARS = [
-  'bg-info',
-  'bg-warning',
-  'bg-success',
-  'bg-accent',
-  'bg-destructive',
-  'bg-primary',
-  'bg-muted-foreground',
+type PartLook = { bar: string; chip: string }
+
+/** The look of each state, the same in every KPI of the app (`index.css`). */
+const STATE_LOOK = {
+  success: { bar: 'bg-success', chip: 'bg-success-100 text-success-foreground' },
+  danger: { bar: 'bg-destructive', chip: 'bg-destructive-100 text-destructive-900' },
+  warning: { bar: 'bg-warning', chip: 'bg-warning-100 text-warning-foreground' },
+  info: { bar: 'bg-info', chip: 'bg-info-100 text-info-foreground' },
+  pending: { bar: 'bg-pending', chip: 'bg-pending-100 text-pending-foreground' },
+  idle: { bar: 'bg-idle-300', chip: 'bg-idle-100 text-idle-foreground' },
+} satisfies Record<string, PartLook>
+
+/**
+ * Parts that are neither good nor bad (roles, types), in this fixed order. Spelled
+ * out so Tailwind finds every class.
+ */
+const CATEGORICAL: PartLook[] = [
+  { bar: 'bg-cat-1', chip: 'bg-cat-1-100 text-cat-1-foreground' },
+  { bar: 'bg-cat-2', chip: 'bg-cat-2-100 text-cat-2-foreground' },
+  { bar: 'bg-cat-3', chip: 'bg-cat-3-100 text-cat-3-foreground' },
+  { bar: 'bg-cat-4', chip: 'bg-cat-4-100 text-cat-4-foreground' },
+  { bar: 'bg-cat-5', chip: 'bg-cat-5-100 text-cat-5-foreground' },
+  { bar: 'bg-cat-6', chip: 'bg-cat-6-100 text-cat-6-foreground' },
+  { bar: 'bg-cat-7', chip: 'bg-cat-7-100 text-cat-7-foreground' },
+  { bar: 'bg-cat-8', chip: 'bg-cat-8-100 text-cat-8-foreground' },
 ]
 
 /**
- * Every part of a bar in its own colour: a part with no colour, or with the colour of
- * an earlier one, takes the first spare colour the bar does not use yet.
+ * The categorical colours of the `index`-th category, for a list outside a KPI that
+ * must match the KPI bar of the same categories (the roles of Usuarios).
  */
-function distinctBars<T extends { barClass?: string }>(items: T[]): (T & { barClass: string })[] {
-  const used = new Set<string>()
+// eslint-disable-next-line react-refresh/only-export-components
+export function categoryLook(index: number): PartLook {
+  return CATEGORICAL[index % CATEGORICAL.length]
+}
+
+/** The state a part's bar class names, or null when it is a category. */
+function stateOf(barClass: string | undefined): keyof typeof STATE_LOOK | null {
+  const c = barClass?.split('/')[0]
+  switch (c) {
+    case 'bg-success':
+      return 'success'
+    case 'bg-destructive':
+    case 'bg-danger':
+      return 'danger'
+    case 'bg-warning':
+    case 'bg-warning-dot':
+      return 'warning'
+    case 'bg-info':
+      return 'info'
+    case 'bg-pending':
+      return 'pending'
+    case 'bg-idle':
+    case 'bg-idle-300':
+    case 'bg-muted-foreground':
+    case 'bg-border':
+    case 'bg-border-strong':
+      return 'idle'
+    default:
+      return null
+  }
+}
+
+/**
+ * The colours of every part of a distribution, decided here and not by the module: a
+ * part whose `barClass` names a state keeps that state's colours; any other part
+ * (a role, a type, a brand colour) takes the next categorical colour, in item order,
+ * so the same list always paints the same way. The chip always matches its segment.
+ */
+function partLooks<T extends { barClass?: string }>(items: T[]): (T & PartLook)[] {
+  let next = 0
   return items.map((i) => {
-    let bar = i.barClass && !used.has(i.barClass) ? i.barClass : undefined
-    bar ??= SPARE_BARS.find((c) => !used.has(c)) ?? 'bg-muted-foreground'
-    used.add(bar)
-    return { ...i, barClass: bar }
+    const state = stateOf(i.barClass)
+    const look = state ? STATE_LOOK[state] : CATEGORICAL[next++ % CATEGORICAL.length]
+    return { ...i, ...look }
   })
 }
 
@@ -536,8 +744,8 @@ export function KpiDistribution({
   open,
   empty,
   note,
-  bar = true,
   max = 10,
+  showZeroItems = false,
   children,
 }: {
   items: KpiDistributionItem[]
@@ -547,46 +755,50 @@ export function KpiDistribution({
   /** Shown instead of the chips when no part has a value. */
   empty: React.ReactNode
   note?: React.ReactNode
-  bar?: boolean
   /** Chips shown at most; the rest fold into one "y N más" chip that lists them on hover. */
   max?: number
+  /** Keep zero-valued categories visible when the KPI has at least one record. */
+  showZeroItems?: boolean
   children?: React.ReactNode
 }) {
   const [active, setActive] = React.useState<string | null>(null)
-  const parts = items.filter((i) => itemValue(i) > 0)
+  const noData = React.useContext(KpiNoData)
+  const looks = partLooks(noData ? [] : items)
+  const hasValues = looks.some((i) => itemValue(i) > 0)
+  const parts = looks.filter((i) => itemValue(i) > 0 || (showZeroItems && hasValues))
   const shown = parts.slice(0, max)
   const rest = parts.slice(max)
+  const explanatoryNote =
+    note ?? `Resume ${label.toLocaleLowerCase('es-CO')} con los datos y filtros seleccionados.`
   return (
     <div>
-      {bar && (
-        <KpiBar
-          label={label}
-          activeKey={active}
-          onHoverChange={setActive}
-          segments={distinctBars(items).map((i) => ({
-            key: i.key,
-            value: itemValue(i),
-            className: i.barClass,
-            tooltip: i.tooltip,
-          }))}
-        />
-      )}
+      <KpiBar
+        label={label}
+        activeKey={active}
+        onHoverChange={setActive}
+        segments={looks.map((i) => ({
+          key: i.key,
+          value: itemValue(i),
+          className: i.bar,
+          tooltip: distributionTooltip(i),
+        }))}
+      />
       <Collapse open={open}>
-        <div className={cn('flex flex-col gap-2.5', bar && 'pt-3.5')}>
+        <div className="flex flex-col gap-2.5 pt-3.5">
           {parts.length === 0 ? (
-            empty
+            (empty ?? <KpiEmpty>{defaultEmpty(label)}</KpiEmpty>)
           ) : (
-            <div className="flex flex-wrap gap-1.5" aria-label={bar ? undefined : label}>
+            <div className="flex flex-wrap gap-1.5">
               {shown.map((i) => (
                 <KpiChip
                   key={i.key}
                   label={i.label}
                   count={i.count}
                   icon={i.icon}
-                  className={i.chipClass}
-                  tooltip={i.tooltip}
+                  className={i.chip}
+                  tooltip={distributionTooltip(i)}
                   dimmed={active !== null && active !== i.key}
-                  onHoverChange={bar ? (on) => setActive(on ? i.key : null) : undefined}
+                  onHoverChange={(on) => setActive(on ? i.key : null)}
                 />
               ))}
               {rest.length > 0 && (
@@ -611,7 +823,7 @@ export function KpiDistribution({
             </div>
           )}
           {children}
-          {note && <KpiNote>{note}</KpiNote>}
+          <KpiNote>{explanatoryNote}</KpiNote>
         </div>
       </Collapse>
     </div>

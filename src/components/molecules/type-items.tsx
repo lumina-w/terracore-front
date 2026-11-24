@@ -90,6 +90,7 @@ export function supplyTypeItem(
   tipo: string,
   count: React.ReactNode,
   value?: number,
+  tooltip?: React.ReactNode,
 ): KpiDistributionItem {
   const look = SUPPLY_TYPE_GLYPH[tipo] ?? SUPPLY_TYPE_GLYPH.Otro
   const Glyph = look.icon
@@ -101,6 +102,7 @@ export function supplyTypeItem(
     icon: <Glyph size={15} strokeWidth={1.75} />,
     chipClass: look.tone,
     barClass: look.bar,
+    tooltip,
   }
 }
 

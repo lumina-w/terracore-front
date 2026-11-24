@@ -10,16 +10,16 @@ import {
 } from '@/components/molecules/form-modal'
 import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { LocationField } from '@/components/shared/LocationField'
+import { MultiSelect } from '@/components/shared/MultiSelect'
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { facilityFieldState, type FacilityOption } from '@/lib/facilityField'
 import { orderFormFields } from '@/lib/fieldOrder'
-import { PROD_FIELD_ORDER, type ProdFieldKey } from './produccionCsv'
+import { type ProdFieldKey } from './produccionCsv'
 import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { isMissing } from '@/lib/requiredFields'
 import { todayInBogota } from '@/lib/dates'
@@ -103,6 +103,31 @@ const samePlace = (a: string, b: string) =>
  * how much and what it cost: supplies consumed plus an extra cost, with the
  * total and the cost per unit shown as they are typed.
  */
+const PROD_FORM_ORDER: readonly ProdFieldKey[] = [
+  'id',
+  'nombre',
+  'rama',
+  'producto',
+  'productoNombre',
+  'sede',
+  'ubicacion',
+  'fecha',
+  'responsable',
+  'origen',
+  'cantidad',
+  'area',
+  'disponible',
+  'estado',
+  'voidedAt',
+  'voidReason',
+  'insumos',
+  'costo',
+  'sale_price',
+  'horas',
+  'created_at',
+  'notas',
+]
+
 export function BatchForm({
   initial,
   title,
@@ -214,6 +239,16 @@ export function BatchForm({
       .sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }))
   }, [herd, d.facility, d.ubicacion, d.fecha, d.tipo, d.producto, d.animales])
 
+  const animalOptions = useMemo(
+    () =>
+      candidates.map((a) => ({
+        value: a.id,
+        label: a.name ? `${a.code} · ${a.name}` : a.code,
+        sub: a.location || undefined,
+      })),
+    [candidates],
+  )
+
   const cropOptions = useMemo(
     () =>
       cropsForBatch(crops, d.fecha, d.crop)
@@ -258,12 +293,6 @@ export function BatchForm({
       tipo: x.tipo === 'otro' && c ? typeOfCrop(c.type) : x.tipo,
     }))
   }
-  const toggleAnimal = (id: string) =>
-    set(
-      'animales',
-      d.animales.includes(id) ? d.animales.filter((x) => x !== id) : [...d.animales, id],
-    )
-
   const setSupply = (i: number, patch: Partial<SupplyDraft>) =>
     set(
       'supplies',
@@ -443,7 +472,7 @@ export function BatchForm({
         </>
       }
     >
-      {orderFormFields<ProdFieldKey>(PROD_FIELD_ORDER, {
+      {orderFormFields<ProdFieldKey>(PROD_FORM_ORDER, {
         id: (
           <IdField
             id="lote-id"
@@ -546,63 +575,42 @@ export function BatchForm({
                 searchable
               />
             </FormField>
-            <div className="md:col-span-2">
-              <FormField
-                id="lote-animales"
-                label="Animales que aportaron"
-                required={d.rama === 'pecuaria' && needsAnimals(d.tipo)}
-                disabledTip={
-                  d.rama !== 'pecuaria'
-                    ? 'Solo aplica a lotes de rama pecuaria.'
-                    : !needsAnimals(d.tipo)
-                      ? 'Este tipo de producción no requiere vincular animales.'
-                      : undefined
-                }
-                hint={
-                  d.rama === 'pecuaria' && needsAnimals(d.tipo)
-                    ? d.ubicacion
-                      ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
-                      : 'Elige primero la ubicación.'
+            <FormField
+              id="lote-animales"
+              label="Animales que aportaron"
+              required={d.rama === 'pecuaria' && needsAnimals(d.tipo)}
+              disabledTip={
+                d.rama !== 'pecuaria'
+                  ? 'Solo aplica a lotes de rama pecuaria.'
+                  : !needsAnimals(d.tipo)
+                    ? 'Este tipo de producción no requiere vincular animales.'
                     : undefined
-                }
-              >
-                {d.rama !== 'pecuaria' || !needsAnimals(d.tipo) ? (
-                  <Input id="lote-animales" className={INPUT} value="-" disabled readOnly />
-                ) : candidates.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
-                    {d.ubicacion
+              }
+              hint={
+                d.rama === 'pecuaria' && needsAnimals(d.tipo)
+                  ? candidates.length === 0
+                    ? d.ubicacion
                       ? 'No hay animales compatibles en esta ubicación. Revisa la especie, el sexo y la finalidad en Animales.'
-                      : 'Sin ubicación no hay animales para elegir.'}
-                  </p>
-                ) : (
-                  <div className="flex max-h-56 flex-col overflow-y-auto rounded-xl border border-border">
-                    {candidates.map((a) => (
-                      <label
-                        key={a.id}
-                        className="flex cursor-pointer items-center gap-3 border-b border-muted px-3 py-2.5 text-sm last:border-0 hover:bg-background"
-                      >
-                        <Checkbox
-                          checked={d.animales.includes(a.id)}
-                          onCheckedChange={() => toggleAnimal(a.id)}
-                          aria-label={`${a.code} ${a.name}`}
-                        />
-                        <span className="font-mono text-xs text-muted-foreground">{a.code}</span>
-                        <span className="flex-1 truncate font-medium text-foreground">
-                          {a.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{a.location}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-                {d.rama === 'pecuaria' && needsAnimals(d.tipo) && d.animales.length > 0 && (
-                  <span className="text-xs text-muted-foreground">
-                    {d.animales.length}{' '}
-                    {d.animales.length === 1 ? 'animal seleccionado' : 'animales seleccionados'}
-                  </span>
-                )}
-              </FormField>
-            </div>
+                      : 'Elige primero la ubicación.'
+                    : d.animales.length > 0
+                      ? `${d.animales.length} ${d.animales.length === 1 ? 'animal seleccionado' : 'animales seleccionados'}`
+                      : d.ubicacion
+                        ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
+                        : 'Elige primero la ubicación.'
+                  : undefined
+              }
+            >
+              <MultiSelect
+                id="lote-animales"
+                values={d.rama === 'pecuaria' && needsAnimals(d.tipo) ? d.animales : []}
+                options={animalOptions}
+                onChange={(next) => set('animales', next)}
+                placeholder="Seleccionar animales"
+                disabled={d.rama !== 'pecuaria' || !needsAnimals(d.tipo) || candidates.length === 0}
+                searchable
+                searchPlaceholder="Buscar animal…"
+              />
+            </FormField>
           </>
         ),
         ubicacion:
@@ -640,7 +648,14 @@ export function BatchForm({
             hadFacility={!!initial?.facility}
             value={d.facility}
             onChange={(v) =>
-              setD((x) => ({ ...x, facility: v, ubicacion: '', animales: [], crop: '' }))
+              setD((x) => ({
+                ...x,
+                facility: v,
+                ubicacion: '',
+                animales: [],
+                crop: '',
+                supplies: [],
+              }))
             }
           />
         ),
@@ -793,7 +808,11 @@ export function BatchForm({
               {(() => {
                 const usedIds = new Set(d.supplies.map((x) => x.supplyId).filter(Boolean))
                 const availableOptions = insumos
-                  .filter((x) => !usedIds.has(x._uuid))
+                  .filter(
+                    (x) =>
+                      !usedIds.has(x._uuid) &&
+                      (!d.facility || !x.facility || x.facility === d.facility),
+                  )
                   .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
                   .map((x) => ({
                     label: x.nombre,

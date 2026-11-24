@@ -29,7 +29,6 @@ const ID_PREFIXES: [string, string][] = [
  * that left the herd). Every other column (including Sede) is required.
  */
 export const ANIMAL_OPTIONAL_COLS = [
-  'Fecha creación',
   'Notas',
   'Especie',
   'Madre',
@@ -47,27 +46,27 @@ export const ANIMAL_OPTIONAL_COLS = [
 export const ANIMAL_FIELD_ORDER = [
   'id',
   'nombre',
+  'salud',
   'tipo',
   'especie',
   'raza',
   'sexo',
   'finalidad',
   'peso',
+  'edad',
+  'nacimiento',
   'ubicacion',
   'sede',
-  'salud',
-  'nacimiento',
-  'edad',
   'madre',
   'purchase_price',
   'acquired_at',
+  'notas',
+  'created_at',
   'exit_reason',
   'exited_at',
   'sale_value',
   'exit_note',
   'health_before_exit',
-  'created_at',
-  'notas',
   'acciones',
 ] as const
 
@@ -76,26 +75,25 @@ export type AnimalFieldKey = (typeof ANIMAL_FIELD_ORDER)[number]
 const ANIMAL_CSV_BY_KEY: Partial<Record<AnimalFieldKey, string>> = {
   id: 'ID',
   nombre: 'Nombre',
+  salud: 'Salud',
   tipo: 'Tipo',
   especie: 'Especie',
   raza: 'Raza',
   sexo: 'Sexo',
   finalidad: 'Finalidad',
   peso: 'Peso',
+  nacimiento: 'Nacimiento',
   ubicacion: 'Ubicación',
   sede: 'Sede',
-  salud: 'Salud',
-  nacimiento: 'Nacimiento',
   madre: 'Madre',
   purchase_price: 'Precio adq.',
   acquired_at: 'Fecha adq.',
+  notas: 'Notas',
   exit_reason: 'Motivo baja',
   exited_at: 'Fecha baja',
   sale_value: 'Valor venta',
   exit_note: 'Nota baja',
   health_before_exit: 'Salud previa',
-  created_at: 'Fecha creación',
-  notas: 'Notas',
 }
 
 /**
@@ -113,13 +111,13 @@ export function animalSharedColumns(facilityNames: readonly string[] = []): Shar
   return {
     id: {
       desc: 'Identificador único del animal. Su prefijo equivale al tipo de animal',
-      ex: 'BOV-001',
+      ex: 'AVI-001',
       prefixes: ID_PREFIXES,
       matchCol: 'Tipo',
     },
     location: {
       desc: 'Lugar dentro de la sede donde está el animal hoy',
-      ex: 'Potrero 1',
+      ex: 'Gallinero 1',
       examples: 'Potrero 1, Gallinero, Corral, etc.',
       context: [
         'Producción solo suma el animal a un lote de su misma sede y ubicación ese día',
@@ -129,7 +127,7 @@ export function animalSharedColumns(facilityNames: readonly string[] = []): Shar
     facility: { names: facilityNames, desc: 'Sede a la que pertenece el animal' },
     notes: {
       desc: 'Observaciones sobre el animal',
-      ex: 'Buena producción de leche',
+      ex: 'Buena producción de huevos',
       max: ANIMAL_NOTES_MAX,
     },
   }
@@ -152,7 +150,7 @@ export function animalOwnSpecs(
       col: 'Nombre',
       type: 'text',
       desc: 'Nombre del animal',
-      ex: 'Lola',
+      ex: 'Pinta',
       rule: textRule(255),
       context: [
         'Es el nombre con el que se enlaza el animal: la Madre de otro animal, Salud animal y los lotes de Producción',
@@ -163,7 +161,7 @@ export function animalOwnSpecs(
       col: 'Tipo',
       type: 'option',
       desc: 'Categoría del animal',
-      ex: TIPOS[0],
+      ex: 'Avícola',
       rule: optionsRule(TIPOS),
       context: [
         'Decide el prefijo del ID, las razas, la especie y las finalidades que puede tener',
@@ -173,7 +171,7 @@ export function animalOwnSpecs(
       col: 'Raza',
       type: 'option',
       desc: 'Raza o cruce',
-      ex: 'Holstein',
+      ex: 'Leghorn',
       rule: optionsRule(
         [
           ...Object.entries(RAZAS_BY_TIPO)
@@ -225,7 +223,7 @@ export function animalOwnSpecs(
       col: 'Finalidad',
       type: 'option',
       desc: 'Finalidades productivas del animal',
-      ex: 'Leche, Reproducción',
+      ex: 'Huevos para consumo, Reproducción',
       rule: {
         format: 'Opciones de la lista, separadas por coma',
         values: TIPOS.filter((tipo) => purposesOf(tipo).length > 0).map((tipo) => (
@@ -248,7 +246,7 @@ export function animalOwnSpecs(
       col: 'Madre',
       type: 'option',
       desc: 'Nombre de la madre, si nació en la finca',
-      ex: 'Rosa',
+      ex: 'Clueca',
       rule: {
         format: 'nombre_animal',
         values: [
@@ -270,21 +268,21 @@ export function animalOwnSpecs(
       col: 'Nacimiento',
       type: 'date',
       desc: 'Fecha de nacimiento',
-      ex: '2024-03-21',
+      ex: '2025-06-01',
       rule: dateRule(['No puede ser futura']),
     },
     {
       col: 'Peso',
       type: 'number',
       desc: 'Peso en kilogramos',
-      ex: '445,50',
+      ex: '2,10',
       rule: decimalRule(2, ['Rango: de 0 a 99999,99 kg']),
     },
     {
       ...moneySpec(
         'Precio adq.',
         'Precio de adquisición en pesos COP',
-        '5000000',
+        '25000',
         ANIMAL_PRICE_ZERO_HINT,
       ),
       context: ['Finanzas lo cuenta como gasto "Compra de animales" en el mes de Fecha adq.'],
@@ -293,7 +291,7 @@ export function animalOwnSpecs(
       col: 'Fecha adq.',
       type: 'date',
       desc: 'Fecha en que el animal entró al hato',
-      ex: '2024-04-01',
+      ex: '2025-07-01',
       rule: dateRule([
         'No puede ser futura',
         'No puede ser anterior al nacimiento',
@@ -339,7 +337,7 @@ export function animalOwnSpecs(
       ...moneySpec(
         'Valor venta',
         'Valor de la venta en pesos COP',
-        '2500000',
+        '30000',
         'Escribe 0 si no fue venta',
       ),
       exEmpty: 'Vacía: solo con Motivo baja',
@@ -360,19 +358,12 @@ export function animalOwnSpecs(
       col: 'Nota baja',
       type: 'text',
       desc: 'Observación o motivo detallado de la baja',
-      ex: 'Venta por renovación del hato',
+      ex: 'Venta por renovación del lote',
       exEmpty: 'Vacía: solo con Motivo baja',
       rule: textRule(ANIMAL_NOTES_MAX, [
         'Obligatoria si hay Motivo baja',
         'Vacía si el animal sigue en el hato',
       ]),
-    },
-    {
-      col: 'Fecha creación',
-      type: 'date',
-      desc: 'Fecha en que se creó el registro',
-      ex: '2026-11-17',
-      rule: dateRule(['La asigna el sistema al importar. No la edites ni la llenes manualmente.']),
     },
     {
       col: 'Salud previa',

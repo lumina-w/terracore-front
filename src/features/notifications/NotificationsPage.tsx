@@ -36,6 +36,7 @@ import { Segment, Segmented } from '@/components/molecules/segmented'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import type { KpiStatus } from '@/components/molecules/kpiStatus'
 import { Icon } from '@/components/ui/icon'
 import type { AppNotification } from '@/hooks/useNotifications'
@@ -462,15 +463,29 @@ export function NotificationsPage() {
                   <KpiDistribution
                     label={`${p.label} por módulo`}
                     open={open}
-                    empty={<KpiEmpty>Sin notificaciones {p.label.toLowerCase()}</KpiEmpty>}
+                    empty={
+                      <KpiEmpty>Ninguna notificación {p.label.toLowerCase()} registrada</KpiEmpty>
+                    }
                     items={MODULE_ORDER.map((m) => {
                       const Mi = MODULE_STYLE[m].icon
+                      const moduleNotifications = ofPriority.filter(
+                        (n) => getNotificationModule(n.type) === m,
+                      )
                       return {
                         key: m,
                         label: MODULE_STYLE[m].label,
-                        count: ofPriority.filter((n) => getNotificationModule(n.type) === m).length,
+                        count: moduleNotifications.length,
                         chipClass: cn(MODULE_STYLE[m].bg, MODULE_STYLE[m].color),
                         icon: <Mi size={15} />,
+                        tooltip: (
+                          <ChartTooltip
+                            title={`${p.label}: ${MODULE_STYLE[m].label}`}
+                            rows={moduleNotifications.slice(0, 6).map((notification) => ({
+                              label: getNotificationText(notification),
+                              value: `${new Date(notification.created_at).toLocaleDateString('es-CO')} · ${notification.actor || 'Sistema'} · ${notification.read ? 'Leída' : 'Sin leer'}`,
+                            }))}
+                          />
+                        ),
                       }
                     })}
                   />

@@ -42,8 +42,8 @@ const SEMILLA: FinanceSummary = {
 describe('Resumen on Semilla', () => {
   it('shows income by origin, the five expense categories, the profit and the equity', () => {
     render(<SummaryTab summary={SEMILLA} />)
-    expect(screen.getByText('Ventas registradas')).toBeInTheDocument()
-    expect(screen.getByText('Ventas de animales')).toBeInTheDocument()
+    expect(screen.getByText('Total lotes de producción vendidos')).toBeInTheDocument()
+    expect(screen.getAllByText('Animales vendidos').length).toBeGreaterThan(0)
     expect(screen.getByText('Desglose del resultado')).toBeInTheDocument()
     for (const label of [
       'Animales',

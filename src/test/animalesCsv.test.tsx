@@ -12,7 +12,7 @@ import {
 
 const HEADER = ANIMAL_CSV_COLS.join(',')
 const ROW = (price = '2500000', sede = '') =>
-  `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,445,Potrero 1,${sede},Saludable,2024-03-21,,${price},2024-04-01,,,,,,Nota`
+  `BOV-001,Lola,Saludable,Bovino,,Holstein,Hembra,Leche,445,2024-03-21,Potrero 1,${sede},,${price},2024-04-01,Nota,,,,,`
 const ctx = {
   existingIds: [] as string[],
   facilities: [{ id: 'f1', name: 'Finca El Rancho' }],
@@ -57,7 +57,7 @@ describe('parseAnimalesCsv', () => {
   it('resolves Sede by name, refuses an unknown one and leaves a blank one to the page', () => {
     const named = parseAnimalesCsv(`${HEADER}\n${ROW('1', 'finca el rancho')}`, ctx).rows[0]
     expect(named.data?.facility).toBe('f1')
-    expect(named.cells[9]).toBe('Finca El Rancho')
+    expect(named.cells[11]).toBe('Finca El Rancho')
     const blank = parseAnimalesCsv(`${HEADER}\n${ROW('1', '')}`, ctx).rows[0]
     expect(blank.ok).toBe(true)
     expect(blank.data?.facility).toBeUndefined()
@@ -105,7 +105,7 @@ describe('Peso and Nacimiento cells', () => {
   const row = (peso: string, nacimiento = '2024-03-21') =>
     HEADER +
     '\n' +
-    `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,"${peso}",Potrero 1,,Saludable,${nacimiento},,2500000,2024-04-01,`
+    `BOV-001,Lola,Saludable,Bovino,,Holstein,Hembra,Leche,"${peso}",${nacimiento},Potrero 1,,,2500000,2024-04-01,,,,,,`
 
   it('reads a decimal comma as a decimal, not as a digit to strip', () => {
     const { rows } = parseAnimalesCsv(row('445,5'), ctx)
@@ -140,26 +140,25 @@ describe('Animales import columns', () => {
     expect([...ANIMAL_CSV_COLS]).toEqual([
       'ID',
       'Nombre',
+      'Salud',
       'Tipo',
       'Especie',
       'Raza',
       'Sexo',
       'Finalidad',
       'Peso',
+      'Nacimiento',
       'Ubicación',
       'Sede',
-      'Salud',
-      'Nacimiento',
       'Madre',
       'Precio adq.',
       'Fecha adq.',
+      'Notas',
       'Motivo baja',
       'Fecha baja',
       'Valor venta',
       'Nota baja',
       'Salud previa',
-      'Fecha creación',
-      'Notas',
     ])
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
     expect(specs.map((s) => s.col)).toEqual([...ANIMAL_CSV_COLS])
@@ -188,7 +187,7 @@ describe('Animales import columns', () => {
 
 describe('Especie, Finalidad and Madre', () => {
   const line = (especie: string, finalidad: string, madre: string) =>
-    `AVI-001,Pinta,Avícola,${especie},Leghorn,Hembra,${finalidad},2,Gallinero 2,,Saludable,2025-06-01,${madre},0,2025-06-01,,,,,,`
+    `AVI-001,Pinta,Saludable,Avícola,${especie},Leghorn,Hembra,${finalidad},2,2025-06-01,Gallinero 2,,${madre},0,2025-06-01,,,,,,`
 
   it('reads the purposes by label and the mother by her name, never by a code', () => {
     const row = parseAnimalesCsv(
@@ -220,7 +219,7 @@ describe('Animales rules the form and the backend apply', () => {
     madre = '',
     peso = '2',
   ) =>
-    `${tipo === 'Avícola' ? 'AVI' : 'BOV'}-001,Pinta,${tipo},${especie},${raza},Hembra,${finalidad},${peso},Potrero 1,,Saludable,2025-06-01,${madre},0,2025-06-01,`
+    `${tipo === 'Avícola' ? 'AVI' : 'BOV'}-001,Pinta,Saludable,${tipo},${especie},${raza},Hembra,${finalidad},${peso},2025-06-01,Potrero 1,,${madre},0,2025-06-01,,,,,,`
   const parse = (
     l: string,
     mothers: {
@@ -303,8 +302,8 @@ describe('Animales rules the form and the backend apply', () => {
     expect(parse(line('Bovino', '', 'Holstein', 'Leche', '', '"445,5"')).ok).toBe(true)
   })
 
-  it('exposes all 22 columns in canonical order across specs, template and parser', () => {
-    expect(ANIMAL_CSV_COLS).toHaveLength(22)
+  it('exposes all 21 columns in canonical order across specs, template and parser', () => {
+    expect(ANIMAL_CSV_COLS).toHaveLength(21)
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [
       'Finca El Rancho',
     ])
@@ -312,7 +311,7 @@ describe('Animales rules the form and the backend apply', () => {
     expect(specs.find((s) => s.col === 'Sede')?.required).toBe(true)
 
     const templateRows = animalesTemplateRows('Finca El Rancho')
-    for (const r of templateRows) expect(r).toHaveLength(22)
+    for (const r of templateRows) expect(r).toHaveLength(21)
 
     const csv = [ANIMAL_CSV_COLS, ...templateRows].map((r) => r.map(csvEscape).join(',')).join('\n')
     const parsed = parseAnimalesCsv(csv, ctx)

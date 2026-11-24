@@ -127,6 +127,7 @@ describe('Validación de elegibilidad de trabajadores y horas por módulo', () =
         batch: 'b1',
         healthEvent: null,
         notes: '',
+        createdAt: '',
       },
     ]
     const res = validateWorkerEligibility(
@@ -160,6 +161,7 @@ describe('Validación de elegibilidad de trabajadores y horas por módulo', () =
           batch: null,
           healthEvent: 'h1',
           notes: '',
+          createdAt: '',
         },
       ],
       [],

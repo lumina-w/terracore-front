@@ -441,14 +441,14 @@ describe('a backend from before the per-facility history', () => {
     expect(
       await screen.findByText(/Esta sección es siempre consolidada: incluye todas las sedes/),
     ).toHaveTextContent('Finca Norte')
-    // The selector still names the requested facility; the notice explains that
-    // this older backend returned consolidated history for that request.
-    expect(screen.getByText(/Finca Norte · Finca/)).toBeInTheDocument()
+    // The facility scope chip lives only in the app header; the notice explains
+    // that this older backend returned consolidated history for that request.
+    expect(screen.queryByText(/Finca Norte · /)).toBeNull()
   })
 })
 
-describe('the page says which scope the history is', () => {
-  it('names the facility and drops the "always consolidated" notice', async () => {
+describe('the page reflects the active facility scope via data and notices without an inline badge', () => {
+  it('shows facility figures, keeps the unassigned-records notice and omits the inline scope chip', async () => {
     serve(currentBackend)
     header.facilityId = 'f-1'
     renderFinancePage()
@@ -456,7 +456,7 @@ describe('the page says which scope the history is', () => {
 
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
     expect(income()).toHaveTextContent('1.234')
-    expect(screen.getByText(/Finca Norte · /)).toBeInTheDocument()
+    expect(screen.queryByText(/Finca Norte · /)).toBeNull()
     expect(screen.queryByText('Todas las sedes')).toBeNull()
     expect(screen.queryByText(/siempre consolidada/)).toBeNull()
     expect(
@@ -464,14 +464,14 @@ describe('the page says which scope the history is', () => {
     ).toBeInTheDocument()
   })
 
-  it('says "Todas las sedes" with no facility picked', async () => {
+  it('shows consolidated figures with no facility picked and omits the inline scope chip', async () => {
     serve(currentBackend)
     renderFinancePage()
     await userEvent.click(await screen.findByRole('tab', { name: /Histórico/ }))
 
     expect(await screen.findByText('Resultado del período')).toBeInTheDocument()
     expect(income()).toHaveTextContent('9.000')
-    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
     expect(screen.queryByText(/siempre consolidada/)).toBeNull()
   })
 

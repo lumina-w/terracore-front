@@ -16,8 +16,9 @@ import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
 import { withFacility } from '@/features/facilities/facilitiesService'
 import { useActiveFacility } from '@/context/facility-context'
-import type { Animal } from '@/features/animales/types'
+import { isExited, type Animal } from '@/features/animales/types'
 import { daysUntil } from '@/features/animales/format'
+import { isHerdAnimal } from '@/lib/localMetrics'
 
 const TIPOS = ANIMAL_TYPES
 const TIPOS_LABEL: Record<string, string> = ANIMAL_TYPE_LABEL
@@ -44,8 +45,6 @@ interface StatsResponse {
   by_health: Record<string, number>
   /** type -> sex label ('Hembra', 'Macho' or '' when not recorded) -> count */
   by_type_sex: Record<string, Record<string, number>>
-  /** health -> type -> count */
-  by_health_type: Record<string, Record<string, number>>
 }
 
 /** The look of a health chip: same pill as the type chips, with the colour of its state. */
@@ -64,14 +63,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const bump = (m: Record<string, Record<string, number>>, k: string, sub: string) => {
   m[k] ??= {}
   m[k][sub] = (m[k][sub] ?? 0) + 1
-}
-
-/** One row per type with animals, in the order of TIPOS. */
-function typeRows(counts: Record<string, number> | undefined): ChartTooltipRow[] {
-  return TIPOS.filter((t) => (counts?.[t] ?? 0) > 0).map((t) => ({
-    label: TIPOS_LABEL[t],
-    value: String(counts![t]),
-  }))
 }
 
 function sexRows(counts: Record<string, number> | undefined): ChartTooltipRow[] {
@@ -134,30 +125,34 @@ export function AnimalsSummaryCards({
     const by_type: Record<string, number> = {}
     const by_health: Record<string, number> = {}
     const by_type_sex: Record<string, Record<string, number>> = {}
-    const by_health_type: Record<string, Record<string, number>> = {}
     for (const a of animals) {
       const tk = TIPO_KEY[a.tipo] ?? 'otro'
       const sk = SALUD_KEY[a.salud] ?? 'sano'
       by_type[tk] = (by_type[tk] ?? 0) + 1
       by_health[sk] = (by_health[sk] ?? 0) + 1
       bump(by_type_sex, tk, a.sexo ?? '')
-      bump(by_health_type, sk, tk)
     }
-    return { total: animals.length, by_type, by_health, by_type_sex, by_health_type }
+    return { total: animals.length, by_type, by_health, by_type_sex }
   }, [animals])
 
-  // The type of every animal on the device, also the ones the list filters out, so a
-  // booster of an animal off screen still lands in its type.
-  const typeById = useLiveQuery(
-    async () => new Map((await db.animals.toArray()).map((r) => [String(r.id), String(r.type)])),
-    [],
-  )
-  const showsExited = new URLSearchParams(filterQuery ?? '').get('exited') === 'true'
-  const scopeNote = showsExited
-    ? 'Solo cuenta los animales dados de baja de la lista.'
-    : 'No cuenta los animales dados de baja (vendidos, muertos u otra salida).'
+  // The type and herd status of every animal on the device, so boosters of
+  // exited or deceased animals are excluded even if returned by the API.
+  const animalMeta = useLiveQuery(async () => {
+    const rows = await db.animals.toArray()
+    const typeById = new Map<string, string>()
+    const inactiveIds = new Set<string>()
+    for (const r of rows) {
+      const id = String(r.id)
+      typeById.set(id, String(r.type))
+      if (r.deleted_at || !isHerdAnimal(r)) inactiveIds.add(id)
+    }
+    return { typeById, inactiveIds }
+  }, [])
+  const typeById = animalMeta?.typeById
+  const scopeNote = 'Incluye animales activos y dados de baja de la sede. No sigue los filtros de la lista.'
 
   useEffect(() => {
+    let alive = true
     setVacLoading(true)
     // Every page, and only the next doses the server counts as due (not applied,
     // today to 30 days, animal still in the herd): one page held 50 records,
@@ -174,29 +169,50 @@ export function AnimalsSummaryCards({
       }
       return raw
     })()
-      .then((raw) => setVaccines(raw.map(fromBackend)))
-      .catch(() => setVaccines([]))
-      .finally(() => setVacLoading(false))
+      .then((raw) => {
+        if (alive) setVaccines(raw.map(fromBackend))
+      })
+      .catch(() => {
+        if (alive) setVaccines([])
+      })
+      .finally(() => {
+        if (alive) setVacLoading(false)
+      })
+    return () => {
+      alive = false
+    }
   }, [refreshTrigger, facilityId])
 
   const total = totalAnimals ?? stats?.total ?? 0
   const isLoading = animalsLoading
 
-  const upcoming = vaccines.filter((v) => {
+  const inactiveAnimalIds = useMemo(() => {
+    const ids = new Set(animalMeta?.inactiveIds ?? [])
+    for (const a of animals ?? []) {
+      if (a._uuid && (isExited(a) || a.salud === 'Fallecido')) ids.add(a._uuid)
+    }
+    return ids
+  }, [animalMeta?.inactiveIds, animals])
+
+  const activeVaccines = useMemo(
+    () => vaccines.filter((v) => !inactiveAnimalIds.has(v.animalId)),
+    [vaccines, inactiveAnimalIds],
+  )
+
+  const upcoming = activeVaccines.filter((v) => {
     const d = daysUntil(v.proxima)
     return d >= 0 && d <= 30
   })
-  const critical = vaccines.filter((v) => {
+  const critical = activeVaccines.filter((v) => {
     const d = daysUntil(v.proxima)
     return d >= 0 && d < 5
   })
+  const animalByUuid = new Map((animals ?? []).map((animal) => [animal._uuid, animal]))
 
   const boostersByType: Record<string, number> = {}
-  const criticalByType: Record<string, number> = {}
   for (const v of upcoming) {
     const t = typeById?.get(v.animalId) ?? 'otro'
     boostersByType[t] = (boostersByType[t] ?? 0) + 1
-    if (daysUntil(v.proxima) < 5) criticalByType[t] = (criticalByType[t] ?? 0) + 1
   }
 
   const females = animals?.filter((a) => a.sexo === 'Hembra').length ?? 0
@@ -213,7 +229,7 @@ export function AnimalsSummaryCards({
       tiles={[
         { value: isLoading ? '…' : total, label: 'Total' },
         { value: isLoading ? '…' : withAlerts, label: 'Con alertas', tone: 'error' },
-        { value: vacLoading ? '…' : upcoming.length, label: 'Refuerzos', tone: 'accent' },
+        { value: vacLoading ? '…' : upcoming.length, label: 'Refuerzos', tone: 'warning' },
       ]}
     >
       {(open) => (
@@ -226,17 +242,34 @@ export function AnimalsSummaryCards({
               label="Total de animales"
               icon={<Icon name="beef" size={20} />}
               value={total}
-              sub={`${showsExited ? 'dados de baja' : 'activos'} · ${plural(females, 'hembra', 'hembras')}, ${plural(males, 'macho', 'machos')}`}
+              sub={`registrados · ${plural(females, 'hembra', 'hembras')}, ${plural(males, 'macho', 'machos')}`}
             >
               <KpiDistribution
                 label="Distribución por tipo"
                 open={open}
-                empty={<KpiEmpty>No hay animales registrados</KpiEmpty>}
+                empty={<KpiEmpty>Ningún animal registrado</KpiEmpty>}
                 note={scopeNote}
                 items={TIPOS.map((t) => ({
                   ...typeItem(t, stats?.by_type[t] ?? 0),
                   tooltip: (
-                    <ChartTooltip title={TIPOS_LABEL[t]} rows={sexRows(stats?.by_type_sex[t])} />
+                    <ChartTooltip
+                      title={`Animales ${TIPOS_LABEL[t]}`}
+                      rows={[
+                        ...(animals ?? [])
+                          .filter((animal) => TIPO_KEY[animal.tipo] === t)
+                          .slice(0, 5)
+                          .map((animal) => ({
+                            label: animal.nombre,
+                            value: `${animal.id} · ${animal.raza || 'Raza sin registrar'}`,
+                          })),
+                        {
+                          label: 'Distribución por sexo',
+                          value: sexRows(stats?.by_type_sex[t])
+                            .map((row) => `${row.value} ${row.label.toLocaleLowerCase('es-CO')}`)
+                            .join(' · '),
+                        },
+                      ]}
+                    />
                   ),
                 }))}
               />
@@ -251,6 +284,13 @@ export function AnimalsSummaryCards({
               label="Estado de salud"
               icon={<Icon name="activity" size={20} />}
               value={withAlerts}
+              status={
+                total === 0
+                  ? { kind: 'alert', count: 0 }
+                  : withAlerts > 0
+                    ? { kind: 'alert', count: withAlerts }
+                    : { kind: 'good', count: total }
+              }
               sub={
                 total === 0
                   ? 'con alertas'
@@ -260,7 +300,10 @@ export function AnimalsSummaryCards({
               <KpiDistribution
                 label="Distribución por estado de salud"
                 open={open}
-                empty={<KpiEmpty>No hay animales registrados</KpiEmpty>}
+                showZeroItems
+                empty={
+                  <KpiEmpty>Ningún animal registrado para mostrar su estado de salud</KpiEmpty>
+                }
                 note={`Estado actual de cada animal. ${scopeNote}`}
                 items={SALUDES.map((s) => ({
                   key: s,
@@ -271,8 +314,14 @@ export function AnimalsSummaryCards({
                   icon: <Icon name={SALUD_CHIP[s].icon} size={15} />,
                   tooltip: (
                     <ChartTooltip
-                      title={SALUD_LABEL[s]}
-                      rows={typeRows(stats?.by_health_type[s])}
+                      title={`Animales: ${SALUD_LABEL[s]}`}
+                      rows={(animals ?? [])
+                        .filter((animal) => SALUD_KEY[animal.salud] === s)
+                        .slice(0, 6)
+                        .map((animal) => ({
+                          label: animal.nombre,
+                          value: `${TIPOS_LABEL[TIPO_KEY[animal.tipo]]} · ${animal.id}`,
+                        }))}
                     />
                   ),
                 }))}
@@ -296,9 +345,9 @@ export function AnimalsSummaryCards({
                 open={open}
                 empty={
                   <KpiEmpty>
-                    {vaccines.length === 0
-                      ? 'No hay vacunas registradas'
-                      : 'Sin refuerzos próximos'}
+                    {activeVaccines.length === 0
+                      ? 'Ninguna vacuna con refuerzo para el próximo mes'
+                      : 'Ninguna vacuna registrada vence en los próximos 30 días'}
                   </KpiEmpty>
                 }
                 note="Dosis sin aplicar que vencen de hoy a 30 días, de los animales activos de la sede. No sigue los filtros de la lista."
@@ -307,13 +356,13 @@ export function AnimalsSummaryCards({
                   tooltip: (
                     <ChartTooltip
                       title={`Refuerzos ${TIPOS_LABEL[t]}`}
-                      rows={[
-                        { label: 'En menos de 5 días', value: String(criticalByType[t] ?? 0) },
-                        {
-                          label: 'De 5 a 30 días',
-                          value: String((boostersByType[t] ?? 0) - (criticalByType[t] ?? 0)),
-                        },
-                      ]}
+                      rows={upcoming
+                        .filter((record) => (typeById?.get(record.animalId) ?? 'otro') === t)
+                        .slice(0, 6)
+                        .map((record) => ({
+                          label: animalByUuid.get(record.animalId)?.nombre ?? record.vacuna,
+                          value: `${record.vacuna} · ${record.proxima.slice(0, 10)}`,
+                        }))}
                     />
                   ),
                 }))}

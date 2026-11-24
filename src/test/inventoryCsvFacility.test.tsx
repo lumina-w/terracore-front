@@ -98,7 +98,7 @@ function renderPage(ui: React.ReactNode) {
 
 async function uploadCsv(csv: string) {
   await openImportExport()
-  await userEvent.click(await screen.findByText('Importar CSV o Excel'))
+  await userEvent.click(await screen.findByText('Importar CSV'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   const file = new File([csv], 'plantilla.csv', { type: 'text/csv' })
   await userEvent.upload(input, file)

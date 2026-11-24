@@ -15,6 +15,7 @@ import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import {
   TOOL_IMPORT_HEADERS,
+  TOOL_SALE_HEADERS,
   TOOL_NAME_MAX,
   TOOL_NOTES_MAX,
   toolOwnSpecs,
@@ -71,6 +72,10 @@ export function parseHerramientasCsv(
   const cCostoMant = headerIndex(header, 'Costo mantenimiento', 'Costo mant.')
   const cNot = headerIndex(header, 'Notas')
   const cSede = headerIndex(header, 'Sede')
+  const cExitReason = headerIndex(header, 'Motivo salida')
+  const cExitDate = headerIndex(header, 'Fecha salida')
+  const cSaleValue = headerIndex(header, 'Valor venta')
+  const cExitNote = headerIndex(header, 'Nota salida')
 
   const errors: string[] = []
   if (cId < 0) errors.push("Falta columna 'ID'.")
@@ -91,8 +96,15 @@ export function parseHerramientasCsv(
     const rawCostoMant = cell(r, cCostoMant)
     const notas = cell(r, cNot)
     const sedeRaw = cell(r, cSede)
+    const rawExitReason = cell(r, cExitReason)
+    const exitDate = cell(r, cExitDate)
+    const rawSaleValue = cell(r, cSaleValue)
+    const exitNote = cell(r, cExitNote)
     const sede = checkFacilityCell(sedeRaw, facilities, 'la de la herramienta')
     const condicion = TOOL_CONDICIONES.find((c) => c.toLowerCase() === rawCond.toLowerCase())
+    const exitReason = rawExitReason
+      ? ({ venta: 'venta', baja: 'baja', otro: 'otro' } as const)[rawExitReason.toLowerCase()]
+      : null
 
     const rowErrors: string[] = []
     const idError = checkIdCell(id, { prefixes: ['HER'], seen })
@@ -126,6 +138,21 @@ export function parseHerramientasCsv(
     }
     const purchaseCost = money('Costo compra', rawCompra)
     const maintenanceCost = money('Costo mantenimiento', rawCostoMant)
+    const saleValue = rawSaleValue ? money('Valor venta', rawSaleValue) : null
+    if (rawExitReason && !exitReason)
+      rowErrors.push('Columna Motivo salida: use Venta, Baja u Otro')
+    if (exitReason && !exitDate)
+      rowErrors.push('Columna Fecha salida: vacío, requerido cuando hay salida')
+    else if (exitDate && (!isRealDate(exitDate) || exitDate > today))
+      rowErrors.push('Columna Fecha salida: debe ser YYYY-MM-DD y no puede ser futura')
+    if (!exitReason && (exitDate || rawSaleValue || exitNote))
+      rowErrors.push('Columna Motivo salida: requerido cuando hay datos de salida')
+    if (exitReason === 'venta' && saleValue == null)
+      rowErrors.push('Columna Valor venta: vacío, requerido para una venta')
+    if (exitReason && exitReason !== 'venta' && saleValue != null)
+      rowErrors.push('Columna Valor venta: solo corresponde a una venta')
+    const exitNoteError = checkNotesCell(exitNote, TOOL_NOTES_MAX)
+    if (exitNoteError) rowErrors.push(`Columna Nota salida: ${exitNoteError}`)
     const notesError = checkNotesCell(notas, TOOL_NOTES_MAX)
     if (notesError) rowErrors.push(notesError)
     if (sede.error) rowErrors.push(sede.error)
@@ -139,6 +166,10 @@ export function parseHerramientasCsv(
       rawCostoMant,
       sede.label,
       notas,
+      rawExitReason,
+      exitDate,
+      rawSaleValue,
+      exitNote,
     ]
     const line = i + 2
     if (rowErrors.length > 0) return { line, ok: false, error: rowErrors.join('; '), cells }
@@ -158,6 +189,10 @@ export function parseHerramientasCsv(
         maintenance_cost: maintenanceCost,
         notas,
         facility: sede.id,
+        motivoSalida: exitReason,
+        fechaSalida: exitDate || null,
+        valorVenta: saleValue,
+        notaSalida: exitNote,
       },
     }
   })
@@ -183,7 +218,7 @@ export function HerramientasImportModal({
   return (
     <CsvImportModal<Herramienta>
       title="Importar herramientas desde CSV o Excel"
-      headers={TOOL_IMPORT_HEADERS}
+      headers={[...TOOL_IMPORT_HEADERS, ...TOOL_SALE_HEADERS]}
       specs={specs}
       shared={shared}
       errorsFilename="herramientas-errores"
@@ -192,7 +227,7 @@ export function HerramientasImportModal({
       onImport={onImport}
       template={{
         filename: 'plantilla_herramientas.csv',
-        headers: TOOL_IMPORT_HEADERS,
+        headers: [...TOOL_IMPORT_HEADERS, ...TOOL_SALE_HEADERS],
         rows: [
           [
             'HER-016',
@@ -203,6 +238,10 @@ export function HerramientasImportModal({
             '350000',
             exampleSede,
             'Revisar el hidráulico',
+            'Venta',
+            '2026-04-10',
+            '90000000',
+            'Venta a finca vecina',
           ],
         ],
       }}

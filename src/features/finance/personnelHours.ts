@@ -20,6 +20,8 @@ export interface ModuleWorkEntry {
   batch: string | null
   healthEvent: string | null
   notes: string
+  /** When the source record was created (ISO), empty when unknown. */
+  createdAt: string
 }
 
 const EVENT_TYPE_LABEL: Record<string, string> = {
@@ -43,9 +45,13 @@ export function useModuleWorkHours(): ModuleWorkEntry[] {
     () => db.vaccine_records.filter((r) => !r.deleted_at).toArray(),
     [],
   )
+  const animals = useLiveQuery(() => db.animals.toArray(), [])
 
   return useMemo(() => {
     const out: ModuleWorkEntry[] = []
+    const animalFacility = new Map(
+      (animals ?? []).map((a) => [String(a.id), (a.facility as string | null) ?? null]),
+    )
 
     for (const b of scopedToFacility(batches ?? [], facilityId)) {
       const hours = Number(b.hours_worked ?? 0)
@@ -66,10 +72,16 @@ export function useModuleWorkHours(): ModuleWorkEntry[] {
         batch: b.id,
         healthEvent: null,
         notes: String(b.notes ?? ''),
+        createdAt: String(b.created_at ?? ''),
       })
     }
 
-    for (const ev of scopedToFacility(healthEvents ?? [], facilityId)) {
+    for (const ev of healthEvents ?? []) {
+      const evFacility =
+        (typeof ev.facility === 'string' && ev.facility ? ev.facility : null) ??
+        animalFacility.get(String(ev.animal ?? '')) ??
+        null
+      if (facilityId !== null && evFacility !== facilityId) continue
       const hours = Number(ev.hours_worked ?? 0)
       const userId = String(ev.responsible ?? '')
       if (!userId || !(hours > 0)) continue
@@ -82,18 +94,19 @@ export function useModuleWorkHours(): ModuleWorkEntry[] {
         source: 'salud',
         userId,
         workerId: null,
-        facility: (ev.facility as string | null) ?? null,
+        facility: evFacility,
         date,
         hours,
         activity: code ? `${kind} (${code})` : kind,
         batch: null,
         healthEvent: ev.id,
         notes: String(ev.notes ?? ''),
+        createdAt: String(ev.created_at ?? ''),
       })
     }
 
     return out.sort((a, b) => b.date.localeCompare(a.date))
-  }, [batches, healthEvents, facilityId])
+  }, [batches, healthEvents, animals, facilityId])
 }
 
 /**
@@ -131,6 +144,7 @@ export function mergeWorkEntries(
     batch: l.batch,
     healthEvent: l.healthEvent,
     notes: l.notes,
+    createdAt: l.createdAt ?? '',
   }))
 
   return [...resolvedModule, ...resolvedLogs].sort((a, b) => b.date.localeCompare(a.date))
@@ -171,7 +185,7 @@ export function validateWorkerEligibility(
     (e) =>
       (e.source === 'produccion' || e.source === 'salud') &&
       e.hours > 0 &&
-      (facilityId === undefined || e.facility === facilityId) &&
+      (!facilityId || e.facility === facilityId) &&
       (e.workerId === worker.id || e.userId === worker.user),
   )
   if (!hasWorked) {
