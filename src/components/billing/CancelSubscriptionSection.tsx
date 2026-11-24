@@ -63,7 +63,10 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
               tone="warning"
               icon={<Icon name="calendar-clock" size={14} className="shrink-0" />}
             >
-              Cancelación programada. Conservas el acceso completo hasta el{' '}
+              Cancelación programada.{' '}
+              {status.billing_status === 'active'
+                ? 'Conservas el acceso completo hasta el '
+                : 'Tu cuenta sigue en solo lectura hasta el '}
               <span className="font-semibold">{fmtLongDate(status.cancellation_effective_at)}</span>
               , y hasta entonces no se te cobra.
             </Notice>
@@ -85,7 +88,9 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
           <>
             <p className="text-sm leading-normal text-muted-foreground">
               {hasPaidPlan
-                ? 'Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.'
+                ? status.billing_status === 'active'
+                  ? 'Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.'
+                  : 'Cancelar programa el cierre con 30 días de aviso. No se te cobra durante ese plazo. Tu cuenta sigue en solo lectura hasta que se reactive o llegue la fecha de efecto, y puedes revertir la cancelación antes de que llegue.'
                 : 'Estás en la prueba gratuita: no hay una suscripción paga que cancelar.'}
             </p>
             <div className="flex items-center gap-1.5">

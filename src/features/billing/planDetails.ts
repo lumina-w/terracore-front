@@ -126,11 +126,11 @@ export function endOfPlanEffects(status: BillingStatus): readonly string[] {
   const common = [
     'Tu cuenta pasa a solo lectura: puedes consultar tus datos, pero no crear, editar ni borrar registros.',
     'No se borra nada: animales, cultivos, insumos, producción y finanzas se conservan.',
-    'Exportar a CSV deja de estar disponible.',
   ]
   if (status.billing_status === 'trial' || status.is_trial)
     return [
       ...common,
+      'Exportar a CSV deja de estar disponible.',
       status.has_payment_method
         ? 'Con tu tarjeta guardada, el cobro se hace al terminar la prueba y sigues sin interrupciones.'
         : 'Agrega un método de pago antes de que termine para seguir sin interrupciones.',

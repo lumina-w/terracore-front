@@ -152,9 +152,9 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
     key: 'gastos-herramientas',
     field: 'gastos.herramientas',
     label: 'Mantenimiento de herramientas',
-    how: 'Lo que costó el último mantenimiento de las herramientas cuya fecha de mantenimiento cae en el mes.',
+    how: 'La suma del costo de cada mantenimiento de herramientas registrado con fecha en el mes.',
     sources: 'Herramientas',
-    formula: 'costo del último mantenimiento de cada herramienta del mes, sumados',
+    formula: 'costo de cada mantenimiento de herramientas del mes, sumados',
     minLevel: 'profesional',
   },
   {
@@ -404,16 +404,18 @@ export const CALCULATION_ENTRIES: CalculationEntry[] = [
   {
     key: 'patrimonio-cierre',
     label: 'Patrimonio al día de hoy',
-    how: 'Valor actual de insumos, hato y herramientas (según tu plan). No se ve afectado por los filtros de período.',
+    how: 'Valor actual de insumos, herramientas (según tu plan), hato y producción en stock. No se ve afectado por los filtros de período.',
     sources: {
-      semilla: 'Insumos y Animales',
-      profesional: 'Insumos, Herramientas y Animales',
-      enterprise: 'Insumos, Herramientas y Animales',
+      semilla: 'Insumos, Animales y Producción',
+      profesional: 'Insumos, Herramientas, Animales y Producción',
+      enterprise: 'Insumos, Herramientas, Animales y Producción',
     },
     formula: {
-      semilla: 'valor inventario insumos + valor del hato',
-      profesional: 'valor inventario insumos + valor herramientas + valor del hato',
-      enterprise: 'valor inventario insumos + valor herramientas + valor del hato',
+      semilla: 'valor inventario insumos + valor del hato + producción en stock',
+      profesional:
+        'valor inventario insumos + valor herramientas + valor del hato + producción en stock',
+      enterprise:
+        'valor inventario insumos + valor herramientas + valor del hato + producción en stock',
     },
     minLevel: 'semilla',
   },

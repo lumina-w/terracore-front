@@ -137,7 +137,8 @@ const ROLE_ICON: Record<Rol, string> = {
 const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
   Administrador:
     'Acceso total: usuarios, sedes, finanzas, suscripción y aprobación de exportaciones.',
-  Operario: 'Crea y edita animales, insumos, lotes y vacunas. Pide aprobación para exportar CSV.',
+  Operario:
+    'Crea y edita animales, cultivos, insumos, herramientas, lotes y salud animal. Pide aprobación para exportar CSV.',
   Colaborador: 'Consulta la información sin modificarla. Útil para contadores y asesores.',
 }
 
