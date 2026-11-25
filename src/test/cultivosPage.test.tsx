@@ -133,6 +133,10 @@ const create = vi.fn()
 const update = vi.fn()
 const remove = vi.fn()
 const bulkRemove = vi.fn()
+// Parsing a workbook is far slower than a CSV; on a loaded CI runner it outlasts
+// findBy's default one-second wait.
+const XLSX_PARSE_TIMEOUT = 10_000
+
 const closeCycle = vi.fn()
 const reopenCycle = vi.fn()
 const savePartialLosses = vi.fn()
@@ -870,7 +874,9 @@ describe('Cultivos CSV import', async () => {
       }),
     )
 
-    expect(await screen.findByText('cultivos.xlsx')).toBeInTheDocument()
+    expect(
+      await screen.findByText('cultivos.xlsx', {}, { timeout: XLSX_PARSE_TIMEOUT }),
+    ).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
     await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
     expect(importCrops).toHaveBeenCalledWith([

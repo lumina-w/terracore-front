@@ -79,6 +79,10 @@ import { buildXlsx, type Cell } from './xlsxFixture'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
 import { openImportExport } from './importExportMenu'
 
+// Parsing a workbook is far slower than a CSV; on a loaded CI runner it outlasts
+// findBy's default one-second wait.
+const XLSX_PARSE_TIMEOUT = 10_000
+
 const fake = db as unknown as FakeDb
 const noop = vi.fn()
 
@@ -358,9 +362,8 @@ describe('Animales import from an Excel workbook', () => {
       expect(
         await screen.findByText(
           `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
-          {
-            exact: false,
-          },
+          { exact: false },
+          { timeout: XLSX_PARSE_TIMEOUT },
         ),
       ).toBeInTheDocument()
     }
