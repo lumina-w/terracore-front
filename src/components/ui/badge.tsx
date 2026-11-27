@@ -32,17 +32,30 @@ const dotColor: Record<NonNullable<VariantProps<typeof badgeVariants>['tone']>, 
 
 export type BadgeProps = {
   dot?: boolean
+  /**
+   * The colour classes of a category (a crop or animal type, a production branch), for a
+   * chip that carries the colour of its type instead of a status tone. The dot takes the
+   * text colour.
+   */
+  tint?: string
   children: React.ReactNode
   className?: string
 } & VariantProps<typeof badgeVariants>
 
-export function Badge({ tone = 'neutral', dot = true, children, className }: BadgeProps) {
+export function Badge({ tone = 'neutral', dot = true, tint, children, className }: BadgeProps) {
   return (
-    <span className={cn(badgeVariants({ tone }), !dot && 'pl-2.5', className)}>
+    <span
+      className={cn(
+        badgeVariants({ tone }),
+        tint && ['border-transparent', tint],
+        !dot && 'pl-2.5',
+        className,
+      )}
+    >
       {dot && (
         <span
           aria-hidden="true"
-          className={cn('size-1.5 rounded-pill', dotColor[tone ?? 'neutral'])}
+          className={cn('size-1.5 rounded-pill', tint ? 'bg-current' : dotColor[tone ?? 'neutral'])}
         />
       )}
       {children}

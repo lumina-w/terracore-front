@@ -351,25 +351,19 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
                 actions={
                   <>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       iconLeft={<Icon name="key-round" size={16} />}
                       onClick={() => setActivateOpen(true)}
                     >
                       Ingresar código de licencia
                     </Button>
-                    <a
+                    <Button
                       href="https://terracoreapp.co/#precios"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      iconLeft={<Icon name="sparkles" size={16} />}
+                      variant="primary"
                     >
-                      <Button
-                        iconLeft={<Icon name="sparkles" size={16} />}
-                        variant="primary"
-                        className="w-full"
-                      >
-                        Ver planes
-                      </Button>
-                    </a>
+                      Ver planes
+                    </Button>
                   </>
                 }
               />

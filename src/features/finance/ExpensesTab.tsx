@@ -358,7 +358,7 @@ export function ExpensesTab({
 
   const columns = useMemo(
     () => [
-      col<Expense>({ key: 'date', label: 'Fecha', filter: 'date', value: (e) => e.date }),
+      col<Expense>({ key: 'date', label: 'Fecha del gasto', filter: 'date', value: (e) => e.date }),
       col<Expense>({
         key: 'period',
         label: 'Periodo',
@@ -367,7 +367,7 @@ export function ExpensesTab({
       }),
       col<Expense>({
         key: 'category',
-        label: 'Categoría',
+        label: 'Categoría del gasto',
         filter: 'list',
         options: Object.keys(EXPENSE_CATEGORY_LABEL),
         optionLabels: EXPENSE_CATEGORY_LABEL,
@@ -397,21 +397,21 @@ export function ExpensesTab({
           ]),
       col<Expense>({
         key: 'batch',
-        label: 'Lote',
+        label: 'Lote de producción',
         filter: 'list',
         value: (e) => (e.batch ? (batchLabel.get(e.batch) ?? '') : ''),
       }),
       col<Expense>({ key: 'events', label: 'Eventos de salud', filter: 'list', value: eventsOf }),
       col<Expense>({
         key: 'amount',
-        label: 'Valor',
+        label: 'Valor del gasto',
         filter: 'number',
         format: 'money',
         value: (e) => e.amount,
       }),
       col<Expense>({
         key: 'owed',
-        label: 'Por pagar',
+        label: 'Saldo por pagar',
         filter: 'number',
         format: 'money',
         value: (e) => outstandingFor(e.amount, payments, e.id),
@@ -428,7 +428,7 @@ export function ExpensesTab({
         filter: 'date',
         value: (e) => e.createdAt,
       }),
-      notesCol<Expense>('notas', (r) => r.notes),
+      notesCol<Expense>('notas', (r) => r.notes, 'Notas del gasto'),
       plainCol<Expense>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -723,7 +723,7 @@ export function ExpensesTab({
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                         {eventsOf(e) || '-'}
                       </td>
-                      <MoneyCell value={fmtMoney(e.amount)} tone="cost" />
+                      <MoneyCell value={fmtMoney(e.amount)} tone="expense" />
                       <td className={cn(tdCls, 'text-right')}>
                         <BalanceCell
                           owed={owedOf(e)}

@@ -8,6 +8,7 @@ import {
   InfoTile,
 } from '@/components/molecules/detail-modal'
 import { cn } from '@/lib/utils'
+import { RowActions } from '@/components/shared/DataTable'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { toneChip } from '@/components/molecules/tones'
@@ -21,7 +22,11 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useLostInvestment } from '@/lib/animalLoss'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { LockedLine } from '@/components/shared/LockedFeature'
-import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
+import {
+  TIPO_EVENTO_LABEL,
+  type VacunaRecord,
+  type BackendVaccineRecord,
+} from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { isNextDoseAlert } from '@/features/salud-animal/doseStatus'
 import { fetchAllPages } from '@/services/auth'
@@ -41,7 +46,25 @@ function fmtDateLong(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-function VaccineRow({ v, showAlertBadge = true }: { v: VacunaRecord; showAlertBadge?: boolean }) {
+const EVENT_ICON: Record<NonNullable<VacunaRecord['tipo']>, string> = {
+  vacunacion: 'syringe',
+  tratamiento: 'pill',
+  revision: 'stethoscope',
+  cambio_estado: 'activity',
+}
+
+function VaccineRow({
+  v,
+  showAlertBadge = true,
+  onEdit,
+  onDelete,
+}: {
+  v: VacunaRecord
+  showAlertBadge?: boolean
+  onEdit?: (v: VacunaRecord) => void
+  onDelete?: (v: VacunaRecord) => void
+}) {
+  const tipo = v.tipo ?? 'vacunacion'
   const days = daysUntil(v.proxima)
   const overdue = days < 0
   const urgent = !overdue && days < 5
@@ -60,12 +83,15 @@ function VaccineRow({ v, showAlertBadge = true }: { v: VacunaRecord; showAlertBa
           toneChip.primary,
         )}
       >
-        <Icon name="syringe" size={14} />
+        <Icon name={EVENT_ICON[tipo]} size={14} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-semibold text-foreground">{v.vacuna}</span>
+        <span className="truncate text-sm font-semibold text-foreground">
+          {v.vacuna || TIPO_EVENTO_LABEL[tipo]}
+        </span>
         <span className="text-xs text-muted-foreground">
-          Aplicada {fmtDateLong(v.aplicada)}
+          {v.vacuna ? `${TIPO_EVENTO_LABEL[tipo]} · ` : ''}
+          {fmtDateLong(v.aplicada)}
           {showAlertBadge && v.proxima ? ` · Próximo ${fmtDateLong(v.proxima)}` : ''}
         </span>
       </span>
@@ -73,6 +99,12 @@ function VaccineRow({ v, showAlertBadge = true }: { v: VacunaRecord; showAlertBa
         <Badge tone={overdue || urgent ? 'error' : warn ? 'warning' : 'success'} dot={false}>
           {daysLabel}
         </Badge>
+      )}
+      {(onEdit || onDelete) && (
+        <RowActions
+          edit={onEdit ? () => onEdit(v) : undefined}
+          remove={onDelete ? () => onDelete(v) : undefined}
+        />
       )}
     </div>
   )
@@ -94,6 +126,10 @@ export interface AnimalDetailModalProps {
   onRegisterVaccine?: (animal: Animal) => void
   /** The module's other actions, under the primary "Más acciones" menu. */
   moreActions?: MoreAction[]
+  /** Correct a health event of the animal. Salud animal's Historial is read only:
+   * an event is edited or deleted here, from its animal. */
+  onEditEvent?: (event: VacunaRecord) => void
+  onDeleteEvent?: (event: VacunaRecord) => void
 }
 
 export function AnimalDetailModal({
@@ -107,6 +143,8 @@ export function AnimalDetailModal({
   onGoToPendingVaccine,
   onRegisterVaccine,
   moreActions,
+  onEditEvent,
+  onDeleteEvent,
 }: AnimalDetailModalProps) {
   const { facilities } = useActiveFacility()
   const loss = useLostInvestment(animal._uuid, animal.purchase_price)
@@ -143,7 +181,8 @@ export function AnimalDetailModal({
     .filter((v) => daysUntil(v.proxima) <= 5)
     .sort((a, b) => a.proxima.localeCompare(b.proxima))[0]
   const active = !isExited(animal)
-  const displayedVaccines = active ? alertVaccines : vaccines
+  // The whole health history, newest first; the due-date badge only on doses still pending.
+  const displayedVaccines = [...vaccines].sort((a, b) => b.aplicada.localeCompare(a.aplicada))
   const showVaccineSection =
     active || vacLoading || Boolean(vacError) || displayedVaccines.length > 0
   const netResult = sale - loss.total
@@ -163,7 +202,7 @@ export function AnimalDetailModal({
         }
       : onRegisterVaccine
         ? {
-            label: 'Registrar vacuna',
+            label: 'Agregar vacuna',
             icon: 'syringe',
             variant: 'secondary',
             onClick: () => onRegisterVaccine(animal),
@@ -348,7 +387,7 @@ export function AnimalDetailModal({
             <p className="text-sm text-destructive-900">Error al cargar: {vacError}</p>
           )}
           {!vacLoading && !vacError && displayedVaccines.length === 0 && (
-            <p className="text-sm text-muted-foreground">Sin vacunas próximas o vencidas.</p>
+            <p className="text-sm text-muted-foreground">Sin eventos de salud registrados.</p>
           )}
           {!vacLoading && !vacError && displayedVaccines.length > 0 && (
             <div
@@ -358,7 +397,13 @@ export function AnimalDetailModal({
               )}
             >
               {displayedVaccines.map((v) => (
-                <VaccineRow key={v._uuid} v={v} showAlertBadge={active} />
+                <VaccineRow
+                  key={v._uuid}
+                  v={v}
+                  showAlertBadge={active && isNextDoseAlert(v)}
+                  onEdit={onEditEvent}
+                  onDelete={onDeleteEvent}
+                />
               ))}
             </div>
           )}

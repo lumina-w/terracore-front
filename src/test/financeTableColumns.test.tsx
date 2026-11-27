@@ -136,7 +136,13 @@ describe('Finanzas tables show every field the backend takes', () => {
     render(<ExpensesTab {...tab} />)
     await screen.findByText('Cerca')
     expect(heads()).toEqual(
-      expect.arrayContaining(['Periodo', 'Proveedor', 'Lote', 'Eventos de salud', 'Sede']),
+      expect.arrayContaining([
+        'Periodo',
+        'Proveedor',
+        'Lote de producción',
+        'Eventos de salud',
+        'Sede',
+      ]),
     )
     expect(screen.getAllByText('Solla').length).toBeGreaterThan(0)
   })
@@ -151,13 +157,13 @@ describe('Finanzas tables show every field the backend takes', () => {
   it('Compras has the lines, Sede and Notas', async () => {
     render(<PurchasesTab {...tab} />)
     await screen.findByText('Pedido mensual')
-    expect(heads()).toEqual(expect.arrayContaining(['Detalle', 'Sede', 'Notas']))
+    expect(heads()).toEqual(expect.arrayContaining(['Detalle', 'Sede', 'Notas de la compra']))
   })
 
   it('Proveedores has Dirección and Notas', async () => {
     render(<SuppliersTab {...tab} />)
     await screen.findByText('Calle 1')
-    expect(heads()).toEqual(expect.arrayContaining(['Dirección', 'Notas']))
+    expect(heads()).toEqual(expect.arrayContaining(['Dirección', 'Notas del proveedor']))
   })
 
   it('Personal shows phone, agreed pay, Sede and Notas on the worker card, and the log its links', async () => {
@@ -170,7 +176,13 @@ describe('Finanzas tables show every field the backend takes', () => {
     expect(inCard.getByText('Sede')).toBeInTheDocument()
     expect(inCard.getByText('Notas')).toBeInTheDocument()
     expect(heads()).toEqual(
-      expect.arrayContaining(['Trabajador', 'Lote', 'Evento de salud', 'Sede', 'Notas']),
+      expect.arrayContaining([
+        'Trabajador',
+        'Lote',
+        'Evento de salud',
+        'Sede',
+        'Notas del registro',
+      ]),
     )
   })
 

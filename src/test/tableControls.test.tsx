@@ -208,11 +208,15 @@ describe('ColumnCells', () => {
     const [nameTd, textTd, qtyTd] = [...container.querySelectorAll('tbody td')]
     expect(nameTd.querySelector('.line-clamp-2')).toBeNull()
     expect(textTd.querySelector('.line-clamp-2')).toBeNull()
-    const adapted = textTd.querySelector('span.text-balance') as HTMLElement | null
-    expect(adapted).not.toBeNull()
-    expect(adapted?.style.minWidth).toBe(twoLineMinWidth(longText))
-    expect(adapted?.textContent).toBe(longText)
-    expect(qtyTd.querySelector('span.text-balance')).toBeNull()
+    // Plain text and names break at most once, each line kept whole.
+    for (const td of [nameTd, textTd]) {
+      const lines = td.querySelector('span.whitespace-nowrap') as HTMLElement | null
+      expect(lines).not.toBeNull()
+      expect(lines!.querySelectorAll('br').length).toBeLessThanOrEqual(1)
+    }
+    expect(textTd.textContent).toBe(longText)
+    expect(nameTd.textContent).toBe('Vaca Lechera Holstein #14')
+    expect(qtyTd.querySelector('br')).toBeNull()
   })
 })
 

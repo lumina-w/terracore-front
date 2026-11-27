@@ -49,25 +49,32 @@ type Column = (typeof VAC_COLUMNS)[number]
 
 /** Spellings each column is read under: the current name, the pre-reorder one and the API field. */
 const HEADER_NAMES: Record<Column, string[]> = {
-  Animal: ['Animal', 'animal_code'],
+  'Animal (nombre e identificador)': ['Animal (nombre e identificador)', 'Animal', 'animal_code'],
   'Tipo de evento': ['Tipo de evento', 'Tipo', 'event_type'],
-  Vacuna: ['Vacuna', 'Vacuna o medicamento', 'Medicamento', 'vaccine_name'],
+  'Vacuna o medicamento': ['Vacuna o medicamento', 'Vacuna', 'Medicamento', 'vaccine_name'],
   Sede: ['Sede', 'facility_name'],
   Ubicación: ['Ubicación', 'location'],
-  Lote: ['Lote', 'batch_lot'],
+  'Lote del medicamento': ['Lote del medicamento', 'Lote', 'batch_lot'],
   Hallazgos: ['Hallazgos', 'findings'],
   'Estado nuevo': ['Estado nuevo', 'health_status_after'],
-  Aplicada: ['Aplicada', 'Fecha_aplicacion', 'applied_at'],
-  'Próxima dosis': ['Próxima dosis', 'Fecha_vencimiento', 'expires_at'],
-  Dosis: ['Dosis', 'dose'],
+  'Fecha de aplicación': ['Fecha de aplicación', 'Aplicada', 'Fecha_aplicacion', 'applied_at'],
+  'Fecha de la próxima dosis': [
+    'Fecha de la próxima dosis',
+    'Próxima dosis',
+    'Fecha_vencimiento',
+    'expires_at',
+  ],
+  'Dosis aplicada': ['Dosis aplicada', 'Dosis', 'dose'],
   Unidad: ['Unidad', 'unit'],
-  Resultado: ['Resultado', 'Dosis aplicada', 'result'],
+  'Resultado del tratamiento': ['Resultado del tratamiento', 'Resultado', 'result'],
   Costo: ['Costo', 'treatment_cost'],
   'Próxima dosis aplicada': ['Próxima dosis aplicada', 'Proxima_aplicada', 'next_dose_applied'],
-  Notas: ['Notas', 'Nota', 'notes'],
+  'Notas del evento': ['Notas del evento', 'Notas', 'Nota', 'notes'],
   Veterinario: ['Veterinario', 'Responsable', 'responsible'],
-  'Horas trabajadas': ['Horas trabajadas', 'hours_worked'],
-  'Fecha creación': ['Fecha creación', 'created_at'],
+  'Horas de trabajo': ['Horas de trabajo', 'Horas trabajadas', 'hours_worked'],
+  'Fecha de creación': ['Fecha de creación', 'Fecha creación', 'created_at'],
+  'Hora de la próxima dosis': ['Hora de la próxima dosis', 'Hora próxima dosis'],
+  'Costo por unidad de la dosis': ['Costo por unidad de la dosis', 'Costo/u dosis'],
 }
 
 const RESULT_TO_API: Record<string, 'exitoso' | 'reaccion'> = {
@@ -174,24 +181,24 @@ export function parseVacunasCsv(
   table.slice(1).forEach((r, i) => {
     const line = i + 2
     const cell = (c: Column) => (idx[c] >= 0 ? (r[idx[c]] ?? '').trim() : '')
-    const animalRaw = cell('Animal')
+    const animalRaw = cell('Animal (nombre e identificador)')
     const typeRaw = cell('Tipo de evento')
-    const vaccineRaw = cell('Vacuna')
-    const applied = cell('Aplicada')
+    const vaccineRaw = cell('Vacuna o medicamento')
+    const applied = cell('Fecha de aplicación')
     const sedeRaw = cell('Sede')
     const locationRaw = cell('Ubicación')
-    const expires = cell('Próxima dosis')
-    const doseRaw = cell('Dosis')
+    const expires = cell('Fecha de la próxima dosis')
+    const doseRaw = cell('Dosis aplicada')
     const unitRaw = cell('Unidad')
-    const loteRaw = cell('Lote')
-    const resultRaw = cell('Resultado')
+    const loteRaw = cell('Lote del medicamento')
+    const resultRaw = cell('Resultado del tratamiento')
     const costRaw = cell('Costo')
     const nextAppliedRaw = cell('Próxima dosis aplicada')
     const findings = cell('Hallazgos')
     const statusRaw = cell('Estado nuevo')
-    const notes = cell('Notas')
+    const notes = cell('Notas del evento')
     const vetRaw = cell('Veterinario')
-    const hoursRaw = cell('Horas trabajadas')
+    const hoursRaw = cell('Horas de trabajo')
 
     const problems: string[] = []
     const hints: string[] = VAC_COLUMNS.map(() => '')
@@ -212,46 +219,51 @@ export function parseVacunasCsv(
         : namedAnimals.length === 0
           ? animalByCode.get(animalRaw.toLowerCase())
           : undefined
-    if (!animalRaw) problems.push('Columna Animal: vacío (requerido)')
+    if (!animalRaw) problems.push('Columna Animal (nombre e identificador): vacío (requerido)')
     else if (namedAnimals.length > 1)
       problems.push(
-        `Columna Animal: hay ${namedAnimals.length} animales llamados "${animalRaw}" (${namedAnimals.map((a) => a.code).join(', ')}). Cambia el nombre de uno para poder enlazarlo`,
+        `Columna Animal (nombre e identificador): hay ${namedAnimals.length} animales llamados "${animalRaw}" (${namedAnimals.map((a) => a.code).join(', ')}). Cambia el nombre de uno para poder enlazarlo`,
       )
-    else if (!animal) problems.push(`Columna Animal: "${animalRaw}" no existe en tu finca`)
+    else if (!animal)
+      problems.push(`Columna Animal (nombre e identificador): "${animalRaw}" no existe en tu finca`)
     else if (animal.code.toLowerCase() !== animalRaw.toLowerCase())
-      hints[VAC_COLUMNS.indexOf('Animal')] = animal.code
+      hints[VAC_COLUMNS.indexOf('Animal (nombre e identificador)')] = animal.code
 
     // A vaccination names a vaccine registered in Insumos; a treatment, any medication.
     const supply =
       isVac && vaccineRaw ? findVaccineSupply(vaccineRaw, animal?.facility, insumos) : undefined
-    if (withProduct && !vaccineRaw) problems.push('Columna Vacuna: vacío (requerido)')
+    if (withProduct && !vaccineRaw) problems.push('Columna Vacuna o medicamento: vacío (requerido)')
     else if (isVac && !supply)
       problems.push(
-        `Columna Vacuna: "${vaccineRaw}" no existe en Insumos con categoría Vacuna. Regístrala primero en Insumos`,
+        `Columna Vacuna o medicamento: "${vaccineRaw}" no existe en Insumos con categoría Vacuna. Regístrala primero en Insumos`,
       )
-    else if (supply?.id) hints[VAC_COLUMNS.indexOf('Vacuna')] = supply.id
+    else if (supply?.id) hints[VAC_COLUMNS.indexOf('Vacuna o medicamento')] = supply.id
 
-    if (!applied) problems.push('Columna Aplicada: vacío (requerido)')
+    if (!applied) problems.push('Columna Fecha de aplicación: vacío (requerido)')
     else if (!isRealDate(applied))
-      problems.push(`Columna Aplicada: "${applied}" no es una fecha válida (formato: YYYY-MM-DD)`)
+      problems.push(
+        `Columna Fecha de aplicación: "${applied}" no es una fecha válida (formato: YYYY-MM-DD)`,
+      )
     else if (applied > today)
       problems.push(
-        `Columna Aplicada: "${applied}" es una fecha futura: el evento no puede ser posterior a hoy`,
+        `Columna Fecha de aplicación: "${applied}" es una fecha futura: el evento no puede ser posterior a hoy`,
       )
     else if (animal?.exitedAt && applied > animal.exitedAt.slice(0, 10))
       problems.push(
-        `Columna Aplicada: "${applied}" es posterior a la salida del animal del hato (${animal.exitedAt.slice(0, 10)})`,
+        `Columna Fecha de aplicación: "${applied}" es posterior a la salida del animal del hato (${animal.exitedAt.slice(0, 10)})`,
       )
 
     if (expires && !isRealDate(expires))
       problems.push(
-        `Columna Próxima dosis: "${expires}" no es una fecha válida (formato: YYYY-MM-DD)`,
+        `Columna Fecha de la próxima dosis: "${expires}" no es una fecha válida (formato: YYYY-MM-DD)`,
       )
 
     const dose = doseRaw ? parseCommaDecimal(doseRaw, 3) : null
-    if (withProduct && !doseRaw) problems.push('Columna Dosis: vacío (requerido)')
+    if (withProduct && !doseRaw) problems.push('Columna Dosis aplicada: vacío (requerido)')
     else if (doseRaw && dose === null)
-      problems.push(`Columna Dosis: "${doseRaw}" debe ser un número con máximo 3 decimales`)
+      problems.push(
+        `Columna Dosis aplicada: "${doseRaw}" debe ser un número con máximo 3 decimales`,
+      )
 
     if (withProduct && !unitRaw) problems.push('Columna Unidad: vacío (requerido)')
     else if (unitRaw && !allowedUnits.has(unitKey(unitRaw)))
@@ -260,9 +272,12 @@ export function parseVacunasCsv(
       )
 
     const result = RESULT_TO_API[norm(resultRaw)]
-    if (withProduct && !resultRaw) problems.push('Columna Resultado: vacío (requerido)')
+    if (withProduct && !resultRaw)
+      problems.push('Columna Resultado del tratamiento: vacío (requerido)')
     else if (resultRaw && !result)
-      problems.push(`Columna Resultado: "${resultRaw}" no reconocido: esperado: exitoso o reacción`)
+      problems.push(
+        `Columna Resultado del tratamiento: "${resultRaw}" no reconocido: esperado: exitoso o reacción`,
+      )
 
     if (eventType === 'revision' && !findings)
       problems.push('Columna Hallazgos: vacío (requerido en una revisión)')
@@ -275,7 +290,7 @@ export function parseVacunasCsv(
         `Columna Estado nuevo: "${statusRaw}" no reconocido: esperado: ${VAC_STATUS_OPTIONS.join(', ')}`,
       )
 
-    if (loteRaw.length > 100) problems.push('Columna Lote: máximo 100 caracteres')
+    if (loteRaw.length > 100) problems.push('Columna Lote del medicamento: máximo 100 caracteres')
 
     const cost = parseMoneyCell(costRaw, 'Costo')
     if ('error' in cost) problems.push(cost.error)
@@ -284,7 +299,7 @@ export function parseVacunasCsv(
     const nextAppliedOk = YES.includes(nextAppliedKey) || NO.includes(nextAppliedKey)
     if (!nextAppliedOk)
       problems.push(
-        `Columna Próxima dosis aplicada: "${nextAppliedRaw}" no reconocido: esperado: Sí o No`,
+        `Columna Fecha de la próxima dosis aplicada: "${nextAppliedRaw}" no reconocido: esperado: Sí o No`,
       )
 
     const vetKey = norm(vetRaw)
@@ -309,13 +324,14 @@ export function parseVacunasCsv(
     else if (!vetRaw) problems.push('Columna Veterinario: vacío (requerido)')
 
     const hours = hoursRaw ? parseCommaDecimal(hoursRaw, 2) : null
-    if (!hoursRaw) problems.push('Columna Horas trabajadas: vacío (requerido)')
+    if (!hoursRaw) problems.push('Columna Horas de trabajo: vacío (requerido)')
     else if (hours === null || hours < 0)
       problems.push(
-        'Columna Horas trabajadas: debe ser un número mayor o igual a 0 con máximo 2 decimales',
+        'Columna Horas de trabajo: debe ser un número mayor o igual a 0 con máximo 2 decimales',
       )
 
-    if (notes.length > NOTES_MAX) problems.push(`Columna Notas: máximo ${NOTES_MAX} caracteres`)
+    if (notes.length > NOTES_MAX)
+      problems.push(`Columna Notas del evento: máximo ${NOTES_MAX} caracteres`)
 
     if (animalRaw && applied) {
       const animalKey = (animal?.code ?? animalRaw).toLowerCase()
@@ -370,23 +386,23 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
   const ex = (v: Partial<Record<Column, string>>) => VAC_COLUMNS.map((c) => v[c] ?? '')
   return [
     ex({
-      Animal: animal,
+      'Animal (nombre e identificador)': animal,
       'Tipo de evento': 'Vacunación',
-      Vacuna: vaccine,
-      Aplicada: '2025-03-14',
+      'Vacuna o medicamento': vaccine,
+      'Fecha de aplicación': '2025-03-14',
       Sede: 'Finca principal',
       Ubicación: 'Potrero 1',
-      'Próxima dosis': '2026-03-14',
-      Dosis: '2',
+      'Fecha de la próxima dosis': '2026-03-14',
+      'Dosis aplicada': '2',
       Unidad: 'ml',
-      Resultado: 'exitoso',
+      'Resultado del tratamiento': 'exitoso',
       'Próxima dosis aplicada': 'No',
       Veterinario: 'Ana Gómez',
       Costo: '25000',
-      'Fecha creación': '2026-11-17',
+      'Fecha de creación': '2026-11-17',
       Código: 'VAC-001',
-      'Hora próxima dosis': '08:30',
-      'Horas trabajadas': '2',
+      'Hora de la próxima dosis': '08:30',
+      'Horas de trabajo': '2',
       'Aplicada por': 'Ana Gómez',
       'Insumo usado': 'Ivermectina',
       'Cantidad descontada': '2',
@@ -397,47 +413,47 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
       'Cantidad usada dosis': '2',
       'Cantidad dosis': '2',
       'Unidad insumo dosis': 'ml',
-      'Costo/u dosis': '12500',
+      'Costo por unidad de la dosis': '12500',
       'Movimiento dosis': 'MOV-001',
       'Costo producto': '25000',
       'Estado anterior': 'Saludable',
       'Próxima vencida': 'No',
       'Próxima por vencer': 'No',
-      Notas: 'Sin novedad',
-      Lote: 'L-2025-03',
+      'Notas del evento': 'Sin novedad',
+      'Lote del medicamento': 'L-2025-03',
     }),
     ex({
-      Animal: animal,
+      'Animal (nombre e identificador)': animal,
       'Tipo de evento': 'Tratamiento',
-      Vacuna: 'Ivermectina',
-      Aplicada: '2025-06-02',
-      Dosis: '10',
+      'Vacuna o medicamento': 'Ivermectina',
+      'Fecha de aplicación': '2025-06-02',
+      'Dosis aplicada': '10',
       Unidad: 'ml',
-      Resultado: 'exitoso',
+      'Resultado del tratamiento': 'exitoso',
       Veterinario: 'Ana Gómez',
-      'Horas trabajadas': '1',
+      'Horas de trabajo': '1',
       Costo: '0',
-      'Fecha creación': '2026-11-17',
-      Notas: 'Desparasitación',
+      'Fecha de creación': '2026-11-17',
+      'Notas del evento': 'Desparasitación',
     }),
     ex({
-      Animal: animal,
+      'Animal (nombre e identificador)': animal,
       'Tipo de evento': 'Revisión',
-      Aplicada: '2025-07-10',
+      'Fecha de aplicación': '2025-07-10',
       Costo: '0',
       Veterinario: 'Ana Gómez',
-      'Horas trabajadas': '0,5',
-      'Fecha creación': '2026-11-17',
+      'Horas de trabajo': '0,5',
+      'Fecha de creación': '2026-11-17',
       Hallazgos: 'Cojera leve',
     }),
     ex({
-      Animal: animal,
+      'Animal (nombre e identificador)': animal,
       'Tipo de evento': 'Cambio de estado',
-      Aplicada: '2025-07-10',
+      'Fecha de aplicación': '2025-07-10',
       Costo: '0',
       Veterinario: 'Ana Gómez',
-      'Horas trabajadas': '0,5',
-      'Fecha creación': '2026-11-17',
+      'Horas de trabajo': '0,5',
+      'Fecha de creación': '2026-11-17',
       'Estado nuevo': 'En tratamiento',
     }),
   ]

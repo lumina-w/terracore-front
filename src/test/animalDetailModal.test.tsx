@@ -48,7 +48,7 @@ describe('animal detail', () => {
     expect(screen.getAllByText('Notas')).toHaveLength(1)
     expect(screen.getByText('Mansa')).toBeInTheDocument()
     // Repetitive table fields are omitted
-    expect(screen.queryByText('Nacimiento')).not.toBeInTheDocument()
+    expect(screen.queryByText('Fecha de nacimiento')).not.toBeInTheDocument()
     expect(screen.queryByText('Ingreso al hato')).not.toBeInTheDocument()
     expect(screen.queryByText('Madre')).not.toBeInTheDocument()
     expect(screen.queryByText(/Dado de baja/)).not.toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('animal detail', () => {
     expect(screen.queryByText('Salud previa')).not.toBeInTheDocument()
   })
 
-  it('lists no alert for a next dose that was already applied', async () => {
+  it('lists the whole health history, with the due badge only on a pending dose', async () => {
     const soon = new Date()
     soon.setDate(soon.getDate() + 5)
     const day = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`
@@ -160,12 +160,13 @@ describe('animal detail', () => {
     })
     vi.mocked(fetchAllPages).mockResolvedValueOnce([dose('v1', true), dose('v2', false)])
     render(<AnimalDetailModal animal={base} isOpen onClose={() => {}} />)
-    expect(await screen.findByText(/Historial sanitario \(1\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/Historial sanitario \(2\)/)).toBeInTheDocument()
     expect(screen.getByText('Rabia')).toBeInTheDocument()
-    expect(screen.queryByText('Aftosa')).not.toBeInTheDocument()
+    expect(screen.getByText('Aftosa')).toBeInTheDocument()
+    expect(screen.getAllByText('En 5 días')).toHaveLength(1)
   })
 
-  it('shows Ir a vacuna pendiente only when a dose is overdue or due within 5 days, and Registrar vacuna for active animals', async () => {
+  it('shows Ir a vacuna pendiente only when a dose is overdue or due within 5 days, and Agregar vacuna for active animals', async () => {
     const user = userEvent.setup()
     const inDays = (n: number) => {
       const d = new Date()
@@ -186,7 +187,7 @@ describe('animal detail', () => {
       unit: 'ml',
     })
 
-    // 1. Only a non-urgent vaccine (in 12 days): Registrar vacuna is shown directly (single action), Ir a vacuna pendiente is absent.
+    // 1. Only a non-urgent vaccine (in 12 days): Agregar vacuna is shown directly (single action), Ir a vacuna pendiente is absent.
     const onPending = vi.fn()
     const onRegister = vi.fn()
     vi.mocked(fetchAllPages).mockResolvedValueOnce([makeDose('v10', 'Brucelosis', 12)])
@@ -200,11 +201,11 @@ describe('animal detail', () => {
       />,
     )
     expect(await screen.findByText('Brucelosis')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Registrar vacuna' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agregar vacuna' })).toBeInTheDocument()
     expect(screen.queryByText('Ir a vacuna pendiente')).not.toBeInTheDocument()
     unmount()
 
-    // 2. Urgent vaccine (in 3 days): Ir a vacuna pendiente replaces Registrar vacuna so the pending one is handled first.
+    // 2. Urgent vaccine (in 3 days): Ir a vacuna pendiente replaces Agregar vacuna so the pending one is handled first.
     vi.mocked(fetchAllPages).mockResolvedValueOnce([makeDose('v3', 'Aftosa', 3)])
     const { unmount: unmount2 } = render(
       <AnimalDetailModal
@@ -216,7 +217,7 @@ describe('animal detail', () => {
       />,
     )
     expect(await screen.findByText('Aftosa')).toBeInTheDocument()
-    expect(screen.queryByText('Registrar vacuna')).not.toBeInTheDocument()
+    expect(screen.queryByText('Agregar vacuna')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ir a vacuna pendiente' }))
     expect(onPending).toHaveBeenCalledWith(
       expect.objectContaining({ _uuid: 'v3', vacuna: 'Aftosa' }),
@@ -238,7 +239,7 @@ describe('animal detail', () => {
     expect(screen.queryByRole('button', { name: 'Más acciones' })).not.toBeInTheDocument()
     unmount3()
 
-    // 4. Horizontal 3-column order (left -> right): Registrar nacimiento (tertiary), Registrar vacuna (secondary), Dar de baja (primary).
+    // 4. Horizontal 3-column order (left -> right): Registrar nacimiento (tertiary), Agregar vacuna (secondary), Dar de baja (primary).
     vi.mocked(fetchAllPages).mockResolvedValueOnce([])
     render(
       <AnimalDetailModal
@@ -261,11 +262,55 @@ describe('animal detail', () => {
     const items = screen.getAllByRole('menuitem')
     expect(items.map((el) => el.textContent)).toEqual([
       'Registrar nacimiento',
-      'Registrar vacuna',
+      'Agregar vacuna',
       'Dar de baja',
     ])
     expect(items[0].className).toContain('text-accent')
     expect(items[1].className).toContain('bg-accent')
     expect(items[2].className).toContain('bg-primary')
+  })
+})
+
+describe('AnimalDetailModal health events', () => {
+  const event = {
+    id: 'ev-1',
+    code: 'VAC-ev-1',
+    animal: base._uuid,
+    vaccine_name: 'Rabia',
+    applied_at: '2026-01-01',
+    expires_at: null,
+    next_dose_applied: false,
+    responsible: null,
+    result: 'exitoso',
+    dose: '2',
+    unit: 'ml',
+  }
+
+  it('corrects an event from the animal: Editar and Eliminar per event', async () => {
+    const user = userEvent.setup()
+    const onEditEvent = vi.fn()
+    const onDeleteEvent = vi.fn()
+    vi.mocked(fetchAllPages).mockResolvedValueOnce([event])
+    render(
+      <AnimalDetailModal
+        animal={base}
+        isOpen
+        onClose={() => {}}
+        onEditEvent={onEditEvent}
+        onDeleteEvent={onDeleteEvent}
+      />,
+    )
+    expect(await screen.findByText('Rabia')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Editar' }).at(-1)!)
+    expect(onEditEvent).toHaveBeenCalledWith(expect.objectContaining({ _uuid: 'ev-1' }))
+    await user.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)
+    expect(onDeleteEvent).toHaveBeenCalledWith(expect.objectContaining({ _uuid: 'ev-1' }))
+  })
+
+  it('shows no event actions when the page passes none', async () => {
+    vi.mocked(fetchAllPages).mockResolvedValueOnce([event])
+    render(<AnimalDetailModal animal={base} isOpen onClose={() => {}} />)
+    expect(await screen.findByText('Rabia')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
   })
 })

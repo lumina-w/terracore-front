@@ -122,6 +122,20 @@ describe('FacilitiesPage', () => {
     mockFacilitiesList([FACILITY])
   })
 
+  it('filters and sorts the cards by what they show, like Usuarios', () => {
+    mockRole(false)
+    renderFacilities()
+    for (const label of [
+      'Nombre de la sede',
+      'Dirección',
+      'Estado de la sede',
+      'Fecha de creación',
+    ])
+      expect(screen.getByRole('button', { name: `Filtrar ${label}` })).toBeInTheDocument()
+    expect(screen.getByLabelText('Ordenar por')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Limpiar filtros/ })).toBeDisabled()
+  })
+
   it('lists the facilities for any role', () => {
     mockRole(false)
     renderFacilities()
@@ -364,7 +378,8 @@ describe('Datos tab of Gestionar', () => {
     renderFacilities()
     await openEdit()
     expect(screen.queryByRole('radiogroup')).toBeNull()
-    await userEvent.click(screen.getByLabelText(/^Tipo/))
+    // The page's Tipo filter dropdown shares the name; the field is the dialog's.
+    await userEvent.click(within(screen.getByRole('dialog')).getByLabelText(/^Tipo/))
     await userEvent.click(screen.getByRole('button', { name: 'Corral' }))
     await userEvent.click(screen.getByLabelText(/^Estado de la sede/))
     await userEvent.click(screen.getByRole('button', { name: 'Inactiva' }))

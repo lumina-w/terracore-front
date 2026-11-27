@@ -253,16 +253,26 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const columns = useMemo(
     () => [
-      col<Supplier>({ key: 'name', label: 'Nombre', filter: 'list', value: (s) => s.name }),
+      col<Supplier>({
+        key: 'name',
+        label: 'Nombre del proveedor',
+        filter: 'list',
+        value: (s) => s.name,
+      }),
       col<Supplier>({ key: 'nit', label: 'NIT', filter: 'list', value: (s) => s.nit }),
       col<Supplier>({
         key: 'contact',
-        label: 'Contacto',
+        label: 'Persona de contacto',
         filter: 'list',
         value: (s) => s.contactName,
       }),
       col<Supplier>({ key: 'phone', label: 'Teléfono', filter: 'list', value: (s) => s.phone }),
-      col<Supplier>({ key: 'email', label: 'Correo', filter: 'list', value: (s) => s.email }),
+      col<Supplier>({
+        key: 'email',
+        label: 'Correo electrónico',
+        filter: 'list',
+        value: (s) => s.email,
+      }),
       col<Supplier>({
         key: 'address',
         label: 'Dirección',
@@ -271,7 +281,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
       }),
       col<Supplier>({
         key: 'status',
-        label: 'Estado',
+        label: 'Estado del proveedor',
         filter: 'list',
         search: false,
         options: ['Activo', 'Inactivo'],
@@ -283,7 +293,7 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (s) => s.createdAt,
       }),
-      notesCol<Supplier>('notas', (r) => r.notes),
+      notesCol<Supplier>('notas', (r) => r.notes, 'Notas del proveedor'),
       plainCol<Supplier>('acciones', 'Acciones', 'right'),
     ],
     [],

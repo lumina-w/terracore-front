@@ -11,11 +11,11 @@ import { deriveCsvOrder } from '@/lib/fieldOrder'
 
 /** Herramientas import columns that may be left empty; every other one is required. */
 export const TOOL_OPTIONAL_COLS = [
-  'Notas',
-  'Motivo salida',
-  'Fecha salida',
-  'Valor venta',
-  'Nota salida',
+  'Notas de la herramienta',
+  'Motivo de salida',
+  'Fecha de salida',
+  'Valor de venta',
+  'Nota de salida',
 ]
 
 /** Longest text the backend takes for a tool name; Notas is capped here. */
@@ -44,14 +44,14 @@ export const TOOL_FIELD_ORDER = [
 export type ToolFieldKey = (typeof TOOL_FIELD_ORDER)[number]
 
 const TOOL_CSV_BY_KEY: Partial<Record<ToolFieldKey, string>> = {
-  id: 'ID',
-  nombre: 'Nombre',
-  condicion: 'Condición',
-  ultimoMantenimiento: 'Último mantenimiento',
-  purchase_cost: 'Costo compra',
-  maintenance_cost: 'Costo mantenimiento',
+  id: 'Identificador único',
+  nombre: 'Nombre de la herramienta',
+  condicion: 'Condición de la herramienta',
+  ultimoMantenimiento: 'Fecha del último mantenimiento',
+  purchase_cost: 'Costo de compra',
+  maintenance_cost: 'Costo del último mantenimiento',
   sede: 'Sede',
-  notas: 'Notas',
+  notas: 'Notas de la herramienta',
 }
 
 /**
@@ -64,10 +64,10 @@ export const TOOL_IMPORT_HEADERS: readonly string[] = deriveCsvOrder(
   TOOL_CSV_BY_KEY,
 )
 export const TOOL_SALE_HEADERS = [
-  'Motivo salida',
-  'Fecha salida',
-  'Valor venta',
-  'Nota salida',
+  'Motivo de salida',
+  'Fecha de salida',
+  'Valor de venta',
+  'Nota de salida',
 ] as const
 export const TOOL_EXPORT_HEADERS = [...TOOL_IMPORT_HEADERS, ...TOOL_SALE_HEADERS] as const
 
@@ -81,6 +81,7 @@ export function toolSharedColumns(facilityNames: readonly string[] = []): Shared
     },
     facility: { names: facilityNames, desc: 'Sede a la que pertenece la herramienta' },
     notes: {
+      col: 'Notas de la herramienta',
       desc: 'Observaciones sobre la herramienta',
       ex: 'Revisar el hidráulico',
       max: TOOL_NOTES_MAX,
@@ -92,14 +93,14 @@ export function toolSharedColumns(facilityNames: readonly string[] = []): Shared
 export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
-      col: 'Nombre',
+      col: 'Nombre de la herramienta',
       type: 'text',
       desc: 'Nombre de la herramienta',
       ex: 'Tractor New Holland',
       rule: textRule(TOOL_NAME_MAX),
     },
     {
-      col: 'Condición',
+      col: 'Condición de la herramienta',
       type: 'option',
       desc: 'Estado de la herramienta',
       ex: 'Bueno',
@@ -109,7 +110,7 @@ export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[]
       ],
     },
     {
-      col: 'Último mantenimiento',
+      col: 'Fecha del último mantenimiento',
       type: 'date',
       desc: 'Fecha del último mantenimiento',
       ex: '2026-04-01',
@@ -119,22 +120,26 @@ export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[]
       ],
     },
     {
-      ...moneySpec('Costo compra', 'Costo de adquisición en pesos COP', '85000000'),
+      ...moneySpec('Costo de compra', 'Costo de adquisición en pesos COP', '85000000'),
       context: ['Finanzas lo suma al patrimonio como valor de las herramientas'],
     },
     {
-      ...moneySpec('Costo mantenimiento', 'Costo del último mantenimiento en pesos COP', '350000'),
+      ...moneySpec(
+        'Costo del último mantenimiento',
+        'Costo del último mantenimiento en pesos COP',
+        '350000',
+      ),
       context: ['Finanzas lo cuenta como gasto en el mes del Último mantenimiento'],
     },
     {
-      col: 'Motivo salida',
+      col: 'Motivo de salida',
       type: 'option',
       desc: 'Motivo de salida de la herramienta',
       ex: 'Venta',
       rule: optionsRule(['Venta', 'Baja', 'Otro']),
     },
     {
-      col: 'Fecha salida',
+      col: 'Fecha de salida',
       type: 'date',
       desc: 'Fecha de salida',
       ex: '2026-04-01',
@@ -142,14 +147,14 @@ export function toolOwnSpecs(CONDICIONES: readonly string[]): ImportColumnSpec[]
     },
     {
       ...moneySpec(
-        'Valor venta',
+        'Valor de venta',
         'Valor recibido al vender la herramienta en pesos COP',
         '85000000',
       ),
       context: ['Solo se completa cuando el Motivo salida es Venta'],
     },
     {
-      col: 'Nota salida',
+      col: 'Nota de salida',
       type: 'text',
       desc: 'Motivo o nota de la salida',
       ex: 'Venta a finca vecina',

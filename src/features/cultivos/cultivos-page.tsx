@@ -816,11 +816,21 @@ function CultivosContent() {
     () =>
       orderByFieldKeys(
         [
-          col<Crop>({ key: 'code', label: 'ID', filter: 'list', value: (c) => c.code }),
-          col<Crop>({ key: 'name', label: 'Nombre', filter: 'list', value: cropDisplayName }),
+          col<Crop>({
+            key: 'code',
+            label: 'Identificador único',
+            filter: 'list',
+            value: (c) => c.code,
+          }),
+          col<Crop>({
+            key: 'name',
+            label: 'Nombre del cultivo',
+            filter: 'list',
+            value: cropDisplayName,
+          }),
           col<Crop>({
             key: 'code_name',
-            label: 'Nombre / ID',
+            label: 'Cultivo (nombre e identificador)',
             filter: 'list',
             value: cropDisplayName,
             tabs: [
@@ -830,7 +840,7 @@ function CultivosContent() {
           }),
           col<Crop>({
             key: 'type',
-            label: 'Tipo',
+            label: 'Tipo de cultivo',
             filter: 'list',
             options: TYPE_OPTIONS,
             value: (c) => CROP_TYPE_LABEL[c.type],
@@ -838,14 +848,14 @@ function CultivosContent() {
           col<Crop>({ key: 'variety', label: 'Variedad', filter: 'list', value: (c) => c.variety }),
           col<Crop>({
             key: 'planting_date',
-            label: 'Siembra',
+            label: 'Fecha de siembra',
             filter: 'date',
             maxDate: TODAY,
             value: (c) => c.planting_date,
           }),
           col<Crop>({
             key: 'area',
-            label: 'Área',
+            label: 'Área sembrada',
             filter: 'number',
             format: 'area',
             rangeDecimals: 2,
@@ -853,14 +863,14 @@ function CultivosContent() {
           }),
           col<Crop>({
             key: 'planting_cost',
-            label: 'Costo siembra',
+            label: 'Costo de siembra',
             filter: 'number',
             format: 'money',
             value: (c) => (c.planting_cost == null ? null : Number(c.planting_cost)),
           }),
           col<Crop>({
             key: 'maintenance_cost',
-            label: 'Costo mant.',
+            label: 'Costo de mantenimiento',
             filter: 'number',
             format: 'money',
             value: (c) => (c.maintenance_cost == null ? null : Number(c.maintenance_cost)),
@@ -887,14 +897,14 @@ function CultivosContent() {
           }),
           col<Crop>({
             key: 'closed_at',
-            label: 'Cierre',
+            label: 'Fecha de cierre',
             filter: 'date',
             maxDate: TODAY,
             value: (c) => c.closed_at,
           }),
           col<Crop>({
             key: 'loss_cause',
-            label: 'Causa pérdida',
+            label: 'Causa de pérdida',
             filter: 'list',
             options: Object.values(LOSS_CAUSE_LABEL),
             value: (c) => (c.loss_cause ? LOSS_CAUSE_LABEL[c.loss_cause] : ''),
@@ -902,16 +912,16 @@ function CultivosContent() {
           notesCol<Crop>('close_note', (c) => c.close_note, 'Nota de cierre'),
           col<Crop>({
             key: 'partial_losses',
-            label: 'Pérdidas parciales',
+            label: 'Área perdida',
             filter: 'number',
             format: 'area',
             rangeDecimals: 2,
             value: (c) => (c.partial_losses.length ? lostArea(c) : null),
           }),
-          notesCol<Crop>('note', (c) => c.note),
+          notesCol<Crop>('note', (c) => c.note, 'Notas del cultivo'),
           col<Crop>({
             key: 'created_at',
-            label: 'Fecha creación',
+            label: 'Fecha de creación',
             filter: 'date',
             value: (c) => c.created_at ?? '',
           }),
@@ -1068,7 +1078,10 @@ function CultivosContent() {
   const doExport = async () => {
     setExportBusy(true)
     try {
-      triggerDownload(`cultivos_${new Date().toISOString().slice(0, 10)}.csv`, cropsToCsv(data))
+      triggerDownload(
+        `cultivos_${new Date().toISOString().slice(0, 10)}.csv`,
+        cropsToCsv(data, facilityNameById),
+      )
       showToast(
         `${data.length} ${data.length === 1 ? 'cultivo exportado' : 'cultivos exportados'} a CSV`,
       )
@@ -1128,6 +1141,7 @@ function CultivosContent() {
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const activeCropType = (colFilters.type as string[] | undefined) ?? []
   const activeCloseReason = (colFilters.close_reason as string[] | undefined) ?? []
   const toggleFilter = (col: 'type' | 'status' | 'close_reason', value: string) => {
     const cur = (colFilters[col] as string[] | undefined) ?? []
@@ -1231,8 +1245,31 @@ function CultivosContent() {
             </Segmented>
 
             <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
+              {!showClosed && (
+                <ChipGroup
+                  label="Tipo de cultivo"
+                  all={{
+                    active: activeCropType.length === 0,
+                    count: listed.length,
+                    onClick: () => setColFilter('type', []),
+                  }}
+                >
+                  {TYPE_OPTIONS.map((label) => (
+                    <Chip
+                      key={label}
+                      active={activeCropType.includes(label)}
+                      count={listed.filter((c) => CROP_TYPE_LABEL[c.type] === label).length}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => toggleFilter('type', label)}
+                    >
+                      {label}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              )}
               {showClosed && (
                 <ChipGroup
+                  label="Motivo de cierre"
                   all={{
                     active: activeCloseReason.length === 0,
                     count: closedCount,
@@ -1370,9 +1407,7 @@ function CultivosContent() {
                       />
                     ),
                     type: <td className={TD}>{CROP_TYPE_LABEL[r.type]}</td>,
-                    variety: (
-                      <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
-                    ),
+                    variety: <td className={TD}>{r.variety || '-'}</td>,
                     planting_date: <DateCell value={fmtDate(r.planting_date)} />,
                     area: (
                       <td
@@ -1380,7 +1415,7 @@ function CultivosContent() {
                       >
                         {fmtHa(Number(r.area_hectares))} ha
                         {(r.partial_losses ?? []).length > 0 && (
-                          <span className="block text-2xs font-normal text-destructive-700">
+                          <span className="block text-2xs font-normal text-muted-foreground">
                             {fmtHa(lostArea(r))} ha perdidas
                           </span>
                         )}
@@ -1389,7 +1424,7 @@ function CultivosContent() {
                     planting_cost: (
                       <MoneyCell
                         value={r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
-                        tone="cost"
+                        tone="expense"
                       />
                     ),
                     maintenance_cost: (
@@ -1397,27 +1432,19 @@ function CultivosContent() {
                         value={
                           r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))
                         }
-                        tone="cost"
+                        tone="expense"
                       />
                     ),
-                    location: (
-                      <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
-                    ),
-                    sede: (
-                      <td className={cn(TD, 'text-muted-foreground')}>
-                        {facilityName(r.facility) ?? '-'}
-                      </td>
-                    ),
+                    location: <td className={TD}>{r.location || '-'}</td>,
+                    sede: <td className={TD}>{facilityName(r.facility) ?? '-'}</td>,
                     close_reason: (
                       <td className={TD}>
-                        <CycleBadge crop={r} />
+                        {r.close_reason ? CLOSE_REASON_LABEL[r.close_reason] : 'En curso'}
                       </td>
                     ),
                     closed_at: <DateCell value={fmtDate(r.closed_at ?? '')} />,
                     loss_cause: (
-                      <td className={cn(TD, 'text-muted-foreground')}>
-                        {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
-                      </td>
+                      <td className={TD}>{r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}</td>
                     ),
                     close_note: (
                       <NoteCell note={r.close_note || null} maxWidthClass="max-w-[200px]" />

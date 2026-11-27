@@ -316,13 +316,13 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
     () => [
       col<LossRecord>({
         key: 'date',
-        label: 'Fecha',
+        label: 'Fecha de la pérdida',
         filter: 'date',
         value: (l) => l.occurredAt,
       }),
       col<LossRecord>({
         key: 'cause',
-        label: 'Causa',
+        label: 'Causa de la pérdida',
         filter: 'list',
         options: Object.keys(CAUSE_LABELS),
         optionLabels: CAUSE_LABELS,
@@ -336,14 +336,14 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
       }),
       col<LossRecord>({
         key: 'value',
-        label: 'Valor estimado',
+        label: 'Valor estimado de la pérdida',
         filter: 'number',
         format: 'money',
         value: (l) => l.estimatedValue,
       }),
       col<LossRecord>({
         key: 'quantity',
-        label: 'Cantidad',
+        label: 'Cantidad perdida',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (l) => l.quantity,
@@ -372,7 +372,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (l) => l.createdAt,
       }),
-      notesCol<LossRecord>('notas', (l) => l.notes),
+      notesCol<LossRecord>('notas', (l) => l.notes, 'Notas de la pérdida'),
       plainCol<LossRecord>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -577,7 +577,7 @@ function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
                         {l.description || '-'}
                       </td>
-                      <MoneyCell value={fmtMoney(l.estimatedValue)} tone="danger" />
+                      <MoneyCell value={fmtMoney(l.estimatedValue)} tone="expense" />
                       <QtyCell
                         value={l.quantity === null ? '-' : fmtNumber(l.quantity)}
                         className="font-normal"

@@ -13,6 +13,7 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  MoneyCell,
   NameCell,
   TD,
 } from '@/components/shared/DataTable'
@@ -612,17 +613,9 @@ function MonthlyHistory({
                   name={periodLabel(statement)}
                   onOpen={() => setSelectedId(statement.id)}
                 />
-                <td className={`${TD} text-right tabular-nums`}>
-                  {fmtMoney(statement.revenueTotal)}
-                </td>
-                <td className={`${TD} text-right tabular-nums`}>
-                  {fmtMoney(statement.expensesTotal)}
-                </td>
-                <td className={`${TD} text-right tabular-nums`}>
-                  <Badge tone={statement.netProfit < 0 ? 'error' : 'success'} dot={false}>
-                    {fmtMoney(statement.netProfit)}
-                  </Badge>
-                </td>
+                <MoneyCell value={fmtMoney(statement.revenueTotal)} tone="income" />
+                <MoneyCell value={fmtMoney(statement.expensesTotal)} tone="expense" />
+                <MoneyCell value={fmtMoney(statement.netProfit)} signed={statement.netProfit} />
                 <td className={TD}>
                   <Badge tone={statement.isClosed ? 'neutral' : 'info'}>
                     {statement.isClosed ? 'Cerrado' : 'Abierto'}

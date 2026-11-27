@@ -83,7 +83,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
             Volver
           </Button>
           <Button
-            variant="danger"
+            variant="danger-solid"
             iconLeft={<Icon name="circle-x" size={16} />}
             onClick={handleConfirm}
             disabled={loading}

@@ -85,13 +85,10 @@ import {
   adjustStock,
   getStockMovements,
   getAllStockMovements,
-  invertStockMovement,
-  deleteMovimiento,
   StockReason,
   STOCK_REASON_LABELS,
   sellInsumo,
 } from '@/features/insumos/insumosService'
-import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -1055,14 +1052,20 @@ type MovementFilterState = {
   clear: () => void
   exportCsv: () => void
   exportDisabled: boolean
+  /** The Movimiento dropdown of the toolbar, bound to the column filter of the same name. */
+  kinds: { selected: string[]; counts: Record<'all' | MovementKind, number> }
+  toggleKind: (kind: MovementKind | null) => void
 }
+
+type MovementKind = 'entrada' | 'salida'
+const MOVEMENT_KINDS: readonly MovementKind[] = ['entrada', 'salida']
+const MOVEMENT_KIND_LABEL: Record<MovementKind, string> = { entrada: 'Entrada', salida: 'Salida' }
 
 function MovimientosTab({
   onFilterStateChange,
 }: {
   onFilterStateChange: (state: MovementFilterState | null) => void
 }) {
-  const { isAdmin, currentUserId, currentUserName } = useRole()
   // Same scope as the ScopeBadge above the tabs: the facility on screen, or
   // every facility when none is picked.
   const { facilityId } = useActiveFacility()
@@ -1072,33 +1075,11 @@ function MovimientosTab({
     () => [...new Set(usuarios.map((u) => u.nombre).filter(Boolean))].sort(),
     [usuarios],
   )
-  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null)
   const [movements, setMovements] = useState<GlobalMovement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [confirmInvert, setConfirmInvert] = useState<GlobalMovement | null>(null)
-  const [invertBusy, setInvertBusy] = useState(false)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const showActionMsg = useToast()
-
-  function permError(e: unknown): string {
-    const msg = e instanceof Error ? e.message : String(e)
-    if (msg === '403' || msg.toLowerCase().includes('permis'))
-      return 'No tienes permisos para esta acción'
-    return msg
-  }
-
-  useEffect(() => {
-    fetchWithAuth('/api/v1/auth/users/me/')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((u: { email?: string } | null) => {
-        if (u?.email) setCurrentUserEmail(u.email)
-      })
-      .catch(() => {})
-  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -1107,48 +1088,13 @@ function MovimientosTab({
       .then(setMovements)
       .catch((e) => setError(e instanceof Error ? e.message : 'Error al cargar movimientos'))
       .finally(() => setLoading(false))
-  }, [refreshKey, facilityId])
-
-  const handleDelete = async (m: GlobalMovement) => {
-    setDeletingId(m.id)
-    try {
-      const queued = await deleteMovimiento(m.id)
-      setMovements((prev) => prev.filter((x) => x.id !== m.id))
-      showActionMsg(
-        queued
-          ? 'Movimiento eliminado. Se aplicará al volver la conexión.'
-          : 'Movimiento eliminado',
-      )
-    } catch (e) {
-      showActionMsg(permError(e), 'error')
-    } finally {
-      setDeletingId(null)
-    }
-  }
-
-  const doInvert = async (m: GlobalMovement) => {
-    setInvertBusy(true)
-    try {
-      const queued = await invertStockMovement(m.id)
-      setConfirmInvert(null)
-      setRefreshKey((k) => k + 1)
-      showActionMsg(
-        queued
-          ? 'Reversión guardada. Se aplicará al volver la conexión.'
-          : 'Movimiento invertido correctamente',
-      )
-    } catch (e) {
-      showActionMsg(permError(e), 'error')
-    } finally {
-      setInvertBusy(false)
-    }
-  }
+  }, [facilityId])
 
   const columns = useMemo(
     () => [
       col<GlobalMovement>({
         key: 'insumo',
-        label: 'Nombre / ID',
+        label: 'Insumo (nombre e identificador)',
         filter: 'list',
         value: (r) => r.supplyName,
         tabs: [
@@ -1158,30 +1104,30 @@ function MovimientosTab({
       }),
       col<GlobalMovement>({
         key: 'tipo',
-        label: 'Tipo',
+        label: 'Tipo de movimiento',
         filter: 'list',
         search: false,
-        options: ['entrada', 'salida'],
-        optionLabels: { entrada: 'Entrada', salida: 'Salida' },
+        options: [...MOVEMENT_KINDS],
+        optionLabels: MOVEMENT_KIND_LABEL,
         value: (r) => r.tipo,
       }),
       col<GlobalMovement>({
         key: 'cantidad',
-        label: 'Cantidad',
+        label: 'Cantidad movida',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidad,
       }),
       col<GlobalMovement>({
         key: 'anterior',
-        label: 'Anterior',
+        label: 'Stock anterior',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidadAnterior,
       }),
       col<GlobalMovement>({
         key: 'nuevo',
-        label: 'Nuevo',
+        label: 'Stock nuevo',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidadNueva,
@@ -1203,13 +1149,12 @@ function MovimientosTab({
       }),
       col<GlobalMovement>({
         key: 'fecha',
-        label: 'Fecha',
+        label: 'Fecha del movimiento',
         filter: 'date',
         maxDate: TODAY,
         value: (r) => r.createdAt,
       }),
-      notesCol<GlobalMovement>('notas', (m) => m.nota),
-      plainCol<GlobalMovement>('acciones', 'Acciones', 'right'),
+      notesCol<GlobalMovement>('notas', (m) => m.nota, 'Notas del movimiento'),
     ],
     [userOptions],
   )
@@ -1225,17 +1170,17 @@ function MovimientosTab({
   const hasFilter = table.isDirty
   const exportMovementsCsv = useCallback(() => {
     const headers = [
-      'ID insumo',
-      'Insumo',
-      'Tipo',
-      'Cantidad',
-      'Motivo',
-      'Fecha venta',
-      'Precio unitario venta',
-      'Total venta',
+      'Identificador del insumo',
+      'Nombre del insumo',
+      'Tipo de movimiento',
+      'Cantidad movida',
+      'Motivo del movimiento',
+      'Fecha de venta',
+      'Precio unitario de venta',
+      'Total de venta',
       'Cliente',
-      'Nota',
-      'Registrado',
+      'Notas del movimiento',
+      'Fecha del movimiento',
     ]
     const content = [
       headers,
@@ -1258,15 +1203,48 @@ function MovimientosTab({
     triggerDownload('movimientos-insumos.csv', content)
   }, [filtered])
 
+  const kindFilter = colFilters.tipo
+  const selectedKinds = useMemo(() => (Array.isArray(kindFilter) ? kindFilter : []), [kindFilter])
+  const kindCounts = useMemo(
+    () => ({
+      all: movements.length,
+      entrada: movements.filter((m) => m.tipo === 'entrada').length,
+      salida: movements.filter((m) => m.tipo === 'salida').length,
+    }),
+    [movements],
+  )
+  const { setFilter } = table
+  const toggleKind = useCallback(
+    (kind: MovementKind | null) => {
+      if (!kind) return setFilter('tipo', null)
+      const next = selectedKinds.includes(kind)
+        ? selectedKinds.filter((k) => k !== kind)
+        : [...selectedKinds, kind]
+      setFilter('tipo', next.length ? next : null)
+    },
+    [selectedKinds, setFilter],
+  )
+
   useEffect(() => {
     onFilterStateChange({
       hasFilter,
       clear: table.reset,
       exportCsv: exportMovementsCsv,
       exportDisabled: filtered.length === 0,
+      kinds: { selected: selectedKinds, counts: kindCounts },
+      toggleKind,
     })
     return () => onFilterStateChange(null)
-  }, [hasFilter, onFilterStateChange, table.reset, exportMovementsCsv, filtered.length])
+  }, [
+    hasFilter,
+    onFilterStateChange,
+    table.reset,
+    exportMovementsCsv,
+    filtered.length,
+    selectedKinds,
+    kindCounts,
+    toggleKind,
+  ])
 
   function fmtDateTime(iso: string) {
     if (!iso) return '-'
@@ -1308,14 +1286,7 @@ function MovimientosTab({
             <MovimientosTable
               paginated={paginated}
               filteredCount={filtered.length}
-              isAdmin={isAdmin}
-              currentUserId={currentUserId}
-              currentUserName={currentUserName}
-              currentUserEmail={currentUserEmail}
-              deletingId={deletingId}
               fmtDateTime={fmtDateTime}
-              onInvert={setConfirmInvert}
-              onDelete={handleDelete}
             />
           </DataTable>
 
@@ -1324,14 +1295,7 @@ function MovimientosTab({
             <MovimientosMobileCards
               paginated={paginated}
               filteredCount={filtered.length}
-              isAdmin={isAdmin}
-              currentUserId={currentUserId}
-              currentUserName={currentUserName}
-              currentUserEmail={currentUserEmail}
-              deletingId={deletingId}
               fmtDateTime={fmtDateTime}
-              onInvert={setConfirmInvert}
-              onDelete={handleDelete}
             />
           </div>
           {filtered.length > 0 && (
@@ -1350,60 +1314,6 @@ function MovimientosTab({
           )}
         </>
       )}
-
-      {confirmInvert &&
-        createPortal(
-          <ModalLayer
-            className="z-[60] bg-primary-900/40 p-4"
-            onBackdropClick={() => {
-              if (!invertBusy) setConfirmInvert(null)
-            }}
-          >
-            <div className={cn(MODAL_SHELL, 'max-w-[440px]')} onClick={(e) => e.stopPropagation()}>
-              <ModalHeader
-                icon="arrow-left-right"
-                tone="warning"
-                title="¿Invertir movimiento?"
-                onClose={() => {
-                  if (!invertBusy) setConfirmInvert(null)
-                }}
-              />
-              <div className="flex flex-col gap-2.5 px-6 py-5">
-                <p className="text-md leading-relaxed text-muted-foreground">
-                  Se creará{' '}
-                  <strong>{confirmInvert.tipo === 'entrada' ? 'salida' : 'entrada'}</strong> de{' '}
-                  <strong>
-                    {fmtQty(confirmInvert.cantidad)} {confirmInvert.supplyUnit}
-                  </strong>{' '}
-                  para <strong>{confirmInvert.supplyName}</strong>.
-                </p>
-                {confirmInvert.tipo === 'entrada' &&
-                  confirmInvert.supplyQty < confirmInvert.cantidad && (
-                    <Notice tone="warning" icon={<Icon name="triangle-alert" size={14} />}>
-                      Stock insuficiente: {confirmInvert.supplyQty} {confirmInvert.supplyUnit}{' '}
-                      disponibles.
-                    </Notice>
-                  )}
-              </div>
-              <ModalFooter>
-                <CancelButton disabled={invertBusy} onClick={() => setConfirmInvert(null)} />
-                <Button
-                  variant="primary"
-                  iconLeft={<Icon name="arrow-left-right" size={15} />}
-                  disabled={
-                    invertBusy ||
-                    (confirmInvert.tipo === 'entrada' &&
-                      confirmInvert.supplyQty < confirmInvert.cantidad)
-                  }
-                  onClick={() => doInvert(confirmInvert)}
-                >
-                  {invertBusy ? 'Procesando…' : 'Confirmar inversión'}
-                </Button>
-              </ModalFooter>
-            </div>
-          </ModalLayer>,
-          document.body,
-        )}
     </div>
   )
 }
@@ -1551,16 +1461,21 @@ function InsumosContent() {
     () =>
       orderByFieldKeys(
         [
-          col<InsumoRow>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
+          col<InsumoRow>({
+            key: 'id',
+            label: 'Identificador único',
+            filter: 'list',
+            value: (r) => r.id,
+          }),
           col<InsumoRow>({
             key: 'nombre',
-            label: 'Nombre',
+            label: 'Nombre del insumo',
             filter: 'list',
             value: (r) => r.nombre,
           }),
           col<InsumoRow>({
             key: 'categoria',
-            label: 'Tipo',
+            label: 'Tipo de insumo',
             filter: 'list',
             options: CATEGORIAS,
             value: (r) => r.categoria,
@@ -1573,21 +1488,21 @@ function InsumosContent() {
           }),
           col<InsumoRow>({
             key: 'cantidad',
-            label: 'Cantidad',
+            label: 'Cantidad en stock',
             filter: 'number',
             rangeDecimals: QTY_DECIMALS,
             value: (r) => r.cantidad,
           }),
           col<InsumoRow>({
             key: 'contenido',
-            label: 'Contenido',
+            label: 'Contenido por unidad',
             filter: 'number',
             rangeDecimals: QTY_DECIMALS,
             value: (r) => r.contenidoPorUnidad ?? null,
           }),
           col<InsumoRow>({
             key: 'minimo',
-            label: 'Mínimo',
+            label: 'Stock mínimo',
             filter: 'number',
             rangeDecimals: QTY_DECIMALS,
             value: (r) => r.minimo,
@@ -1608,32 +1523,32 @@ function InsumosContent() {
           }),
           col<InsumoRow>({
             key: '_stock',
-            label: 'Stock',
+            label: 'Nivel de stock',
             filter: 'list',
             options: STOCK_LEVELS,
             value: (r) => r._stock,
           }),
           col<InsumoRow>({
             key: 'ultimaCompra',
-            label: 'Última compra',
+            label: 'Fecha de la última compra',
             filter: 'date',
             maxDate: TODAY,
             value: (r) => r.ultimaCompra,
           }),
           col<InsumoRow>({
             key: 'unit_cost',
-            label: 'Costo unit.',
+            label: 'Costo unitario',
             filter: 'number',
             format: 'money',
             value: (r) => r.unit_cost ?? null,
           }),
           col<InsumoRow>({
             key: 'created_at',
-            label: 'Fecha creación',
+            label: 'Fecha de creación',
             filter: 'date',
             value: (r) => r.createdAt ?? '',
           }),
-          notesCol<InsumoRow>('nota', (r) => r.nota),
+          notesCol<InsumoRow>('nota', (r) => r.nota, 'Notas del insumo'),
           plainCol<InsumoRow>('acciones', 'Acciones', 'right'),
         ],
         INSUMO_FIELD_ORDER,
@@ -1871,6 +1786,7 @@ function InsumosContent() {
             <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
               {activeTab === 'inventario' && (
                 <ChipGroup
+                  label="Nivel de stock"
                   all={{
                     active: activeStock.length === 0,
                     count: data.length,
@@ -1886,6 +1802,28 @@ function InsumosContent() {
                       onClick={() => toggleStock(level)}
                     >
                       {level}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              )}
+              {activeTab === 'movimientos' && movementFilterState && (
+                <ChipGroup
+                  label="Tipo de movimiento"
+                  all={{
+                    active: movementFilterState.kinds.selected.length === 0,
+                    count: movementFilterState.kinds.counts.all,
+                    onClick: () => movementFilterState.toggleKind(null),
+                  }}
+                >
+                  {MOVEMENT_KINDS.map((kind) => (
+                    <Chip
+                      key={kind}
+                      active={movementFilterState.kinds.selected.includes(kind)}
+                      count={movementFilterState.kinds.counts[kind]}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => movementFilterState.toggleKind(kind)}
+                    >
+                      {MOVEMENT_KIND_LABEL[kind]}
                     </Chip>
                   ))}
                 </ChipGroup>
@@ -2046,7 +1984,7 @@ function InsumosContent() {
                       onOpen={() => setModal({ kind: 'detail', row: r })}
                     />
                     <td className={TD}>{r.categoria || '-'}</td>
-                    <td className={cn(TD, 'text-muted-foreground')}>{r.proveedor || '-'}</td>
+                    <td className={TD}>{r.proveedor || '-'}</td>
                     <QtyCell value={fmtQty(r.cantidad)} unit={r.unidad} />
                     <QtyCell
                       value={r.contenidoPorUnidad != null ? fmtQty(r.contenidoPorUnidad) : '-'}
@@ -2055,18 +1993,15 @@ function InsumosContent() {
                           ? `${r.contenidoUnidad} / ${r.unidad}`
                           : undefined
                       }
-                      tone="muted"
                     />
-                    <QtyCell value={fmtQty(r.minimo)} unit={r.unidad} tone="muted" />
-                    <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion || '-'}</td>
-                    <td className={cn(TD, 'text-muted-foreground')}>
-                      {facilityName(r.facility) || '-'}
-                    </td>
+                    <QtyCell value={fmtQty(r.minimo)} unit={r.unidad} />
+                    <td className={TD}>{r.ubicacion || '-'}</td>
+                    <td className={TD}>{facilityName(r.facility) || '-'}</td>
                     <td className={TD}>
                       <StockPill level={r._stock} />
                     </td>
                     <DateCell value={fmtDate(r.ultimaCompra)} />
-                    <MoneyCell value={fmtCOP(r.unit_cost)} tone="cost" />
+                    <MoneyCell value={fmtCOP(r.unit_cost)} tone="expense" />
                     <CreatedAtCell value={r.createdAt} />
                     <NoteCell
                       note={r.nota ?? null}

@@ -90,9 +90,10 @@ Dexie, which is client-local and has no migrations of its own.
   secrets.
 - CI runs a gitleaks scan on every PR (`.github/workflows/ci.yml`); do not
   bypass or weaken it.
-- Auth tokens (`tc_access`, `tc_refresh`) live in `localStorage` — do not log
-  them or send them anywhere but the `Authorization` header via
-  `getAuthHeader()`.
+- The access token (`tc_access`) lives in `localStorage`: do not log it or send
+  it anywhere but the `Authorization` header via `getAuthHeader()`. The refresh
+  token is an HttpOnly cookie this code never reads; `tc_refresh` only holds the
+  marker `cookie` (`COOKIE_SESSION`, `services/auth.ts`).
 - Wompi keys: only `pub_test_*`/sandbox keys belong in local `.env`; never
   paste production (`pub_prod_*`) keys into the repo or commit history.
 
@@ -205,7 +206,7 @@ unknown it keeps Herramientas and CSV export closed (`planKnown: false`, and `Pl
 redirect on that guess). The last status is saved in localStorage (`lib/statusCache.ts`, per
 `<tenant>:<user>`, cleared on logout), so a cold start offline still knows the plan.
 
-Auth tokens stored in localStorage as `tc_access` and `tc_refresh`. `getAuthHeader()` from `src/services/auth.ts` returns the `Authorization: Bearer` header — use it in every fetch call.
+The access token is stored in localStorage as `tc_access`; the refresh token is the HttpOnly cookie `tc_refresh`, renewed and revoked with the `X-TerraCore-Auth: 1` header (`services/auth.ts`). `getAuthHeader()` from `src/services/auth.ts` returns the `Authorization: Bearer` header: use it in every fetch call.
 
 ### URL paths are always in Spanish
 
@@ -651,11 +652,11 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `FormGridWide`, which takes a whole row and widens a field left alone right before it.
 - **Info modals are `DetailModal`, with a fixed footer order** (`components/molecules/detail-modal.tsx`,
   `DetailFooter`): Cerrar, Editar (`onEdit`), Eliminar (`onDelete`), then the primary action last. The module's
-  other actions (not Editar, Eliminar, Guardar or Crear) go in `moreActions` (`{ label, icon, onClick, danger? }`):
+  other actions (not Editar, Eliminar, Guardar or Crear) go in `moreActions` (`{ label, icon, onClick, danger?, variant? }`, listed least to most important, the menu shows them left to right):
   with none, Editar is the primary and goes last (Cerrar, Eliminar, Editar); with one, that action is the
   primary button and Editar turns outline, second; only with two or more a primary "Más acciones" opens a menu
   (`components/molecules/more-actions-menu.tsx`, portaled so the card does not clip it; Escape closes the menu
-  only). `danger` (Dar de baja) keeps its icon and goes red, like Eliminar, wherever the action shows. Cerrar is
+  only). A `danger` action keeps its icon and goes red, like Eliminar, wherever it shows; "Dar de baja" is not one: it is green (`ExitButton`, and primary in "Más acciones"). Cerrar is
   always `ModalCloseButton` (`components/molecules/modal-close.tsx`): orange text with the x icon (`tertiary`),
   in every modal. Each action runs the same handler the old button did. A modal with its own layout
   (`CropDetailModal`) renders `DetailFooter` directly. Editar opens the module's edit form; a form's footer
@@ -663,6 +664,12 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   facility's `DetailModal` (data, its locations as mini cards, users with access) and Editar opens
   `FacilityEditModal` (tabs Datos, Ubicaciones, Accesos, one Guardar cambios). A location's own modal has
   "Mover a otra sede" as its primary action, which moves its records too.
+- **Nothing is deleted on a single click.** A delete without a modal of its own (a row or list item) asks first
+  with `useDeleteConfirm` (`hooks/useDeleteConfirm.tsx`, over `DeleteConfirmModal`). A history view is read-only: no
+  edit, delete, invert or stock action in Movimientos of Insumos, Mantenimientos of Herramientas, Historial of
+  Producción (a batch opened from it too) or Historial of Salud animal. A wrong entry is corrected with a new record
+  (a stock adjustment), and a health event is edited or deleted from its animal's detail (`onEditEvent`,
+  `onDeleteEvent` of `AnimalDetailModal`).
 - **Forms never offer more than two options as chips.** A choice of three or more is a dropdown:
   `CustomSelect` for one value, `MultiSelect` (`components/shared/MultiSelect.tsx`) for several. Chips are
   for two options at most (and for list filters, which are not forms).
@@ -753,7 +760,7 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `digits` (numbers only; phones and documents are `list` like the rest of the contact data, since CE and PA carry letters), `number` (Mínimo/Máximo with the column's unit: `format` `money` for COP, 2 decimals
   and `$`, `percent`, `weight`, `area`, `hours`, `years`), `date` (Desde/Hasta on the calendar, `maxDate`) and `list` (a search box over the checkboxes;
   every column of names, codes or contact data is `list`, ID included; `search: false` drops the box
-  for short fixed lists: Sexo, Rama, Tipo of Movimientos, Estado of Proveedores and Histórico). Notas and every other free-text note (Nota baja, Nota de cierre, Motivo anulación) are `notesCol`: a `text` search, never a list. `none` is only Acciones. The kind also sets the first sort (newest first for
+  for short fixed lists: Sexo, Rama productiva, Tipo de movimiento, Estado of Proveedores and Histórico). Notas and every other free-text note (Nota de baja, Nota de cierre, Motivo de anulación) are `notesCol`: a `text` search, never a list. `none` is only Acciones. The kind also sets the first sort (newest first for
   `date`, ascending otherwise, `sortFirst` overrides it) and the alignment (`number` to the right).
 - **Every floating layer is `Popover`** (`components/ui/popover.tsx`): select menus (`CustomSelect`, with
   `{ value, label, sub }` options and `searchable`), `DatePickerInput`, `TimePickerInput` (all in
@@ -776,7 +783,7 @@ brings its sede and location. `estado` (Disponible, Agotado, Anulado) is the ser
 what is left is `availableToSell(quantity, sales, id, except, batchMovementsDelta(...))`.
 The form is `BatchForm.tsx` on `FormModal`, the detail `BatchDetailModal.tsx` on
 `DetailModal`, and exits, adjustments and voiding are `BatchStockModals.tsx` (a sale goes
-to `/finanzas?tab=ventas&lote=<id>`). Voiding is online only. Every Ubicación field of
+to `/finanzas?tab=ventas&lote=<id>`). Voiding works offline: it is a queued update with `voided_at`, and the device drops the batch's sales, linked expenses, payments and exits at once (`useProduccion.voidBatch`). Every Ubicación field of
 Animales, Cultivos, Insumos and Producción is `components/shared/LocationField.tsx`, over
 the per-sede catalog. Animales also carries especie, finalidades and madre (the
 "Registrar nacimiento" flow creates the calf linked to its mother).
@@ -867,7 +874,7 @@ is always `useCsvImport` (`hooks/useCsvImport.ts`): the page only gives the serv
 and the server's per-row errors. Each module keeps its parser and its spec list (`features/<module>/importSpecs`),
 with the columns in the order of its table. Rules shared by every module live in
 `components/shared/importCommon.tsx`: headers compared without case, accents, dots, spaces, underscores or
-hyphens, and "Código" read as "ID" (`headerIndex`); money (`parseMoneyCell`, `moneySpec`: up to 2 decimals, no
+hyphens, and "ID" and "Código" read as "Identificador único" (`headerIndex`; each parser also takes the short names of before); money (`parseMoneyCell`, `moneySpec`: up to 2 decimals, no
 thousands separators); Sede (`facilitySpec`); Notas (`notesSpec`, capped at what each backend accepts); and the ID
 (`idSpec`, `matchesIdFormat`: `PREFIJO-NNN`, prefix per type where the module has one, unique). The modal shows
 live progress: the share of the file read, the rows being checked and, offline, the rows saved on the device

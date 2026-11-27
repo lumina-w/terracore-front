@@ -4,7 +4,15 @@ import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
 import { Pagination } from '@/components/shared/Pagination'
-import { ColumnHeads, DataHead, DataRow, DataTable, IdCell } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  MoneyCell,
+  NameCell,
+  type MoneyTone,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -15,34 +23,22 @@ import {
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { usePagination } from '@/hooks/usePagination'
 import { useAnimalProfitability, useCropProfitability } from '@/hooks/useFinance'
-import { cn } from '@/lib/utils'
 import { fmtMoney, fmtPct } from './format'
-import { StateMessage, tdCls } from './ui'
+import { StateMessage } from './ui'
 import type { AnimalProfitabilityRow, CropProfitabilityRow } from './types'
 
 const num = (value: number | string | null) => (value === null ? null : Number(value))
 function money<T>(key: string, label: string, value: (row: T) => number | string): ColumnDef<T> {
   return { key, label, filter: 'number', format: 'money', value: (row) => Number(value(row)) }
 }
-const moneyCell = (value: number | string) => (
-  <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(Number(value))}</td>
+const moneyCell = (value: number | string, tone: MoneyTone) => (
+  <MoneyCell value={fmtMoney(Number(value))} tone={tone} />
 )
-/** Green above 0, red below. */
-const signClass = (n: number | null) =>
-  n === null || n === 0
-    ? 'text-foreground'
-    : n < 0
-      ? 'text-destructive-900'
-      : 'text-success-foreground'
 const profitCell = (value: number | string) => (
-  <td className={cn(tdCls, 'text-right font-semibold tabular-nums', signClass(Number(value)))}>
-    {fmtMoney(Number(value))}
-  </td>
+  <MoneyCell value={fmtMoney(Number(value))} signed={Number(value)} />
 )
 const marginCell = (value: number | string | null) => (
-  <td className={cn(tdCls, 'text-right font-semibold tabular-nums', signClass(num(value)))}>
-    {fmtPct(num(value))}
-  </td>
+  <MoneyCell value={fmtPct(num(value))} signed={num(value)} />
 )
 
 /** One profitability list: the same ListPanel, column heads, search and pages as every table. */
@@ -129,9 +125,13 @@ function AnimalProfitabilityTab() {
     () => [
       col<AnimalProfitabilityRow>({
         key: 'animal',
-        label: 'Animal',
+        label: 'Animal (nombre e identificador)',
         filter: 'list',
-        value: (r) => `${r.code} · ${r.name} · ${animalType(r.type)} · ${r.breed}`,
+        value: (r) => r.name,
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (r) => r.name },
+          { key: 'id', label: 'ID', value: (r) => r.code },
+        ],
       }),
       money<AnimalProfitabilityRow>('ingresos', 'Ingresos', (r) => r.ingresos),
       money<AnimalProfitabilityRow>('compra', 'Compra', (r) => r.costo_compra),
@@ -140,7 +140,7 @@ function AnimalProfitabilityTab() {
       money<AnimalProfitabilityRow>('utilidad', 'Utilidad', (r) => r.utilidad),
       col<AnimalProfitabilityRow>({
         key: 'margen',
-        label: 'Margen',
+        label: 'Margen de utilidad',
         filter: 'number',
         format: 'percent',
         rangeDecimals: 1,
@@ -167,24 +167,15 @@ function AnimalProfitabilityTab() {
       }}
       cells={(row) => (
         <>
-          <td className={tdCls}>
-            <div className="flex flex-col gap-1">
-              <span className="font-semibold text-foreground">
-                {row.name}{' '}
-                <span className="font-mono text-xs font-normal text-muted-foreground">
-                  {row.code}
-                </span>
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {animalType(row.type)}
-                {row.breed ? ` · ${row.breed}` : ''}
-              </span>
-            </div>
-          </td>
-          {moneyCell(row.ingresos)}
-          {moneyCell(row.costo_compra)}
-          {moneyCell(row.costo_salud)}
-          {moneyCell(row.costos_total)}
+          <NameCell
+            name={row.name}
+            code={row.code}
+            detail={`${animalType(row.type)}${row.breed ? ` · ${row.breed}` : ''}`}
+          />
+          {moneyCell(row.ingresos, 'income')}
+          {moneyCell(row.costo_compra, 'expense')}
+          {moneyCell(row.costo_salud, 'expense')}
+          {moneyCell(row.costos_total, 'expense')}
           {profitCell(row.utilidad)}
           {marginCell(row.margen_pct)}
         </>
@@ -204,16 +195,20 @@ function CropProfitabilityTab() {
     () => [
       col<CropProfitabilityRow>({
         key: 'cultivo',
-        label: 'Cultivo',
+        label: 'Cultivo (nombre e identificador)',
         filter: 'list',
-        value: (r) => r.code,
+        value: (r) => r.name || r.code,
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (r) => r.name ?? '' },
+          { key: 'id', label: 'ID', value: (r) => r.code },
+        ],
       }),
       money<CropProfitabilityRow>('ingresos', 'Ingresos', (r) => r.ingresos),
       money<CropProfitabilityRow>('costos', 'Costos', (r) => r.costos_total),
       money<CropProfitabilityRow>('utilidad', 'Utilidad', (r) => r.utilidad),
       col<CropProfitabilityRow>({
         key: 'margen',
-        label: 'Margen',
+        label: 'Margen de utilidad',
         filter: 'number',
         format: 'percent',
         rangeDecimals: 1,
@@ -237,9 +232,9 @@ function CropProfitabilityTab() {
       empty={{ title: 'Sin cultivos', description: 'Los cultivos aparecerán aquí.' }}
       cells={(row) => (
         <>
-          <IdCell>{row.code}</IdCell>
-          {moneyCell(row.ingresos)}
-          {moneyCell(row.costos_total)}
+          <NameCell name={row.name || row.code} code={row.name ? row.code : undefined} />
+          {moneyCell(row.ingresos, 'income')}
+          {moneyCell(row.costos_total, 'expense')}
           {profitCell(row.utilidad)}
           {marginCell(row.margen_pct)}
         </>

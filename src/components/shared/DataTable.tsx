@@ -1,14 +1,15 @@
 import React from 'react'
-import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/info-tip'
 import { Popover } from '@/components/ui/popover'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { ActionsBar } from '@/components/molecules/more-actions-menu'
 import { formatCreatedAt } from '@/components/molecules/created-at-field'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { ThSortable } from '@/components/shared/SortableTh'
+import { TwoLines } from '@/components/shared/two-lines'
 import type { ColumnDef, HeadControls } from '@/components/shared/useTableControls'
 import { colMinWidth } from '@/lib/tableWidths'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
@@ -78,7 +79,11 @@ export function StaticTh({
   align?: 'left' | 'right' | 'center'
   className?: string
 }) {
-  return <th className={cn(TH_STATIC, 'text-left', colMinWidth(label), className)}>{label}</th>
+  return (
+    <th className={cn(TH_STATIC, 'text-left', colMinWidth(label), className)}>
+      <TwoLines text={label} />
+    </th>
+  )
 }
 
 /**
@@ -185,6 +190,8 @@ function adaptRowCells(nodes: React.ReactNode): React.ReactNode {
     >
     const { className, children, colSpan, 'data-no-wrap-adapt': noAdapt } = td.props
     if (colSpan || noAdapt || className?.includes('whitespace-nowrap')) return node
+    if (typeof children === 'string')
+      return React.cloneElement(td, undefined, <TwoLines text={children} />)
     const minWidth = twoLineMinWidth(extractCellText(children))
     return React.cloneElement(
       td,
@@ -314,6 +321,12 @@ export function TextCell({
   children: React.ReactNode
   className?: string
 }) {
+  if (typeof children === 'string')
+    return (
+      <td className={cn(TD, className)} data-no-wrap-adapt>
+        <TwoLines text={children} />
+      </td>
+    )
   const minWidth = twoLineMinWidth(extractCellText(children))
   return (
     <td className={cn(TD, className)} data-no-wrap-adapt>
@@ -354,6 +367,7 @@ export function NameCell({
   icon,
   name,
   code,
+  detail,
   dirty,
   onOpen,
 }: {
@@ -361,90 +375,73 @@ export function NameCell({
   name: string
   /** Optional secondary code shown below the name (`font-mono text-xs`). */
   code?: string | null
+  /** Optional extra line under the code (type, breed). */
+  detail?: React.ReactNode
   dirty?: boolean
   /** Opens the record's detail; without it the name is plain text. */
   onOpen?: () => void
 }) {
-  const minWidth = twoLineMinWidth(name)
   return (
     <td className={cn(TD, 'w-px')}>
       <span className="flex items-center gap-3">
         {icon}
-        <span className="flex flex-col" style={minWidth ? { minWidth } : undefined}>
+        <span className="flex flex-col">
           <span className="flex items-center">
             {onOpen ? (
               <button
                 type="button"
                 onClick={onOpen}
-                className="text-balance font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
               >
-                {name}
+                <TwoLines text={name} />
               </button>
             ) : (
-              <span className="text-balance font-semibold text-foreground">{name}</span>
+              <TwoLines text={name} className="font-semibold text-foreground" />
             )}
             <DirtyIndicator isDirty={dirty} />
           </span>
-          {code && <span className="font-mono text-xs text-muted-foreground mt-0.5">{code}</span>}
+          {code && (
+            <span className="font-mono text-xs text-muted-foreground mt-0.5 whitespace-nowrap">
+              {code}
+            </span>
+          )}
+          {detail && <span className="mt-0.5 text-xs text-muted-foreground">{detail}</span>}
         </span>
       </span>
     </td>
   )
 }
 
-/** Formatted date cell with tabular alignment and optional warning/danger emphasis. */
+/** Formatted date cell: plain text, tabular numerals. A date's state (due, overdue) goes in its Estado column. */
 export function DateCell({
   value,
-  tone = 'default',
   subtext,
   className,
 }: {
   value: React.ReactNode
-  tone?: 'default' | 'warning' | 'danger'
   subtext?: React.ReactNode
   className?: string
 }) {
   return (
-    <td
-      className={cn(
-        TD,
-        'whitespace-nowrap tabular-nums',
-        tone === 'default' && 'text-muted-foreground',
-        tone === 'warning' && 'text-warning-700 font-semibold',
-        tone === 'danger' && 'text-destructive-700 font-semibold',
-        className,
-      )}
-    >
+    <td className={cn(TD, 'whitespace-nowrap tabular-nums text-foreground', className)}>
       {value}
-      {subtext && <span className="block text-[10px] font-normal opacity-75">{subtext}</span>}
+      {subtext && <span className="block text-[10px] opacity-75">{subtext}</span>}
     </td>
   )
 }
 
-/** Left-aligned numeric quantity cell with tabular numerals and optional muted unit. */
+/** Left-aligned quantity cell: plain text, tabular numerals, optional muted unit. */
 export function QtyCell({
   value,
   unit,
-  tone = 'default',
   className,
 }: {
   value: React.ReactNode
   unit?: React.ReactNode
-  tone?: 'default' | 'muted' | 'strong' | 'danger'
   className?: string
 }) {
   return (
-    <td
-      className={cn(
-        TD,
-        'text-left tabular-nums whitespace-nowrap',
-        tone === 'default' && 'font-medium text-foreground',
-        tone === 'muted' && 'text-muted-foreground',
-        tone === 'strong' && 'font-semibold text-foreground',
-        tone === 'danger' && 'font-semibold text-destructive-700',
-        className,
-      )}
-    >
+    <td className={cn(TD, 'text-left tabular-nums whitespace-nowrap text-foreground', className)}>
       {value}
       {unit != null && unit !== '' && (
         <span className="ml-1 text-xs font-normal text-muted-foreground">{unit}</span>
@@ -453,29 +450,57 @@ export function QtyCell({
   )
 }
 
-/** Left-aligned currency cell with tabular numerals and semantic tone. */
+/**
+ * What a money figure means, each with its own bold colour: `income` (a sale, a
+ * revenue), `expense` (a cost, a purchase, a loss), `positive` and `negative` (a
+ * result that can go either way: profit, margin, balance).
+ */
+export type MoneyTone = 'income' | 'expense' | 'positive' | 'negative'
+
+const MONEY_TONE: Record<MoneyTone, string> = {
+  income: 'text-money-income',
+  expense: 'text-money-expense',
+  positive: 'text-money-positive',
+  negative: 'text-money-negative',
+}
+
+/** `positive` above 0, `negative` below, none at 0 or without a value. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function signedTone(n: number | null | undefined): MoneyTone | undefined {
+  if (n == null || Number.isNaN(n) || n === 0) return undefined
+  return n > 0 ? 'positive' : 'negative'
+}
+
+/**
+ * A money (or margin) cell: bold, tabular, coloured by what the figure means.
+ * Pass `tone` for a figure whose meaning is fixed, or `signed` with the raw
+ * number for a result that can be positive or negative. An empty value ("-")
+ * stays plain.
+ */
 export function MoneyCell({
   value,
-  tone = 'default',
+  tone,
+  signed,
   className,
 }: {
   value: React.ReactNode
-  tone?: 'default' | 'sale' | 'cost' | 'muted' | 'strong' | 'danger'
+  tone?: MoneyTone
+  signed?: number | null
   className?: string
 }) {
+  const empty = value == null || value === '' || value === '-'
+  const resolved = tone ?? signedTone(signed)
   return (
     <td
       className={cn(
         TD,
-        'text-left tabular-nums whitespace-nowrap font-semibold',
-        (tone === 'default' || tone === 'sale' || tone === 'strong') && 'text-primary',
-        tone === 'cost' && 'text-accent-700',
-        tone === 'muted' && 'font-normal text-muted-foreground',
-        tone === 'danger' && 'text-destructive-700',
+        'text-left tabular-nums whitespace-nowrap',
+        empty ? 'text-muted-foreground' : 'font-bold',
+        !empty && (resolved ? MONEY_TONE[resolved] : 'text-foreground'),
         className,
       )}
     >
-      {value}
+      {empty ? '-' : value}
     </td>
   )
 }
@@ -508,7 +533,7 @@ export function NoteCell({
 /** The Fecha creación column: the system timestamp as a date, `-` when the record has none yet. */
 export function CreatedAtCell({ value }: { value?: string | null }) {
   return (
-    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap tabular-nums')}>
+    <td className={cn(TD, 'whitespace-nowrap tabular-nums')}>
       {(value && formatCreatedAt(value)) || '-'}
     </td>
   )
@@ -808,28 +833,21 @@ function RowActionsOverflowMenu({
         align="center"
         role="dialog"
         ariaLabel={ariaLabel}
-        className="w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card px-3 py-2.5 shadow-xl"
+        className="w-fit max-w-[calc(100vw-2rem)] rounded-xl p-2"
       >
-        {menuHeader && <div className="mb-2.5 border-b border-border pb-2.5">{menuHeader}</div>}
-        <div className="flex flex-nowrap items-center justify-end gap-2 max-sm:flex-wrap">
-          {ordered.map((it) => (
-            <Button
-              key={it.key}
-              type="button"
-              variant={it.resolvedVariant}
-              size="sm"
-              disabled={it.disabled || it.loading}
-              loading={it.loading}
-              iconLeft={<Icon name={it.icon} size={16} />}
-              onClick={() => {
-                close()
-                it.onClick()
-              }}
-            >
-              {it.menuLabel ?? it.title ?? it.label}
-            </Button>
-          ))}
-        </div>
+        {menuHeader && <div className="mb-2 border-b border-border px-1 pb-2">{menuHeader}</div>}
+        <ActionsBar
+          onPick={close}
+          actions={ordered.map((it) => ({
+            key: it.key,
+            label: it.menuLabel ?? it.title ?? it.label,
+            icon: it.icon,
+            variant: it.resolvedVariant,
+            disabled: it.disabled,
+            loading: it.loading,
+            onClick: it.onClick,
+          }))}
+        />
       </Popover>
     </>
   )

@@ -216,7 +216,7 @@ describe('editing a batch', () => {
     mockRole(false)
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Editar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Editar/)[0])
     await userEvent.type(screen.getByPlaceholderText('Observaciones del lote'), 'ok')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -231,7 +231,7 @@ describe('editing a batch', () => {
     mockRole(false)
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Editar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Editar/)[0])
     const cantidad = screen.getByLabelText('Cantidad de Concentrado')
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '20')
@@ -254,7 +254,7 @@ describe('editing a batch', () => {
     mockRole(false)
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Editar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Editar/)[0])
     const cantidad = screen.getByLabelText('Cantidad de Concentrado')
     // 12 already taken and 50 left: up to 62 fits, 63 does not.
     await userEvent.clear(cantidad)
@@ -278,7 +278,7 @@ describe('editing a batch', () => {
     )
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Editar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Editar/)[0])
     const cantidad = screen.getByLabelText('Cantidad de Concentrado')
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '20')
@@ -311,7 +311,7 @@ describe('editing a batch', () => {
     })
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Editar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Editar/)[0])
     // The line shows its name with a "Sin vínculo" chip next to it.
     const chip = screen.getByText('Sin vínculo')
     expect(within(chip.parentElement!).getByText('Concentrado')).toBeInTheDocument()
@@ -329,7 +329,7 @@ describe('deleting a batch', () => {
     mockRole(true)
     renderPage()
 
-    fireEvent.click(screen.getAllByLabelText('Eliminar')[0])
+    fireEvent.click(screen.getAllByLabelText(/^Eliminar/)[0])
     expect(screen.getByText(/los insumos que consumió vuelven al stock/i)).toBeInTheDocument()
     // The row has its own "Eliminar"; the one of the confirmation comes last.
     fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)

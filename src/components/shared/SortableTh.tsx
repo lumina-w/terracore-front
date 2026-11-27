@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
+import { TwoLines } from '@/components/shared/two-lines'
 import { colMinWidth } from '@/lib/tableWidths'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -390,7 +391,7 @@ export function ThSortable({
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          <span className="text-balance leading-tight">{label}</span>
+          <TwoLines text={label} className="leading-tight" />
           <span className="inline-flex shrink-0 flex-col text-[9px] leading-[1]">
             <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
             <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>

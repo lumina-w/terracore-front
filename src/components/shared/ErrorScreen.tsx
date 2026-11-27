@@ -59,7 +59,7 @@ export function ErrorScreen({
       actions={
         <>
           <Button
-            variant="tertiary"
+            variant="danger"
             iconLeft={<Icon name="log-out" size={16} />}
             disabled={signingOut || isSigningOut}
             onClick={() => void leave()}

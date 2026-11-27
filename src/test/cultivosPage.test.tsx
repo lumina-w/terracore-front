@@ -26,11 +26,14 @@ vi.mock('@/hooks/useTrialGuard', () => ({
     status: null,
   }),
 }))
+const facilityState = vi.hoisted(() => ({
+  facilities: [{ id: 'f-1', name: 'Finca Norte', is_active: true }],
+}))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
     facilityId: null,
     activeFacility: null,
-    facilities: [{ id: 'f-1', name: 'Finca Norte', is_active: true }],
+    facilities: facilityState.facilities,
     loading: false,
   }),
 }))
@@ -67,9 +70,10 @@ import { importCrops } from '@/features/cultivos/cultivosService'
 import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
 import { logCsvImport } from '@/services/csvActivity'
+import { checkExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, triggerDownload } from '@/lib/csv'
-import { CSV_HEADERS, CSV_REQUIRED_HEADERS } from '@/features/cultivos/cultivosCsv'
+import { CSV_HEADERS, CSV_REQUIRED_HEADERS, parseCropsCsv } from '@/features/cultivos/cultivosCsv'
 import { openImportExport } from './importExportMenu'
 
 function crop(over: Partial<Crop> = {}): Crop {
@@ -180,6 +184,7 @@ function mockCrops(crops: Crop[]) {
 }
 
 beforeEach(() => {
+  facilityState.facilities = [{ id: 'f-1', name: 'Finca Norte', is_active: true }]
   for (const fn of [
     create,
     update,
@@ -193,6 +198,8 @@ beforeEach(() => {
     fn.mockReset()
   vi.mocked(importCrops).mockReset()
   vi.mocked(logCsvImport).mockReset()
+  vi.mocked(checkExportApproval).mockReset()
+  vi.mocked(triggerDownload).mockReset()
   vi.mocked(useCultivos).mockReturnValue({
     crops: CROPS,
     loading: false,
@@ -217,7 +224,7 @@ function expectOneCellPerHeader(table: HTMLElement) {
 }
 
 describe('Cultivos layout matches Animales', () => {
-  it('renders one cell per column header, Fecha creación included', () => {
+  it('renders one cell per column header, Fecha de creación included', () => {
     renderPage()
     expectOneCellPerHeader(screen.getByRole('table'))
   })
@@ -265,6 +272,47 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getAllByRole('button', { name: 'Agregar cultivo' })).toHaveLength(1)
   })
 
+  it('exports the Sede names so the CSV reimports with several facilities', async () => {
+    const user = userEvent.setup()
+    facilityState.facilities = [
+      { id: 'f-1', name: 'Finca Norte', is_active: true },
+      { id: 'f-2', name: 'Finca Sur', is_active: true },
+    ]
+    mockCrops([
+      crop({ facility: 'f-1', planting_cost: '0', maintenance_cost: '0' }),
+      crop({
+        id: 'c2',
+        code: 'BEB-001',
+        type: 'bebidas',
+        name: 'Cacao',
+        facility: 'f-2',
+        planting_cost: '0',
+        maintenance_cost: '0',
+      }),
+    ])
+    vi.mocked(checkExportApproval).mockResolvedValue({ approved: true, id: null })
+
+    renderPage()
+    await openImportExport(user)
+    await user.click(screen.getByText('Exportar CSV'))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Confirmar exportación' })).getByText(
+        'Exportar CSV',
+      ),
+    )
+
+    const [, content] = vi.mocked(triggerDownload).mock.calls[0]
+    expect(
+      parseCsvText(content)
+        .slice(1)
+        .map((row) => row[9]),
+    ).toEqual(['Finca Norte', 'Finca Sur'])
+    const imported = parseCropsCsv(content, { facilities: facilityState.facilities })
+    expect(imported.errors).toEqual([])
+    expect(imported.rows.every((row) => row.ok)).toBe(true)
+    expect(imported.rows.map((row) => row.data?.facility)).toEqual(['f-1', 'f-2'])
+  })
+
   it('shows the summary cards with the totals and a collapsible toggle', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -289,13 +337,13 @@ describe('Cultivos layout matches Animales', () => {
         .filter(Boolean)
     const open = heads()
     expect(open.slice(0, 7)).toEqual([
-      'ID',
-      'Nombre',
-      'Tipo',
+      'Identificador único',
+      'Nombre del cultivo',
+      'Tipo de cultivo',
       'Variedad',
-      'Siembra',
-      'Área',
-      'Pérdidas parciales',
+      'Fecha de siembra',
+      'Área sembrada',
+      'Área perdida',
     ])
     expect(open).not.toContain('Estado')
     expect(open).not.toContain('Motivo de cierre')
@@ -303,14 +351,14 @@ describe('Cultivos layout matches Animales', () => {
     await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
     const closed = heads()
     expect(closed.slice(0, 5)).toEqual([
-      'Nombre / ID',
+      'Cultivo (nombre e identificador)',
       'Motivo de cierre',
-      'Cierre',
-      'Causa pérdida',
+      'Fecha de cierre',
+      'Causa de pérdida',
       'Nota de cierre',
     ])
     expect(closed).not.toContain('Estado')
-    expect(closed).not.toContain('ID')
+    expect(closed).not.toContain('Identificador único')
     expectOneCellPerHeader(screen.getByRole('table'))
   })
 
@@ -323,7 +371,7 @@ describe('Cultivos layout matches Animales', () => {
     expect(within(table).getByText('FRU-001')).toBeInTheDocument()
     expect(within(table).queryByText('CER-001')).not.toBeInTheDocument()
     // Closed-only columns are hidden on the active tab.
-    expect(within(table).queryByRole('columnheader', { name: /Causa pérdida/ })).toBeNull()
+    expect(within(table).queryByRole('columnheader', { name: /Causa de pérdida/ })).toBeNull()
     expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
@@ -338,25 +386,39 @@ describe('Cultivos layout matches Animales', () => {
     expect(within(table).getByText('CER-001')).toBeInTheDocument()
     expect(within(table).queryByText('FRU-001')).not.toBeInTheDocument()
     expect(within(table).getByText('01/04/2026')).toBeInTheDocument()
-    expect(within(table).getByRole('columnheader', { name: /Causa pérdida/ })).toBeInTheDocument()
+    expect(
+      within(table).getByRole('columnheader', { name: /Causa de pérdida/ }),
+    ).toBeInTheDocument()
     expectOneCellPerHeader(table)
-    // Among closed cycles the reasons become chips.
-    expect(screen.getByRole('button', { name: /^Pérdida total\s*1$/ })).toBeInTheDocument()
+    // Tipo is plain text among closed cycles, so its dropdown gives way to Motivo de cierre.
+    expect(document.querySelector('button[aria-haspopup="listbox"][aria-label="Tipo"]')).toBeNull()
+    // Closed-cycle reasons are available in their shared filter menu.
+    await user.click(screen.getByRole('button', { name: 'Motivo de cierre' }))
+    expect(screen.getByRole('button', { name: /^Pérdida total/ })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /^Pérdida total\s*1$/ }))
+    await user.click(screen.getByRole('button', { name: /^Pérdida total/ }))
     expect(within(table).getByText('CER-001')).toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
     expect(within(table).getByText('CER-001')).toBeInTheDocument()
   })
 
-  it('shows the name with the icon of its category, and Tipo and Ubicación as columns', () => {
+  it('shows the name with the icon of its category, Tipo as plain text and Ubicación as columns', () => {
     renderPage()
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('img', { name: 'Frutales' }).length).toBeGreaterThan(0)
     expect(within(table).getByRole('button', { name: 'Plátano' })).toBeInTheDocument()
-    expect(within(table).getByText('Cultivos para bebidas')).toBeInTheDocument()
+    expect(within(table).getByText('Cultivos para bebidas')).not.toHaveClass('rounded-pill')
     expect(within(table).getAllByText('Lote 1').length).toBe(2)
+  })
+
+  it('draws Tipo as plain text among closed cycles', async () => {
+    const user = userEvent.setup()
+    mockCrops([...CROPS, CLOSED])
+    renderPage()
+    await user.click(screen.getByRole('tab', { name: /Ciclos cerrados/ }))
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Cereales')).not.toHaveClass('rounded-pill')
   })
 
   it('searches and explains an empty result with a way out', async () => {
@@ -794,7 +856,7 @@ describe('Cultivos CSV import', async () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Estado,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales,Fecha creación,Notas',
+      'Identificador único,Nombre del cultivo,Tipo de cultivo,Variedad,Fecha de siembra,Área sembrada,Costo de siembra,Costo de mantenimiento,Ubicación,Sede,Estado,Motivo de cierre,Fecha de cierre,Causa de pérdida,Nota de cierre,Área perdida,Fecha de creación,Notas del cultivo',
     )
     // The example rows carry the tenant's facility in the Sede column.
     expect(parseCsvText(content)[1][9]).toBe('Finca Norte')
@@ -859,9 +921,9 @@ describe('Cultivos CSV import', async () => {
         'Tipo',
         'Variedad',
         'Hectareas',
-        'Siembra',
-        'CostoSiembra',
-        'CostoMantenimiento',
+        'Fecha de siembra',
+        'Costo de siembra',
+        'Costo de mantenimiento',
         'Ubicación',
       ],
       ['CER-001', 'Maíz', 'Cereales', 'Amarillo', 4, { date: 45000 }, 0, 0, 'Lote 1'],
@@ -933,7 +995,7 @@ describe('Cultivos CSV import', async () => {
     const user = userEvent.setup()
     renderPage()
     await uploadFile(user, 'Codigo,Tipo\nA,maiz')
-    expect(await screen.findByText("Falta columna 'Hectareas'.")).toBeInTheDocument()
+    expect(await screen.findByText("Falta columna 'Área sembrada'.")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Importar \d/ })).not.toBeInTheDocument()
   })
 })

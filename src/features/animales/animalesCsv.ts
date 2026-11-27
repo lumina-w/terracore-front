@@ -138,40 +138,40 @@ export function parseAnimalesCsv(
   if (table.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
 
   const hdr = table[0]
-  const cId = headerIndex(hdr, 'ID')
-  const cNom = headerIndex(hdr, 'Nombre')
-  const cTip = headerIndex(hdr, 'Tipo')
+  const cId = headerIndex(hdr, 'Identificador único', 'ID')
+  const cNom = headerIndex(hdr, 'Nombre del animal', 'Nombre')
+  const cTip = headerIndex(hdr, 'Tipo de animal', 'Tipo')
   const cRaz = headerIndex(hdr, 'Raza')
   const cSex = headerIndex(hdr, 'Sexo')
   const cEsp = headerIndex(hdr, 'Especie')
-  const cFin = headerIndex(hdr, 'Finalidad')
+  const cFin = headerIndex(hdr, 'Finalidad productiva', 'Finalidad')
   const cMad = headerIndex(hdr, 'Madre')
-  const cNac = headerIndex(hdr, 'Nacimiento')
+  const cNac = headerIndex(hdr, 'Fecha de nacimiento', 'Nacimiento')
   const cPes = headerIndex(hdr, 'Peso')
-  const cPriceAdq = headerIndex(hdr, 'Precio adq.')
-  const cAdq = headerIndex(hdr, 'Fecha adq.')
-  const cSal = headerIndex(hdr, 'Salud')
+  const cPriceAdq = headerIndex(hdr, 'Precio de adquisición', 'Precio adq.')
+  const cAdq = headerIndex(hdr, 'Fecha de adquisición', 'Fecha adq.')
+  const cSal = headerIndex(hdr, 'Estado de salud', 'Salud')
   const cUbi = headerIndex(hdr, 'Ubicación')
   const cSede = headerIndex(hdr, 'Sede')
-  const cExitReason = headerIndex(hdr, 'Motivo baja')
-  const cExitedAt = headerIndex(hdr, 'Fecha baja')
-  const cSaleValue = headerIndex(hdr, 'Valor venta')
-  const cExitNote = headerIndex(hdr, 'Nota baja')
-  const cHealthBefore = headerIndex(hdr, 'Salud previa')
-  const cNotas = headerIndex(hdr, 'Notas')
+  const cExitReason = headerIndex(hdr, 'Motivo de baja', 'Motivo baja')
+  const cExitedAt = headerIndex(hdr, 'Fecha de baja', 'Fecha baja')
+  const cSaleValue = headerIndex(hdr, 'Valor de venta', 'Valor venta')
+  const cExitNote = headerIndex(hdr, 'Nota de baja', 'Nota baja')
+  const cHealthBefore = headerIndex(hdr, 'Estado de salud antes de la baja', 'Salud previa')
+  const cNotas = headerIndex(hdr, 'Notas del animal', 'Notas')
 
   const errors: string[] = []
-  if (cId < 0) errors.push("Falta columna 'ID'.")
-  if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-  if (cTip < 0) errors.push("Falta columna 'Tipo'.")
+  if (cId < 0) errors.push("Falta columna 'Identificador único'.")
+  if (cNom < 0) errors.push("Falta columna 'Nombre del animal'.")
+  if (cTip < 0) errors.push("Falta columna 'Tipo de animal'.")
   if (cRaz < 0) errors.push("Falta columna 'Raza'.")
   if (cSex < 0) errors.push("Falta columna 'Sexo'.")
-  if (cFin < 0) errors.push("Falta columna 'Finalidad'.")
-  if (cNac < 0) errors.push("Falta columna 'Nacimiento'.")
+  if (cFin < 0) errors.push("Falta columna 'Finalidad productiva'.")
+  if (cNac < 0) errors.push("Falta columna 'Fecha de nacimiento'.")
   if (cPes < 0) errors.push("Falta columna 'Peso'.")
-  if (cPriceAdq < 0) errors.push("Falta columna 'Precio adq.'.")
-  if (cAdq < 0) errors.push("Falta columna 'Fecha adq.'.")
-  if (cSal < 0) errors.push("Falta columna 'Salud'.")
+  if (cPriceAdq < 0) errors.push("Falta columna 'Precio de adquisición'.")
+  if (cAdq < 0) errors.push("Falta columna 'Fecha de adquisición'.")
+  if (cSal < 0) errors.push("Falta columna 'Estado de salud'.")
   if (cUbi < 0) errors.push("Falta columna 'Ubicación'.")
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -222,7 +222,7 @@ export function parseAnimalesCsv(
       .map((x) => x.trim())
       .filter(Boolean)
     const finalidades: string[] = []
-    if (finLabels.length === 0) extraErrors.push('Columna Finalidad: vacío, requerido')
+    if (finLabels.length === 0) extraErrors.push('Columna Finalidad productiva: vacío, requerido')
     for (const label of finLabels) {
       const key = (Object.keys(PURPOSE_LABEL) as (keyof typeof PURPOSE_LABEL)[]).find(
         (k) => k === label.toLowerCase() || PURPOSE_LABEL[k].toLowerCase() === label.toLowerCase(),
@@ -230,12 +230,12 @@ export function parseAnimalesCsv(
       const allowed = PURPOSES_BY_TYPE[tipoKey(tipo)] ?? []
       if (key && allowed.length > 0 && !allowed.includes(key))
         extraErrors.push(
-          `Columna Finalidad: "${label}" no aplica a ${tipo}. Esperado: ${allowed.map((k) => PURPOSE_LABEL[k]).join(', ')}`,
+          `Columna Finalidad productiva: "${label}" no aplica a ${tipo}. Esperado: ${allowed.map((k) => PURPOSE_LABEL[k]).join(', ')}`,
         )
       else if (key) finalidades.push(key)
       else
         extraErrors.push(
-          `Columna Finalidad: "${label}" no reconocida. Esperado: ${Object.values(PURPOSE_LABEL).join(', ')}`,
+          `Columna Finalidad productiva: "${label}" no reconocida. Esperado: ${Object.values(PURPOSE_LABEL).join(', ')}`,
         )
     }
     // Modules link by name, never by code: the Madre column names the mother, a
@@ -306,12 +306,14 @@ export function parseAnimalesCsv(
     const peso = parsedPeso ?? 0
 
     const rowErrors: string[] = [...extraErrors]
-    if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
-    else if (nombre.length > 255) rowErrors.push('Columna Nombre: máximo 255 caracteres')
+    if (!nombre) rowErrors.push('Columna Nombre del animal: vacío, requerido')
+    else if (nombre.length > 255) rowErrors.push('Columna Nombre del animal: máximo 255 caracteres')
     if (raza.length > 100) rowErrors.push('Columna Raza: máximo 100 caracteres')
-    if (!tipo) rowErrors.push('Columna Tipo: vacío, requerido')
+    if (!tipo) rowErrors.push('Columna Tipo de animal: vacío, requerido')
     if (tipo && !(ANIMAL_TIPOS as string[]).includes(tipo))
-      rowErrors.push(`Columna Tipo: "${tipo}" no reconocido: esperado: ${ANIMAL_TIPOS.join(', ')}`)
+      rowErrors.push(
+        `Columna Tipo de animal: "${tipo}" no reconocido: esperado: ${ANIMAL_TIPOS.join(', ')}`,
+      )
     if (!raza) rowErrors.push('Columna Raza: vacío, requerido')
     else if (breedList.length > 0 && !breedList.includes(raza))
       // Only "Otro" takes a free breed: every other type picks from its list.
@@ -340,14 +342,14 @@ export function parseAnimalesCsv(
       rowErrors.push('Columna Fecha adq.: no puede ser una fecha futura')
     else if (/^\d{4}-\d{2}-\d{2}$/.test(nacimiento) && acquired_at < nacimiento)
       rowErrors.push('Columna Fecha adq.: no puede ser anterior al nacimiento')
-    if (!salud) rowErrors.push('Columna Salud: vacío, requerido')
+    if (!salud) rowErrors.push('Columna Estado de salud: vacío, requerido')
     else if (salud === 'Fallecido')
       rowErrors.push(
-        'Columna Salud: "Fallecido" no se importa. Registra la muerte con Dar de baja → Muerte',
+        'Columna Estado de salud: "Fallecido" no se importa. Registra la muerte con Dar de baja → Muerte',
       )
     else if (!ANIMAL_SALUDES_VIVO.includes(salud))
       rowErrors.push(
-        `Columna Salud: "${salud}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')} (o con guiones: En_tratamiento)`,
+        `Columna Estado de salud: "${salud}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')} (o con guiones: En_tratamiento)`,
       )
     if (rawExitReason && !exitReason) {
       rowErrors.push(
@@ -375,7 +377,7 @@ export function parseAnimalesCsv(
 
       if (rawHealthBefore && !healthBefore) {
         rowErrors.push(
-          `Columna Salud previa: "${rawHealthBefore}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')}`,
+          `Columna Estado de salud antes de la baja: "${rawHealthBefore}" no reconocido. Esperado: ${ANIMAL_SALUDES_VIVO.join(', ')}`,
         )
       }
     } else if (rawExitedAt || rawSaleValue || rawExitNote || rawHealthBefore) {

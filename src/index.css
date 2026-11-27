@@ -183,6 +183,38 @@
   --color-supply-otro: #e9f4f3;
   --color-supply-otro-foreground: #2f6a63;
 
+  /* ── Money figures in tables: one bold, vivid colour per meaning ── */
+  --color-money-income: #087a4b;
+  --color-money-expense: #c2560c;
+  --color-money-positive: #1d6fd8;
+  --color-money-negative: #c81e1e;
+
+  /* ── Tool families: the chip next to a tool's name, picked from its name (soft fill, deep icon) ── */
+  --color-tool-corte: #fdeaea;
+  --color-tool-corte-foreground: #a3333d;
+  --color-tool-suelo: #f6ebe6;
+  --color-tool-suelo-foreground: #83402a;
+  --color-tool-maquinaria: #eaf0f7;
+  --color-tool-maquinaria-foreground: #3f5f86;
+  --color-tool-riego: #e6f3f1;
+  --color-tool-riego-foreground: #256a62;
+  --color-tool-fumigacion: #eff3e3;
+  --color-tool-fumigacion-foreground: #5a6a1f;
+  --color-tool-medicion: #f3ebf8;
+  --color-tool-medicion-foreground: #7342a0;
+  --color-tool-ordeno: #e8f2fb;
+  --color-tool-ordeno-foreground: #2c5f8f;
+  --color-tool-cercado: #fdf0e3;
+  --color-tool-cercado-foreground: #9a4f16;
+  --color-tool-transporte: #fdf6d8;
+  --color-tool-transporte-foreground: #7d6000;
+  --color-tool-limpieza: #ebeff6;
+  --color-tool-limpieza-foreground: #3f5578;
+  --color-tool-avicola: #fbe9f3;
+  --color-tool-avicola-foreground: #a03673;
+  --color-tool-otro: #e9f4f3;
+  --color-tool-otro-foreground: #2f6a63;
+
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;

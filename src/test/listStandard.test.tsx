@@ -188,7 +188,7 @@ describe('column filter kinds', () => {
     const columns = [
       col<{ at: string }>({
         key: 'at',
-        label: 'Fecha creación',
+        label: 'Fecha de creación',
         filter: 'date',
         value: (r) => r.at,
       }),

@@ -64,7 +64,7 @@ describe('FacilityRequiredModal', () => {
     act(() => announceFacilityRequired('none'))
 
     expect(screen.getByRole('dialog', { name: 'Primero crea una sede' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Crear sede/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Agregar sede/ }))
 
     expect(screen.getByTestId('where').textContent).toBe('/sedes?nueva=1')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -76,7 +76,7 @@ describe('FacilityRequiredModal', () => {
     act(() => announceFacilityRequired('none'))
 
     expect(screen.getByText(/Pídele a un administrador/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Crear sede/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agregar sede/ })).toBeNull()
   })
 
   it('lets the user pick a facility when several exist and the header is on "all"', () => {

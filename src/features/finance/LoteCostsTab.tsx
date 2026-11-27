@@ -14,7 +14,14 @@ import { usePagination } from '@/hooks/usePagination'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { TableSkeleton } from '@/components/ui/skeleton'
-import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  MoneyCell,
+  TD,
+} from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -38,23 +45,18 @@ import { fmtMoney, fmtMoneyCompact, fmtPct, productLabel } from './format'
 import { CardNote, StateMessage } from './ui'
 import { ProfitabilityChart } from './ProfitabilityChart'
 
-/** Green above 0, red below: the colour of a margin wherever it shows. */
-const signClass = (n: number | null) =>
-  n === null || n === 0
-    ? 'text-foreground'
-    : n < 0
-      ? 'text-destructive-900'
-      : 'text-success-foreground'
-
 type LoteCost = ReturnType<typeof useLoteCosts>['loteCosts'][number]
-
-const MONEY = 'text-right tabular-nums'
 
 const money = (key: string, label: string, value: (c: LoteCost) => number | null) =>
   col<LoteCost>({ key, label, filter: 'number', format: 'money', value })
 
 const columns = [
-  col<LoteCost>({ key: 'lote', label: 'Lote', filter: 'list', value: (c) => c.batchCode }),
+  col<LoteCost>({
+    key: 'lote',
+    label: 'Lote de producción',
+    filter: 'list',
+    value: (c) => c.batchCode,
+  }),
   col<LoteCost>({
     key: 'producto',
     label: 'Producto',
@@ -62,15 +64,15 @@ const columns = [
     value: (c) => productLabel(c.productType),
   }),
   money('ingreso', 'Ingreso', (c) => c.revenue),
-  money('insumos', 'Costo insumos', (c) => c.suppliesCost),
+  money('insumos', 'Costo de insumos', (c) => c.suppliesCost),
   money('mano', 'Mano de obra', (c) => c.laborCost),
   money('otros', 'Otros costos', (c) => c.otherCost),
   money('total', 'Costo total', (c) => c.totalCost),
-  money('unitario', 'Costo unit.', (c) => c.unitCost),
-  money('margen', 'Margen', (c) => c.margin),
+  money('unitario', 'Costo unitario', (c) => c.unitCost),
+  money('margen', 'Margen de utilidad', (c) => c.margin),
   col<LoteCost>({
     key: 'margenPct',
-    label: 'Margen %',
+    label: 'Margen de utilidad %',
     filter: 'number',
     format: 'percent',
     rangeDecimals: 1,
@@ -330,31 +332,23 @@ export function LoteCostsTab({
                         {c.batchCode}
                         {c.isOverBudget && (
                           <span title="El costo total del lote supera su ingreso.">
-                            <Badge tone="error" dot={false}>
-                              <Icon name="alert-triangle" size={11} />
-                              Sobrecosto
-                            </Badge>
+                            <Badge tone="error">Sobrecosto</Badge>
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className={cn(TD, 'text-muted-foreground')}>
-                      {productLabel(c.productType)}
-                    </td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.revenue)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.suppliesCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.laborCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.otherCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.totalCost)}</td>
-                    <td className={cn(TD, MONEY)}>
-                      {c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
-                    </td>
-                    <td className={cn(TD, MONEY, 'font-semibold', signClass(c.margin))}>
-                      {fmtMoney(c.margin)}
-                    </td>
-                    <td className={cn(TD, MONEY, 'font-semibold', signClass(c.marginPct))}>
-                      {fmtPct(c.marginPct)}
-                    </td>
+                    <td className={TD}>{productLabel(c.productType)}</td>
+                    <MoneyCell value={fmtMoney(c.revenue)} tone="income" />
+                    <MoneyCell value={fmtMoney(c.suppliesCost)} tone="expense" />
+                    <MoneyCell value={fmtMoney(c.laborCost)} tone="expense" />
+                    <MoneyCell value={fmtMoney(c.otherCost)} tone="expense" />
+                    <MoneyCell value={fmtMoney(c.totalCost)} tone="expense" />
+                    <MoneyCell
+                      value={c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
+                      tone="expense"
+                    />
+                    <MoneyCell value={fmtMoney(c.margin)} signed={c.margin} />
+                    <MoneyCell value={fmtPct(c.marginPct)} signed={c.marginPct} />
                   </DataRow>
                 ))}
               </tbody>

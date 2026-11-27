@@ -98,10 +98,10 @@ const HEADER = [
   'Ubicación',
   'Sede',
   'Salud',
-  'Nacimiento',
+  'Fecha de nacimiento',
   'Madre',
-  'Precio adq.',
-  'Fecha adq.',
+  'Precio de adquisición',
+  'Fecha de adquisición',
   'Notas',
 ]
 

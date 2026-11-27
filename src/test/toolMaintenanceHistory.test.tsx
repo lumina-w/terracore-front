@@ -131,15 +131,24 @@ describe('Tool maintenance history', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ cost: 25000 }))
   })
 
+  async function confirmDelete() {
+    const heading = await screen.findByRole('heading', { name: 'Eliminar mantenimiento' })
+    const card = within(heading.closest('.bg-card') as HTMLElement)
+    await userEvent.click(card.getByRole('button', { name: 'Eliminar' }))
+  }
+
   it('deletes one maintenance', async () => {
     const dialog = await openDetail()
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Eliminar mantenimiento del 10/01/2026' }),
     )
+    // Nothing goes on a single click: the confirmation asks first.
+    expect(remove).not.toHaveBeenCalled()
+    await confirmDelete()
     expect(remove).toHaveBeenCalledWith('m1')
   })
 
-  it('shows the Mantenimientos tab with all maintenances, opens tool detail and deletes', async () => {
+  it('shows the Mantenimientos tab read only, with all maintenances, and opens the tool detail', async () => {
     render(
       <MemoryRouter>
         <HerramientasPage />
@@ -163,12 +172,9 @@ describe('Tool maintenance history', () => {
     // Date of m1 and the creation date of both rows.
     expect(within(table).getAllByText('10/01/2026')).toHaveLength(3)
 
-    await userEvent.click(
-      within(table).getByRole('button', {
-        name: 'Eliminar mantenimiento de Guadaña del 10/01/2026',
-      }),
-    )
-    expect(removeAll).toHaveBeenCalledWith('m1', 't1')
+    // The tab is a history: nothing in it is deleted.
+    expect(within(table).queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: /Acciones/ })).not.toBeInTheDocument()
 
     await userEvent.click(within(table).getAllByRole('button', { name: 'Guadaña' })[0])
     expect(screen.getByRole('dialog')).toBeInTheDocument()

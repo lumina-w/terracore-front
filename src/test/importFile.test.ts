@@ -96,9 +96,9 @@ describe('readImportFile', () => {
       'Tipo',
       'Variedad',
       'Hectareas',
-      'Siembra',
-      'CostoSiembra',
-      'CostoMantenimiento',
+      'Fecha de siembra',
+      'Costo de siembra',
+      'Costo de mantenimiento',
       'Ubicación',
       'Nombre',
     ]

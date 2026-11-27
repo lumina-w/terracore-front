@@ -248,7 +248,7 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
               variant="tertiary"
               size="sm"
               href={waitlisted ? PROFESSIONAL_WAITLIST_URL : PRICING_URL}
-              iconRight={<Icon name="external-link" size={13} />}
+              iconLeft={<Icon name="external-link" size={13} />}
               className="w-fit"
             >
               {waitlisted

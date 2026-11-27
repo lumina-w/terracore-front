@@ -16,8 +16,9 @@ export type MoreAction = {
 /**
  * The primary "Más acciones" button of an info modal footer and its horizontal
  * bar of module actions, in a `Popover` (so the modal's `overflow-hidden` card
- * cannot clip it). Opens below the button so it never covers the modal body,
- * and closes on a pick, a click outside or Escape (which leaves the modal open).
+ * cannot clip it). Opens below the button when it fits, so it does not cover the
+ * modal body, and flips above it when a tall modal leaves no room underneath.
+ * Closes on a pick, a click outside or Escape (which leaves the modal open).
  */
 export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
   const [open, setOpen] = React.useState(false)
@@ -67,7 +68,7 @@ export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
         open={open}
         anchor={buttonRef}
         onClose={close}
-        side="bottom"
+        side="auto"
         align="end"
         gap={24}
         role="menu"
@@ -75,28 +76,56 @@ export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
         onKeyDown={onMenuKey}
         className="rounded-xl p-2"
       >
-        <div
+        <ActionsBar
           ref={menuRef}
-          className="grid grid-flow-col auto-cols-fr items-center gap-2 max-sm:flex max-sm:flex-wrap"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {actions.map((a) => (
-            <Button
-              key={a.label}
-              role="menuitem"
-              size="sm"
-              variant={a.variant ?? (a.danger ? 'danger' : 'outline')}
-              iconLeft={<Icon name={a.icon} size={15} />}
-              onClick={() => {
-                setOpen(false)
-                a.onClick()
-              }}
-            >
-              {a.label}
-            </Button>
-          ))}
-        </div>
+          itemRole="menuitem"
+          actions={actions}
+          onPick={() => setOpen(false)}
+        />
       </Popover>
     </>
   )
 }
+
+type BarAction = MoreAction & { key?: string; disabled?: boolean; loading?: boolean }
+
+/**
+ * The row of action buttons inside "Más acciones" and inside a table row's
+ * overflow menu: one look for both, equal widths, listed least to most
+ * important so the main action sits on the right.
+ */
+export const ActionsBar = React.forwardRef<
+  HTMLDivElement,
+  {
+    actions: BarAction[]
+    onPick: () => void
+    /** `menuitem` inside a `role="menu"` popover; plain buttons elsewhere. */
+    itemRole?: 'menuitem'
+  }
+>(function ActionsBar({ actions, onPick, itemRole }, ref) {
+  return (
+    <div
+      ref={ref}
+      className="grid grid-flow-col auto-cols-fr items-center gap-2 max-sm:flex max-sm:flex-wrap"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {actions.map((a) => (
+        <Button
+          key={a.key ?? a.label}
+          role={itemRole}
+          size="sm"
+          variant={a.variant ?? (a.danger ? 'danger' : 'outline')}
+          disabled={a.disabled || a.loading}
+          loading={a.loading}
+          iconLeft={<Icon name={a.icon} size={15} />}
+          onClick={() => {
+            onPick()
+            a.onClick()
+          }}
+        >
+          {a.label}
+        </Button>
+      ))}
+    </div>
+  )
+})

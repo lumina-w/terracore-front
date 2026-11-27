@@ -41,7 +41,6 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip, ChipGroup } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
@@ -68,6 +67,7 @@ import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { useToast } from '@/hooks/useToast'
 import { useModalHistory } from '@/hooks/useModalHistory'
 import { CustomSelect } from '@/components/shared/form-fields'
+import { SortControl } from '@/components/shared/SortControl'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
@@ -872,7 +872,7 @@ function ChangeRoleForm({
             disabled={!changed}
             onClick={() => changed && onSave({ ...row, rol })}
           >
-            Asignar nuevo rol
+            Cambiar rol
           </Button>
         </>
       }
@@ -891,14 +891,13 @@ function ChangeRoleForm({
 }
 
 const SORT_OPTIONS = [
-  { value: '', label: 'Sin orden' },
-  { value: 'nombre', label: 'Nombre' },
-  { value: 'id', label: 'ID' },
-  { value: 'position', label: 'Cargo' },
+  { value: 'nombre', label: 'Nombre del usuario' },
+  { value: 'id', label: 'Identificador único' },
+  { value: 'position', label: 'Cargo en la finca' },
   { value: 'correo', label: 'Correo' },
   { value: 'telefono', label: 'Teléfono' },
-  { value: 'rol', label: 'Rol' },
-  { value: 'activo', label: 'Estado' },
+  { value: 'rol', label: 'Rol del usuario' },
+  { value: 'activo', label: 'Estado del usuario' },
   { value: 'ingreso', label: 'Fecha de ingreso' },
   { value: 'ultimoAcceso', label: 'Último acceso' },
 ]
@@ -1726,6 +1725,7 @@ function UsuariosContent() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <ChipGroup
+            label="Rol del usuario"
             className="md:gap-2"
             all={{
               active: rolFilter === 'all' && estadoFilter === 'all',
@@ -1752,21 +1752,21 @@ function UsuariosContent() {
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
             <FilterButton
-              label="ID"
+              label="Identificador único"
               kind="list"
               options={idOptions}
               value={colFilters['id'] ?? null}
               onChange={(v) => setColFilter('id', v)}
             />
             <FilterButton
-              label="Nombre"
+              label="Nombre del usuario"
               kind="list"
               options={nombreOptions}
               value={colFilters['nombre'] ?? null}
               onChange={(v) => setColFilter('nombre', v)}
             />
             <FilterButton
-              label="Cargo"
+              label="Cargo en la finca"
               kind="list"
               options={positions}
               value={colFilters['position'] ?? null}
@@ -1787,14 +1787,14 @@ function UsuariosContent() {
               onChange={(v) => setColFilter('telefono', v)}
             />
             <FilterButton
-              label="Rol"
+              label="Rol del usuario"
               kind="list"
               options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
               value={colFilters['rol'] ?? null}
               onChange={(v) => setColFilter('rol', v)}
             />
             <FilterButton
-              label="Estado"
+              label="Estado del usuario"
               kind="list"
               options={['Activo', 'Inactivo']}
               value={colFilters['activo'] ?? null}
@@ -1815,33 +1815,16 @@ function UsuariosContent() {
               onChange={(v) => setColFilter('ultimoAcceso', v)}
             />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Ordenar</span>
-            <div className="w-[170px]">
-              <CustomSelect
-                ariaLabel="Ordenar por"
-                className="h-8 text-sm"
-                value={sortKey ?? ''}
-                onChange={(v) => {
-                  setSortKey(v || null)
-                  setSortDir('asc')
-                }}
-                options={SORT_OPTIONS}
-              />
-            </div>
-            <IconButton
-              variant="ghost"
-              disabled={!sortKey}
-              aria-label={sortDir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
-              title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
-              onClick={() => sortKey && onSort(sortKey)}
-            >
-              <Icon
-                name={sortDir === 'asc' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow'}
-                size={16}
-              />
-            </IconButton>
-          </div>
+          <SortControl
+            options={SORT_OPTIONS}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onChange={(key) => {
+              setSortKey(key)
+              setSortDir('asc')
+            }}
+            onToggleDir={() => sortKey && onSort(sortKey)}
+          />
         </div>
       </div>
 

@@ -324,6 +324,8 @@ export function SalesTab({
   onFocused,
   onFocusClosed,
   newSaleBatch,
+  newSaleQuantity,
+  newSaleDate,
   onNewSaleOpened,
   creating,
   onCreatingChange,
@@ -334,6 +336,9 @@ export function SalesTab({
   onFocusClosed?: () => void
   /** A batch whose "Registrar salida > Venta" led here: open a new sale of it. */
   newSaleBatch?: string | null
+  /** Quantity and date already given in that "Registrar salida". */
+  newSaleQuantity?: string | null
+  newSaleDate?: string | null
   onNewSaleOpened?: () => void
 }) {
   const { sales, allSales, loading, create, update, remove } = useSales()
@@ -346,7 +351,11 @@ export function SalesTab({
     (id && facilities.find((f) => f.id === id)?.name) || ''
   const lockOf = useFacilityLock()
   const setCreating = onCreatingChange
-  const [presetBatch, setPresetBatch] = useState<string | null>(null)
+  const [preset, setPreset] = useState<{
+    batch: string
+    quantity: number | null
+    date: string | null
+  } | null>(null)
   const [editing, setEditing] = useState<Sale | null>(null)
   const [deleting, setDeleting] = useState<Sale | null>(null)
   const [paying, setPaying] = useState<Sale | null>(null)
@@ -371,10 +380,15 @@ export function SalesTab({
   }, [focusId, sales, onFocused])
   useEffect(() => {
     if (!newSaleBatch || !batches.some((b) => b.id === newSaleBatch)) return
-    setPresetBatch(newSaleBatch)
+    const quantity = Number(newSaleQuantity)
+    setPreset({
+      batch: newSaleBatch,
+      quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : null,
+      date: newSaleDate && /^\d{4}-\d{2}-\d{2}$/.test(newSaleDate) ? newSaleDate : null,
+    })
     setCreating(true)
     onNewSaleOpened?.()
-  }, [newSaleBatch, batches, onNewSaleOpened, setCreating])
+  }, [newSaleBatch, newSaleQuantity, newSaleDate, batches, onNewSaleOpened, setCreating])
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -384,46 +398,51 @@ export function SalesTab({
 
   const columns = useMemo(
     () => [
-      col<Sale>({ key: 'date', label: 'Fecha', filter: 'date', value: (s) => s.date }),
-      col<Sale>({ key: 'product', label: 'Producto', filter: 'list', value: (s) => s.product }),
+      col<Sale>({ key: 'date', label: 'Fecha de la venta', filter: 'date', value: (s) => s.date }),
+      col<Sale>({
+        key: 'product',
+        label: 'Producto vendido',
+        filter: 'list',
+        value: (s) => s.product,
+      }),
       col<Sale>({ key: 'customer', label: 'Cliente', filter: 'list', value: (s) => s.customer }),
       col<Sale>({
         key: 'batch',
-        label: 'Lote',
+        label: 'Lote de producción',
         filter: 'list',
         value: (s) => (s.batch ? (batchCode.get(s.batch) ?? '') : ''),
       }),
       col<Sale>({
         key: 'quantity',
-        label: 'Cantidad',
+        label: 'Cantidad vendida',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (s) => s.quantity,
       }),
       col<Sale>({
         key: 'price',
-        label: 'Precio unit.',
+        label: 'Precio unitario',
         filter: 'number',
         format: 'money',
         value: (s) => s.unitPrice,
       }),
       col<Sale>({
         key: 'total',
-        label: 'Total',
+        label: 'Total de la venta',
         filter: 'number',
         format: 'money',
         value: (s) => s.total,
       }),
       col<Sale>({
         key: 'owed',
-        label: 'Por cobrar',
+        label: 'Saldo por cobrar',
         filter: 'number',
         format: 'money',
         value: (s) => outstandingFor(s.total, payments, s.id),
       }),
       col<Sale>({
         key: 'status',
-        label: 'Estado',
+        label: 'Estado de cobro',
         filter: 'list',
         options: Object.keys(SALE_STATUS_LABEL),
         optionLabels: SALE_STATUS_LABEL,
@@ -441,7 +460,7 @@ export function SalesTab({
         filter: 'date',
         value: (s) => s.createdAt,
       }),
-      notesCol<Sale>('notas', (r) => r.notes),
+      notesCol<Sale>('notas', (r) => r.notes, 'Notas de la venta'),
       plainCol<Sale>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -722,8 +741,8 @@ export function SalesTab({
                         unit={s.unit}
                         className="font-normal"
                       />
-                      <MoneyCell value={fmtMoney(s.unitPrice)} tone="sale" />
-                      <MoneyCell value={fmtMoney(s.total)} tone="strong" />
+                      <MoneyCell value={fmtMoney(s.unitPrice)} tone="income" />
+                      <MoneyCell value={fmtMoney(s.total)} tone="income" />
                       <td className={cn(tdCls, 'text-right')}>
                         <BalanceCell
                           owed={owedOf(s)}
@@ -766,8 +785,16 @@ export function SalesTab({
         <SaleForm
           initial={(() => {
             const draft = emptyDraft(facilityId)
-            const b = presetBatch ? batches.find((x) => x.id === presetBatch) : undefined
-            return b ? { ...draft, batch: b.id, product: b.product, unit: b.unit } : draft
+            const b = preset ? batches.find((x) => x.id === preset.batch) : undefined
+            if (!b) return draft
+            return {
+              ...draft,
+              batch: b.id,
+              product: b.product,
+              unit: b.unit,
+              quantity: preset?.quantity ?? draft.quantity,
+              date: preset?.date ?? draft.date,
+            }
           })()}
           title="Nueva venta"
           isNew
@@ -776,7 +803,7 @@ export function SalesTab({
           batches={batches}
           onClose={() => {
             setCreating(false)
-            setPresetBatch(null)
+            setPreset(null)
           }}
           onSave={async (d) => {
             await create(d)

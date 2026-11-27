@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { HistoryNotice } from '@/components/shared/HistoryNotice'
 import { ListPanel, ListPanelFooter, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'
 import { PageSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -401,7 +402,7 @@ function HerramientaForm({
           </FormField>
         ),
         maintenance_cost: (
-          <FormField id="tool-costo-mant" label="Costo último mant. (COP)" required>
+          <FormField id="tool-costo-mant" label="Costo del último mantenimiento (COP)" required>
             <NumberInput
               id="tool-costo-mant"
               className={INPUT_MOBILE}
@@ -566,6 +567,7 @@ function MaintenanceHistory({
   const { maintenances, create, remove } = useToolMaintenances(tool._uuid)
   const [adding, setAdding] = useState(false)
   const showToast = useToast()
+  const deleteConfirm = useDeleteConfirm()
   return (
     <DetailSection
       title={`Mantenimientos${maintenances.length > 0 ? ` (${maintenances.length})` : ''}`}
@@ -605,14 +607,21 @@ function MaintenanceHistory({
                     title="Eliminar"
                     aria-label={`Eliminar mantenimiento del ${fmtDate(m.date)}`}
                     onClick={() =>
-                      guard(async () => {
-                        try {
-                          await remove(m.id)
-                          showToast(`Mantenimiento del ${fmtDate(m.date)} eliminado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      })
+                      guard(() =>
+                        deleteConfirm.ask({
+                          title: 'Eliminar mantenimiento',
+                          question: (
+                            <>
+                              ¿Seguro que quieres eliminar el mantenimiento del{' '}
+                              <strong>{fmtDate(m.date)}</strong> de {tool.nombre}?
+                            </>
+                          ),
+                          onConfirm: async () => {
+                            await remove(m.id)
+                            showToast(`Mantenimiento del ${fmtDate(m.date)} eliminado`)
+                          },
+                        }),
+                      )
                     }
                   >
                     <Icon name="trash-2" size={15} />
@@ -634,6 +643,7 @@ function MaintenanceHistory({
           Registrar mantenimiento
         </Button>
       )}
+      {deleteConfirm.modal}
       {adding && (
         <MaintenanceForm
           toolName={tool.nombre}
@@ -690,7 +700,11 @@ function ToolDetailModal({
           value={<MaintenanceDate iso={tool.ultimoMantenimiento} />}
         />
         <InfoTile icon="wallet" label="Costo de compra" value={fmtCOP(tool.purchase_cost)} />
-        <InfoTile icon="wrench" label="Costo último mant." value={fmtCOP(tool.maintenance_cost)} />
+        <InfoTile
+          icon="wrench"
+          label="Costo del último mantenimiento"
+          value={fmtCOP(tool.maintenance_cost)}
+        />
         <InfoTile
           icon="warehouse"
           label="Sede"
@@ -724,23 +738,19 @@ type MaintenanceTabState = {
   exportRowCount: number
 }
 
+/** Every maintenance of every tool. It is a history: read only. */
 function MantenimientosTab({
   tools,
   facilityName,
-  canDelete,
-  guard,
   onOpenTool,
   onStateChange,
 }: {
   tools: Herramienta[]
   facilityName: (id?: string | null) => string | null
-  canDelete: boolean
-  guard: (action: () => void) => void
   onOpenTool: (tool: Herramienta) => void
   onStateChange: (state: MaintenanceTabState | null) => void
 }) {
-  const { maintenances: allMaintenances, loading, remove } = useAllToolMaintenances()
-  const showToast = useToast()
+  const { maintenances: allMaintenances, loading } = useAllToolMaintenances()
 
   const toolById = useMemo(() => new Map(tools.map((t) => [t._uuid, t])), [tools])
 
@@ -764,7 +774,7 @@ function MantenimientosTab({
     () => [
       col<GlobalToolMaintenance>({
         key: 'herramienta',
-        label: 'Herramienta / ID',
+        label: 'Herramienta (nombre e identificador)',
         filter: 'list',
         value: (r) => r.toolName,
         tabs: [
@@ -774,14 +784,14 @@ function MantenimientosTab({
       }),
       col<GlobalToolMaintenance>({
         key: 'fecha',
-        label: 'Fecha',
+        label: 'Fecha del mantenimiento',
         filter: 'date',
         maxDate: TODAY,
         value: (r) => r.date,
       }),
       col<GlobalToolMaintenance>({
         key: 'costo',
-        label: 'Costo',
+        label: 'Costo del mantenimiento',
         filter: 'number',
         format: 'money',
         value: (r) => r.cost,
@@ -800,12 +810,11 @@ function MantenimientosTab({
       }),
       col<GlobalToolMaintenance>({
         key: 'created_at',
-        label: 'Fecha creación',
+        label: 'Fecha de creación',
         filter: 'date',
         value: (m) => m.createdAt,
       }),
-      notesCol<GlobalToolMaintenance>('notas', (m) => m.notes),
-      plainCol<GlobalToolMaintenance>('acciones', 'Acciones', 'right'),
+      notesCol<GlobalToolMaintenance>('notas', (m) => m.notes, 'Notas del mantenimiento'),
     ],
     [],
   )
@@ -817,13 +826,13 @@ function MantenimientosTab({
 
   const exportMaintenancesCsv = useCallback(() => {
     const headers = [
-      'ID herramienta',
-      'Herramienta',
-      'Fecha',
-      'Costo',
+      'Identificador de la herramienta',
+      'Nombre de la herramienta',
+      'Fecha del mantenimiento',
+      'Costo del mantenimiento',
       'Sede',
       'Responsable',
-      'Notas',
+      'Notas del mantenimiento',
     ]
     const content = [
       headers,
@@ -855,16 +864,6 @@ function MantenimientosTab({
     })
     return () => onStateChange(null)
   }, [table.isDirty, table.reset, exportMaintenancesCsv, filtered.length, onStateChange])
-
-  const handleDelete = (m: GlobalToolMaintenance) =>
-    guard(async () => {
-      try {
-        await remove(m.id, m.tool)
-        showToast(`Mantenimiento del ${fmtDate(m.date)} eliminado`)
-      } catch (e) {
-        showToast(e instanceof Error ? e.message : String(e), 'error')
-      }
-    })
 
   if (loading) return <TableSkeleton rows={5} label="Cargando mantenimientos…" />
 
@@ -931,16 +930,6 @@ function MantenimientosTab({
                     {m.createdByName && <span>· {m.createdByName}</span>}
                   </div>
                   {m.notes && <p className="text-xs text-foreground/80 break-words">{m.notes}</p>}
-                  {canDelete && (
-                    <div className="mt-1.5 flex gap-1.5 border-t border-muted pt-2.5">
-                      <DeleteButton
-                        size="sm"
-                        className="max-md:min-h-10 flex-1"
-                        aria-label={`Eliminar mantenimiento de ${m.toolName} del ${fmtDate(m.date)}`}
-                        onClick={() => handleDelete(m)}
-                      />
-                    </div>
-                  )}
                 </div>
               ))
             )}
@@ -953,47 +942,25 @@ function MantenimientosTab({
             emptyState={<EmptyState icon="search-x" title="Sin resultados" filtered />}
           >
             <DataHead>
-              <ColumnHeads
-                columns={columns}
-                controls={table}
-                skip={canDelete ? [] : ['acciones']}
-              />
+              <ColumnHeads columns={columns} controls={table} />
             </DataHead>
             <tbody>
               {paginated.map((m) => (
                 <DataRow key={m.id}>
-                  <td className={TD}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenTool(m.toolObj)}
-                      className="inline-flex cursor-pointer items-center gap-0 font-medium text-foreground hover:text-primary"
-                    >
-                      {m.toolName}
-                      <DirtyIndicator isDirty={m.pending} />
-                    </button>
-                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                      {m.toolCode}
-                    </span>
-                  </td>
+                  <NameCell
+                    name={m.toolName}
+                    code={m.toolCode}
+                    dirty={m.pending}
+                    onOpen={() => onOpenTool(m.toolObj)}
+                  />
                   <DateCell value={fmtDate(m.date)} className="text-foreground" />
-                  <MoneyCell value={fmtCOP(m.cost)} tone="cost" />
+                  <MoneyCell value={fmtCOP(m.cost)} tone="expense" />
                   <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
                     {m.sede || '-'}
                   </td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{m.createdByName ?? '-'}</td>
+                  <td className={TD}>{m.createdByName ?? '-'}</td>
                   <CreatedAtCell value={m.createdAt} />
                   <NoteCell note={m.notes || null} maxWidthClass="max-w-[320px]" />
-                  {canDelete && (
-                    <ActionsCell>
-                      <RowActions
-                        remove={{
-                          label: `Eliminar mantenimiento de ${m.toolName} del ${fmtDate(m.date)}`,
-                          title: 'Eliminar mantenimiento',
-                          onClick: () => handleDelete(m),
-                        }}
-                      />
-                    </ActionsCell>
-                  )}
                 </DataRow>
               ))}
             </tbody>
@@ -1106,37 +1073,42 @@ function HerramientasContent() {
     () =>
       orderByFieldKeys(
         [
-          col<Herramienta>({ key: 'id', label: 'ID', filter: 'list', value: (r) => r.id }),
+          col<Herramienta>({
+            key: 'id',
+            label: 'Identificador único',
+            filter: 'list',
+            value: (r) => r.id,
+          }),
           col<Herramienta>({
             key: 'nombre',
-            label: 'Nombre',
+            label: 'Nombre de la herramienta',
             filter: 'list',
             value: (r) => r.nombre,
           }),
           col<Herramienta>({
             key: 'condicion',
-            label: 'Condición',
+            label: 'Condición de la herramienta',
             filter: 'list',
             options: CONDICIONES,
             value: (r) => r.condicion,
           }),
           col<Herramienta>({
             key: 'ultimoMantenimiento',
-            label: 'Último mant.',
+            label: 'Fecha del último mantenimiento',
             filter: 'date',
             maxDate: TODAY,
             value: (r) => r.ultimoMantenimiento,
           }),
           col<Herramienta>({
             key: 'purchase_cost',
-            label: 'Costo compra',
+            label: 'Costo de compra',
             filter: 'number',
             format: 'money',
             value: (r) => r.purchase_cost ?? null,
           }),
           col<Herramienta>({
             key: 'maintenance_cost',
-            label: 'Costo mant.',
+            label: 'Costo del último mantenimiento',
             filter: 'number',
             format: 'money',
             value: (r) => r.maintenance_cost ?? null,
@@ -1150,11 +1122,11 @@ function HerramientasContent() {
           }),
           col<Herramienta>({
             key: 'created_at',
-            label: 'Fecha creación',
+            label: 'Fecha de creación',
             filter: 'date',
             value: (r) => r.createdAt ?? '',
           }),
-          notesCol<Herramienta>('notas', (r) => r.notas),
+          notesCol<Herramienta>('notas', (r) => r.notas, 'Notas de la herramienta'),
           plainCol<Herramienta>('acciones', 'Acciones', 'right'),
         ],
         TOOL_FIELD_ORDER,
@@ -1501,6 +1473,7 @@ function HerramientasContent() {
             <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
               {activeTab === 'herramientas' && (
                 <ChipGroup
+                  label="Condición de la herramienta"
                   all={{
                     active: activeCondicion.length === 0,
                     count: data.length,
@@ -1541,8 +1514,6 @@ function HerramientasContent() {
             <MantenimientosTab
               tools={data}
               facilityName={facilityName}
-              canDelete={canDelete}
-              guard={guard}
               onOpenTool={(tool) => setModal({ kind: 'detail', row: tool })}
               onStateChange={onMaintenanceTabStateChange}
             />
@@ -1670,8 +1641,8 @@ function HerramientasContent() {
                     <td className={cn(TD, 'whitespace-nowrap')}>
                       <MaintenanceDate iso={r.ultimoMantenimiento} />
                     </td>
-                    <MoneyCell value={fmtCOP(r.purchase_cost)} tone="cost" />
-                    <MoneyCell value={fmtCOP(r.maintenance_cost)} tone="cost" />
+                    <MoneyCell value={fmtCOP(r.purchase_cost)} tone="expense" />
+                    <MoneyCell value={fmtCOP(r.maintenance_cost)} tone="expense" />
                     <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
                       {facilityName(r.facility) ?? '-'}
                     </td>

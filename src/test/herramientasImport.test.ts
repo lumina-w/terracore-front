@@ -37,8 +37,8 @@ describe('parseHerramientasCsv', () => {
 
   it('reports the missing required columns', () => {
     const res = parseHerramientasCsv('Nombre\nPala', { facilities: ONE })
-    expect(res.errors).toContain("Falta columna 'ID'.")
-    expect(res.errors).toContain("Falta columna 'Costo compra'.")
+    expect(res.errors).toContain("Falta columna 'Identificador único'.")
+    expect(res.errors).toContain("Falta columna 'Costo de compra'.")
   })
 
   it('applies the shared money rule: 0 and a decimal comma pass, dots do not', () => {
@@ -51,10 +51,10 @@ describe('parseHerramientasCsv', () => {
     ])
     expect(res.rows[0].ok).toBe(true)
     expect(res.rows[0].data).toMatchObject({ purchase_cost: 0, maintenance_cost: 1500.5 })
-    expect(res.rows[1].error).toMatch(/Columna Costo compra: "1.500" no es válido/)
-    expect(res.rows[2].error).toMatch(/Columna Costo compra: "1.5" no es válido/)
-    expect(res.rows[3].error).toMatch(/Columna Costo compra: vacío \(requerido\)/)
-    expect(res.rows[4].error).toMatch(/Columna Costo compra: "-3" no es válido/)
+    expect(res.rows[1].error).toMatch(/Columna Costo de compra: "1.500" no es válido/)
+    expect(res.rows[2].error).toMatch(/Columna Costo de compra: "1.5" no es válido/)
+    expect(res.rows[3].error).toMatch(/Columna Costo de compra: vacío \(requerido\)/)
+    expect(res.rows[4].error).toMatch(/Columna Costo de compra: "-3" no es válido/)
   })
 
   it('Sede: blank means the active facility when there is only one', () => {
@@ -102,10 +102,10 @@ describe('parseHerramientasCsv', () => {
       ['HER-001'],
     )
     expect(res.rows.map((r) => r.ok)).toEqual([false, true, false, false, false])
-    expect(res.rows[0].error).toContain('Columna ID: "HER-001" duplicado')
-    expect(res.rows[2].error).toContain('Columna ID: "HER-030" duplicado')
-    expect(res.rows[3].error).toMatch(/Columna Condición: "Rota" no reconocido/)
-    expect(res.rows[4].error).toMatch(/Columna Último mantenimiento: vacío/)
+    expect(res.rows[0].error).toContain('Columna Identificador único: "HER-001" duplicado')
+    expect(res.rows[2].error).toContain('Columna Identificador único: "HER-030" duplicado')
+    expect(res.rows[3].error).toMatch(/Columna Condición de la herramienta: "Rota" no reconocido/)
+    expect(res.rows[4].error).toMatch(/Columna Fecha del último mantenimiento: vacío/)
   })
 
   it('refuses a future or malformed maintenance date and a deactivated facility', () => {
@@ -120,21 +120,21 @@ describe('parseHerramientasCsv', () => {
     expect(res.rows[0].error).toContain('es fecha futura')
     expect(res.rows[1].error).toContain('debe ser YYYY-MM-DD')
     expect(res.rows[2].error).toContain('está desactivada')
-    expect(res.rows[2].error).not.toContain('Condición')
+    expect(res.rows[2].error).not.toContain('Condición de la herramienta')
   })
 })
 
 describe('Herramientas import columns', () => {
   it('template, spec table and preview follow the table order, with ID (never Código) first', () => {
     expect([...TOOL_IMPORT_HEADERS]).toEqual([
-      'ID',
-      'Nombre',
-      'Condición',
-      'Último mantenimiento',
-      'Costo compra',
-      'Costo mantenimiento',
+      'Identificador único',
+      'Nombre de la herramienta',
+      'Condición de la herramienta',
+      'Fecha del último mantenimiento',
+      'Costo de compra',
+      'Costo del último mantenimiento',
       'Sede',
-      'Notas',
+      'Notas de la herramienta',
     ])
     // The spec table also describes the optional sale columns, after the tool's own.
     expect(toolImportSpecs(['Bueno']).map((s) => s.col)).toEqual([

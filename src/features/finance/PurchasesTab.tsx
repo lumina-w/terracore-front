@@ -428,7 +428,12 @@ export function PurchasesTab({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const columns = useMemo(
     () => [
-      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'date', value: (p) => p.date }),
+      col<Purchase>({
+        key: 'date',
+        label: 'Fecha de la compra',
+        filter: 'date',
+        value: (p) => p.date,
+      }),
       col<Purchase>({
         key: 'supplier',
         label: 'Proveedor',
@@ -437,27 +442,27 @@ export function PurchasesTab({
       }),
       col<Purchase>({
         key: 'invoice',
-        label: 'Factura',
+        label: 'Número de factura',
         filter: 'list',
         value: (p) => p.invoiceNumber,
       }),
       col<Purchase>({
         key: 'items',
-        label: 'Ítems',
+        label: 'Cantidad de ítems',
         filter: 'number',
         value: (p) => p.items.length,
       }),
       col<Purchase>({ key: 'detail', label: 'Detalle', filter: 'text', value: itemsText }),
       col<Purchase>({
         key: 'total',
-        label: 'Total',
+        label: 'Total de la compra',
         filter: 'number',
         format: 'money',
         value: (p) => p.totalAmount,
       }),
       col<Purchase>({
         key: 'status',
-        label: 'Estado',
+        label: 'Estado de pago',
         filter: 'list',
         options: Object.keys(STATUS_LABELS),
         optionLabels: STATUS_LABELS,
@@ -465,7 +470,7 @@ export function PurchasesTab({
       }),
       col<Purchase>({
         key: 'owed',
-        label: 'Por pagar',
+        label: 'Saldo por pagar',
         filter: 'number',
         format: 'money',
         value: (p) =>
@@ -483,7 +488,7 @@ export function PurchasesTab({
         filter: 'date',
         value: (p) => p.createdAt ?? '',
       }),
-      notesCol<Purchase>('notas', (r) => r.notes),
+      notesCol<Purchase>('notas', (r) => r.notes, 'Notas de la compra'),
       plainCol<Purchase>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -751,7 +756,7 @@ export function PurchasesTab({
                       <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
                         {itemsText(p) || '-'}
                       </td>
-                      <MoneyCell value={fmtMoney(p.totalAmount)} tone="cost" />
+                      <MoneyCell value={fmtMoney(p.totalAmount)} tone="expense" />
                       <td className={tdCls}>
                         <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
                       </td>

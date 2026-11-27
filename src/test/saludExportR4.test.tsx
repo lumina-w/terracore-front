@@ -125,6 +125,7 @@ beforeEach(() => {
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
+    team: [],
     vetsLoaded: true,
     loading: false,
     error: null,
@@ -273,8 +274,8 @@ describe('vacunasToCSV', () => {
 
   it('exports the system creation date and leaves notes as the final editable column', () => {
     const cells = vacunasToCSV([RECORD], animals, vets).split('\n')[1].split(',')
-    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha creación')]).toBe('2026-01-20')
-    expect(VAC_EXPORT_HEADERS.indexOf('Notas')).toBe(VAC_EXPORT_HEADERS.length - 2)
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha de creación')]).toBe('2026-01-20')
+    expect(VAC_EXPORT_HEADERS.indexOf('Notas del evento')).toBe(VAC_EXPORT_HEADERS.length - 2)
   })
 
   it('falls back to the raw id when the animal or vet is unknown', () => {
@@ -287,7 +288,7 @@ describe('vacunasToCSV', () => {
   it('leaves a legacy pendiente result empty, a value the import does not take', () => {
     const csv = vacunasToCSV([{ ...RECORD, resultado: 'pendiente' }], animals, vets)
     const cells = csv.split('\n')[1].split(',')
-    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado')]).toBe('')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado del tratamiento')]).toBe('')
   })
 })
 

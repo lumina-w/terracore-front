@@ -73,7 +73,7 @@ describe('ModuleActions prerequisite tooltip', () => {
     const tooltip = await screen.findByRole('tooltip')
     expect(tooltip).toHaveTextContent('primero crea al menos una ubicación')
 
-    const redirectBtn = screen.getByRole('button', { name: /Crear ubicación/ })
+    const redirectBtn = screen.getByRole('button', { name: /Agregar ubicación/ })
     expect(redirectBtn.className).toContain('text-accent')
     await userEvent.click(redirectBtn)
     expect(mockNavigate).toHaveBeenCalledWith('/sedes?tour=nueva')
@@ -113,7 +113,7 @@ describe('ModuleActions prerequisite tooltip', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'primero crea al menos una ubicación y agrega un veterinario',
     )
-    const bothBtn = screen.getByRole('button', { name: /Crear ubicación y veterinario/ })
+    const bothBtn = screen.getByRole('button', { name: /Agregar ubicación y veterinario/ })
     expect(bothBtn.className).toContain('text-accent')
     await userEvent.click(bothBtn)
     expect(getPrerequisiteTour()).toEqual({ needLocation: true, needVet: true })

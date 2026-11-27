@@ -100,11 +100,11 @@ describe('module CSV headers follow canonical table field order', () => {
   })
 
   it('derives non-empty CSV headers matching each module order', () => {
-    expect(ANIMAL_CSV_COLS[0]).toBe('ID')
-    expect(CSV_HEADERS[0]).toBe('ID')
-    expect(INSUMO_CSV_COLS[0]).toBe('ID')
-    expect(TOOL_IMPORT_HEADERS[0]).toBe('ID')
-    expect(IMPORT_HEADERS[0]).toBe('ID')
-    expect(VAC_COLUMNS[0]).toBe('Animal')
+    expect(ANIMAL_CSV_COLS[0]).toBe('Identificador único')
+    expect(CSV_HEADERS[0]).toBe('Identificador único')
+    expect(INSUMO_CSV_COLS[0]).toBe('Identificador único')
+    expect(TOOL_IMPORT_HEADERS[0]).toBe('Identificador único')
+    expect(IMPORT_HEADERS[0]).toBe('Identificador único')
+    expect(VAC_COLUMNS[0]).toBe('Animal (nombre e identificador)')
   })
 })

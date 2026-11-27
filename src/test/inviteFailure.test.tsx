@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, renderHook, screen, waitFor, act } from '@testing-library/react'
+import { render, renderHook, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -256,7 +256,7 @@ describe('Usuarios page invite form', () => {
     const [y, m, d] = todayInBogota().split('-')
     const expectedDate = `${d}/${m}/${y}`
 
-    const rolBtn = screen.getByRole('button', { name: 'Rol' })
+    const rolBtn = within(screen.getByRole('dialog')).getByRole('button', { name: 'Rol' })
     const estadoBtn = screen.getByRole('button', { name: 'Estado' })
     expect(estadoBtn).toBeEnabled()
 

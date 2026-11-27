@@ -240,10 +240,10 @@ export function ModuleActions({
                   : 'Para agregar registros, primero crea al menos una ubicación.'
             const ctaLabel =
               needsLocation && needsVet
-                ? 'Crear ubicación y veterinario'
+                ? 'Agregar ubicación y veterinario'
                 : needsVet
                   ? 'Agregar veterinario'
-                  : 'Crear ubicación'
+                  : 'Agregar ubicación'
             const ctaIcon = needsLocation ? 'map-pin' : 'user-plus'
             return (
               <Tooltip

@@ -552,10 +552,15 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
 
   const workerColumns = useMemo(
     () => [
-      col<Worker>({ key: 'name', label: 'Nombre', filter: 'list', value: (w) => w.name }),
+      col<Worker>({
+        key: 'name',
+        label: 'Nombre del trabajador',
+        filter: 'list',
+        value: (w) => w.name,
+      }),
       col<Worker>({
         key: 'document',
-        label: 'Documento',
+        label: 'Documento de identidad',
         filter: 'list',
         value: (w) => w.document,
       }),
@@ -583,7 +588,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       }),
       col<Worker>({
         key: 'hours',
-        label: 'Horas',
+        label: 'Horas trabajadas',
         filter: 'number',
         format: 'hours',
         rangeDecimals: 2,
@@ -598,7 +603,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       }),
       col<Worker>({
         key: 'status',
-        label: 'Estado',
+        label: 'Estado del trabajador',
         filter: 'list',
         value: (w) => (w.isActive ? 'Activo' : 'Inactivo'),
       }),
@@ -614,7 +619,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (w) => w.createdAt ?? '',
       }),
-      notesCol<Worker>('notas', (r) => r.notes),
+      notesCol<Worker>('notas', (r) => r.notes, 'Notas del trabajador'),
       plainCol<Worker>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -638,7 +643,12 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
 
   const logColumns = useMemo(
     () => [
-      col<ModuleWorkEntry>({ key: 'date', label: 'Fecha', filter: 'date', value: (l) => l.date }),
+      col<ModuleWorkEntry>({
+        key: 'date',
+        label: 'Fecha del trabajo',
+        filter: 'date',
+        value: (l) => l.date,
+      }),
       col<ModuleWorkEntry>({
         key: 'worker',
         label: 'Trabajador',
@@ -665,7 +675,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
       }),
       col<ModuleWorkEntry>({
         key: 'hours',
-        label: 'Horas',
+        label: 'Horas trabajadas',
         filter: 'number',
         format: 'hours',
         rangeDecimals: 2,
@@ -683,7 +693,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'date',
         value: (l) => l.createdAt,
       }),
-      notesCol<ModuleWorkEntry>('notas', (r) => r.notes),
+      notesCol<ModuleWorkEntry>('notas', (r) => r.notes, 'Notas del registro'),
       plainCol<ModuleWorkEntry>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1065,7 +1075,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                   {isAdmin && myWorker && !blocks(lockOf(myWorker.facility), 'delete') && (
                     <Button
                       size="sm"
-                      variant="danger-solid"
+                      variant="danger"
                       iconLeft={<Icon name="user-minus" size={14} />}
                       onClick={() => setDeleting({ kind: 'worker', row: myWorker })}
                     >

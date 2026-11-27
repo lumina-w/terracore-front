@@ -10,7 +10,7 @@ const SOURCES = import.meta.glob(['/src/features/**/*.tsx', '/src/components/**/
 }) as Record<string, string>
 
 const MONEY_LABEL =
-  /precio|costo|valor|total|monto|saldo|pago acordado|ingreso|gasto|utilidad|por pagar|por cobrar/i
+  /^(precio|costo|valor|total|monto|saldo|pago acordado|ingreso|gasto|utilidad|por pagar|por cobrar)/i
 
 function columnBlocks(src: string): string[] {
   const out: string[] = []

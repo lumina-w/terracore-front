@@ -21,7 +21,7 @@ export function NotFound() {
         <>
           {token && (
             <Button
-              variant="tertiary"
+              variant="danger"
               iconLeft={<LogOut size={16} />}
               // A password session keeps its data on sign out (nothing to warn about); the
               // wipe for a shared device is offered by the menus.

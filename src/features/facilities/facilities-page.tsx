@@ -11,7 +11,11 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
-import { FilterButton, type ColFilterVal } from '@/components/shared/SortableTh'
+import { FilterButton } from '@/components/shared/SortableTh'
+import { SortControl } from '@/components/shared/SortControl'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { col, type ColumnDef, useTableControls } from '@/components/shared/useTableControls'
+import { todayInBogota } from '@/lib/dates'
 import { Chip, ChipGroup } from '@/components/ui/chip'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { SummaryCards } from '@/components/molecules/summary-cards'
@@ -229,8 +233,6 @@ function FacilitiesContent() {
   const activeCount = scopedFacilities.filter((f) => f.is_active).length
 
   const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<ColFilterVal>(null)
-  const [statusFilter, setStatusFilter] = useState<ColFilterVal>(null)
   const [modal, setModal, finishModal] = useModalHistory<ModalState>()
   // `undefined`: closed; otherwise the facility to open it on (`''` picks the first).
   const [accessFor, setAccessFor] = useState<string | undefined>(undefined)
@@ -382,25 +384,22 @@ function FacilitiesContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsTour, loading, locationsLoading, isAdmin, facilities.length, allLocations.length, modal])
 
-  const filtered = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return scopedFacilities.filter((f) => {
-      const matchesQuery =
-        !q ||
-        [f.name, f.address, FACILITY_TYPE_LABEL[f.type]].some((v) => v.toLowerCase().includes(q))
-      const typeLabel = FACILITY_TYPE_LABEL[f.type]
-      const matchesType =
-        !typeFilter ||
-        (Array.isArray(typeFilter) ? typeFilter.includes(typeLabel) : typeFilter === typeLabel)
-      const statusLabel = f.is_active ? 'Activa' : 'Inactiva'
-      const matchesStatus =
-        !statusFilter ||
-        (Array.isArray(statusFilter)
-          ? statusFilter.includes(statusLabel)
-          : statusFilter === statusLabel)
-      return matchesQuery && matchesType && matchesStatus
-    })
-  }, [scopedFacilities, query, typeFilter, statusFilter])
+    if (!q) return scopedFacilities
+    return scopedFacilities.filter((f) =>
+      [f.name, f.address, FACILITY_TYPE_LABEL[f.type]].some((v) => v.toLowerCase().includes(q)),
+    )
+  }, [scopedFacilities, query])
+  const table = useTableControls(searched, FACILITY_COLUMNS)
+  const filtered = table.rows
+  const typeFilter = table.filters.tipo
+  const toggleType = (label: string | null) => {
+    const current = Array.isArray(typeFilter) ? typeFilter : []
+    if (!label) return table.setFilter('tipo', null)
+    const next = current.includes(label) ? current.filter((t) => t !== label) : [...current, label]
+    table.setFilter('tipo', next.length ? next : null)
+  }
 
   if (loading) return <PageSkeleton label="Cargando sedes…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -426,6 +425,13 @@ function FacilitiesContent() {
         subtitle="Fincas, salas y corrales donde trabajas. Cada animal, cultivo, insumo y lote pertenece a una sede, así puedes consultar los datos de una sola o de toda la empresa."
         actions={
           <>
+            <ClearFiltersButton
+              onClick={() => {
+                setQuery('')
+                table.reset()
+              }}
+              disabled={!query && !table.isDirty}
+            />
             {isAdmin && (
               <Button
                 variant="secondary"
@@ -592,24 +598,24 @@ function FacilitiesContent() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <ChipGroup
+            label="Tipo de sede"
             className="md:gap-2"
             all={{
-              active: !typeFilter,
-              count: scopedFacilities.length,
-              onClick: () => setTypeFilter(null),
+              active: !Array.isArray(typeFilter) || typeFilter.length === 0,
+              count: searched.length,
+              onClick: () => toggleType(null),
             }}
           >
             {FACILITY_TYPES.map((type) => {
               const label = FACILITY_TYPE_LABEL[type]
-              const count = scopedFacilities.filter((f) => f.type === type).length
-              const active =
-                typeFilter === label || (Array.isArray(typeFilter) && typeFilter.includes(label))
+              const count = searched.filter((f) => f.type === type).length
+              const active = Array.isArray(typeFilter) && typeFilter.includes(label)
               return (
                 <Chip
                   key={type}
                   active={active}
                   count={count}
-                  onClick={() => setTypeFilter(active ? null : label)}
+                  onClick={() => toggleType(label)}
                   className="max-md:h-9"
                 >
                   {label}
@@ -620,14 +626,26 @@ function FacilitiesContent() {
         </div>
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
-            <FilterButton
-              label="Estado"
-              kind="list"
-              options={['Activa', 'Inactiva']}
-              value={statusFilter}
-              onChange={setStatusFilter}
-            />
+            {FACILITY_COLUMNS.filter((c) => c.key !== 'tipo').map((c) => (
+              <FilterButton
+                key={c.key}
+                label={c.label}
+                kind={c.filter === 'none' ? 'text' : c.filter}
+                options={table.options[c.key]}
+                search={c.search}
+                maxDate={c.maxDate}
+                value={table.filters[c.key] ?? null}
+                onChange={(v) => table.setFilter(c.key, v)}
+              />
+            ))}
           </div>
+          <SortControl
+            options={FACILITY_COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
+            sortKey={table.sortKey}
+            sortDir={table.sortDir}
+            onChange={(key) => (key ? table.onSort(key) : table.clearSort())}
+            onToggleDir={() => table.sortKey && table.onSort(table.sortKey)}
+          />
         </div>
       </div>
 
@@ -882,6 +900,33 @@ function FacilitiesContent() {
     </div>
   )
 }
+
+/** What a facility card shows, filtered and sorted like a table column. */
+const FACILITY_COLUMNS: ColumnDef<Facility>[] = [
+  col({ key: 'nombre', label: 'Nombre de la sede', filter: 'list', value: (f) => f.name }),
+  col({
+    key: 'tipo',
+    label: 'Tipo de sede',
+    filter: 'list',
+    value: (f) => FACILITY_TYPE_LABEL[f.type],
+  }),
+  col({ key: 'direccion', label: 'Dirección', filter: 'list', value: (f) => f.address }),
+  col({
+    key: 'estado',
+    label: 'Estado de la sede',
+    filter: 'list',
+    search: false,
+    options: ['Activa', 'Inactiva'],
+    value: (f) => (f.is_active ? 'Activa' : 'Inactiva'),
+  }),
+  col({
+    key: 'created_at',
+    label: 'Fecha de creación',
+    filter: 'date',
+    maxDate: todayInBogota(),
+    value: (f) => f.created_at,
+  }),
+]
 
 export function FacilitiesPage() {
   return (

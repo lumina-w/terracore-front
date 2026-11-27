@@ -15,7 +15,7 @@ interface AuthContextValue {
   mustChangePassword: boolean
   /** The account has no acceptance of the Términos stored: `ProtectedRoute` asks for it. */
   termsRequired: boolean
-  login: (access: string, refresh: string, mustChangePw?: boolean) => void
+  login: (access: string, refresh?: string, mustChangePw?: boolean) => void
   logout: (options?: { wipe?: boolean }) => Promise<void>
   clearMustChangePassword: () => void
   clearTermsRequired: () => void
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token])
 
-  function login(access: string, refresh: string, mustChangePw?: boolean) {
+  function login(access: string, refresh?: string, mustChangePw?: boolean) {
     saveTokens(access, refresh)
     if (mustChangePw) setMustChangePassword(true)
     setAuthReady(false)

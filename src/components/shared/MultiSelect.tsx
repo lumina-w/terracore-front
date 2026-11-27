@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
 /**
  * `CustomSelect` for a field that takes several values: the same trigger and
  * `Popover` list, where each pick toggles its option and the menu stays open.
- * The trigger lists what is picked. Forms use it instead of chips once there
+ * The trigger lists what is picked, or only `pickedText` when the form shows
+ * the picks apart in a `SelectedList`. Forms use it instead of chips once there
  * are more than two options.
  */
 export function MultiSelect({
@@ -22,6 +23,7 @@ export function MultiSelect({
   disabled,
   searchable,
   searchPlaceholder = 'Buscar…',
+  pickedText,
 }: {
   values: readonly string[]
   options: readonly { value: string; label: string; sub?: string }[]
@@ -33,6 +35,7 @@ export function MultiSelect({
   disabled?: boolean
   searchable?: boolean
   searchPlaceholder?: string
+  pickedText?: (count: number) => string
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -75,7 +78,11 @@ export function MultiSelect({
         )}
       >
         <span className={cn('truncate', picked.length === 0 && 'text-muted-foreground')}>
-          {picked.length ? picked.map((o) => o.label).join(', ') : placeholder}
+          {picked.length === 0
+            ? placeholder
+            : pickedText
+              ? pickedText(picked.length)
+              : picked.map((o) => o.label).join(', ')}
         </span>
         <Icon
           name={open ? 'chevron-up' : 'chevron-down'}

@@ -63,15 +63,14 @@ const VETS_CACHE_KEY = 'terracore_vets_cache'
 const OUT_OF_HERD = '__outOfHerd'
 
 function parseVetList(raw: unknown): Usuario[] {
-  const arr: Record<string, unknown>[] = Array.isArray(raw)
+  return parseUserList(raw).filter((u) => u.position.toLowerCase() === 'veterinario')
+}
+
+/** Every active member of the team: who can be "Aplicada por" of an event. */
+function parseUserList(raw: unknown): Usuario[] {
+  const list: Record<string, unknown>[] = Array.isArray(raw)
     ? (raw as Record<string, unknown>[])
     : (((raw as Record<string, unknown>)?.results as Record<string, unknown>[] | undefined) ?? [])
-  const list = arr.filter(
-    (u) =>
-      String(u.position ?? '')
-        .trim()
-        .toLowerCase() === 'veterinario',
-  )
   const roleMap: Record<string, Usuario['rol']> = {
     admin: 'Administrador',
     operator: 'Operario',
@@ -104,6 +103,7 @@ export function useSaludAnimal() {
   const { facilityId } = useActiveFacility()
   const [vets, setVets] = useState<Usuario[]>([])
   const [vetsLoaded, setVetsLoaded] = useState(false)
+  const [team, setTeam] = useState<Usuario[]>([])
   const [error, setError] = useState<string | null>(null)
 
   // Historical events carry the facility where they occurred (`r.facility`),
@@ -192,6 +192,22 @@ export function useSaludAnimal() {
       setError('No se pudieron cargar los veterinarios')
     })
   }, [loadVets])
+
+  // "Aplicada por" is any member of the team, not only the vets. Offline,
+  // fetchWithAuth answers with the saved read (wiped on logout). Best effort:
+  // without it the field offers the vets.
+  useEffect(() => {
+    let cancelled = false
+    fetchWithAuth('/api/v1/auth/users/')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((raw) => {
+        if (!cancelled && raw) setTeam(parseUserList(raw).filter((u) => u.activo))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isOnline])
 
   const refetch = useCallback(async () => {
     await loadVets()
@@ -296,5 +312,5 @@ export function useSaludAnimal() {
     if (result.success && !result.offline) await pullServerStock()
   }
 
-  return { vacunas, vets, vetsLoaded, loading, error, refetch, create, update, remove }
+  return { vacunas, vets, team, vetsLoaded, loading, error, refetch, create, update, remove }
 }

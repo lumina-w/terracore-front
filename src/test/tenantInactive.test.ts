@@ -107,7 +107,7 @@ describe('fetchWithAuth and tenant_inactive', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(refreshCalls()).toHaveLength(0)
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(localStorage.getItem('tc_refresh')).toBe('cookie')
   })
 
   it('catches the 403 that comes after a token refresh, without looping', async () => {

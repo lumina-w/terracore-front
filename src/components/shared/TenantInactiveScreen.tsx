@@ -63,7 +63,7 @@ function TenantInactiveDialog() {
         actions={
           <>
             <Button
-              variant="tertiary"
+              variant="danger"
               loading={loggingOut}
               iconLeft={<Icon name="log-out" size={16} />}
               onClick={handleLogout}

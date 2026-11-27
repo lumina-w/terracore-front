@@ -1254,15 +1254,17 @@ function AnimalCard({
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{r.nombre}</span>
             <span className="flex items-center gap-1">
-              {r.exit_reason && (
+              {/* An exited animal shows why it left; its health no longer applies. */}
+              {r.exit_reason ? (
                 <ExitReasonBadge
                   value={r.exit_reason}
                   prefix="Baja: "
                   dot={false}
                   className="text-2xs"
                 />
+              ) : (
+                <HealthBadge value={r.salud} className="text-2xs" />
               )}
-              <HealthBadge value={r.salud} className="text-2xs" />
             </span>
           </span>
           <span className="text-xs text-muted-foreground">
@@ -1741,11 +1743,11 @@ function AnimalesContent() {
   const tableOrder = showExited ? EXITED_TABLE_ORDER : HAT_TABLE_ORDER
   const columns: ColumnDef<Animal>[] = orderByFieldKeys(
     [
-      col({ key: 'id', label: 'ID', filter: 'list' }),
-      col({ key: 'nombre', label: 'Nombre', filter: 'list' }),
+      col({ key: 'id', label: 'Identificador único', filter: 'list' }),
+      col({ key: 'nombre', label: 'Nombre del animal', filter: 'list' }),
       col<Animal>({
         key: 'nombre_id',
-        label: 'Nombre / ID',
+        label: 'Animal (nombre e identificador)',
         filter: 'list',
         value: (r) => r.nombre,
         tabs: [
@@ -1755,12 +1757,12 @@ function AnimalesContent() {
       }),
       col<Animal>({
         key: 'exit_reason',
-        label: 'Motivo baja',
+        label: 'Motivo de baja',
         filter: 'list',
         options: Object.values(EXIT_REASON_LABEL),
       }),
-      col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
-      col({ key: 'tipo', label: 'Tipo', filter: 'list', options: TIPOS }),
+      col({ key: 'salud', label: 'Estado de salud', filter: 'list', options: SALUDES }),
+      col({ key: 'tipo', label: 'Tipo de animal', filter: 'list', options: TIPOS }),
       col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
       col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
       col({
@@ -1772,14 +1774,19 @@ function AnimalesContent() {
       }),
       col({
         key: 'finalidad',
-        label: 'Finalidad',
+        label: 'Finalidad productiva',
         filter: 'list',
         options: Object.values(PURPOSE_LABEL),
       }),
       col({ key: 'peso', label: 'Peso', filter: 'number', format: 'weight' }),
       col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
       col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
-      col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
+      col({
+        key: 'nacimiento',
+        label: 'Fecha de nacimiento',
+        filter: 'date',
+        maxDate: todayInBogota(),
+      }),
       col({
         key: 'edad',
         label: 'Edad',
@@ -1788,31 +1795,41 @@ function AnimalesContent() {
         rangeDecimals: 1,
       }),
       col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
-      col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number', format: 'money' }),
-      col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
+      col({
+        key: 'purchase_price',
+        label: 'Precio de adquisición',
+        filter: 'number',
+        format: 'money',
+      }),
+      col({
+        key: 'acquired_at',
+        label: 'Fecha de adquisición',
+        filter: 'date',
+        maxDate: todayInBogota(),
+      }),
       col<Animal>({
         key: 'exited_at',
-        label: 'Fecha baja',
+        label: 'Fecha de baja',
         filter: 'date',
         maxDate: todayInBogota(),
       }),
       col<Animal>({
         key: 'sale_value',
-        label: 'Valor venta',
+        label: 'Valor de venta',
         filter: 'number',
         format: 'money',
       }),
-      notesCol<Animal>('exit_note', (r) => r.exit_note, 'Nota baja'),
+      notesCol<Animal>('exit_note', (r) => r.exit_note, 'Nota de baja'),
       col<Animal>({
         key: 'health_before_exit',
-        label: 'Salud previa',
+        label: 'Estado de salud antes de la baja',
         filter: 'list',
         options: SALUDES,
       }),
-      notesCol<Animal>('notas', (r) => r.note),
+      notesCol<Animal>('notas', (r) => r.note, 'Notas del animal'),
       col<Animal>({
         key: 'created_at',
-        label: 'Fecha creación',
+        label: 'Fecha de creación',
         filter: 'date',
         value: (r) => r.created_at ?? '',
       }),
@@ -2088,6 +2105,7 @@ function AnimalesContent() {
             <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
               {!showExited ? (
                 <ChipGroup
+                  label="Estado de salud"
                   all={{
                     active: activeSalud.length === 0,
                     count: scopeMeta.length,
@@ -2108,6 +2126,7 @@ function AnimalesContent() {
                 </ChipGroup>
               ) : (
                 <ChipGroup
+                  label="Motivo de baja"
                   all={{
                     active: activeExitReason.length === 0,
                     count: scopeMeta.length,
@@ -2279,15 +2298,15 @@ function AnimalesContent() {
                       </td>
                     ),
                     madre: <td className={TD}>{(r.madre && motherName.get(r.madre)) || '-'}</td>,
-                    purchase_price: <MoneyCell value={fmtCOP(r.purchase_price)} tone="cost" />,
+                    purchase_price: <MoneyCell value={fmtCOP(r.purchase_price)} tone="expense" />,
                     acquired_at: <DateCell value={r.acquired_at ? fmtDate(r.acquired_at) : '-'} />,
                     exit_reason: (
                       <td className={TD}>
-                        {r.exit_reason ? <ExitReasonBadge value={r.exit_reason} /> : '-'}
+                        {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
                       </td>
                     ),
                     exited_at: <DateCell value={r.exited_at ? fmtDate(r.exited_at) : '-'} />,
-                    sale_value: <MoneyCell value={fmtCOP(r.sale_value)} tone="sale" />,
+                    sale_value: <MoneyCell value={fmtCOP(r.sale_value)} tone="income" />,
                     exit_note: <NoteCell note={r.exit_note || null} />,
                     health_before_exit: <td className={TD}>{r.health_before_exit || '-'}</td>,
                     created_at: <CreatedAtCell value={r.created_at} />,
@@ -2315,10 +2334,10 @@ function AnimalesContent() {
                                               key: 'birth',
                                               icon: 'paw-print',
                                               variant: 'tertiary' as const,
-                                              label: `Registrar cría de ${r.nombre}`,
+                                              label: `Registrar nacimiento de ${r.nombre}`,
                                               title: isBlocked
                                                 ? 'Compra un plan para continuar'
-                                                : 'Registrar cría',
+                                                : 'Registrar nacimiento',
                                               onClick: () =>
                                                 guard(() => setModal({ kind: 'birth', row: r })),
                                             },

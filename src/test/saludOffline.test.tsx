@@ -98,7 +98,7 @@ vi.mock('@/services/exportRequest', () => ({
   approveExport: vi.fn(),
 }))
 
-import { fetchWithAuth } from '@/services/auth'
+import { fetchAllPages, fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { pullFromServer } from '@/lib/sync'
 import { useSync } from '@/hooks/useSync'
@@ -392,9 +392,13 @@ describe('deleting a vaccination online', () => {
     expect(Number((await fake.supplies.get('med-1'))?.quantity)).toBe(7)
     server.requests.length = 0
 
+    // Historial is read only: the event is deleted from its animal's detail.
+    vi.mocked(fetchAllPages).mockResolvedValueOnce([record])
     renderPage()
-    await userEvent.click(await screen.findByText('Historial'))
-    await userEvent.click(await screen.findByLabelText('Eliminar'))
+    await userEvent.click(await screen.findByText('Por animal'))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Lucera' }))[0])
+    await screen.findByText(/Historial sanitario \(1\)/)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)
     await screen.findByText('¿Eliminar este registro?')
     await userEvent.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)
 

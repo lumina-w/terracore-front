@@ -14,32 +14,32 @@ describe('Animales import spec', () => {
   it('lists the columns in the order of the Animales table, the same as the template', () => {
     expect(specs.map((s) => s.col)).toEqual([...ANIMAL_CSV_COLS])
     expect(ANIMAL_CSV_COLS).toEqual([
-      'ID',
-      'Nombre',
-      'Salud',
-      'Tipo',
+      'Identificador único',
+      'Nombre del animal',
+      'Estado de salud',
+      'Tipo de animal',
       'Especie',
       'Raza',
       'Sexo',
-      'Finalidad',
+      'Finalidad productiva',
       'Peso',
-      'Nacimiento',
+      'Fecha de nacimiento',
       'Ubicación',
       'Sede',
       'Madre',
-      'Precio adq.',
-      'Fecha adq.',
-      'Notas',
-      'Motivo baja',
-      'Fecha baja',
-      'Valor venta',
-      'Nota baja',
-      'Salud previa',
+      'Precio de adquisición',
+      'Fecha de adquisición',
+      'Notas del animal',
+      'Motivo de baja',
+      'Fecha de baja',
+      'Valor de venta',
+      'Nota de baja',
+      'Estado de salud antes de la baja',
     ])
   })
 
   it('requires the ID and types it as a unique identifier, not text', () => {
-    const id = specs.find((s) => s.col === 'ID')!
+    const id = specs.find((s) => s.col === 'Identificador único')!
     expect(id.required).toBe(true)
     expect(id.type).toBe('id')
     expect(id.desc).toMatch(/tipo de animal/)
@@ -62,7 +62,7 @@ describe('Animales CSV headers and sede names', () => {
     expect(canonicalHeader('Precio_adq')).toBe(canonicalHeader('Precio adq.'))
     expect(canonicalHeader('Ubicacion')).toBe(canonicalHeader('Ubicación'))
     expect(canonicalHeader(' FECHA ADQ. ')).toBe(canonicalHeader('Fecha adq.'))
-    expect(canonicalHeader('Código')).toBe(canonicalHeader('ID'))
+    expect(canonicalHeader('Código')).toBe(canonicalHeader('Identificador único'))
   })
 
   it('matches a sede ignoring case, accents and repeated spaces, never another name', () => {

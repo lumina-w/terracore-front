@@ -22,8 +22,9 @@ type Reason = ExitReason | 'venta'
 
 /**
  * "Registrar salida" of a batch: what happened to part of what it produced. A
- * sale opens the new-sale form of Finanzas with the batch chosen (it records
- * the buyer, the price and the payment); the other reasons are saved here.
+ * sale is not saved here: it opens the new-sale form of Finanzas with the
+ * batch, quantity and date filled in (the buyer, price and payment go there),
+ * so it is recorded once; the other reasons are saved here.
  */
 export function BatchExitModal({
   batch,
@@ -55,14 +56,10 @@ export function BatchExitModal({
           ? `Solo quedan ${fmtQty(available)} ${batch.unidad}.`
           : null
   const valid =
-    reason !== 'venta' &&
-    q !== null &&
-    !qtyError &&
-    date >= batch.fecha &&
-    (reason !== 'otro' || detail.trim())
+    q !== null && !qtyError && date >= batch.fecha && (reason !== 'otro' || detail.trim())
 
   const submit = async () => {
-    if (!valid || busy) return
+    if (!valid || busy || reason === 'venta') return
     setBusy(true)
     try {
       await onSave({
@@ -85,7 +82,7 @@ export function BatchExitModal({
       title="Registrar salida"
       subtitle={`${batch.id || batch.producto} · quedan ${fmtQty(available)} ${batch.unidad}`}
       onClose={onCancel}
-      legend={reason !== 'venta'}
+      legend
       footer={
         <>
           <CancelButton onClick={onCancel} />
@@ -93,9 +90,14 @@ export function BatchExitModal({
             <Button
               variant="primary"
               iconLeft={<Icon name="hand-coins" size={16} />}
-              onClick={() => navigate(`/finanzas?tab=ventas&lote=${batch._uuid}`)}
+              disabled={!valid}
+              onClick={() =>
+                navigate(
+                  `/finanzas?${new URLSearchParams({ tab: 'ventas', lote: batch._uuid, cantidad: String(q), fecha: date })}`,
+                )
+              }
             >
-              Registrar venta
+              Continuar en Finanzas
             </Button>
           ) : (
             <SaveButton disabled={!valid || busy} onClick={submit}>
@@ -118,60 +120,58 @@ export function BatchExitModal({
           />
         </FormField>
       </div>
-      {reason === 'venta' ? (
-        <p className="m-0 text-sm text-muted-foreground md:col-span-2">
-          La venta se registra en Finanzas con el comprador, el precio y si ya te pagaron. Al
-          guardarla se descuenta de lo que queda del lote.
-        </p>
-      ) : (
-        <>
-          <FormField
-            id="salida-cantidad"
-            label={`Cantidad (${batch.unidad})`}
-            required
-            error={qtyError}
-          >
-            <NumberInput
-              id="salida-cantidad"
-              invalid={!!qtyError}
-              placeholder="0"
-              decimals={QTY_DECIMALS}
-              value={quantity}
-              onValueChange={setQuantity}
+      <FormField
+        id="salida-cantidad"
+        label={`Cantidad (${batch.unidad})`}
+        required
+        error={qtyError}
+      >
+        <NumberInput
+          id="salida-cantidad"
+          invalid={!!qtyError}
+          placeholder="0"
+          decimals={QTY_DECIMALS}
+          value={quantity}
+          onValueChange={setQuantity}
+        />
+      </FormField>
+      <FormField
+        id="salida-fecha"
+        label="Fecha"
+        required
+        error={date < batch.fecha ? 'No puede ser anterior a la fecha del lote.' : null}
+      >
+        <DatePickerInput value={date} onChange={setDate} min={batch.fecha} max={today} />
+      </FormField>
+      {reason === 'otro' && (
+        <div className="md:col-span-2">
+          <FormField id="salida-detalle" label="¿Qué pasó?" required>
+            <Input
+              id="salida-detalle"
+              maxLength={255}
+              placeholder="Ej.: Muestra para el laboratorio"
+              value={detail}
+              onChange={(e) => setDetail(e.target.value)}
             />
           </FormField>
-          <FormField
-            id="salida-fecha"
-            label="Fecha"
-            required
-            error={date < batch.fecha ? 'No puede ser anterior a la fecha del lote.' : null}
-          >
-            <DatePickerInput value={date} onChange={setDate} min={batch.fecha} max={today} />
-          </FormField>
-          {reason === 'otro' && (
-            <div className="md:col-span-2">
-              <FormField id="salida-detalle" label="¿Qué pasó?" required>
-                <Input
-                  id="salida-detalle"
-                  maxLength={255}
-                  placeholder="Ej.: Muestra para el laboratorio"
-                  value={detail}
-                  onChange={(e) => setDetail(e.target.value)}
-                />
-              </FormField>
-            </div>
-          )}
-          <div className="md:col-span-2">
-            <NotesField id="salida-notas" value={note} onChange={setNote} />
-          </div>
-        </>
+        </div>
+      )}
+      {reason === 'venta' ? (
+        <p className="m-0 text-sm text-muted-foreground md:col-span-2">
+          En Finanzas completas el cliente, el precio y si ya te pagaron. Al guardar la venta se
+          descuenta de lo que queda del lote.
+        </p>
+      ) : (
+        <div className="md:col-span-2">
+          <NotesField id="salida-notas" value={note} onChange={setNote} />
+        </div>
       )}
     </FormModal>
   )
 }
 
 /**
- * "Ajustar existencias": the recorded quantity was wrong. The producer writes
+ * "Ajustar stock": the recorded quantity was wrong. The producer writes
  * what there really is and why; the difference is saved as an adjustment, as
  * in Insumos.
  */
@@ -215,7 +215,7 @@ export function BatchAdjustModal({
   return (
     <FormModal
       icon="arrow-up-down"
-      title="Ajustar existencias"
+      title="Ajustar stock"
       subtitle={`${batch.id || batch.producto} · hoy figuran ${fmtQty(available)} ${batch.unidad}`}
       onClose={onCancel}
       footer={
@@ -260,7 +260,8 @@ export function BatchAdjustModal({
 
 /**
  * "Anular lote": the batch was recorded by mistake. Its supplies go back to the
- * stock and the record stays, marked Anulado, with the reason.
+ * stock, its sales and linked expenses are deleted with their payments, and the
+ * record stays, marked Anulado, with the reason.
  */
 export function BatchVoidModal({
   batch,
@@ -284,7 +285,7 @@ export function BatchVoidModal({
         <>
           <CancelButton onClick={onCancel} />
           <Button
-            variant="danger"
+            variant="danger-solid"
             iconLeft={<Icon name="ban" size={16} />}
             disabled={!reason.trim() || busy}
             onClick={async () => {
@@ -307,9 +308,9 @@ export function BatchVoidModal({
         lead="Úsalo si el lote se registró por error."
         items={[
           'Los insumos que consumió vuelven al stock y sus salidas dejan de contar.',
+          'Se eliminan sus ventas y los gastos vinculados, con sus cobros y pagos.',
           'El lote queda en el historial como Anulado.',
-          'Si tiene ventas o gastos vinculados, elimínalos primero en Finanzas.',
-          'Necesita conexión.',
+          'Funciona sin conexión: se sincroniza al volver.',
         ]}
       />
       <div className="md:col-span-2">

@@ -72,7 +72,8 @@ const PLAN_LABELS: Record<string, string> = {
 export function FinancePage() {
   const { summary, loading, error, refetch } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
-  // `?tab=ventas&lote=<id>`: Producción's "Registrar salida > Venta" of a batch.
+  // `?tab=ventas&lote=<id>&cantidad=<n>&fecha=<yyyy-mm-dd>`: Producción's
+  // "Registrar salida > Venta" of a batch.
   const [searchParams, setSearchParams] = useSearchParams()
   const saleBatch = searchParams.get('lote')
   const tabParam = searchParams.get('tab') as FinanceTabKey | null
@@ -283,6 +284,8 @@ export function FinancePage() {
                 onFocused={() => setFocus(null)}
                 onFocusClosed={backToSummary}
                 newSaleBatch={saleBatch}
+                newSaleQuantity={searchParams.get('cantidad')}
+                newSaleDate={searchParams.get('fecha')}
                 {...createProps('ventas')}
                 onNewSaleOpened={() => setSearchParams({}, { replace: true })}
               />

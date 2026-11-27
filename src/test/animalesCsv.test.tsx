@@ -85,9 +85,9 @@ describe('parseAnimalesCsv', () => {
 
   it('reports missing columns of the file', () => {
     const { errors } = parseAnimalesCsv('ID,Nombre\nBOV-001,Lola', ctx)
-    expect(errors).toContain("Falta columna 'Precio adq.'.")
+    expect(errors).toContain("Falta columna 'Precio de adquisición'.")
     expect(errors).toContain("Falta columna 'Sexo'.")
-    expect(errors).toContain("Falta columna 'Finalidad'.")
+    expect(errors).toContain("Falta columna 'Finalidad productiva'.")
   })
 
   it('reads Sexo without case and refuses any other value', () => {
@@ -138,27 +138,27 @@ describe('Peso and Nacimiento cells', () => {
 describe('Animales import columns', () => {
   it('uses one order for the template, the spec table and the preview, ID first', () => {
     expect([...ANIMAL_CSV_COLS]).toEqual([
-      'ID',
-      'Nombre',
-      'Salud',
-      'Tipo',
+      'Identificador único',
+      'Nombre del animal',
+      'Estado de salud',
+      'Tipo de animal',
       'Especie',
       'Raza',
       'Sexo',
-      'Finalidad',
+      'Finalidad productiva',
       'Peso',
-      'Nacimiento',
+      'Fecha de nacimiento',
       'Ubicación',
       'Sede',
       'Madre',
-      'Precio adq.',
-      'Fecha adq.',
-      'Notas',
-      'Motivo baja',
-      'Fecha baja',
-      'Valor venta',
-      'Nota baja',
-      'Salud previa',
+      'Precio de adquisición',
+      'Fecha de adquisición',
+      'Notas del animal',
+      'Motivo de baja',
+      'Fecha de baja',
+      'Valor de venta',
+      'Nota de baja',
+      'Estado de salud antes de la baja',
     ])
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
     expect(specs.map((s) => s.col)).toEqual([...ANIMAL_CSV_COLS])
@@ -179,7 +179,7 @@ describe('Animales import columns', () => {
 
   it('shows the shared money rule for Precio adq.', () => {
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
-    const price = specs.find((s) => s.col === 'Precio adq.')!
+    const price = specs.find((s) => s.col === 'Precio de adquisición')!
     expect(price.rule?.format).toBe('0,00')
     expect(price.rule?.rules).toContain(ANIMAL_PRICE_ZERO_HINT)
   })
@@ -205,7 +205,7 @@ describe('Especie, Finalidad and Madre', () => {
   it('refuses an unknown purpose and a mother that is not in the herd', () => {
     const row = parseAnimalesCsv(`${HEADER}\n${line('Gallina', 'Volar', 'Nadie')}`, ctx).rows[0]
     expect(row.ok).toBe(false)
-    expect(row.error).toContain('Columna Finalidad: "Volar" no reconocida')
+    expect(row.error).toContain('Columna Finalidad productiva: "Volar" no reconocida')
     expect(row.error).toContain('Columna Madre: "Nadie" no está registrada')
   })
 })
@@ -247,7 +247,7 @@ describe('Animales rules the form and the backend apply', () => {
 
   it('requires at least one finalidad and takes only the purposes of the type', () => {
     expect(parse(line('Bovino', '', 'Holstein', '')).error).toContain(
-      'Columna Finalidad: vacío, requerido',
+      'Columna Finalidad productiva: vacío, requerido',
     )
     expect(parse(line('Bovino', '', 'Holstein', 'Huevos para consumo')).error).toContain(
       'no aplica a Bovino',

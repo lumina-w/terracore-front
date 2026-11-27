@@ -222,7 +222,7 @@ describe('Edit animal form', () => {
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('BOV-001')
   })
 
-  it('does not show Dar de baja in the edit footer, and opens the exit form with secondary orange confirm button from row actions', async () => {
+  it('does not show Dar de baja in the edit footer, and opens the exit form with a primary green confirm button from row actions', async () => {
     withAnimals([lola])
     const { user, form } = await openEdit('Lola')
     expect(form.queryByRole('button', { name: 'Dar de baja' })).not.toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('Edit animal form', () => {
     expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
     const exitDialog = screen.getByText('Dar de baja a Lola').closest('.bg-card') as HTMLElement
     expect(within(exitDialog).getByRole('button', { name: 'Dar de baja' }).className).toContain(
-      'bg-accent',
+      'bg-primary',
     )
   })
 
