@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -11,8 +11,9 @@ vi.mock('@/components/layout/AppLayout', () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@/components/shared/ScopeBadge', () => ({ ScopeBadge: () => null }))
+let mockFacilityId: string | null = null
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: null }),
+  useActiveFacility: () => ({ facilityId: mockFacilityId }),
 }))
 vi.mock('@/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({
@@ -46,6 +47,24 @@ vi.mock('@/services/exportRequest', () => ({
   approveExport: vi.fn(),
 }))
 vi.mock('@/hooks/useSaludAnimal', () => ({ useSaludAnimal: vi.fn() }))
+// The animal detail reads the animal's events from the API.
+vi.mock('@/services/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/auth')>()),
+  fetchAllPages: vi.fn().mockResolvedValue([
+    {
+      id: 'vac-1',
+      code: 'VAC-001',
+      animal: 'ani-1',
+      vaccine_name: 'Aftosa',
+      applied_at: '2026-01-20T08:30:00-05:00',
+      expires_at: '2026-07-20',
+      responsible: 'vet-1',
+      result: 'exitoso',
+      dose: '2',
+      unit: 'ml',
+    },
+  ]),
+}))
 vi.mock('@/hooks/useAnimales', () => ({ useAnimales: vi.fn() }))
 vi.mock('@/hooks/useInsumos', () => ({ useInsumos: vi.fn() }))
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
@@ -114,9 +133,11 @@ function renderPage(url: string) {
 }
 
 beforeEach(() => {
+  mockFacilityId = null
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
+    team: [],
     vetsLoaded: true,
     loading: false,
     error: null,
@@ -176,7 +197,7 @@ describe('Salud animal Historial table', () => {
     const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
     const cells = [...table.querySelectorAll('tbody tr:first-child td')]
     expect(cells).toHaveLength(headers.length)
-    const at = headers.findIndex((h) => h?.startsWith('Fecha creación'))
+    const at = headers.findIndex((h) => h?.startsWith('Fecha de creación'))
     expect(at).toBeGreaterThan(-1)
     expect(headers[at + 1]).toMatch(/^Notas/)
     expect(cells[at].textContent).toBe('20/01/2026')
@@ -195,6 +216,36 @@ describe('Salud animal Historial table', () => {
       expect(headers.some((h) => h?.includes(label))).toBe(false)
     }
   })
+
+  it('keeps historical events in the facility where they occurred when an animal rotates facilities', async () => {
+    const rotatedEvents: VacunaRecord[] = [
+      { ...RECORD, _uuid: 'vac-norte', id: 'VAC-001', vacuna: 'Aftosa Norte', sede: 'f-north' },
+      { ...RECORD, _uuid: 'vac-sur', id: 'VAC-002', vacuna: 'Brucelosis Sur', sede: 'f-south' },
+    ]
+    vi.mocked(useSaludAnimal).mockReturnValue({
+      vacunas: rotatedEvents,
+      vets: [VET],
+      team: [],
+      vetsLoaded: true,
+      loading: false,
+      error: null,
+      refetch: noop,
+      create: noop,
+      update: noop,
+      remove: noop,
+    })
+
+    mockFacilityId = 'f-north'
+    const { unmount } = renderPage('/salud-animal?tab=historial')
+    await screen.findAllByText('Aftosa Norte')
+    expect(screen.queryByText('Brucelosis Sur')).not.toBeInTheDocument()
+    unmount()
+
+    mockFacilityId = 'f-south'
+    renderPage('/salud-animal?tab=historial')
+    await screen.findAllByText('Brucelosis Sur')
+    expect(screen.queryByText('Aftosa Norte')).not.toBeInTheDocument()
+  })
 })
 
 describe('Salud animal Por animal tab', () => {
@@ -203,6 +254,47 @@ describe('Salud animal Por animal tab', () => {
     await screen.findAllByText('Lucera')
     expect(screen.getAllByText('Dra. Ana Pérez').length).toBeGreaterThan(0)
     expect(screen.queryByText('vet-1')).not.toBeInTheDocument()
+  })
+
+  it('lists the animal before its health status', async () => {
+    renderPage('/salud-animal?tab=por-animal')
+    await screen.findAllByText('Lucera')
+    const heads = within(desktopTable())
+      .getAllByRole('columnheader')
+      .map((th) => th.textContent ?? '')
+    const animal = heads.findIndex((h) => h.includes('Animal'))
+    const estado = heads.findIndex((h) => h.includes('Estado de salud'))
+    expect(animal).toBeGreaterThanOrEqual(0)
+    expect(animal).toBeLessThan(estado)
+  })
+
+  it('Ver historial opens Historial with only that animal, matched exactly', async () => {
+    const other = { ...ANIMAL, _uuid: 'ani-2', id: 'BOV-0011', nombre: 'Canela' }
+    vi.mocked(useAnimales).mockReturnValue({
+      ...vi.mocked(useAnimales)(),
+      animals: [ANIMAL, other],
+      total: 2,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any)
+    vi.mocked(useSaludAnimal).mockReturnValue({
+      ...vi.mocked(useSaludAnimal)(),
+      vacunas: [
+        RECORD,
+        { ...RECORD, _uuid: 'vac-2', id: 'VAC-002', animalId: 'ani-2', vacuna: 'Rabia' },
+      ],
+    })
+    renderPage('/salud-animal?tab=por-animal')
+    await screen.findAllByText('Canela')
+    const row = within(desktopTable())
+      .getAllByRole('row')
+      .find((r) => r.textContent?.includes('Lucera'))!
+    await userEvent.click(within(row).getByRole('button', { name: 'Más acciones' }))
+    const menu = within(screen.getByRole('dialog', { name: 'Más acciones' }))
+    await userEvent.click(menu.getByRole('button', { name: /Ver historial/ }))
+
+    expect(await screen.findByDisplayValue('BOV-001')).toBeInTheDocument()
+    expect(screen.getAllByText('Aftosa').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Rabia')).not.toBeInTheDocument()
   })
 })
 
@@ -217,12 +309,97 @@ describe('Salud animal event form', () => {
   })
 
   it('an edit shows the code read-only and still no system-only fields', async () => {
+    // Historial is read only: an event is corrected from its animal.
     renderPage('/salud-animal?tab=historial')
     await screen.findAllByText('Lucera')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0])
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /Por animal/ }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Lucera' })[0])
+    const history =
+      (await screen.findByText(/Historial sanitario/)).closest('section') ?? document.body
+    await userEvent.click(
+      within(history as HTMLElement).getAllByRole('button', { name: 'Editar' })[0],
+    )
     expect(await screen.findByText('Código')).toBeInTheDocument()
     expect(screen.getByDisplayValue('VAC-001')).toBeDisabled()
     expect(screen.queryByText('Movimiento de dosis')).not.toBeInTheDocument()
     expect(screen.queryByText('Próxima dosis vencida')).not.toBeInTheDocument()
+  })
+})
+
+describe('Salud animal: applying a pending next dose', () => {
+  const supply = (uuid: string, nombre: string, categoria: string) => ({
+    _uuid: uuid,
+    id: uuid.toUpperCase(),
+    nombre,
+    categoria,
+    cantidad: 50,
+    unidad: 'ml',
+    facility: null,
+  })
+
+  beforeEach(() => {
+    vi.mocked(useSaludAnimal).mockReturnValue({
+      vacunas: [{ ...RECORD, proxima: '2026-01-01' }],
+      vets: [VET],
+      team: [VET, { ...VET, _uuid: 'usr-2', nombre: 'Luis Gómez', position: 'Operario' }],
+      vetsLoaded: true,
+      loading: false,
+      error: null,
+      refetch: noop,
+      create: noop,
+      update: noop,
+      remove: noop,
+    })
+    vi.mocked(useInsumos).mockReturnValue({
+      insumos: [
+        supply('s-vac', 'Aftosa', 'Vacuna'),
+        supply('s-med', 'Ivermectina', 'Medicamento'),
+        supply('s-sal', 'Sal mineral', 'Alimento'),
+      ],
+      loading: false,
+      error: null,
+      refetch: noop,
+      create: noop,
+      update: noop,
+      remove: noop,
+      bulkDelete: noop,
+      patchNote: noop,
+      adjust: noop,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any)
+  })
+
+  it('opens a new event with the animal, type and vaccine locked', async () => {
+    renderPage('/salud-animal?tab=alertas')
+    await userEvent.click(await screen.findByRole('button', { name: 'Marcar como aplicada' }))
+
+    expect(await screen.findByText('Aplicar próxima dosis')).toBeInTheDocument()
+    // A new record, not an edit of the old one: no code field.
+    expect(screen.queryByText('Código')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Lucera').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Seleccionar animal')).not.toBeInTheDocument()
+    expect(screen.getByText('Vacunación').closest('button')).toBeDisabled()
+    const vaccineTriggers = screen
+      .getAllByText('Aftosa')
+      .map((el) => el.closest('button'))
+      .filter((b): b is HTMLButtonElement => b !== null)
+    expect(vaccineTriggers.length).toBeGreaterThan(0)
+    expect(vaccineTriggers.every((b) => b.disabled)).toBe(true)
+  })
+
+  it('offers neither vaccines nor medications as the extra supply, and the team as Aplicada por', async () => {
+    renderPage('/salud-animal?tab=alertas')
+    await userEvent.click(await screen.findByRole('button', { name: 'Marcar como aplicada' }))
+    await screen.findByText('Aplicar próxima dosis')
+
+    await userEvent.click(screen.getAllByText('Sin descuento de insumo')[0].closest('button')!)
+    expect(await screen.findByText('Sal mineral')).toBeInTheDocument()
+    expect(screen.queryByText('Ivermectina')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(screen.getByText('Sin indicar').closest('button')!)
+    expect(await screen.findByText('Luis Gómez')).toBeInTheDocument()
   })
 })

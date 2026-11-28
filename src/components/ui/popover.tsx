@@ -16,8 +16,8 @@ export type PopoverProps = {
   /** What the popover hangs from: its trigger, or a box on screen (a chart segment). */
   anchor: React.RefObject<HTMLElement | null> | DOMRect
   onClose?: () => void
-  /** `auto` opens below and flips above without room; `auto-top` prefers above; `right` opens to the right. */
-  side?: 'auto' | 'auto-top' | 'bottom' | 'top' | 'right'
+  /** `auto` opens below and flips above without room; `auto-top` prefers above; `right` / `left` open beside the anchor. */
+  side?: 'auto' | 'auto-top' | 'bottom' | 'top' | 'right' | 'left'
   align?: 'start' | 'center' | 'end'
   /**
    * A tooltip: it only shows text, so it takes no pointer, never closes on a press
@@ -25,6 +25,8 @@ export type PopoverProps = {
    */
   tooltip?: boolean
   id?: string
+  /** Extra distance in px between the anchor and the popover (defaults to 4). */
+  gap?: number
   /** At least as wide as the trigger. */
   matchAnchorWidth?: boolean
   minWidth?: number
@@ -50,6 +52,7 @@ export function Popover({
   onClose,
   side = 'auto',
   align = 'start',
+  gap = GAP,
   matchAnchorWidth = false,
   minWidth,
   width,
@@ -76,9 +79,17 @@ export function Popover({
     if (width) el.style.width = `${Math.min(width, vw - EDGE * 2)}px`
     const ew = el.offsetWidth
     const eh = el.offsetHeight
-    if (side === 'right') {
-      const right = vw - r.right - GAP - EDGE
-      const left = ew <= right ? r.right + GAP : Math.max(EDGE, r.left - GAP - ew)
+    if (side === 'right' || side === 'left') {
+      const spaceRight = vw - r.right - gap - EDGE
+      const spaceLeft = r.left - gap - EDGE
+      const left =
+        side === 'left'
+          ? ew <= spaceLeft || spaceLeft >= spaceRight
+            ? Math.max(EDGE, r.left - gap - ew)
+            : Math.min(vw - ew - EDGE, r.right + gap)
+          : ew <= spaceRight
+            ? r.right + gap
+            : Math.max(EDGE, r.left - gap - ew)
       const rawTop =
         align === 'start' ? r.top : align === 'end' ? r.bottom - eh : r.top + r.height / 2 - eh / 2
       const top = Math.max(EDGE, Math.min(rawTop, vh - eh - EDGE))
@@ -88,13 +99,13 @@ export function Popover({
       el.style.visibility = 'visible'
       return
     }
-    const below = vh - r.bottom - GAP - EDGE
-    const above = r.top - GAP - EDGE
+    const below = vh - r.bottom - gap - EDGE
+    const above = r.top - gap - EDGE
     const up =
       side === 'top' ||
       (side === 'auto' && eh > below && above > below) ||
       (side === 'auto-top' && (eh <= above || above > below))
-    const top = up ? Math.max(EDGE, r.top - GAP - eh) : r.bottom + GAP
+    const top = up ? Math.max(EDGE, r.top - gap - eh) : r.bottom + gap
     const rawLeft =
       align === 'end' ? r.right - ew : align === 'center' ? r.left + r.width / 2 - ew / 2 : r.left
     const left = Math.max(EDGE, Math.min(rawLeft, vw - ew - EDGE))
@@ -102,7 +113,7 @@ export function Popover({
     el.style.left = `${left}px`
     el.style.maxHeight = `${Math.max(120, up ? above : below)}px`
     el.style.visibility = 'visible'
-  }, [anchor, side, align, matchAnchorWidth, minWidth, width])
+  }, [anchor, side, align, gap, matchAnchorWidth, minWidth, width])
 
   React.useLayoutEffect(() => {
     if (open) place()

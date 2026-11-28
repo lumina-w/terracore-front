@@ -16,6 +16,7 @@ import {
 } from '@/components/molecules/chart-placeholders'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { ChartSkeleton, useInitialSkeleton } from '@/components/ui/skeleton'
 
 export interface ChartSeries {
   key: string
@@ -65,7 +66,9 @@ export function SeriesChart({
   emptyTitle?: string
   emptyDescription?: string
 }) {
+  const initialSkeleton = useInitialSkeleton()
   const [active, setActive] = useState<string | null>(null)
+  if (initialSkeleton) return <ChartSkeleton />
   const hasValues =
     data.length > 0 &&
     series.length > 0 &&

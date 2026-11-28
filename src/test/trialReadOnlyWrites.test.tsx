@@ -102,7 +102,7 @@ describe('writes of a subscription that stopped being paid or was cancelled', ()
     await user.click(screen.getByText('Agregar sede'))
 
     expect(screen.getByText('Acceso de solo lectura')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Actualizar pago/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Actualizar tarjeta/ })).toBeInTheDocument()
     expect(screen.queryByText('Plan requerido')).toBeNull()
   })
 

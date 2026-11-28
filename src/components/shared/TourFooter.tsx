@@ -5,7 +5,7 @@ import { ModalCloseButton } from '@/components/molecules/modal-close'
 /**
  * The footer of the guided tour's tooltip, with the app's own buttons in the order of a modal
  * footer: Cerrar on the left, then Anterior (outline) and Siguiente (primary), which turns into
- * "¡Empezar!" on the last step. intro.js keeps its own buttons, hidden; each of these clicks
+ * "Empezar" on the last step. intro.js keeps its own buttons, hidden; each of these clicks
  * the matching one, so the tour keeps intro.js's behaviour (callbacks, completion) as is.
  */
 export function TourFooter({
@@ -31,7 +31,7 @@ export function TourFooter({
       )}
       {isLast ? (
         <Button iconLeft={<Icon name="check" size={16} />} onClick={onNext}>
-          ¡Empezar!
+          Empezar
         </Button>
       ) : (
         <Button iconLeft={<Icon name="arrow-right" size={16} />} onClick={onNext}>

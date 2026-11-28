@@ -11,6 +11,10 @@ export interface BackendTool {
   maintenance_cost?: string | null
   facility?: string | null
   created_at?: string
+  exit_reason?: 'venta' | 'baja' | 'otro' | null
+  exited_at?: string | null
+  sale_value?: string | null
+  exit_note?: string
 }
 
 export interface Herramienta {
@@ -25,4 +29,8 @@ export interface Herramienta {
   maintenance_cost?: number | null
   facility?: string | null
   createdAt?: string
+  motivoSalida?: 'venta' | 'baja' | 'otro' | null
+  fechaSalida?: string | null
+  valorVenta?: number | null
+  notaSalida?: string
 }

@@ -58,6 +58,7 @@ export function FinanceBarChart({
   period: periodProp,
   onPeriodChange,
   dateRange,
+  tall = false,
 }: {
   snapshot: LocalSnapshot
   level: FinancePlanLevel
@@ -66,6 +67,8 @@ export function FinanceBarChart({
   period?: FinancePeriod
   onPeriodChange?: (p: FinancePeriod) => void
   dateRange?: { start: string; end: string } | null
+  /** Taller plotting area for the dashboard from tablet widths. */
+  tall?: boolean
 }) {
   const [ownPeriod, setOwnPeriod] = useState<FinancePeriod>('6')
   const period = periodProp ?? ownPeriod
@@ -176,7 +179,7 @@ export function FinanceBarChart({
   return (
     <div className="flex flex-col">
       {filters}
-      <div className="h-60 px-4 pt-2 md:px-6">
+      <div className={tall ? 'h-60 px-4 pt-2 md:h-80 md:px-6' : 'h-60 px-4 pt-2 md:px-6'}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="var(--color-muted)" vertical={false} />

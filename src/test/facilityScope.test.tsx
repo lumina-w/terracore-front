@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
@@ -8,7 +8,7 @@ vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
 import { useAuth } from '@/context/auth-context'
 import { useFacilities } from '@/hooks/useFacilities'
 import { FacilityProvider, useActiveFacility } from '@/context/facility-context'
-import { FacilitySelector } from '@/components/layout/FacilitySelector'
+import { HeaderFacilityPicker } from '@/components/layout/HeaderFacilityPicker'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { withFacility, scopedToFacility } from '@/features/facilities/facilitiesService'
 import type { Facility } from '@/features/facilities/types'
@@ -175,7 +175,7 @@ describe('FacilityProvider', () => {
   })
 })
 
-describe('FacilitySelector', () => {
+describe('HeaderFacilityPicker', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.mocked(useAuth).mockReturnValue({
@@ -191,55 +191,68 @@ describe('FacilitySelector', () => {
     mockFacilities([NORTH, SOUTH])
   })
 
-  it('is hidden when there is nothing to choose between', () => {
+  const dialogOptions = () =>
+    within(screen.getByRole('dialog', { name: 'Elige la sede' }))
+      .getAllByRole('button')
+      .filter((b) => b.textContent !== 'Cancelar')
+  const openPicker = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Sede activa' }))
+    return dialogOptions().map((o) => o.textContent)
+  }
+  const pick = async (label: string) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Sede activa' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByText(label))
+  }
+
+  it('is a disabled icon when there is nothing to choose between', () => {
     mockFacilities([NORTH])
-    renderWithProvider(<FacilitySelector />)
-    expect(screen.queryByLabelText('Sede activa')).toBeNull()
+    renderWithProvider(<HeaderFacilityPicker />)
+    expect(screen.getByRole('button', { name: 'Sede activa' })).toBeDisabled()
   })
 
-  it('never hides while a scope it cannot clear is still active', () => {
+  it('drops a scope it cannot clear with only one facility', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([NORTH])
     renderWithProvider(
       <>
-        <FacilitySelector />
+        <HeaderFacilityPicker />
         <Probe />
       </>,
     )
-    expect(screen.queryByLabelText('Sede activa')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sede activa' })).toBeDisabled()
     expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
   })
 
-  it('lists the consolidated option first', () => {
-    renderWithProvider(<FacilitySelector />)
-    const options = screen.getAllByRole('option').map((o) => o.textContent)
+  it('lists the consolidated option first', async () => {
+    renderWithProvider(<HeaderFacilityPicker />)
+    const options = await openPicker()
     expect(options[0]).toBe('Todas las sedes')
     expect(options).toHaveLength(3)
   })
 
-  it('does not list an inactive facility as an option', () => {
+  it('does not list an inactive facility as an option', async () => {
     mockFacilities([NORTH, SOUTH, INACTIVE])
-    renderWithProvider(<FacilitySelector />)
-    const options = screen.getAllByRole('option').map((o) => o.textContent)
+    renderWithProvider(<HeaderFacilityPicker />)
+    const options = await openPicker()
     expect(options).toHaveLength(3)
-    expect(options).not.toContain('Finca Vieja (Finca)')
+    expect(options.join(' ')).not.toContain('Finca Vieja')
   })
 
-  it('stays hidden with only one active facility, even with inactive ones around', () => {
+  it('stays disabled with only one active facility, even with inactive ones around', () => {
     mockFacilities([NORTH, INACTIVE])
-    renderWithProvider(<FacilitySelector />)
-    expect(screen.queryByLabelText('Sede activa')).toBeNull()
+    renderWithProvider(<HeaderFacilityPicker />)
+    expect(screen.getByRole('button', { name: 'Sede activa' })).toBeDisabled()
   })
 
   it('selecting a facility updates the context and persists it', async () => {
     renderWithProvider(
       <>
-        <FacilitySelector />
+        <HeaderFacilityPicker />
         <Probe />
       </>,
     )
     await act(async () => {
-      await userEvent.selectOptions(screen.getByLabelText('Sede activa'), 'f-south')
+      await pick('Finca Sur')
     })
     expect(screen.getByTestId('probe').textContent).toBe('f-south|Finca Sur')
     expect(localStorage.getItem('tc_active_facility')).toBe('f-south')
@@ -249,12 +262,12 @@ describe('FacilitySelector', () => {
     localStorage.setItem('tc_active_facility', 'f-south')
     renderWithProvider(
       <>
-        <FacilitySelector />
+        <HeaderFacilityPicker />
         <Probe />
       </>,
     )
     await act(async () => {
-      await userEvent.selectOptions(screen.getByLabelText('Sede activa'), '')
+      await pick('Todas las sedes')
     })
     expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
@@ -288,16 +301,10 @@ describe('ScopeBadge', () => {
     expect(screen.getByText('Finca Sur · Corral')).toBeInTheDocument()
   })
 
-  it('is hidden on the same criterion as the selector, so neither shows up alone', () => {
+  it('is hidden while there is no facility to choose between', () => {
     mockFacilities([NORTH])
-    renderWithProvider(
-      <>
-        <FacilitySelector />
-        <ScopeBadge />
-      </>,
-    )
+    renderWithProvider(<ScopeBadge />)
     expect(screen.queryByText('Todas las sedes')).toBeNull()
-    expect(screen.queryByLabelText('Sede activa')).toBeNull()
   })
 
   it('is hidden with no facilities at all', () => {
@@ -311,5 +318,62 @@ describe('ScopeBadge', () => {
     renderWithProvider(<ScopeBadge scoped={false} />)
     expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
     expect(screen.queryByText('Finca Sur · Corral')).toBeNull()
+  })
+
+  it('shows the sole active facility with active styling when showSingle is set', () => {
+    mockFacilities([NORTH])
+    renderWithProvider(<ScopeBadge showSingle />)
+    const badge = screen.getByTitle('Finca Norte · Finca')
+    expect(badge).toHaveTextContent('Finca Norte · Finca')
+    expect(badge.className).toContain('bg-primary-50')
+  })
+
+  it('shows the sole active facility with showSingle even when inactive ones exist', () => {
+    mockFacilities([NORTH, INACTIVE])
+    renderWithProvider(<ScopeBadge showSingle />)
+    expect(screen.getByText('Finca Norte · Finca')).toBeInTheDocument()
+  })
+
+  it('stays hidden with showSingle when no active facility exists or while loading', () => {
+    mockFacilities([])
+    const { rerender } = renderWithProvider(<ScopeBadge showSingle />)
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    expect(screen.queryByText(/Finca/)).toBeNull()
+
+    mockFacilities([INACTIVE])
+    rerender(
+      <FacilityProvider>
+        <ScopeBadge showSingle />
+      </FacilityProvider>,
+    )
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    expect(screen.queryByText(/Finca/)).toBeNull()
+
+    mockFacilities([NORTH], true)
+    rerender(
+      <FacilityProvider>
+        <ScopeBadge showSingle />
+      </FacilityProvider>,
+    )
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    expect(screen.queryByText(/Finca/)).toBeNull()
+  })
+
+  it('stays hidden with showSingle and one facility when scoped is false', () => {
+    mockFacilities([NORTH])
+    renderWithProvider(<ScopeBadge showSingle scoped={false} />)
+    expect(screen.queryByText('Finca Norte · Finca')).toBeNull()
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+  })
+
+  it('behaves like regular ScopeBadge with showSingle when two or more active facilities exist', () => {
+    mockFacilities([NORTH, SOUTH])
+    const { unmount } = renderWithProvider(<ScopeBadge showSingle />)
+    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
+    unmount()
+
+    localStorage.setItem('tc_active_facility', 'f-south')
+    renderWithProvider(<ScopeBadge showSingle />)
+    expect(screen.getByText('Finca Sur · Corral')).toBeInTheDocument()
   })
 })

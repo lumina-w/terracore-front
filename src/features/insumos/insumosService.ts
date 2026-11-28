@@ -135,6 +135,25 @@ export async function deleteInsumo(uuid: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
+export async function sellInsumo(
+  uuid: string,
+  sale: { quantity: number; unitPrice: number; saleDate: string; customer?: string; note?: string },
+): Promise<Insumo> {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/sell/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      quantity: String(sale.quantity),
+      unit_price: String(sale.unitPrice),
+      sale_date: sale.saleDate,
+      customer: sale.customer ?? '',
+      nota: sale.note ?? '',
+    }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend((await res.json()).supply)
+}
+
 export async function bulkDeleteInsumos(uuids: string[]): Promise<void> {
   const res = await fetchWithAuth(`${BASE}/bulk-delete/`, {
     method: 'POST',
@@ -196,6 +215,10 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     userName: formatDisplayName(m.user_name),
     userFullName: m.user_full_name ? formatDisplayName(m.user_full_name) : null,
     unitCost: m.unit_cost != null && m.unit_cost !== '' ? Number(m.unit_cost) : null,
+    saleDate: m.sale_date ?? null,
+    saleUnitPrice: m.sale_unit_price != null ? Number(m.sale_unit_price) : null,
+    saleTotal: m.sale_total != null ? Number(m.sale_total) : null,
+    saleCustomer: m.sale_customer ?? '',
     createdAt: m.created_at,
   }
 }

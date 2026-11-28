@@ -95,7 +95,7 @@ describe('fetchWithAuth offline', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     await expect(fetchWithAuth('/api/v1/crops/')).rejects.toBeInstanceOf(TypeError)
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(localStorage.getItem('tc_refresh')).toBe('cookie')
   })
 
   it('serves the saved copy when a proxy answers 503 for a server that is down', async () => {

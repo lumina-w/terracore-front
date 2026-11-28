@@ -163,16 +163,16 @@ describe('Herramientas parity with Insumos', () => {
     const heads = within(screen.getByRole('table'))
       .getAllByRole('columnheader')
       .map((th) => th.textContent ?? '')
-    const created = heads.findIndex((h) => h.includes('Fecha creación'))
+    const created = heads.findIndex((h) => h.includes('Fecha de creación'))
     const notas = heads.findIndex((h) => h.includes('Notas'))
     expect(created).toBeGreaterThan(-1)
     expect(created).toBe(notas - 1)
     expect(within(screen.getByRole('table')).getAllByText('15/03/2026').length).toBe(3)
   })
 
-  it('has no "Costo adq." toolbar filter: the Costo compra column filters instead', () => {
+  it('has no "Costo adq." toolbar filter: the Costo de compra column filters instead', () => {
     renderPage()
     expect(screen.queryByRole('button', { name: /Costo adq/ })).toBeNull()
-    expect(screen.getByLabelText('Filtrar Costo compra')).toBeInTheDocument()
+    expect(screen.getByLabelText('Filtrar Costo de compra')).toBeInTheDocument()
   })
 })

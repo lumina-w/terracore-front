@@ -46,6 +46,8 @@ export function FigureDetailModal({
 
   useEffect(() => {
     let alive = true
+    setData(null)
+    setError(null)
     const load = async () => {
       try {
         return await fetchFigureDetail(figure, start, end, facilityId)

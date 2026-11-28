@@ -303,14 +303,14 @@ describe('CSV import', () => {
     expect(out.valid).toHaveLength(1)
     const missing = parseImportRows(parseCSV('Fecha,Tipo\n2026-05-01,Leche'), USERS)
     expect(missing.errors).toEqual([
-      "Falta la columna 'Nombre'.",
-      "Falta la columna 'Producto'.",
+      "Falta la columna 'Nombre del lote'.",
+      "Falta la columna 'Nombre del producto'.",
       "Falta la columna 'Ubicación'.",
-      "Falta la columna 'Cantidad'.",
+      "Falta la columna 'Cantidad producida'.",
       "Falta la columna 'Unidad'.",
       "Falta la columna 'Costo extra'.",
-      "Falta la columna 'Precio venta'.",
-      "Falta la columna 'Horas'.",
+      "Falta la columna 'Precio de venta'.",
+      "Falta la columna 'Horas de trabajo'.",
     ])
   })
 
@@ -381,14 +381,14 @@ describe('CSV import', () => {
       [1500.5, 3200.25],
     ])
     expect(out.invalid[0]._error).toContain('Columna Costo extra: vacío')
-    expect(out.invalid[1]._error).toContain('Columna Precio venta: "-1" no es válido')
+    expect(out.invalid[1]._error).toContain('Columna Precio de venta: "-1" no es válido')
     expect(out.invalid[2]._error).toContain('Columna Costo extra: "1500.5" no es válido')
   })
 
   it('exports every column of the table in its order, and the file imports back', () => {
     const csv = rowsToCSV([{ ...LOTE, costo: 1500, sale_price: 3.25 }], () => null)
     expect(csv.split('\n')[0]).toBe(
-      'ID,Nombre,Rama,Tipo,Producto,Fecha prod.,Animales,Cultivo,Ubicación,Sede,Cantidad,Unidad,Área cosechada,Disponible,Estado,Fecha anulación,Motivo anulación,Insumos,Costo extra,Costo total,Costo/u,Precio venta,Responsable,Horas,Fecha creación,Notas',
+      'Identificador único,Nombre del lote,Rama productiva,Tipo de producto,Nombre del producto,Fecha de producción,Animales,Cultivo,Ubicación,Sede,Cantidad producida,Unidad,Área producida,Cantidad disponible,Estado de producción,Fecha de anulación,Motivo de anulación,Insumos consumidos,Costo extra,Costo total,Costo por unidad,Precio de venta,Responsable,Horas de trabajo,Fecha de creación,Notas del lote',
     )
     // 1500 of extra cost over 180 L (the supply has no known unit cost here).
     expect(csv.split('\n')[1]).toContain(',Pecuaria,')

@@ -81,13 +81,14 @@ afterEach(() => {
 })
 
 describe('which finance tabs the backend can scope', () => {
-  it('scopes the summary, the money records, lote costs and losses', () => {
+  it('scopes the summary, the money records, suppliers, lote costs and losses', () => {
     const scoped = FINANCE_TABS.filter((t) => t.facilityScoped).map((t) => t.key)
     expect(scoped).toEqual([
       'resumen',
       'ventas',
       'gastos',
       'compras',
+      'proveedores',
       'personal',
       'historico',
       'rentabilidad',
@@ -95,12 +96,9 @@ describe('which finance tabs the backend can scope', () => {
     ])
   })
 
-  it('leaves only suppliers unscoped', () => {
-    // suppliers/ ignores the param on purpose: a supplier is contracted
-    // company-wide, and the facility of a purchase lives on the purchase.
-    // statements/ takes it since the history is also saved per facility.
+  it('scopes suppliers and historical statements', () => {
     expect(isFacilityScoped('historico')).toBe(true)
-    expect(isFacilityScoped('proveedores')).toBe(false)
+    expect(isFacilityScoped('proveedores')).toBe(true)
   })
 })
 
@@ -312,6 +310,7 @@ describe('useLosses', () => {
         cause: 'otro',
         facility: SOUTH.id,
         description: '',
+        notes: '',
         estimatedValue: 10,
         occurredAt: '2026-07-25',
         animal: null,

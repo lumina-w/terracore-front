@@ -23,6 +23,7 @@ type DialogCardProps = {
   footerEnd?: boolean
   /** Click on the backdrop. Omit for dialogs that only close through their buttons. */
   onBackdropClick?: () => void
+  portal?: boolean
   ariaLabel?: string
 }
 
@@ -36,12 +37,14 @@ export function DialogCard({
   footer,
   footerEnd,
   onBackdropClick,
+  portal,
   ariaLabel,
 }: DialogCardProps) {
   useEscapeToClose(onBackdropClick, Boolean(onBackdropClick))
   return (
     <ModalLayer
-      className="z-[400] bg-black/50 backdrop-blur-sm p-4"
+      portal={portal}
+      className="z-[400] p-4"
       onBackdropClick={onBackdropClick}
       {...(ariaLabel ? { role: 'dialog', 'aria-modal': true, 'aria-label': ariaLabel } : {})}
     >

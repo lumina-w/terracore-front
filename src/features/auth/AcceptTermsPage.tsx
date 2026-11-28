@@ -5,6 +5,7 @@ import { DialogCard } from '@/components/molecules/dialog-card'
 import { Notice } from '@/components/molecules/notice'
 import { ScreenHeader } from '@/components/molecules/screen-header'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { logoutWarning, useNavSession } from '@/components/layout/useNavSession'
 import { useAuth } from '@/context/auth-context'
@@ -66,10 +67,12 @@ export function AcceptTermsPage() {
             ariaLabel="Confirmar cierre de sesión"
             footer={
               <>
-                <Button variant="secondary" onClick={cancelLogout}>
-                  Cancelar
-                </Button>
-                <Button variant="danger" onClick={() => void signOut()}>
+                <CancelButton onClick={cancelLogout} />
+                <Button
+                  variant="danger-solid"
+                  iconLeft={<LogOut size={16} />}
+                  onClick={() => void signOut()}
+                >
                   Cerrar sesión
                 </Button>
               </>
@@ -120,7 +123,7 @@ export function AcceptTermsPage() {
             Continuar
           </Button>
           <Button
-            variant="secondary"
+            variant="danger"
             size="lg"
             fullWidth
             iconLeft={<LogOut size={16} />}

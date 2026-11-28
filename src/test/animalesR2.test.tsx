@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -192,6 +192,7 @@ function renderPage() {
 beforeEach(() => {
   vi.mocked(useAnimales).mockReturnValue({
     animals: [animal({ facility: 'fac-1' })],
+    allAnimals: [animal({ facility: 'fac-1' })],
     total: 1,
     loading: false,
     error: null,
@@ -228,7 +229,7 @@ describe('Animales table shows the facility name (Audit 2.1/2.2)', () => {
 describe('Edit form offers a facility selector to reassign the animal (Audit 2.1/2.2)', () => {
   it('shows the Sede selector pre-filled with the row facility', async () => {
     renderPage()
-    await userEvent.click(await screen.findByTitle('Editar'))
+    await userEvent.click(await screen.findByRole('button', { name: /^Editar / }))
     // The table header also reads "Sede" (Audit 2.1/2.2, the table column);
     // scope to the form's <label> to find the selector specifically.
     expect(await screen.findByText('Sede', { selector: 'label' })).toBeInTheDocument()
@@ -254,6 +255,11 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
     await openImportExport()
     await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('animales'))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Confirmar exportación' })).getByText(
+        'Exportar CSV',
+      ),
+    )
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
   })
 })

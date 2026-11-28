@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
 
 /**
  * Every code a live record of the tenant holds for animals, crops, supplies or tools: all the
@@ -29,6 +31,7 @@ export function useSupplyNames(): {
   supplies: { nombre: string; facility: string | null }[]
   suppliers: string[]
 } {
+  const { facilityId } = useActiveFacility()
   const rows = useLiveQuery(
     async () => (await db.supplies.toArray()).filter((r) => !r.deleted_at),
     [],
@@ -39,13 +42,14 @@ export function useSupplyNames(): {
       nombre: String(r.name ?? ''),
       facility: r.facility ? String(r.facility) : null,
     }))
+    const scoped = scopedToFacility(live, facilityId)
     const seen = new Map<string, string>()
-    for (const r of live) {
+    for (const r of scoped) {
       const name = String(r.supplier ?? '').trim()
       const key = name.toLowerCase()
       if (name && !seen.has(key)) seen.set(key, name)
     }
     const suppliers = [...seen.values()].sort((a, b) => a.localeCompare(b, 'es'))
     return { supplies, suppliers }
-  }, [rows])
+  }, [rows, facilityId])
 }

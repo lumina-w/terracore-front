@@ -39,8 +39,13 @@ export function ProduccionImportModal({
       rows.filter((r) => !r.deleted_at)
     return {
       animals: live(await db.animals.toArray()).map((a) => {
-        const r = a as { code?: string; name?: string }
-        return { id: a.id, code: String(r.code ?? ''), name: String(r.name ?? '') }
+        const r = a as { code?: string; name?: string; facility?: string | null }
+        return {
+          id: a.id,
+          code: String(r.code ?? ''),
+          name: String(r.name ?? ''),
+          facility: r.facility ?? null,
+        }
       }),
       crops: live(await db.crops.toArray()).map((c) => {
         const r = c as unknown as Record<string, unknown>

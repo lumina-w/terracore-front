@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
@@ -25,30 +27,32 @@ export function AnimalesImportModal({
   onCancel: () => void
   onImport: (rows: Animal[]) => Promise<CsvImportOutcome>
 }) {
+  const { facilityId } = useActiveFacility()
   // The Madre column names the mother by its ID (code).
   const herd = useLiveQuery(
     async () =>
-      (await db.animals.toArray())
-        .filter((a) => !a.deleted_at)
-        .map((a) => {
-          const row = a as {
-            code?: string
-            sex?: string
-            gender?: string
-            birth_date?: string
-            type?: string
-          }
-          const sex = row.sex ?? row.gender
-          return {
-            id: a.id,
-            code: String(row.code ?? ''),
-            nombre: String((a as { name?: string }).name ?? ''),
-            sexo: sex === 'hembra' ? 'Hembra' : sex === 'macho' ? 'Macho' : undefined,
-            nacimiento: row.birth_date ?? undefined,
-            tipo: row.type ?? undefined,
-          }
-        }),
-    [],
+      scopedToFacility(
+        (await db.animals.toArray()).filter((a) => !a.deleted_at),
+        facilityId,
+      ).map((a) => {
+        const row = a as {
+          code?: string
+          sex?: string
+          gender?: string
+          birth_date?: string
+          type?: string
+        }
+        const sex = row.sex ?? row.gender
+        return {
+          id: a.id,
+          code: String(row.code ?? ''),
+          nombre: String((a as { name?: string }).name ?? ''),
+          sexo: sex === 'hembra' ? 'Hembra' : sex === 'macho' ? 'Macho' : undefined,
+          nacimiento: row.birth_date ?? undefined,
+          tipo: row.type ?? undefined,
+        }
+      }),
+    [facilityId],
   )
   const facilityNames = useMemo(() => facilities.map((f) => f.name), [facilities])
   const specs = useMemo(

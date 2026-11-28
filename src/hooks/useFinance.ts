@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useActiveFacility } from '@/context/facility-context'
@@ -69,30 +69,37 @@ function message(e: unknown): string {
  * the figure computed on this device back into the server's.
  */
 function useComputed<T>(load: () => Promise<{ data: T; source: FinanceSource }>) {
-  const [data, setData] = useState<T | null>(null)
+  const [state, setState] = useState<{
+    data: T | null
+    loadRef: (() => Promise<{ data: T; source: FinanceSource }>) | null
+  }>({ data: null, loadRef: null })
   const [source, setSource] = useState<FinanceSource>('server')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
+  const reqIdRef = useRef(0)
 
   const refetch = useCallback(async () => {
+    const reqId = ++reqIdRef.current
     setLoading(true)
     setError(null)
     setErrorStatus(null)
     try {
       const result = await load()
-      setData(result.data)
+      if (reqId !== reqIdRef.current) return
+      setState({ data: result.data, loadRef: load })
       setSource(result.source)
     } catch (e) {
+      if (reqId !== reqIdRef.current) return
       setError(message(e))
       setErrorStatus(e instanceof ApiError ? e.status : null)
     } finally {
-      setLoading(false)
+      if (reqId === reqIdRef.current) setLoading(false)
     }
   }, [load])
 
   useEffect(() => {
-    refetch()
+    void refetch()
   }, [refetch])
   useDataSynced(() => {
     void refetch()
@@ -104,7 +111,17 @@ function useComputed<T>(load: () => Promise<{ data: T; source: FinanceSource }>)
     [],
     0,
   )
-  return { data, source, loading, error, errorStatus, refetch, hasPending: (pending ?? 0) > 0 }
+  const freshData = state.loadRef === load ? state.data : null
+  const isPending = loading || (state.data !== null && freshData === null && !error)
+  return {
+    data: freshData,
+    source,
+    loading: isPending,
+    error,
+    errorStatus,
+    refetch,
+    hasPending: (pending ?? 0) > 0,
+  }
 }
 
 /**

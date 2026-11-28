@@ -1,4 +1,5 @@
 import React from 'react'
+import { Skeleton, SkeletonStatus, useInitialSkeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 type SectionCardProps = {
@@ -11,8 +12,9 @@ type SectionCardProps = {
   /**
    * `info`: a card that only informs (recent activity, upcoming boosters), in blue.
    * `warning`: a card with something to watch (supplies near their minimum), in yellow.
+   * `accent`: a card that stands out without a state (today's equity), in soft amber.
    */
-  tone?: 'info' | 'warning'
+  tone?: 'info' | 'warning' | 'accent'
   children?: React.ReactNode
   className?: string
 }
@@ -24,7 +26,35 @@ const TONE = {
     header: 'bg-warning-100',
     title: 'text-warning-foreground',
   },
+  accent: {
+    border: 'border-accent-100',
+    header: 'bg-accent-100',
+    title: 'text-accent-700',
+    body: 'bg-accent-50',
+  },
 } as const
+
+function SectionCardSkeleton({ className }: { className?: string }) {
+  return (
+    <SkeletonStatus
+      label="Cargando módulo…"
+      className={cn('flex min-h-64 flex-col rounded-xl border border-border bg-white', className)}
+    >
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-3 w-52" />
+        </div>
+        <Skeleton className="h-7 w-16 rounded-pill" />
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </SkeletonStatus>
+  )
+}
 
 export function SectionCard({
   title,
@@ -35,13 +65,16 @@ export function SectionCard({
   children,
   className,
 }: SectionCardProps) {
+  const initialSkeleton = useInitialSkeleton()
+  if (initialSkeleton) return <SectionCardSkeleton className={className} />
   const look = tone ? TONE[tone] : null
   return (
     <section
       className={cn(
         // As tall as its content, never stretched by a taller neighbour; an empty
         // card keeps a minimum so its empty state still reads as a card.
-        'flex h-fit min-h-64 flex-col rounded-xl border bg-white',
+        'flex h-fit min-h-64 flex-col rounded-xl border',
+        look && 'body' in look ? look.body : 'bg-white',
         look ? look.border : 'border-border',
         className,
       )}

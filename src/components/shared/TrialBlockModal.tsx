@@ -27,17 +27,15 @@ export function TrialBlockModal({ plan, onClose }: Props) {
       onBackdropClick={onClose}
       footer={
         <>
-          <a href={PRECIOS_URL} target="_blank" rel="noopener noreferrer">
-            <Button
-              variant="primary"
-              fullWidth
-              iconLeft={<Icon name="sparkles" size={16} />}
-              className="cursor-pointer"
-            >
-              Ver planes
-            </Button>
-          </a>
           <ModalCloseButton onClick={onClose} />
+          <Button
+            href={PRECIOS_URL}
+            variant="primary"
+            fullWidth
+            iconLeft={<Icon name="sparkles" size={16} />}
+          >
+            Ver planes
+          </Button>
         </>
       }
     >

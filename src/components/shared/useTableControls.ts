@@ -6,6 +6,7 @@ import type {
   NumberFormat,
   RangeFilter,
 } from '@/components/shared/SortableTh'
+import { todayInBogota } from '@/lib/dates'
 
 /** What a column can be sorted and filtered by; `none` is a plain header (Notas, Acciones). */
 export type ColumnFilter = FilterKind | 'none'
@@ -38,12 +39,16 @@ export interface ColumnDef<T> {
   optionLabels?: Record<string, string>
   /** Optional internal tabs for a `list` filter (e.g. Tipo / ID). */
   tabs?: ColumnFilterTabDef<T>[]
+  /** `false` drops the search box of a `list` filter (short fixed lists: Sexo, Rama). */
+  search?: boolean
   /** Right-aligned header (figures). `number` columns are numeric by default. */
   numeric?: boolean
   rangeDecimals?: number
   /** `money` makes a `number` filter take COP amounts (2 decimals, `$`). */
   format?: NumberFormat
   maxDate?: string
+  /** A `date` column of days still to come (Próxima dosis): its filter is not capped at today. */
+  future?: boolean
   /** Direction of the first click on the header; by default `desc` for `date`, else `asc`. */
   sortFirst?: 'asc' | 'desc'
   align?: 'left' | 'right' | 'center'
@@ -53,7 +58,17 @@ export interface ColumnDef<T> {
 /** A column header and how it is sorted and filtered. */
 export const col = <T>(def: ColumnDef<T>): ColumnDef<T> => def
 
-/** Notas and Acciones, the only columns with no sort or filter. */
+/**
+ * A free-text column (Notas, a note of exit or closure, a void reason): a "Contiene" search
+ * over the text, never a list of options, since no two notes repeat.
+ */
+export const notesCol = <T>(
+  key: string,
+  value: (row: T) => CellValue,
+  label = 'Notas',
+): ColumnDef<T> => ({ key, label, filter: 'text', value })
+
+/** Acciones, the only column with no sort or filter. */
 export const plainCol = <T>(
   key: string,
   label: string,
@@ -89,7 +104,12 @@ function matches(kind: FilterKind, cell: CellValue, f: ColFilterVal): boolean {
     if (max !== '' && n > Number(max)) return false
     return true
   }
-  const day = String(cell ?? '').slice(0, 10)
+  const raw = String(cell ?? '')
+  // A timestamp (Fecha creación) falls on its Bogotá day, the one the cell shows.
+  const day =
+    raw.length > 10 && !Number.isNaN(Date.parse(raw))
+      ? todayInBogota(new Date(raw))
+      : raw.slice(0, 10)
   if (!day) return false
   if (min && day < min) return false
   if (max && day > max) return false

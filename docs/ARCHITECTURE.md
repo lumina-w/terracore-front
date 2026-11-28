@@ -32,7 +32,7 @@ src/
 │   ├── Insumos/                   # Componentes propios de insumos
 │   ├── layout/
 │   │   ├── AppLayout.tsx          # Shell: header + menú (lateral en lg+, inferior debajo)
-│   │   ├── FacilitySelector.tsx   # Selector de sede activa (en el header)
+│   │   ├── HeaderFacilityPicker.tsx # Empresa y selector de sede activa (en el header)
 │   │   ├── MobileNav.tsx          # Menú inferior (debajo de lg) con la hoja "Más"
 │   │   ├── SidebarNav.tsx         # Menú lateral (desde lg), mismos ítems y acciones
 │   │   ├── navigation.ts          # Fuente única de ítems y gating de ambos menús

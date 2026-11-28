@@ -1,11 +1,16 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
+import { isNextDoseAlert } from '@/features/salud-animal/doseStatus'
+import { fromBackend as vaccineFromBackend } from '@/features/salud-animal/saludService'
+import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 import { useInitialSearch } from '@/hooks/useInitialSearch'
 import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
-import { FormGrid } from '@/components/molecules/form-grid'
+import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import {
   FormFacility,
   FormField,
@@ -17,7 +22,7 @@ import {
 import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
-import { ANIMAL_FIELD_ORDER, type AnimalFieldKey } from './importSpecs'
+import { type AnimalFieldKey } from './importSpecs'
 import { animalesToCsv as toCSV } from './animalesExport'
 import { fmtCOP } from './format'
 import { AnimalesImportModal } from './animalesImport'
@@ -25,20 +30,26 @@ import { isMissing } from '@/lib/requiredFields'
 import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
 import {
   ActionsCell,
+  ColumnCells,
   ColumnHeads,
   CreatedAtCell,
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
   IdCell,
+  MoneyCell,
   NameCell,
-  RowAction,
+  NoteCell,
+  QtyCell,
+  RowActions,
   SelectAllTh,
   SelectCell,
   TD,
 } from '@/components/shared/DataTable'
 import {
   col,
+  notesCol,
   plainCol,
   type ColumnDef,
   type HeadControls,
@@ -48,10 +59,12 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
-import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { CancelButton, DeleteButton, ExitButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
-import { Chip, ChipGroup, ChipSeparator } from '@/components/ui/chip'
+import { Chip, ChipGroup } from '@/components/ui/chip'
+import { Segmented, Segment } from '@/components/molecules/segmented'
+import { HistoryNotice } from '@/components/shared/HistoryNotice'
 import { LocationField } from '@/components/shared/LocationField'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
@@ -62,11 +75,13 @@ import { Label } from '@/components/ui/label'
 import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
+import { useTabActions } from '@/hooks/useTabActions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalOverlay, ModalShell } from '@/components/molecules/modal-shell'
 import { HealthBadge } from '@/components/animals/HealthBadge'
+import { ExitReasonBadge } from '@/components/animals/ExitReasonBadge'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
@@ -90,15 +105,17 @@ import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { useLostInvestment } from '@/lib/animalLoss'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
+import { ExportConfirmModal } from '@/components/ExportConfirmModal'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { useRole } from '@/hooks/useRole'
+import { useLeaveTo } from '@/hooks/useReturnTo'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
+import { LockedLine } from '@/components/shared/LockedFeature'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
-import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { AnimalsSummaryCards } from '@/components/animals/AnimalsSummaryCards'
 import { useActiveFacility } from '@/context/facility-context'
@@ -216,6 +233,7 @@ const PURPOSE_TO_API: Record<string, string> = Object.fromEntries(
 const SORT_FIELD_MAP: Record<string, string> = {
   id: 'code',
   nombre: 'name',
+  nombre_id: 'name',
   tipo: 'type',
   raza: 'breed',
   sexo: 'sex',
@@ -230,6 +248,8 @@ const SORT_FIELD_MAP: Record<string, string> = {
   exit_reason: 'exit_reason',
   exited_at: 'exited_at',
   sale_value: 'sale_value',
+  health_before_exit: 'health_before_exit',
+  created_at: 'created_at',
   // Older first is the lowest birth date: the age sorts the other way round.
   edad: 'birth_date',
 }
@@ -258,6 +278,7 @@ function buildQueryString(
   const multiMap: [string, string, Record<string, string>][] = [
     ['tipo', 'type', TIPO_TO_API],
     ['salud', 'health_status', SALUD_TO_API],
+    ['health_before_exit', 'health_before_exit', SALUD_TO_API],
     ['ubicacion', 'location', {}],
     ['raza', 'breed', {}],
     ['sexo', 'sex', { Macho: 'macho', Hembra: 'hembra' }],
@@ -283,8 +304,7 @@ function buildQueryString(
 
   if (typeof colFilters.madre === 'string' && colFilters.madre.trim())
     p.set('mother', colFilters.madre.trim())
-  else if (Array.isArray(colFilters.madre) && colFilters.madre.length === 1)
-    p.set('mother', colFilters.madre[0])
+  else if (Array.isArray(colFilters.madre)) for (const m of colFilters.madre) p.append('mother', m)
 
   const range = (key: string, min: string, max: string) => {
     const r = colFilters[key] as RangeFilter | undefined
@@ -293,6 +313,7 @@ function buildQueryString(
   }
   range('acquired_at', 'acquired_at_min', 'acquired_at_max')
   range('exited_at', 'exited_at_min', 'exited_at_max')
+  range('created_at', 'created_at_min', 'created_at_max')
   range('sale_value', 'sale_value_min', 'sale_value_max')
   const reasons = colFilters.exit_reason
   if (Array.isArray(reasons))
@@ -385,13 +406,38 @@ interface AnimalFormProps {
   ubicaciones?: string[]
   razas?: string[]
   facilities?: (Pick<Facility, 'id' | 'name'> & Partial<Pick<Facility, 'is_active'>>)[]
-  /** Edit only: opens "Dar de baja" (or "Revertir baja" when it already left). */
-  onExitToggle?: () => void
   /** Females of the herd that can be a mother. */
-  mothers?: Pick<Animal, '_uuid' | 'id' | 'nombre' | 'tipo' | 'nacimiento'>[]
+  mothers?: Pick<Animal, '_uuid' | 'id' | 'nombre' | 'tipo' | 'nacimiento' | 'facility'>[]
   /** "Registrar nacimiento": a new animal born to this one. */
   bornTo?: Animal
+  /** Only admins can edit immutable identity/origin/financial fields after creation. */
+  isAdmin?: boolean
 }
+
+const ANIMAL_FORM_ORDER: readonly AnimalFieldKey[] = [
+  'id',
+  'nombre',
+  'tipo',
+  'raza',
+  'especie',
+  'sexo',
+  'finalidad',
+  'peso',
+  'nacimiento',
+  'sede',
+  'ubicacion',
+  'purchase_price',
+  'acquired_at',
+  'salud',
+  'madre',
+  'exit_reason',
+  'exited_at',
+  'sale_value',
+  'health_before_exit',
+  'exit_note',
+  'notas',
+  'created_at',
+]
 
 function AnimalForm({
   title,
@@ -402,9 +448,9 @@ function AnimalForm({
   onSave,
   razas: _razas = [],
   facilities = [],
-  onExitToggle,
   mothers = [],
   bornTo,
+  isAdmin = false,
 }: AnimalFormProps) {
   const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<AnimalDraft>(() =>
@@ -492,14 +538,27 @@ function AnimalForm({
     setD((prev) => ({
       ...prev,
       tipo,
-      id: initial ? prev.id : nextAnimalId(tipo, existingAnimals),
+      id: initial && tipo === initial.tipo ? initial.id : nextAnimalId(tipo, existingAnimals),
       raza: RAZAS_BY_TIPO[tipo]?.includes(prev.raza) ? prev.raza : '',
       especie: tipo === 'Avícola' ? prev.especie : '',
       finalidades: [],
       madre: '',
     }))
 
+  const showExitFields = Boolean(initial && isExited(initial))
+  const lockedForOperator = Boolean(initial && !isAdmin)
+  const operatorLockTip =
+    'Solo un administrador puede modificar este dato después de registrar el animal.'
+  const lockTipo = lockedForOperator || Boolean(bornTo)
+  const lockEspecie = lockedForOperator && Boolean(initial?.especie)
+  const lockRaza = lockedForOperator && Boolean(initial?.raza)
+  const lockSexo = lockedForOperator && Boolean(initial?.sexo)
+  const lockNacimiento = lockedForOperator && Boolean(initial?.nacimiento)
+  const lockMadre = lockedForOperator && Boolean(initial?.madre)
+  const lockPurchasePrice = lockedForOperator && initial?.purchase_price != null
+  const lockAcquiredAt = lockedForOperator && Boolean(initial?.acquired_at)
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
+  const sameInitialType = Boolean(initial && d.tipo === initial.tipo)
   const requiredFilled = !!(
     d.id.trim() &&
     d.nombre.trim() &&
@@ -507,17 +566,18 @@ function AnimalForm({
     d.raza.trim() &&
     // Required on create; an old animal saved without it stays editable.
     !isMissing(d.sexo, initialRef.current.sexo, !!initial) &&
-    // Required on create; an old animal saved without it stays editable.
-    !isMissing(d.finalidades, initialRef.current.finalidades, !!initial) &&
+    // Required on create (and when changing type); an old animal saved without it stays editable.
+    !isMissing(d.finalidades, initialRef.current.finalidades, sameInitialType) &&
     d.nacimiento &&
     d.peso !== '' &&
     d.salud &&
     d.ubicacion &&
-    (d.tipo !== 'Avícola' || d.especie || (initial && !initialRef.current.especie)) &&
+    (d.tipo !== 'Avícola' || d.especie || (sameInitialType && !initialRef.current.especie)) &&
     d.purchase_price !== '' &&
     // Required on create; an old animal saved without it stays editable.
     !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial) &&
-    (!d.exit_reason ||
+    (!showExitFields ||
+      !d.exit_reason ||
       (!!d.exited_at &&
         d.sale_value !== '' &&
         (d.exit_reason === 'venta' || Number(d.sale_value) === 0) &&
@@ -546,16 +606,6 @@ function AnimalForm({
       footer={
         <>
           <CancelButton onClick={onCancel} />
-          {initial && onExitToggle && (
-            // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
-            <Button
-              variant={isExited(initial) ? 'outline' : 'danger'}
-              iconLeft={<Icon name={isExited(initial) ? 'undo-2' : 'log-out'} size={16} />}
-              onClick={onExitToggle}
-            >
-              {isExited(initial) ? 'Revertir baja' : 'Dar de baja'}
-            </Button>
-          )}
           <SaveButton
             disabled={!valid}
             onClick={() =>
@@ -588,7 +638,7 @@ function AnimalForm({
         </>
       }
     >
-      {orderFormFields<AnimalFieldKey>(ANIMAL_FIELD_ORDER, {
+      {orderFormFields<AnimalFieldKey>(ANIMAL_FORM_ORDER, {
         id: (
           <IdField
             id="animal-id"
@@ -614,44 +664,52 @@ function AnimalForm({
             label="Tipo"
             required
             disabledTip={
-              initial
-                ? 'No se puede cambiar el tipo al editar porque define el prefijo del ID.'
-                : undefined
+              bornTo
+                ? 'La cría es del mismo tipo que su madre.'
+                : lockedForOperator
+                  ? operatorLockTip
+                  : undefined
             }
           >
-            {/* The type sets the ID prefix, so an existing animal keeps its own:
-                on edit the dropdown shows it locked. */}
+            {/* A calf takes its mother's type. On edit, only admins can change the
+                type, which recalculates the ID prefix and resets type-specific fields. */}
             <CustomSelect
               id="animal-tipo"
               value={d.tipo}
               options={TIPOS}
               onChange={setTipo}
-              disabled={!!initial}
+              disabled={lockTipo}
               placeholder="Seleccionar tipo…"
             />
           </FormField>
         ),
-        especie: (
-          <FormField
-            id="animal-especie"
-            label="Especie"
-            required={d.tipo === 'Avícola'}
-            disabledTip={
-              d.tipo !== 'Avícola' ? 'Solo aplica cuando el tipo de animal es Avícola.' : undefined
-            }
-          >
-            <CustomSelect
-              id="animal-especie"
-              value={d.especie}
-              options={[...AVIAN_SPECIES]}
-              onChange={(v) => set('especie', v)}
-              disabled={d.tipo !== 'Avícola'}
-              placeholder={d.tipo === 'Avícola' ? 'Seleccionar especie…' : 'No aplica'}
-            />
-          </FormField>
-        ),
+        especie:
+          d.tipo === 'Avícola' ? (
+            <FormGridWide>
+              <FormField
+                id="animal-especie"
+                label="Especie"
+                required
+                disabledTip={lockEspecie ? operatorLockTip : undefined}
+              >
+                <CustomSelect
+                  id="animal-especie"
+                  value={d.especie}
+                  options={[...AVIAN_SPECIES]}
+                  onChange={(v) => set('especie', v)}
+                  disabled={lockEspecie}
+                  placeholder="Seleccionar especie…"
+                />
+              </FormField>
+            </FormGridWide>
+          ) : undefined,
         raza: (
-          <FormField id="animal-raza" label="Raza" required>
+          <FormField
+            id="animal-raza"
+            label="Raza"
+            required
+            disabledTip={lockRaza ? operatorLockTip : undefined}
+          >
             {(RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
               // "Otro" has no list to pick from: the breed (or cross) is typed.
               <Input
@@ -661,6 +719,7 @@ function AnimalForm({
                 maxLength={100}
                 value={d.raza}
                 onChange={(e) => set('raza', e.target.value)}
+                disabled={lockRaza}
               />
             ) : (
               <CustomSelect
@@ -668,38 +727,43 @@ function AnimalForm({
                 value={d.raza}
                 options={RAZAS_BY_TIPO[d.tipo] ?? []}
                 onChange={(v) => set('raza', v)}
+                disabled={lockRaza}
                 placeholder="Seleccionar raza…"
               />
             )}
           </FormField>
         ),
         sexo: (
-          <FormField id="animal-sexo" label="Sexo" required>
+          <FormField
+            id="animal-sexo"
+            label="Sexo"
+            required
+            disabledTip={lockSexo ? operatorLockTip : undefined}
+          >
             <CustomSelect
               id="animal-sexo"
               value={d.sexo}
               options={[...ANIMAL_SEXOS]}
               onChange={(v) => set('sexo', v)}
+              disabled={lockSexo}
               placeholder="Seleccionar sexo…"
             />
           </FormField>
         ),
         finalidad: (
-          <div className="md:col-span-2">
-            <FormField
+          <FormField
+            id="animal-finalidad"
+            label="Finalidad productiva"
+            required
+            hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
+          >
+            <MultiSelect
               id="animal-finalidad"
-              label="Finalidad productiva"
-              required
-              hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
-            >
-              <MultiSelect
-                id="animal-finalidad"
-                values={d.finalidades}
-                options={purposeOptions.map((p) => ({ value: p, label: PURPOSE_LABEL[p] }))}
-                onChange={(finalidades) => setD((prev) => ({ ...prev, finalidades }))}
-              />
-            </FormField>
-          </div>
+              values={d.finalidades}
+              options={purposeOptions.map((p) => ({ value: p, label: PURPOSE_LABEL[p] }))}
+              onChange={(finalidades) => setD((prev) => ({ ...prev, finalidades }))}
+            />
+          </FormField>
         ),
         peso: (
           <FormField id="animal-peso" label="Peso" required>
@@ -753,12 +817,18 @@ function AnimalForm({
           </FormField>
         ),
         nacimiento: (
-          <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
+          <FormField
+            id="animal-nacimiento"
+            label="Fecha de nacimiento"
+            required
+            disabledTip={lockNacimiento ? operatorLockTip : undefined}
+          >
             <DatePickerInput
               id="animal-nacimiento"
               value={d.nacimiento}
               onChange={(v) => set('nacimiento', v)}
               max={todayInBogota()}
+              disabled={lockNacimiento}
             />
           </FormField>
         ),
@@ -766,28 +836,42 @@ function AnimalForm({
           <FormField
             id="animal-madre"
             label="Madre"
-            hint={bornTo ? 'Registro de nacimiento.' : 'Solo si nació en la finca.'}
+            hint={
+              bornTo
+                ? 'Registro de nacimiento.'
+                : motherOptions.length === 0
+                  ? d.nacimiento
+                    ? `No hay hembras ${d.tipo} registradas con fecha de nacimiento anterior.`
+                    : `No hay hembras ${d.tipo} registradas todavía.`
+                  : 'Solo si nació en la finca.'
+            }
+            disabledTip={lockMadre ? operatorLockTip : undefined}
           >
             <CustomSelect
               id="animal-madre"
-              value={
-                motherOptions.find((m) => m._uuid === d.madre)
-                  ? `${motherOptions.find((m) => m._uuid === d.madre)!.id} · ${motherOptions.find((m) => m._uuid === d.madre)!.nombre}`
-                  : ''
-              }
+              value={d.madre}
               options={[
-                'Sin madre registrada',
-                ...motherOptions.map((m) => `${m.id} · ${m.nombre}`),
+                { value: '', label: 'Sin madre registrada' },
+                ...motherOptions.map((m) => ({
+                  value: m._uuid,
+                  label: `${m.id} · ${m.nombre}`,
+                })),
               ]}
-              onChange={(v) =>
-                set('madre', motherOptions.find((m) => `${m.id} · ${m.nombre}` === v)?._uuid ?? '')
-              }
+              onChange={(v) => set('madre', v)}
+              disabled={lockMadre}
+              searchable={motherOptions.length > 0}
+              searchPlaceholder="Buscar por nombre o ID…"
               placeholder="Sin madre registrada"
             />
           </FormField>
         ),
         purchase_price: (
-          <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
+          <FormField
+            id="animal-precio"
+            label="Precio de adquisición (COP)"
+            required
+            disabledTip={lockPurchasePrice ? operatorLockTip : undefined}
+          >
             <NumberInput
               id="animal-precio"
               className={INPUT_MOBILE}
@@ -795,6 +879,7 @@ function AnimalForm({
               placeholder="Ej. 2.500.000"
               value={d.purchase_price}
               onValueChange={(v) => set('purchase_price', v)}
+              disabled={lockPurchasePrice}
             />
           </FormField>
         ),
@@ -804,6 +889,7 @@ function AnimalForm({
             label="Fecha de adquisición"
             required
             error={acquiredError}
+            disabledTip={lockAcquiredAt ? operatorLockTip : undefined}
           >
             <DatePickerInput
               id="animal-adquisicion"
@@ -811,10 +897,11 @@ function AnimalForm({
               onChange={(v) => set('acquired_at', v)}
               max={todayInBogota()}
               min={d.nacimiento || undefined}
+              disabled={lockAcquiredAt}
             />
           </FormField>
         ),
-        exit_reason: (
+        exit_reason: showExitFields ? (
           <FormField id="animal-exit-reason" label="Motivo de baja">
             <CustomSelect
               id="animal-exit-reason"
@@ -836,8 +923,8 @@ function AnimalForm({
               placeholder="Sin baja"
             />
           </FormField>
-        ),
-        exited_at: (
+        ) : undefined,
+        exited_at: showExitFields ? (
           <FormField
             id="animal-exited-at"
             label="Fecha de baja"
@@ -854,8 +941,8 @@ function AnimalForm({
               disabled={!d.exit_reason}
             />
           </FormField>
-        ),
-        sale_value: (
+        ) : undefined,
+        sale_value: showExitFields ? (
           <FormField
             id="animal-sale-value"
             label="Valor de venta (COP)"
@@ -878,26 +965,28 @@ function AnimalForm({
               disabled={!d.exit_reason || d.exit_reason !== 'venta'}
             />
           </FormField>
-        ),
-        exit_note: (
-          <FormField
-            id="animal-exit-note"
-            label="Nota de baja"
-            required={!!d.exit_reason}
-            disabledTip={!d.exit_reason ? 'Se habilita al elegir un motivo de baja.' : undefined}
-          >
-            <Input
+        ) : undefined,
+        exit_note: showExitFields ? (
+          <FormGridWide>
+            <FormField
               id="animal-exit-note"
-              className={INPUT_MOBILE}
-              placeholder="Motivo o detalle de la baja…"
-              maxLength={500}
-              value={d.exit_note}
-              onChange={(e) => set('exit_note', e.target.value)}
-              disabled={!d.exit_reason}
-            />
-          </FormField>
-        ),
-        health_before_exit: (
+              label="Nota de baja"
+              required={!!d.exit_reason}
+              disabledTip={!d.exit_reason ? 'Se habilita al elegir un motivo de baja.' : undefined}
+            >
+              <Input
+                id="animal-exit-note"
+                className={INPUT_MOBILE}
+                placeholder="Motivo o detalle de la baja…"
+                maxLength={500}
+                value={d.exit_note}
+                onChange={(e) => set('exit_note', e.target.value)}
+                disabled={!d.exit_reason}
+              />
+            </FormField>
+          </FormGridWide>
+        ) : undefined,
+        health_before_exit: showExitFields ? (
           <FormField
             id="animal-health-before-exit"
             label="Salud previa"
@@ -912,7 +1001,7 @@ function AnimalForm({
               placeholder="Sin registro"
             />
           </FormField>
-        ),
+        ) : undefined,
         notas: (
           <NotesField
             id="animal-nota"
@@ -951,9 +1040,23 @@ function ExitResult({
   className?: string
 }) {
   const { purchase, health, total } = useLostInvestment(animal._uuid, animal.purchase_price)
+  // The result is Rentabilidad, which Semilla does not include: it sees the parts only.
+  const { profitability } = useModuleAccess()
   // Venta + / compra − / sanidad −: the list under the result shows the same sum.
   const result = saleValue - total
   const gain = result > 0
+  if (!profitability) {
+    return (
+      <div className={cn('flex flex-col gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm', className)}>
+        <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4 text-xs tabular-nums">
+          <li>Venta: + {fmtCOP(saleValue)}</li>
+          <li>Compra: − {fmtCOP(purchase)}</li>
+          <li>Sanidad: − {fmtCOP(health)}</li>
+        </ul>
+        <LockedLine text="Con Profesional ves la ganancia o pérdida de cada animal." />
+      </div>
+    )
+  }
   return (
     <div
       className={cn(
@@ -1020,9 +1123,7 @@ function ExitAnimalModal({
       footer={
         <>
           <CancelButton onClick={onCancel} />
-          <Button
-            variant="danger-solid"
-            iconLeft={<Icon name="log-out" size={16} />}
+          <ExitButton
             disabled={!valid}
             onClick={async () => {
               setBusy(true)
@@ -1037,9 +1138,7 @@ function ExitAnimalModal({
                 setBusy(false)
               }
             }}
-          >
-            Dar de baja
-          </Button>
+          />
         </>
       }
     >
@@ -1155,12 +1254,17 @@ function AnimalCard({
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{r.nombre}</span>
             <span className="flex items-center gap-1">
-              {r.exit_reason && (
-                <Badge tone="neutral" dot={false} className="text-2xs">
-                  Baja: {EXIT_REASON_LABEL[r.exit_reason]}
-                </Badge>
+              {/* An exited animal shows why it left; its health no longer applies. */}
+              {r.exit_reason ? (
+                <ExitReasonBadge
+                  value={r.exit_reason}
+                  prefix="Baja: "
+                  dot={false}
+                  className="text-2xs"
+                />
+              ) : (
+                <HealthBadge value={r.salud} className="text-2xs" />
               )}
-              <HealthBadge value={r.salud} className="text-2xs" />
             </span>
           </span>
           <span className="text-xs text-muted-foreground">
@@ -1188,16 +1292,19 @@ function AnimalCard({
               Editar
             </Button>
           )}
-          {canWrite && (
-            <Button
-              variant={isExited(r) ? 'outline' : 'danger'}
-              iconLeft={<Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={14} />}
-              className="flex-1"
-              onClick={isExited(r) ? onRevert : onExit}
-            >
-              {isExited(r) ? 'Revertir baja' : 'Dar de baja'}
-            </Button>
-          )}
+          {canWrite &&
+            (isExited(r) ? (
+              <Button
+                variant="outline"
+                iconLeft={<Icon name="undo-2" size={14} />}
+                className="flex-1"
+                onClick={onRevert}
+              >
+                Revertir baja
+              </Button>
+            ) : (
+              <ExitButton iconSize={14} className="flex-1" onClick={onExit} />
+            ))}
           {canDelete && (
             <DeleteButton
               className="flex-1"
@@ -1211,12 +1318,73 @@ function AnimalCard({
   )
 }
 
+const EXIT_ONLY_COLS = [
+  'nombre_id',
+  'exit_reason',
+  'exited_at',
+  'sale_value',
+  'exit_note',
+  'health_before_exit',
+]
+
+const HAT_ONLY_COLS = ['id', 'nombre', 'salud']
+
+type AnimalTableColKey = AnimalFieldKey | 'nombre_id'
+
+const HAT_TABLE_ORDER: readonly AnimalTableColKey[] = [
+  'id',
+  'nombre',
+  'salud',
+  'tipo',
+  'especie',
+  'raza',
+  'sexo',
+  'finalidad',
+  'peso',
+  'edad',
+  'nacimiento',
+  'ubicacion',
+  'sede',
+  'madre',
+  'purchase_price',
+  'acquired_at',
+  'notas',
+  'created_at',
+  'acciones',
+]
+
+const EXITED_TABLE_ORDER: readonly AnimalTableColKey[] = [
+  'nombre_id',
+  'exit_reason',
+  'exited_at',
+  'sale_value',
+  'exit_note',
+  'health_before_exit',
+  'tipo',
+  'especie',
+  'raza',
+  'sexo',
+  'finalidad',
+  'peso',
+  'edad',
+  'nacimiento',
+  'ubicacion',
+  'sede',
+  'madre',
+  'purchase_price',
+  'acquired_at',
+  'notas',
+  'created_at',
+  'acciones',
+]
+
 const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { canWrite, canDelete, canExport, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const leaveTo = useLeaveTo()
+  const { csvImport: canImportCsv, csvExport: canExportCsv, csvExportLocked } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
   const stampFacility = useStampImportFacility()
   const addImportLocations = useImportLocations()
@@ -1224,6 +1392,8 @@ function AnimalesContent() {
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
+  const [showExportConfirm, setShowExportConfirm] = useState(false)
+  const [exportApprovalId, setExportApprovalId] = useState<string | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -1239,6 +1409,7 @@ function AnimalesContent() {
   const hasActions = canWrite || canDelete
   const {
     animals: data,
+    allAnimals,
     total,
     loading,
     error: fetchError,
@@ -1261,7 +1432,14 @@ function AnimalesContent() {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [newMonthFilter, setNewMonthFilter] = useState(false)
-  const [showExited, setShowExited] = useState(false)
+  const tabParam = searchParams.get('tab')
+  const [showExited, setShowExited] = useState(
+    tabParam === 'bajas' || tabParam === 'historial' || searchParams.get('exited') === 'true',
+  )
+  useEffect(() => {
+    if (tabParam === 'bajas' || tabParam === 'historial') setShowExited(true)
+    else if (tabParam === 'hato' || tabParam === 'activos') setShowExited(false)
+  }, [tabParam])
   const [metaAnimals, setMetaAnimals] = useState<Animal[]>([])
   const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [refreshTrigger, setRefreshTrigger] = useState(0)
@@ -1298,8 +1476,31 @@ function AnimalesContent() {
     () => new Map(facilities.map((f) => [f.name, f.id])),
     [facilities],
   )
-  const sedeOptions = useMemo(() => facilities.map((f) => f.name).sort(), [facilities])
+  const sedeOptions = useMemo(
+    () =>
+      (facilityId ? facilities.filter((f) => f.id === facilityId) : facilities)
+        .map((f) => f.name)
+        .sort(),
+    [facilities, facilityId],
+  )
   const showToast = useToast()
+  const rawVaccines = useLiveQuery(
+    () => db.vaccine_records.filter((r) => !r.deleted_at).toArray(),
+    [],
+  )
+  const urgentVaccineByAnimal = useMemo(() => {
+    const map = new Map<string, VacunaRecord>()
+    if (!rawVaccines) return map
+    for (const raw of rawVaccines as unknown as BackendVaccineRecord[]) {
+      const v = vaccineFromBackend(raw)
+      if (!v.animalId || !isNextDoseAlert(v, 5)) continue
+      const prev = map.get(v.animalId)
+      if (!prev || v.proxima.localeCompare(prev.proxima) < 0) {
+        map.set(v.animalId, v)
+      }
+    }
+    return map
+  }, [rawVaccines])
   const importRows = useCsvImport<Animal>({
     module: 'animales',
     noun: { one: 'animal importado', many: 'animales importados' },
@@ -1358,7 +1559,8 @@ function AnimalesContent() {
 
   useEffect(() => {
     setPage(1)
-  }, [query, colFilters, newMonthFilter, showExited])
+    setSelectedIds(new Set())
+  }, [query, colFilters, newMonthFilter, showExited, facilityId])
 
   useEffect(() => {
     const qs = buildQueryString(
@@ -1376,9 +1578,18 @@ function AnimalesContent() {
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
+    let alive = true
+    setMetaAnimals([])
     fetchAllPages<BackendAnimal>(withFacility('/api/v1/animals/?page_size=500', facilityId))
-      .then((all) => setMetaAnimals(all.map(fromBackend)))
-      .catch(() => setMetaAnimals([]))
+      .then((all) => {
+        if (alive) setMetaAnimals(all.map(fromBackend))
+      })
+      .catch(() => {
+        if (alive) setMetaAnimals([])
+      })
+    return () => {
+      alive = false
+    }
   }, [refreshTrigger, facilityId])
 
   const lockOf = useFacilityLock()
@@ -1398,7 +1609,6 @@ function AnimalesContent() {
   const hasActiveFilter =
     query.trim() !== '' ||
     newMonthFilter ||
-    showExited ||
     sortKey !== null ||
     Object.values(colFilters).some((v) => {
       if (!v) return false
@@ -1412,9 +1622,29 @@ function AnimalesContent() {
     setCols({})
     setQuery('')
     setNewMonthFilter(false)
-    setShowExited(false)
     setSortKey(null)
     setSortDir('asc')
+  }
+
+  const switchTab = (exited: boolean) => {
+    setShowExited(exited)
+    setSelectedIds(new Set())
+    setCols((prev) => {
+      const next = { ...prev }
+      if (exited) {
+        for (const k of HAT_ONLY_COLS) delete next[k]
+      } else {
+        for (const k of EXIT_ONLY_COLS) delete next[k]
+      }
+      return next
+    })
+    if (exited && sortKey && HAT_ONLY_COLS.includes(sortKey)) {
+      setSortKey(null)
+      setSortDir('asc')
+    } else if (!exited && sortKey && EXIT_ONLY_COLS.includes(sortKey)) {
+      setSortKey(null)
+      setSortDir('asc')
+    }
   }
 
   const onSort = (key: string) => {
@@ -1438,12 +1668,17 @@ function AnimalesContent() {
       if (!val || (Array.isArray(val) && !val.length)) continue
       if (col === 'tipo') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
       else if (col === 'salud') parts.push(`Salud: ${(val as string[]).join(', ')}`)
+      else if (col === 'health_before_exit')
+        parts.push(`Salud previa: ${(val as string[]).join(', ')}`)
+      else if (col === 'exit_reason') parts.push(`Motivo: ${(val as string[]).join(', ')}`)
       else if (col === 'ubicacion') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
       else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
       else if (col === 'raza') parts.push(`Raza: ${(val as string[]).join(', ')}`)
       else if (col === 'sexo') parts.push(`Sexo: ${(val as string[]).join(', ')}`)
-      else if (col === 'id') parts.push(`ID: "${val}"`)
-      else if (col === 'nombre') parts.push(`Nombre: "${val}"`)
+      else if (col === 'id') parts.push(`ID: ${Array.isArray(val) ? val.join(', ') : `"${val}"`}`)
+      else if (col === 'nombre')
+        parts.push(`Nombre: ${Array.isArray(val) ? val.join(', ') : `"${val}"`}`)
+      else if (col === 'nombre_id') parts.push(`Nombre / ID: ${(val as string[]).join(', ')}`)
       else if (col === 'peso') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Peso: ${fmtRange(rf, ' kg')}`)
@@ -1458,6 +1693,22 @@ function AnimalesContent() {
     return parts
   }, [query, colFilters])
 
+  const tabSource = scopeMeta.length > 0 ? scopeMeta : data
+  const nombreOptions = useMemo(
+    () =>
+      [...new Set(tabSource.map((a) => a.nombre).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }),
+      ),
+    [tabSource],
+  )
+  const idOptions = useMemo(
+    () =>
+      [...new Set(tabSource.map((a) => a.id).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }),
+      ),
+    [tabSource],
+  )
+
   // The list is filtered and sorted by the server (`buildParams`), so the header gets the
   // page's own state instead of `useTableControls`.
   const headControls: HeadControls = {
@@ -1468,6 +1719,16 @@ function AnimalesContent() {
     setFilter: setColFilter,
     openFilter,
     setOpenFilter: setOpenFilt,
+    options: {
+      id: idOptions,
+      nombre: nombreOptions,
+    },
+    tabOptions: {
+      nombre_id: [
+        { key: 'nombre', label: 'Nombre', options: nombreOptions },
+        { key: 'id', label: 'ID', options: idOptions },
+      ],
+    },
   }
   const especies = [...new Set(metaAnimals.map((a) => a.especie ?? '').filter(Boolean))].sort(
     (a, b) => a.localeCompare(b, 'es'),
@@ -1479,81 +1740,135 @@ function AnimalesContent() {
       metaAnimals.map((a) => (a.madre ? (motherName.get(a.madre) ?? '') : '')).filter(Boolean),
     ),
   ].sort((a, b) => a.localeCompare(b, 'es'))
+  const tableOrder = showExited ? EXITED_TABLE_ORDER : HAT_TABLE_ORDER
   const columns: ColumnDef<Animal>[] = orderByFieldKeys(
     [
-      col({ key: 'id', label: 'ID', filter: 'text' }),
-      col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
-      col({ key: 'tipo', label: 'Tipo', filter: 'list', options: TIPOS }),
-      col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
-      col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
-      col({ key: 'sexo', label: 'Sexo', filter: 'list', options: [...ANIMAL_SEXOS] }),
-      col({
-        key: 'finalidad',
-        label: 'Finalidad',
+      col({ key: 'id', label: 'Identificador único', filter: 'list' }),
+      col({ key: 'nombre', label: 'Nombre del animal', filter: 'list' }),
+      col<Animal>({
+        key: 'nombre_id',
+        label: 'Animal (nombre e identificador)',
         filter: 'list',
-        options: Object.values(PURPOSE_LABEL),
+        value: (r) => r.nombre,
+        tabs: [
+          { key: 'nombre', label: 'Nombre', value: (r) => r.nombre },
+          { key: 'id', label: 'ID', value: (r) => r.id },
+        ],
       }),
-      col({ key: 'peso', label: 'Peso', filter: 'number' }),
-      col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
-      col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
-      col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
-      col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
-      col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
-      col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
-      col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number', format: 'money' }),
-      col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
       col<Animal>({
         key: 'exit_reason',
-        label: 'Motivo baja',
+        label: 'Motivo de baja',
         filter: 'list',
         options: Object.values(EXIT_REASON_LABEL),
       }),
+      col({ key: 'salud', label: 'Estado de salud', filter: 'list', options: SALUDES }),
+      col({ key: 'tipo', label: 'Tipo de animal', filter: 'list', options: TIPOS }),
+      col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
+      col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
+      col({
+        key: 'sexo',
+        label: 'Sexo',
+        filter: 'list',
+        search: false,
+        options: [...ANIMAL_SEXOS],
+      }),
+      col({
+        key: 'finalidad',
+        label: 'Finalidad productiva',
+        filter: 'list',
+        options: Object.values(PURPOSE_LABEL),
+      }),
+      col({ key: 'peso', label: 'Peso', filter: 'number', format: 'weight' }),
+      col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
+      col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
+      col({
+        key: 'nacimiento',
+        label: 'Fecha de nacimiento',
+        filter: 'date',
+        maxDate: todayInBogota(),
+      }),
+      col({
+        key: 'edad',
+        label: 'Edad',
+        filter: 'number',
+        format: 'years',
+        rangeDecimals: 1,
+      }),
+      col({ key: 'madre', label: 'Madre', filter: 'list', options: madres }),
+      col({
+        key: 'purchase_price',
+        label: 'Precio de adquisición',
+        filter: 'number',
+        format: 'money',
+      }),
+      col({
+        key: 'acquired_at',
+        label: 'Fecha de adquisición',
+        filter: 'date',
+        maxDate: todayInBogota(),
+      }),
       col<Animal>({
         key: 'exited_at',
-        label: 'Fecha baja',
+        label: 'Fecha de baja',
         filter: 'date',
         maxDate: todayInBogota(),
       }),
       col<Animal>({
         key: 'sale_value',
-        label: 'Valor venta',
+        label: 'Valor de venta',
         filter: 'number',
         format: 'money',
       }),
-      plainCol<Animal>('exit_note', 'Nota baja'),
+      notesCol<Animal>('exit_note', (r) => r.exit_note, 'Nota de baja'),
       col<Animal>({
         key: 'health_before_exit',
-        label: 'Salud previa',
+        label: 'Estado de salud antes de la baja',
         filter: 'list',
         options: SALUDES,
       }),
-      plainCol('notas', 'Notas'),
+      notesCol<Animal>('notas', (r) => r.note, 'Notas del animal'),
       col<Animal>({
         key: 'created_at',
-        label: 'Fecha creación',
-        filter: 'text',
+        label: 'Fecha de creación',
+        filter: 'date',
         value: (r) => r.created_at ?? '',
       }),
       plainCol('acciones', 'Acciones', 'right'),
     ],
-    ANIMAL_FIELD_ORDER,
+    tableOrder,
     (c) => c.key,
   )
+
+  const hasClientNameIdFilter =
+    (Array.isArray(colFilters.nombre_id) && colFilters.nombre_id.length > 0) ||
+    (Array.isArray(colFilters.id) && colFilters.id.length > 0) ||
+    (Array.isArray(colFilters.nombre) && colFilters.nombre.length > 0)
+
+  const filteredData = useMemo(() => {
+    let out = data
+    const nombreIdSel = colFilters.nombre_id
+    if (Array.isArray(nombreIdSel) && nombreIdSel.length > 0) {
+      out = out.filter((r) => nombreIdSel.includes(r.nombre) || nombreIdSel.includes(r.id))
+    }
+    const idSel = colFilters.id
+    if (Array.isArray(idSel) && idSel.length > 0) {
+      out = out.filter((r) => idSel.includes(r.id))
+    }
+    const nombreSel = colFilters.nombre
+    if (Array.isArray(nombreSel) && nombreSel.length > 0) {
+      out = out.filter((r) => nombreSel.includes(r.nombre))
+    }
+    return out
+  }, [data, colFilters.nombre_id, colFilters.id, colFilters.nombre])
 
   // Sede sorts by the facility name, which only the page knows: the query sorts
   // the rest.
   const sortedData = useMemo(() => {
-    let rows = data
-    if (Array.isArray(colFilters.madre) && colFilters.madre.length > 1) {
-      const sel = colFilters.madre
-      rows = rows.filter((r) => sel.includes(r.madre ? (motherName.get(r.madre) ?? '') : ''))
-    }
-    if (sortKey !== 'sede') return rows
+    if (sortKey !== 'sede') return filteredData
     const name = (r: Animal) => (r.facility ? (facilityNameById.get(r.facility) ?? '') : '')
     const dir = sortDir === 'asc' ? 1 : -1
-    return [...rows].sort((a, b) => name(a).localeCompare(name(b), 'es') * dir)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, sortKey, sortDir, facilityNameById, colFilters.madre])
+    return [...filteredData].sort((a, b) => name(a).localeCompare(name(b), 'es') * dir)
+  }, [filteredData, sortKey, sortDir, facilityNameById])
   const displayData = sortedData.slice((page - 1) * pageSize, page * pageSize)
 
   const allPageUuids = displayData.map((r) => r._uuid)
@@ -1634,6 +1949,21 @@ function AnimalesContent() {
     }
   }
 
+  const doExport = async () => {
+    setExportBusy(true)
+    try {
+      triggerDownload(`animales_${todayInBogota()}.csv`, toCSV(data, facilityNameById, motherName))
+      showToast(
+        `${data.length} ${data.length === 1 ? 'animal exportado' : 'animales exportados'} a CSV`,
+      )
+      logCsvActivity('exportacion', 'animales', data.length)
+      if (exportApprovalId) consumeExportApproval(exportApprovalId)
+      setShowExportConfirm(false)
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   const onExportClick = async () => {
     // Not the write guard: an overdue or cancelled account still exports.
     if (isExportBlocked) {
@@ -1644,21 +1974,6 @@ function AnimalesContent() {
       showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
-    const doExport = async () => {
-      setExportBusy(true)
-      try {
-        triggerDownload(
-          `animales_${todayInBogota()}.csv`,
-          toCSV(data, facilityNameById, motherName),
-        )
-        showToast(
-          `${data.length} ${data.length === 1 ? 'animal exportado' : 'animales exportados'} a CSV`,
-        )
-        logCsvActivity('exportacion', 'animales', data.length)
-      } finally {
-        setExportBusy(false)
-      }
-    }
     // The server decides who needs approval: a Profesional or Enterprise
     // admin is approved on the spot (`checkExportApproval`).
     setExportBusy(true)
@@ -1668,35 +1983,23 @@ function AnimalesContent() {
       setShowExportReq(true)
       return
     }
-    await doExport()
-    if (id) consumeExportApproval(id)
+    setExportApprovalId(id)
+    setShowExportConfirm(true)
   }
+
+  const activeTab = showExited ? 'bajas' : 'hato'
+  const tabActions = useTabActions(activeTab, {
+    hato: {
+      label: 'Agregar animal',
+      icon: 'beef',
+      onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
+    },
+  })
 
   const pageHeader = (
     <PageHeader
       title="Registro de animales"
       subtitle="Cada animal de tu finca con su especie, raza, sexo, peso, finalidad y estado de salud. Regístralos por sede, enlaza las crías con su madre y filtra o exporta el listado cuando lo necesites."
-      actions={
-        loading ? undefined : (
-          <ModuleActions
-            selectedCount={selectedIds.size}
-            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
-            itemLabel={['animal', 'animales']}
-            onClearFilters={clearAll}
-            hasActiveFilter={hasActiveFilter}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={total === 0 || exportBusy}
-            createLabel="Agregar animal"
-            createIcon="beef"
-            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-          />
-        )
-      }
     />
   )
 
@@ -1711,7 +2014,8 @@ function AnimalesContent() {
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const activeSalud = (colFilters.salud as string[] | undefined) ?? []
-  const toggleFilter = (col: 'tipo' | 'salud', value: string) => {
+  const activeExitReason = (colFilters.exit_reason as string[] | undefined) ?? []
+  const toggleFilter = (col: 'tipo' | 'salud' | 'exit_reason', value: string) => {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
   }
@@ -1719,6 +2023,10 @@ function AnimalesContent() {
     setSortKey(null)
     setSortDir('asc')
   }
+  const skippedCols = [
+    ...(hasActions ? [] : ['acciones']),
+    ...(showExited ? HAT_ONLY_COLS : EXIT_ONLY_COLS),
+  ]
   const isFormModal =
     modal?.kind === 'new' ||
     modal?.kind === 'edit' ||
@@ -1734,17 +2042,38 @@ function AnimalesContent() {
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
       <AnimalsSummaryCards
-        totalAnimals={total}
+        totalAnimals={(allAnimals ?? metaAnimals).length}
         animalsLoading={loading}
         refreshTrigger={refreshTrigger}
-        filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter, showExited)}
-        animals={data}
+        animals={allAnimals ?? metaAnimals}
       />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
       <ListPanel
+        actions={
+          <ModuleActions
+            {...tabActions}
+            persistClearFilters
+            persistExport
+            selectedCount={showExited ? 0 : selectedIds.size}
+            onDeleteSelected={
+              !showExited && canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined
+            }
+            itemLabel={['animal', 'animales']}
+            onClearFilters={clearAll}
+            hasActiveFilter={hasActiveFilter}
+            onImport={
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
+            }
+            exportLocked={csvExportLocked}
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={total === 0 || exportBusy}
+          />
+        }
         toolbar={
-          <ListPanelHeader>
+          <ListPanelHeader centered>
             <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
               <SearchField
                 placeholder="Buscar nombre, ID o raza…"
@@ -1759,41 +2088,71 @@ function AnimalesContent() {
               )}
             </div>
 
-            <ChipGroup
-              className="hidden lg:flex"
-              all={{
-                active: activeSalud.length === 0,
-                count: scopeMeta.length,
-                onClick: () => setColFilter('salud', []),
-              }}
+            <Segmented
+              ariaLabel="Sección de animales"
+              value={showExited ? 'bajas' : 'hato'}
+              onValueChange={(v) => switchTab(v === 'bajas')}
+              className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
             >
-              {SALUDES.map((sal) => (
-                <Chip
-                  key={sal}
-                  active={activeSalud.includes(sal)}
-                  count={scopeMeta.filter((a) => a.salud === sal).length}
-                  className="shrink-0 max-md:h-9"
-                  onClick={() => toggleFilter('salud', sal)}
+              <Segment value="hato">
+                <Icon name="paw-print" size={15} /> En el hato
+              </Segment>
+              <Segment value="bajas">
+                <Icon name="history" size={15} /> Dados de baja
+              </Segment>
+            </Segmented>
+
+            <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
+              {!showExited ? (
+                <ChipGroup
+                  label="Estado de salud"
+                  all={{
+                    active: activeSalud.length === 0,
+                    count: scopeMeta.length,
+                    onClick: () => setColFilter('salud', []),
+                  }}
                 >
-                  {sal}
-                </Chip>
-              ))}
-              <ChipSeparator />
-              <Chip
-                active={showExited}
-                count={metaAnimals.filter(isExited).length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => setShowExited((v) => !v)}
-              >
-                Dados de baja
-              </Chip>
-            </ChipGroup>
+                  {SALUDES_VIVO.map((sal) => (
+                    <Chip
+                      key={sal}
+                      active={activeSalud.includes(sal)}
+                      count={scopeMeta.filter((a) => a.salud === sal).length}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => toggleFilter('salud', sal)}
+                    >
+                      {sal}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              ) : (
+                <ChipGroup
+                  label="Motivo de baja"
+                  all={{
+                    active: activeExitReason.length === 0,
+                    count: scopeMeta.length,
+                    onClick: () => setColFilter('exit_reason', []),
+                  }}
+                >
+                  {Object.entries(EXIT_REASON_LABEL).map(([reasonKey, label]) => (
+                    <Chip
+                      key={reasonKey}
+                      active={activeExitReason.includes(label)}
+                      count={scopeMeta.filter((a) => a.exit_reason === reasonKey).length}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => toggleFilter('exit_reason', label)}
+                    >
+                      {label}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              )}
+            </div>
           </ListPanelHeader>
         }
         footer={
           total > 0 && (
             <Pagination
-              total={total}
+              total={hasClientNameIdFilter ? sortedData.length : total}
               pageSize={pageSize}
               page={page}
               onPage={setPage}
@@ -1809,27 +2168,28 @@ function AnimalesContent() {
         <MobileListFilters
           columns={columns}
           controls={{ ...headControls, clearSort: clearAnimalSort }}
-          filters={['tipo', 'salud']}
-          sorts={['nombre', 'peso', 'nacimiento']}
-          toggles={
-            <Chip
-              active={showExited}
-              count={metaAnimals.filter(isExited).length}
-              className="max-md:h-9"
-              onClick={() => setShowExited((v) => !v)}
-            >
-              Dados de baja
-            </Chip>
-          }
+          filters={showExited ? ['tipo', 'exit_reason'] : ['tipo', 'salud']}
+          sorts={showExited ? ['exited_at', 'nombre', 'peso'] : ['nombre', 'peso', 'nacimiento']}
         />
 
-        {data.length === 0 && (
+        {showExited && (
+          <div className="lg:px-4 lg:pt-4 lg:pb-3">
+            <HistoryNotice shown={total} total={scopeMeta.length} noun={['baja', 'bajas']}>
+              Animales que salieron del hato por venta, muerte, beneficio u otro motivo, con su
+              fecha, valor y estado previo.
+            </HistoryNotice>
+          </div>
+        )}
+
+        {sortedData.length === 0 && (
           <EmptyState
-            icon="rabbit"
-            title="Sin animales registrados"
+            icon={showExited ? 'history' : 'rabbit'}
+            title={showExited ? 'Sin animales dados de baja' : 'Sin animales registrados'}
             description={
               total === 0 && !hasActiveFilter
-                ? 'Agrega tu primer animal o impórtalos desde una plantilla.'
+                ? showExited
+                  ? 'Los animales que des de baja por venta, muerte o beneficio aparecerán aquí.'
+                  : 'Agrega tu primer animal o impórtalos desde una plantilla.'
                 : filterSummary.length > 0
                   ? filterSummary.join(' · ')
                   : undefined
@@ -1839,7 +2199,7 @@ function AnimalesContent() {
         )}
 
         {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
-        {data.length > 0 && (
+        {sortedData.length > 0 && (
           <div className="lg:hidden flex flex-col gap-2">
             {displayData.map((r) => (
               <div
@@ -1863,7 +2223,7 @@ function AnimalesContent() {
         )}
 
         {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-        <DataTable className="hidden lg:block" isEmpty={data.length === 0} emptyState={null}>
+        <DataTable className="hidden lg:block" isEmpty={sortedData.length === 0} emptyState={null}>
           <DataHead>
             {canDelete && (
               <SelectAllTh
@@ -1872,11 +2232,7 @@ function AnimalesContent() {
                 onChange={toggleSelectAll}
               />
             )}
-            <ColumnHeads
-              columns={columns}
-              controls={headControls}
-              skip={hasActions ? [] : ['acciones']}
-            />
+            <ColumnHeads columns={columns} controls={headControls} skip={skippedCols} />
           </DataHead>
           <tbody>
             {displayData.map((r) => (
@@ -1888,132 +2244,180 @@ function AnimalesContent() {
                     onChange={() => toggleSelect(r._uuid)}
                   />
                 )}
-                <IdCell>{r.id}</IdCell>
-                <NameCell
-                  icon={<AnimalTypeIcon tipo={r.tipo} />}
-                  name={r.nombre}
-                  dirty={r._dirty}
-                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                <ColumnCells<Animal, AnimalTableColKey>
+                  columns={columns}
+                  skip={skippedCols}
+                  cells={{
+                    id: <IdCell>{r.id}</IdCell>,
+                    nombre: (
+                      <NameCell
+                        icon={<AnimalTypeIcon tipo={r.tipo} />}
+                        name={r.nombre}
+                        dirty={r._dirty}
+                        onOpen={() => setModal({ kind: 'detail', row: r })}
+                      />
+                    ),
+                    nombre_id: (
+                      <NameCell
+                        icon={<AnimalTypeIcon tipo={r.tipo} />}
+                        name={r.nombre}
+                        code={r.id}
+                        dirty={r._dirty}
+                        onOpen={() => setModal({ kind: 'detail', row: r })}
+                      />
+                    ),
+                    tipo: <td className={TD}>{r.tipo || '-'}</td>,
+                    especie: <td className={TD}>{r.especie || '-'}</td>,
+                    raza: <td className={TD}>{r.raza || '-'}</td>,
+                    sexo: <td className={TD}>{r.sexo || '-'}</td>,
+                    finalidad: (
+                      <td className={TD}>
+                        {(r.finalidades ?? []).length > 0
+                          ? (r.finalidades ?? [])
+                              .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
+                              .join(', ')
+                          : '-'}
+                      </td>
+                    ),
+                    peso: <QtyCell value={r.peso} unit="kg" />,
+                    ubicacion: <td className={TD}>{r.ubicacion || '-'}</td>,
+                    sede: (
+                      <td className={TD}>
+                        {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
+                      </td>
+                    ),
+                    salud: (
+                      <td className={TD}>
+                        {showExited ? r.salud : <HealthBadge value={r.salud} />}
+                      </td>
+                    ),
+                    nacimiento: <DateCell value={fmtDate(r.nacimiento)} />,
+                    edad: (
+                      <td className={TD}>
+                        {r.nacimiento ? animalAge(r.nacimiento, todayInBogota()) : r.edad || '-'}
+                      </td>
+                    ),
+                    madre: <td className={TD}>{(r.madre && motherName.get(r.madre)) || '-'}</td>,
+                    purchase_price: <MoneyCell value={fmtCOP(r.purchase_price)} tone="expense" />,
+                    acquired_at: <DateCell value={r.acquired_at ? fmtDate(r.acquired_at) : '-'} />,
+                    exit_reason: (
+                      <td className={TD}>
+                        {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
+                      </td>
+                    ),
+                    exited_at: <DateCell value={r.exited_at ? fmtDate(r.exited_at) : '-'} />,
+                    sale_value: <MoneyCell value={fmtCOP(r.sale_value)} tone="income" />,
+                    exit_note: <NoteCell note={r.exit_note || null} />,
+                    health_before_exit: <td className={TD}>{r.health_before_exit || '-'}</td>,
+                    created_at: <CreatedAtCell value={r.created_at} />,
+                    notas: (
+                      <NoteCell
+                        note={r.note ?? null}
+                        onEdit={() => openNoteEditor(r)}
+                        canWrite={canWrite}
+                      />
+                    ),
+                    acciones: (
+                      <ActionsCell>
+                        {(() => {
+                          const pendingVaccine = !isExited(r)
+                            ? urgentVaccineByAnimal.get(r._uuid)
+                            : undefined
+                          return (
+                            <RowActions
+                              extra={
+                                canWrite
+                                  ? [
+                                      ...(r.sexo === 'Hembra' && !isExited(r)
+                                        ? [
+                                            {
+                                              key: 'birth',
+                                              icon: 'paw-print',
+                                              variant: 'tertiary' as const,
+                                              label: `Registrar nacimiento de ${r.nombre}`,
+                                              title: isBlocked
+                                                ? 'Compra un plan para continuar'
+                                                : 'Registrar nacimiento',
+                                              onClick: () =>
+                                                guard(() => setModal({ kind: 'birth', row: r })),
+                                            },
+                                          ]
+                                        : []),
+                                      ...(pendingVaccine
+                                        ? [
+                                            {
+                                              key: 'vaccine',
+                                              icon: 'syringe',
+                                              variant: 'secondary' as const,
+                                              label: `Registrar vacuna de ${r.nombre}`,
+                                              title: isBlocked
+                                                ? 'Compra un plan para continuar'
+                                                : 'Registrar vacuna pendiente',
+                                              onClick: () =>
+                                                guard(() =>
+                                                  leaveTo(
+                                                    '/salud-animal',
+                                                    { animalId: r._uuid },
+                                                    {
+                                                      animalId: r._uuid,
+                                                      action: 'pending',
+                                                      vaccineId: pendingVaccine._uuid,
+                                                    },
+                                                  ),
+                                                ),
+                                            },
+                                          ]
+                                        : []),
+                                      {
+                                        key: 'exit',
+                                        icon: isExited(r) ? 'undo-2' : 'log-out',
+                                        variant: 'primary' as const,
+                                        label: `${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`,
+                                        title: isBlocked
+                                          ? 'Compra un plan para continuar'
+                                          : isExited(r)
+                                            ? 'Revertir baja'
+                                            : 'Dar de baja',
+                                        onClick: () =>
+                                          guard(() =>
+                                            setModal({
+                                              kind: isExited(r) ? 'revert' : 'exit',
+                                              row: r,
+                                            }),
+                                          ),
+                                      },
+                                    ]
+                                  : []
+                              }
+                              edit={
+                                canWrite
+                                  ? {
+                                      label: `Editar ${r.nombre}`,
+                                      title: isBlocked ? 'Compra un plan para continuar' : 'Editar',
+                                      onClick: () =>
+                                        guard(() => setModal({ kind: 'edit', row: r })),
+                                    }
+                                  : undefined
+                              }
+                              remove={
+                                canDelete
+                                  ? {
+                                      label: `Eliminar ${r.nombre}`,
+                                      title: isBlocked
+                                        ? 'Compra un plan para continuar'
+                                        : 'Eliminar (solo para un registro cargado por error)',
+                                      onClick: () =>
+                                        guard(() => setModal({ kind: 'delete', row: r })),
+                                    }
+                                  : undefined
+                              }
+                            />
+                          )
+                        })()}
+                      </ActionsCell>
+                    ),
+                  }}
                 />
-                <td className={cn(TD, 'text-foreground')}>{r.tipo}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>{r.especie || '-'}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>{r.raza || '-'}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>{r.sexo || '-'}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>
-                  {(r.finalidades ?? [])
-                    .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
-                    .join(', ') || '-'}
-                </td>
-                <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
-                  {r.peso} kg
-                </td>
-                <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion}</td>
-                <td className={cn(TD, 'text-muted-foreground')}>
-                  {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
-                </td>
-                <td className={TD}>
-                  <HealthBadge value={r.salud} />
-                  {r.exit_reason && (
-                    <Badge tone="neutral" dot={false} className="ml-1.5">
-                      Baja: {EXIT_REASON_LABEL[r.exit_reason]}
-                    </Badge>
-                  )}
-                </td>
-                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                  {fmtDate(r.nacimiento)}
-                </td>
-                <td
-                  className={cn(
-                    TD,
-                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                  )}
-                >
-                  {animalAge(r.nacimiento, todayInBogota())}
-                </td>
-                <td className={cn(TD, 'text-muted-foreground')}>
-                  {(r.madre && motherName.get(r.madre)) || '-'}
-                </td>
-                <td
-                  className={cn(
-                    TD,
-                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                  )}
-                >
-                  {fmtCOP(r.purchase_price)}
-                </td>
-                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                  {r.acquired_at ? fmtDate(r.acquired_at) : '-'}
-                </td>
-                <td className={cn(TD, 'text-muted-foreground')}>
-                  {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
-                </td>
-                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                  {r.exited_at ? fmtDate(r.exited_at) : '-'}
-                </td>
-                <td
-                  className={cn(
-                    TD,
-                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                  )}
-                >
-                  {fmtCOP(r.sale_value)}
-                </td>
-                <td className={cn(TD, 'max-w-[200px]')}>
-                  <ExpandableNote note={r.exit_note || null} />
-                </td>
-                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                  {r.health_before_exit || '-'}
-                </td>
-                <CreatedAtCell value={r.created_at} />
-                <td className={cn(TD, 'max-w-[200px]')}>
-                  <ExpandableNote
-                    note={r.note ?? null}
-                    onEdit={() => openNoteEditor(r)}
-                    canWrite={canWrite}
-                  />
-                </td>
-                {hasActions && (
-                  <ActionsCell>
-                    {canWrite && (
-                      <RowAction
-                        icon="pencil"
-                        label={`Editar ${r.nombre}`}
-                        title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                      />
-                    )}
-                    {canWrite && (
-                      <RowAction
-                        icon={isExited(r) ? 'undo-2' : 'log-out'}
-                        danger={!isExited(r)}
-                        label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
-                        title={
-                          isBlocked
-                            ? 'Compra un plan para continuar'
-                            : isExited(r)
-                              ? 'Revertir baja'
-                              : 'Dar de baja'
-                        }
-                        onClick={() =>
-                          guard(() => setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }))
-                        }
-                      />
-                    )}
-                    {canDelete && (
-                      <RowAction
-                        icon="trash-2"
-                        danger
-                        label={`Eliminar ${r.nombre}`}
-                        title={
-                          isBlocked
-                            ? 'Compra un plan para continuar'
-                            : 'Eliminar (solo para un registro cargado por error)'
-                        }
-                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                      />
-                    )}
-                  </ActionsCell>
-                )}
               </DataRow>
             ))}
           </tbody>
@@ -2052,22 +2456,16 @@ function AnimalesContent() {
               }
               initial={modal.kind === 'edit' ? modal.row : undefined}
               bornTo={modal.kind === 'birth' ? modal.row : undefined}
+              isAdmin={isAdmin}
               mothers={metaAnimals.filter((a) => a.sexo === 'Hembra')}
               existingAnimals={
-                modal.kind !== 'edit' ? takenAnimalCodes.map((id) => ({ id })) : undefined
+                modal.kind !== 'edit' || isAdmin
+                  ? takenAnimalCodes.map((id) => ({ id }))
+                  : undefined
               }
               ubicaciones={ubicaciones}
               razas={razas}
               facilities={facilities}
-              onExitToggle={
-                modal.kind === 'edit' && canWrite
-                  ? () =>
-                      setModal({
-                        kind: isExited(modal.row) ? 'revert' : 'exit',
-                        row: modal.row,
-                      })
-                  : undefined
-              }
               onCancel={() => setModal(null)}
               onSave={async (row) => {
                 if (modal.kind === 'new' || modal.kind === 'birth') {
@@ -2197,6 +2595,8 @@ function AnimalesContent() {
       {modal?.kind === 'detail' && fresh && (
         <AnimalDetailModal
           animal={fresh}
+          motherName={fresh.madre ? motherName.get(fresh.madre) : undefined}
+          motherId={fresh.madre ? metaAnimals.find((a) => a._uuid === fresh.madre)?.id : undefined}
           isOpen
           onClose={() => setModal(null)}
           onEdit={
@@ -2204,6 +2604,30 @@ function AnimalesContent() {
           }
           onDelete={
             canDelete ? () => guard(() => setModal({ kind: 'delete', row: fresh })) : undefined
+          }
+          onGoToPendingVaccine={
+            canWrite
+              ? (vaccine) =>
+                  guard(() =>
+                    leaveTo(
+                      '/salud-animal',
+                      { animalId: fresh._uuid },
+                      { animalId: fresh._uuid, action: 'pending', vaccineId: vaccine._uuid },
+                    ),
+                  )
+              : undefined
+          }
+          onRegisterVaccine={
+            canWrite
+              ? (row) =>
+                  guard(() =>
+                    leaveTo(
+                      '/salud-animal',
+                      { animalId: row._uuid },
+                      { animalId: row._uuid, action: 'new' },
+                    ),
+                  )
+              : undefined
           }
           moreActions={
             canWrite
@@ -2213,6 +2637,7 @@ function AnimalesContent() {
                         {
                           label: 'Registrar nacimiento',
                           icon: 'paw-print',
+                          variant: 'tertiary' as const,
                           onClick: () => guard(() => setModal({ kind: 'birth', row: fresh })),
                         },
                       ]
@@ -2220,7 +2645,7 @@ function AnimalesContent() {
                   {
                     label: isExited(fresh) ? 'Revertir baja' : 'Dar de baja',
                     icon: isExited(fresh) ? 'undo-2' : 'log-out',
-                    danger: !isExited(fresh),
+                    variant: 'primary' as const,
                     onClick: () =>
                       guard(() =>
                         setModal({ kind: isExited(fresh) ? 'revert' : 'exit', row: fresh }),
@@ -2281,6 +2706,15 @@ function AnimalesContent() {
           module="animales"
           rowCount={total}
           onClose={() => setShowExportReq(false)}
+        />
+      )}
+      {showExportConfirm && (
+        <ExportConfirmModal
+          module="animales"
+          rowCount={data.length}
+          busy={exportBusy}
+          onClose={() => setShowExportConfirm(false)}
+          onConfirm={doExport}
         />
       )}
     </div>

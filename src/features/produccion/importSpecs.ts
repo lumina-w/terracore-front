@@ -31,7 +31,12 @@ export function prodSharedColumns(facilityNames: readonly string[] = []): Shared
       desc: 'Sede a la que pertenece el lote',
       context: ['Los animales del lote deben estar en esta sede el día de producción'],
     },
-    notes: { desc: 'Observaciones sobre el lote', ex: 'Ordeño matutino', max: NOTES_MAX },
+    notes: {
+      col: 'Notas del lote',
+      desc: 'Observaciones sobre el lote',
+      ex: 'Ordeño matutino',
+      max: NOTES_MAX,
+    },
   }
 }
 
@@ -48,7 +53,7 @@ export function prodImportSpecs(
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
-      col: 'Fecha creación',
+      col: 'Fecha de creación',
       type: 'date',
       desc: 'Fecha en que se creó el registro',
       ex: '2026-11-17',
@@ -58,7 +63,7 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'ID',
+      col: 'Identificador único',
       type: 'text',
       desc: 'Identificador del lote',
       ex: 'LEC-001',
@@ -70,14 +75,14 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'Nombre',
+      col: 'Nombre del lote',
       type: 'text',
       desc: 'Nombre libre del lote',
       ex: 'Ordeño de la mañana',
       rule: textRule(255),
     },
     {
-      col: 'Rama',
+      col: 'Rama productiva',
       type: 'option',
       desc: 'Rama de la producción',
       ex: 'Pecuaria',
@@ -87,7 +92,7 @@ export function prodImportSpecs(
       ),
     },
     {
-      col: 'Tipo',
+      col: 'Tipo de producto',
       type: 'option',
       desc: 'Tipo de producción',
       ex: productLabels[0] ?? 'Leche',
@@ -95,14 +100,14 @@ export function prodImportSpecs(
       context: ['Decide el prefijo del ID y qué animales o cultivos pueden producirlo'],
     },
     {
-      col: 'Producto',
+      col: 'Nombre del producto',
       type: 'text',
       desc: 'Lo que se obtuvo dentro del tipo',
       ex: 'Leche cruda de vaca',
       rule: textRule(255),
     },
     {
-      col: 'Fecha prod.',
+      col: 'Fecha de producción',
       type: 'date',
       desc: 'Fecha de producción',
       ex: '2026-05-01',
@@ -148,7 +153,7 @@ export function prodImportSpecs(
       ],
     },
     {
-      col: 'Cantidad',
+      col: 'Cantidad producida',
       type: 'number',
       desc: 'Cantidad producida, en la Unidad de la fila',
       ex: '85',
@@ -166,7 +171,7 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'Área cosechada',
+      col: 'Área producida',
       type: 'number',
       desc: 'Hectáreas recolectadas en este lote (lotes agrícolas)',
       ex: '1,5',
@@ -177,7 +182,7 @@ export function prodImportSpecs(
       ),
     },
     {
-      col: 'Disponible',
+      col: 'Cantidad disponible',
       type: 'number',
       desc: 'Cantidad disponible del lote',
       ex: '85',
@@ -187,7 +192,7 @@ export function prodImportSpecs(
       ]),
     },
     {
-      col: 'Estado',
+      col: 'Estado de producción',
       type: 'option',
       desc: 'Estado actual del lote',
       ex: 'Disponible',
@@ -200,7 +205,7 @@ export function prodImportSpecs(
       ),
     },
     {
-      col: 'Fecha anulación',
+      col: 'Fecha de anulación',
       type: 'date',
       desc: 'Fecha en la que se anuló el lote',
       ex: '2026-05-02',
@@ -211,7 +216,7 @@ export function prodImportSpecs(
       ]),
     },
     {
-      col: 'Motivo anulación',
+      col: 'Motivo de anulación',
       type: 'text',
       desc: 'Motivo por el que se anuló el lote',
       ex: 'Registro duplicado',
@@ -223,7 +228,7 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'Insumos',
+      col: 'Insumos consumidos',
       type: 'text',
       desc: 'Insumos usados, separados por punto y coma',
       ex: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
@@ -252,7 +257,7 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'Costo/u',
+      col: 'Costo por unidad',
       type: 'number',
       desc: 'Costo calculado por unidad (COP)',
       ex: '105,88',
@@ -263,7 +268,7 @@ export function prodImportSpecs(
     },
     // Same parsing rule as every money column; here 0 means "not sold".
     moneySpec(
-      'Precio venta',
+      'Precio de venta',
       'Precio estimado de venta por unidad (COP)',
       '3200',
       'Escribe 0 si no se vende',
@@ -285,7 +290,7 @@ export function prodImportSpecs(
       },
     },
     {
-      col: 'Horas',
+      col: 'Horas de trabajo',
       type: 'number',
       desc: 'Horas de trabajo invertidas',
       ex: '4,5',

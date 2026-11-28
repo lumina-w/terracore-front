@@ -51,3 +51,30 @@ export function batchVariation(
   const cost = (l.costo ?? 0) + suppliesCost(l.suppliesUsed, unitCostOf)
   return Math.round((income - cost) * 100) / 100
 }
+
+/** What left the batch, split as sold, other exits and the net of adjustments (all positive but adjustments). */
+export function stockFlow(lines: { quantity: number; movement?: { kind: string } }[]): {
+  sold: number
+  exited: number
+  adjusted: number
+} {
+  return lines.reduce(
+    (acc, l) => {
+      if (!l.movement) acc.sold += -l.quantity
+      else if (l.movement.kind === 'ajuste') acc.adjusted += l.quantity
+      else acc.exited += -l.quantity
+      return acc
+    },
+    { sold: 0, exited: 0, adjusted: 0 },
+  )
+}
+
+/** Sale price minus cost per unit, and that as a share of the price; null without both. */
+export function unitMargin(
+  salePrice: number | null | undefined,
+  costPerUnit: number | null,
+): { value: number; pct: number | null } | null {
+  if (salePrice == null || costPerUnit == null) return null
+  const value = Math.round((salePrice - costPerUnit) * 100) / 100
+  return { value, pct: salePrice > 0 ? (value / salePrice) * 100 : null }
+}

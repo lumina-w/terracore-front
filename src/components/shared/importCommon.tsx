@@ -18,12 +18,13 @@ export function headerKey(h: string): string {
 }
 
 /**
- * The column a header names. "Código" (and its spellings) is still read as "ID", so a
- * file made before the rename keeps importing.
+ * The column a header names. "Identificador único", "ID" and "Código" (and their spellings)
+ * are one column, so a file made before either rename keeps importing.
  */
 const HEADER_ALIASES: Record<string, string> = {
   codigo: 'id',
   code: 'id',
+  identificadorunico: 'id',
 }
 
 export function canonicalHeader(h: string): string {
@@ -129,7 +130,7 @@ export function idSpec({
   blankGenerates?: boolean
 }): Omit<ImportColumnSpec, 'required'> {
   return {
-    col: 'ID',
+    col: 'Identificador único',
     type: 'id',
     desc,
     ex,
@@ -177,8 +178,13 @@ export const dateRule = (rules?: ReactNode[]): ImportRule => ({
 })
 
 /** The Notas column; `max` is the length the module's backend accepts. */
-export function notesSpec(desc: string, ex = '', max = 500): Omit<ImportColumnSpec, 'required'> {
-  return { col: 'Notas', type: 'text', desc, ex, rule: textRule(max, ['Puede ir vacía']) }
+export function notesSpec(
+  desc: string,
+  ex = '',
+  max = 500,
+  col = 'Notas',
+): Omit<ImportColumnSpec, 'required'> {
+  return { col, type: 'text', desc, ex, rule: textRule(max, ['Puede ir vacía']) }
 }
 
 /** A list of allowed values as bullets: "Exactamente uno de:". */
@@ -272,10 +278,10 @@ export function checkLocationCell(value: string, max = LOCATION_MAX): string | n
   return null
 }
 
-/** Checks a Notas cell against the module's limit; null when it is fine. */
-export function checkNotesCell(value: string, max: number): string | null {
+/** Checks a notes cell against the module's limit; null when it is fine. `col` is its header. */
+export function checkNotesCell(value: string, max: number, col = 'Notas'): string | null {
   const length = (value ?? '').trim().length
-  return length > max ? `Columna Notas: máximo ${max} caracteres (${length})` : null
+  return length > max ? `Columna ${col}: máximo ${max} caracteres (${length})` : null
 }
 
 /**
@@ -303,21 +309,21 @@ export function checkIdCell(
   },
 ): string | null {
   const v = (id ?? '').trim()
-  if (!v) return blankGenerates ? null : 'Columna ID: vacío (requerido)'
+  if (!v) return blankGenerates ? null : 'Columna Identificador único: vacío (requerido)'
   // A well-formed code with another prefix is a prefix mistake, not a format one: say which
   // prefix the row's type expects.
   const prefix =
     prefixes.find((p) => matchesIdFormat(v, p)) ??
     (expected && /^[A-Z]+-\d{3}$/.test(v) ? v.split('-')[0] : undefined)
   if (!prefix) {
-    return `Columna ID: "${v}" formato inválido: debe ser PREFIJO-NNN (ej: ${prefixes[0]}-001)`
+    return `Columna Identificador único: "${v}" formato inválido: debe ser PREFIJO-NNN (ej: ${prefixes[0]}-001)`
   }
   if (expected && prefix !== expected) {
     const from = expectedFrom ? ` al ${expectedFrom[0]} "${expectedFrom[1]}"` : ''
-    return `Columna ID: prefijo "${prefix}" no corresponde${from}: esperado "${expected}"`
+    return `Columna Identificador único: prefijo "${prefix}" no corresponde${from}: esperado "${expected}"`
   }
   if (seen.has(v))
-    return `Columna ID: "${v}" duplicado: ya existe en el sistema o se repite en el archivo`
+    return `Columna Identificador único: "${v}" duplicado: ya existe en el sistema o se repite en el archivo`
   return null
 }
 
@@ -359,7 +365,8 @@ export interface SharedImportColumns {
     context?: ReactNode[]
   }
   /** Notas: optional; `max` is what the module's backend accepts. */
-  notes?: { desc: string; ex?: string; max: number }
+  /** `col` is the module's name for it ("Notas del animal"); `Notas` by default. */
+  notes?: { desc: string; ex?: string; max: number; col?: string }
 }
 
 /** The module's columns plus the shared ones, in the order of `order`. */
@@ -388,12 +395,14 @@ export function buildImportSpecs(
     })
   }
   if (shared.notes) {
-    const { desc, ex, max } = shared.notes
-    base.push({ ...notesSpec(desc, ex, max), required: false })
+    const { desc, ex, max, col } = shared.notes
+    base.push({ ...notesSpec(desc, ex, max, col), required: false })
   }
   const all = [...base, ...specs.filter((s) => !base.some((b) => b.col === s.col))]
+  // Compared like headers, so an order that still says "ID" places the shared Identificador único.
+  const keys = order.map(canonicalHeader)
   const at = (col: string) => {
-    const i = order.indexOf(col)
+    const i = keys.indexOf(canonicalHeader(col))
     return i < 0 ? order.length : i
   }
   return all.sort((a, b) => at(a.col) - at(b.col))

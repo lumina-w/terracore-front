@@ -22,6 +22,20 @@ const BASE_URL = import.meta.env.VITE_API_URL as string
 /** When the tokens were last renewed (ms), to keep the sliding refresh window alive. */
 const REFRESHED_AT_KEY = 'tc_refreshed_at'
 
+/**
+ * The refresh token is an HttpOnly cookie (`tc_refresh`, path `/api/v1/auth/`) that this code
+ * never sees. `tc_refresh` in localStorage only holds this marker, meaning "a session exists".
+ * A device signed in before the cookie still holds the real token there: the next refresh
+ * sends it once in the body and the server moves it to the cookie.
+ */
+export const COOKIE_SESSION = 'cookie'
+/** Sent with a cookie-based refresh or logout; a cross-site form cannot set it. */
+const AUTH_HEADER = { 'X-TerraCore-Auth': '1' }
+
+function refreshBody(stored: string | null): string {
+  return stored && stored !== COOKIE_SESSION ? JSON.stringify({ refresh: stored }) : '{}'
+}
+
 export class AuthError extends Error {
   readonly status: number
   readonly fields?: Record<string, string>
@@ -53,7 +67,7 @@ function parseErrorMessage(status: number, body: unknown, tooManyOn503 = false):
 export async function loginUser(
   email: string,
   password: string,
-): Promise<{ access: string; refresh: string; must_change_password?: boolean }> {
+): Promise<{ access: string; refresh?: string; must_change_password?: boolean }> {
   let res: Response
   try {
     res = await fetch(`${BASE_URL}/auth/login/`, {
@@ -146,7 +160,7 @@ export async function registerUser(
 export async function confirmEmail(
   email: string,
   code: string,
-): Promise<{ access: string; refresh: string }> {
+): Promise<{ access: string; refresh?: string }> {
   let res: Response
   try {
     res = await fetch(`${BASE_URL}/auth/confirm-email/`, {
@@ -191,12 +205,13 @@ function getToken(key: string): string | null {
  * browser or the installed app, a reboot and days without a connection, and it only ends with
  * "Cerrar sesión" or when the server itself refuses the refresh token.
  */
-export function saveTokens(access: string, refresh: string): void {
+export function saveTokens(access: string, _refresh?: string): void {
   // A new session starts from a clean slate: the "inactive account" of the
   // previous one says nothing about the account that just signed in.
   clearTenantInactive()
   localStorage.setItem('tc_access', access)
-  localStorage.setItem('tc_refresh', refresh)
+  // Never the token itself: the server keeps it in the HttpOnly cookie.
+  localStorage.setItem('tc_refresh', COOKIE_SESSION)
   localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
   sessionStorage.removeItem('tc_access')
   sessionStorage.removeItem('tc_refresh')
@@ -353,30 +368,32 @@ let passwordChangesInFlight = 0
 async function runRefresh(): Promise<RefreshOutcome> {
   const refresh = getToken('tc_refresh')
   if (!refresh) return 'rejected'
+  const startedAt = localStorage.getItem(REFRESHED_AT_KEY)
+  // Another tab renewed the session while this request was out: the cookie it
+  // got is the valid one, so this tab keeps the session.
+  const renewedElsewhere = () => localStorage.getItem(REFRESHED_AT_KEY) !== startedAt
 
   const res = await fetch(`${BASE_URL}/auth/refresh/`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh }),
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...AUTH_HEADER },
+    body: refreshBody(refresh),
   })
 
   if (!res.ok) {
-    // Another tab may have rotated this same token a moment ago: the one it
-    // stored is the valid one, so this tab keeps the session.
     const current = getToken('tc_refresh')
-    if (current && current !== refresh) return 'refreshed'
+    if (current && (current !== refresh || renewedElsewhere())) return 'refreshed'
     if (passwordChangesInFlight > 0) return 'unavailable'
     return res.status === 400 || res.status === 401 ? 'rejected' : 'unavailable'
   }
 
   const data = await res.json().catch(() => null)
   if (!data || typeof data.access !== 'string') return 'unavailable'
-  // The session changed while the request was out: a logout cleared it (do
-  // not bring it back) or another tab already stored a newer pair.
+  // A logout cleared the session while the request was out: do not bring it back.
   const current = getToken('tc_refresh')
-  if (current !== refresh) return current ? 'refreshed' : 'rejected'
+  if (!current) return 'rejected'
   localStorage.setItem('tc_access', data.access)
-  if (typeof data.refresh === 'string') localStorage.setItem('tc_refresh', data.refresh)
+  localStorage.setItem('tc_refresh', COOKIE_SESSION)
   localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
   return 'refreshed'
 }
@@ -667,9 +684,7 @@ export async function changePassword(
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
-    if (typeof body.access === 'string' && typeof body.refresh === 'string') {
-      saveTokens(body.access, body.refresh)
-    }
+    if (typeof body.access === 'string') saveTokens(body.access)
     await rewrapVault(newPassword).catch(() => {})
     return { detail: typeof body.detail === 'string' ? body.detail : '' }
   } finally {
@@ -705,17 +720,19 @@ export async function acceptTerms(): Promise<void> {
 export async function logoutUser({ wipe = false } = {}): Promise<void> {
   const refresh = getToken('tc_refresh')
   const access = getToken('tc_access')
+  // A sealed session keeps its refresh cookie alive, or there would be nothing to come back
+  // to offline; "Cerrar y borrar este dispositivo" (`wipe`) revokes it.
   if (!wipe && refresh && access && (await sealSession({ access, refresh }))) {
     clearTokens({ keepAccountCache: true })
     return
   }
   dropVault()
-  const headers = { 'Content-Type': 'application/json', ...getAuthHeader() }
   if (refresh) {
     await fetch(`${BASE_URL}/auth/logout/`, {
       method: 'POST',
-      headers,
-      body: JSON.stringify({ refresh }),
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...AUTH_HEADER, ...getAuthHeader() },
+      body: refreshBody(refresh),
     }).catch(() => {})
   }
   clearTokens()

@@ -26,7 +26,7 @@ describe('shared import columns', () => {
       },
     )
     expect(specs.map((s) => [s.col, s.required])).toEqual([
-      ['ID', true],
+      ['Identificador único', true],
       ['Nombre', true],
       ['Ubicación', true],
       ['Sede', true],
@@ -135,7 +135,7 @@ describe('the Ejemplo cell', () => {
       <ImportSpecTable
         specs={[
           {
-            col: 'CausaPerdida',
+            col: 'Causa de pérdida',
             required: false,
             type: 'option',
             desc: 'Causa',

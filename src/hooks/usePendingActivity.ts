@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type OutboxEntry } from '@/lib/db'
+import { useActiveFacility } from '@/context/facility-context'
 
 export interface PendingActivity {
   id: string
@@ -51,14 +52,45 @@ function nameOf(payload: Record<string, unknown>): string {
  * server's feed cannot know about them until they sync.
  */
 export function usePendingActivity(): PendingActivity[] {
+  const { facilityId } = useActiveFacility()
   const entries = useLiveQuery(() => db.outbox.toArray(), [], [] as OutboxEntry[])
   const actions = useLiveQuery(() => db.pending_actions.toArray(), [], [])
+  const animals = useLiveQuery(() => db.animals.toArray(), [])
+  const tools = useLiveQuery(() => db.tools.toArray(), [])
+  const batches = useLiveQuery(() => db.production_batches.toArray(), [])
 
   return useMemo(() => {
+    const animalFac = new Map(
+      (animals ?? []).map((a) => [String(a.id), (a.facility as string | null) ?? null]),
+    )
+    const toolFac = new Map(
+      (tools ?? []).map((t) => [String(t.id), (t.facility as string | null) ?? null]),
+    )
+    const batchFac = new Map(
+      (batches ?? []).map((b) => [String(b.id), (b.facility as string | null) ?? null]),
+    )
+
+    const entryFacility = (e: OutboxEntry): string | null => {
+      const p = e.payload ?? {}
+      if (typeof p.facility === 'string' && p.facility) return p.facility
+      if (e.model === 'facilities' && typeof e.record_id === 'string') return e.record_id
+      if (e.model === 'vaccine_records' && typeof p.animal === 'string') {
+        return animalFac.get(p.animal) ?? null
+      }
+      if (e.model === 'tool_maintenances' && typeof p.tool === 'string') {
+        return toolFac.get(p.tool) ?? null
+      }
+      if (e.model === 'batch_movements' && typeof p.batch === 'string') {
+        return batchFac.get(p.batch) ?? null
+      }
+      return null
+    }
+
     const out: PendingActivity[] = []
     for (const e of entries ?? []) {
       const meta = NOUN[e.model]
       if (!meta) continue
+      if (facilityId !== null && entryFacility(e) !== facilityId) continue
       const name = nameOf(e.payload)
       out.push({
         id: `outbox-${e.id}`,
@@ -68,6 +100,8 @@ export function usePendingActivity(): PendingActivity[] {
       })
     }
     for (const a of actions ?? []) {
+      const aFac = (a as { facility?: string | null }).facility ?? null
+      if (facilityId !== null && aFac !== facilityId) continue
       out.push({
         id: `action-${a.id}`,
         module: a.module,
@@ -76,5 +110,5 @@ export function usePendingActivity(): PendingActivity[] {
       })
     }
     return out.sort((x, y) => y.created_at.localeCompare(x.created_at))
-  }, [entries, actions])
+  }, [entries, actions, animals, tools, batches, facilityId])
 }

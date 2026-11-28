@@ -67,3 +67,20 @@ export function CancelButton({ children = 'Cancelar', ...props }: ActionButtonPr
     </Button>
   )
 }
+
+/**
+ * The one exit button of the app ("Dar de baja"): primary (green), log-out icon,
+ * the same colour it has in "Más acciones". Leaving the herd is not deleting, so
+ * it is never red.
+ */
+export function ExitButton({
+  children = 'Dar de baja',
+  iconSize = 16,
+  ...props
+}: ActionButtonProps & { iconSize?: number }) {
+  return (
+    <Button variant="primary" iconLeft={<Icon name="log-out" size={iconSize} />} {...props}>
+      {children}
+    </Button>
+  )
+}

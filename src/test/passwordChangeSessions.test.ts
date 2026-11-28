@@ -37,8 +37,13 @@ let fetchMock: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Re
 let hrefSetter: Mock<(value: string) => void>
 
 function mockFetch(handler: Handler) {
+  // A cookie the server sets reaches the jar when the answer arrives, like a browser.
   fetchMock = vi.fn((input: RequestInfo | URL, init: RequestInit = {}) =>
-    Promise.resolve(handler(String(input), init)),
+    Promise.resolve(handler(String(input), init)).then((res) => {
+      const cookie = res.headers.get('x-test-set-cookie')
+      if (cookie) cookieJar = cookie
+      return res
+    }),
   )
   vi.stubGlobal('fetch', fetchMock)
 }
@@ -55,6 +60,23 @@ const calls = (match: (url: string) => boolean) =>
 const OLD_PW = ['Actual', '2026x'].join('-')
 const NEW_PW = ['Nueva', 'Clave', '2026'].join('-')
 
+/** The browser's HttpOnly refresh cookie, read and rotated only by the fake servers. */
+let cookieJar: string | null = null
+
+/** A session as the login leaves it: the access token stored, the refresh in the cookie. */
+function signIn(access: string, refresh: string) {
+  saveTokens(access)
+  cookieJar = refresh
+}
+
+function withCookie(res: Response, value: string): Response {
+  res.headers.set('x-test-set-cookie', value)
+  return res
+}
+
+const sentRefresh = (init: RequestInit): string =>
+  (JSON.parse(String(init.body)).refresh as string | undefined) ?? cookieJar ?? ''
+
 const CLOSED = { detail: 'La sesión fue cerrada. Inicia sesión de nuevo.', code: 'token_not_valid' }
 
 /**
@@ -68,9 +90,8 @@ function sessionServer(opts: { legacy?: boolean } = {}) {
   const handler: Handler = (url, init) => {
     const authorized = bearer(init) === `Bearer access-${generation}`
     if (isRefresh(url)) {
-      const { refresh } = JSON.parse(String(init.body))
-      if (refresh !== `refresh-${generation}`) return json(401, CLOSED)
-      return json(200, { access: `access-${generation}`, refresh: `refresh-${generation}` })
+      if (sentRefresh(init) !== `refresh-${generation}`) return json(401, CLOSED)
+      return withCookie(json(200, { access: `access-${generation}` }), `refresh-${generation}`)
     }
     if (!authorized) return json(401, CLOSED)
     if (isChange(url)) {
@@ -78,11 +99,13 @@ function sessionServer(opts: { legacy?: boolean } = {}) {
       if (current_password !== OLD_PW) return json(400, { detail: 'Contraseña actual incorrecta.' })
       if (opts.legacy) return json(200, { detail: 'Contraseña actualizada correctamente.' })
       generation += 1
-      return json(200, {
-        detail: 'Contraseña actualizada correctamente.',
-        access: `access-${generation}`,
-        refresh: `refresh-${generation}`,
-      })
+      return withCookie(
+        json(200, {
+          detail: 'Contraseña actualizada correctamente.',
+          access: `access-${generation}`,
+        }),
+        `refresh-${generation}`,
+      )
     }
     return json(200, { ok: true })
   }
@@ -90,6 +113,7 @@ function sessionServer(opts: { legacy?: boolean } = {}) {
 }
 
 beforeEach(() => {
+  cookieJar = null
   resetFakeDb(fake)
   localStorage.clear()
   sessionStorage.clear()
@@ -113,14 +137,14 @@ afterEach(() => {
 describe('the device that changes the password stays signed in', () => {
   it('stores the pair of the answer, and the next request already uses it', async () => {
     mockFetch(sessionServer().handler)
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     await expect(changePassword(OLD_PW, NEW_PW)).resolves.toEqual({
       detail: 'Contraseña actualizada correctamente.',
     })
 
     expect(localStorage.getItem('tc_access')).toBe('access-2')
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-2')
+    expect(cookieJar).toBe('refresh-2')
     expect((await fetchWithAuth('/api/v1/animals/')).status).toBe(200)
     expect(calls(isRefresh)).toHaveLength(0)
     expect(hrefSetter).not.toHaveBeenCalled()
@@ -128,7 +152,7 @@ describe('the device that changes the password stays signed in', () => {
 
   it('never hands the tokens to the screen that asked for the change', async () => {
     mockFetch(sessionServer().handler)
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     const answer = await changePassword(OLD_PW, NEW_PW)
 
@@ -137,26 +161,26 @@ describe('the device that changes the password stays signed in', () => {
 
   it('keeps the stored pair when an older backend answers without tokens', async () => {
     mockFetch(sessionServer({ legacy: true }).handler)
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     await expect(changePassword(OLD_PW, NEW_PW)).resolves.toEqual({
       detail: 'Contraseña actualizada correctamente.',
     })
 
     expect(localStorage.getItem('tc_access')).toBe('access-1')
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(cookieJar).toBe('refresh-1')
     expect((await fetchWithAuth('/api/v1/animals/')).status).toBe(200)
     expect(hrefSetter).not.toHaveBeenCalled()
   })
 
   it('changes nothing when the server refuses the change', async () => {
     mockFetch(sessionServer().handler)
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     await expect(changePassword('otra', NEW_PW)).rejects.toBeInstanceOf(AuthError)
 
     expect(localStorage.getItem('tc_access')).toBe('access-1')
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(cookieJar).toBe('refresh-1')
     expect(hrefSetter).not.toHaveBeenCalled()
   })
 
@@ -174,7 +198,7 @@ describe('the device that changes the password stays signed in', () => {
       }
       return server.handler(url, init)
     })
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     const slow = fetchWithAuth('/api/v1/slow/')
     await changePassword(OLD_PW, NEW_PW)
@@ -207,7 +231,7 @@ describe('the device that changes the password stays signed in', () => {
       }
       return res
     })
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     const change = changePassword(OLD_PW, NEW_PW)
     await changeApplied
@@ -215,13 +239,13 @@ describe('the device that changes the password stays signed in', () => {
 
     expect(meanwhile.status).toBe(401)
     expect(calls(isRefresh)).toHaveLength(1)
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(cookieJar).toBe('refresh-1')
     expect(hrefSetter).not.toHaveBeenCalled()
 
     deliver()
     await change
 
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-2')
+    expect(cookieJar).toBe('refresh-2')
     expect((await fetchWithAuth('/api/v1/animals/')).status).toBe(200)
     expect(hrefSetter).not.toHaveBeenCalled()
   })
@@ -229,7 +253,7 @@ describe('the device that changes the password stays signed in', () => {
   it('ends the session as usual once no change is in flight', async () => {
     const server = sessionServer()
     mockFetch(server.handler)
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
     await changePassword(OLD_PW, NEW_PW)
 
     server.closeEverySession()
@@ -247,14 +271,14 @@ describe('a password change is never queued, so no replay has a pair to store', 
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     )
-    saveTokens('access-1', 'refresh-1')
+    signIn('access-1', 'refresh-1')
 
     expect(isQueueable('/api/v1/auth/users/me/change-password/', 'POST')).toBe(false)
     await expect(changePassword(OLD_PW, NEW_PW)).rejects.toBeInstanceOf(OfflineError)
 
     expect(await fake.pending_actions.count()).toBe(0)
     expect(localStorage.getItem('tc_access')).toBe('access-1')
-    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(cookieJar).toBe('refresh-1')
     expect(hrefSetter).not.toHaveBeenCalled()
   })
 })
@@ -315,7 +339,7 @@ describe('a device whose session was closed from elsewhere', () => {
   beforeEach(async () => {
     open = accessFor('u-1', 2)
     await queueWork()
-    saveTokens(accessFor('u-1', 1), 'refresh-old')
+    signIn(accessFor('u-1', 1), 'refresh-old')
   })
 
   it('goes to the login screen and keeps every change that was not synced', async () => {
@@ -366,7 +390,7 @@ describe('a device whose session was closed from elsewhere', () => {
 
     // The login screen asks before wiping only when ANOTHER account comes in.
     expect(await foreignPendingCount(ownerFromToken(open))).toBe(0)
-    saveTokens(open, 'refresh-new')
+    signIn(open, 'refresh-new')
     const result = await syncAll(fetchWithAuth, { sendAction: fetchLive })
 
     expect(result).toMatchObject({

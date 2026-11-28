@@ -139,11 +139,9 @@ describe('SummaryTab títulos según el filtro de tiempo', () => {
     expect(screen.getAllByText('Gastos de este mes').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Resultado de este mes')).toBeInTheDocument()
     expect(screen.getByText('Ingresos por producto de este mes')).toBeInTheDocument()
+    expect(screen.getByText('Valor actual de tu finca')).toBeInTheDocument()
     expect(
-      screen.getByText('Desglose del resultado y valor actual de la finca'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Estos cálculos no se ven afectados por los filtros de tiempo.'),
+      screen.getByText('Este cálculo no se ve afectado por los filtros de tiempo.'),
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Período del resumen' }))

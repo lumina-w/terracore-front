@@ -1,4 +1,6 @@
 import React from 'react'
+import { Icon } from '@/components/ui/icon'
+import { Popover, PopoverOption } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 export type ChipProps = {
@@ -28,7 +30,7 @@ export function Chip({ active, count, children, className, type = 'button', ...p
         <span
           className={cn(
             'flex h-5 shrink-0 items-center rounded-pill px-1.5 text-2xs font-semibold tabular-nums',
-            active ? 'bg-white/16 text-white' : 'bg-muted text-muted-foreground',
+            active ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground',
           )}
         >
           {count}
@@ -38,14 +40,19 @@ export function Chip({ active, count, children, className, type = 'button', ...p
   )
 }
 
-/** A group of filter `Chip`s with a mandatory leading "Todos" chip. */
+/**
+ * A filter dropdown. The API deliberately keeps the former `ChipGroup` shape,
+ * so list modules share one compact filter control instead of each rendering a
+ * long row of options. `label` is the header of the column it filters (the one
+ * drawn as a chip in that view), and the list opens on `all` (Todos).
+ */
 export function ChipGroup({
   label,
   all,
   className,
   children,
 }: {
-  label?: string
+  label: string
   all: {
     active: boolean
     count?: number | string
@@ -56,21 +63,59 @@ export function ChipGroup({
   className?: string
   children: React.ReactNode
 }) {
+  const [open, setOpen] = React.useState(false)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const options = React.Children.toArray(children).filter(
+    (child): child is React.ReactElement<ChipProps> => React.isValidElement<ChipProps>(child),
+  )
+  const selectedCount = options.filter((option) => option.props.active).length
+
   return (
-    <div
-      role={label ? 'group' : undefined}
-      aria-label={label}
-      className={cn('flex flex-wrap items-center gap-1.5', className)}
-    >
-      <Chip
-        active={all.active}
-        count={all.count}
-        onClick={all.onClick}
-        className={cn('shrink-0 max-md:h-9', all.className)}
+    <div className={cn('relative inline-flex', className)}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          'inline-flex min-h-8 items-center gap-2 rounded-pill border border-border bg-white px-3 py-1 text-sm leading-snug font-medium text-foreground cursor-pointer',
+          'enabled:hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+          open && 'border-primary ring-[3px] ring-ring',
+        )}
       >
-        {all.label ?? 'Todos'}
-      </Chip>
-      {children}
+        <Icon name="filter" size={14} />
+        {label}
+        {selectedCount > 0 && (
+          <span className="rounded-pill bg-primary px-1.5 text-2xs font-semibold text-white">
+            {selectedCount}
+          </span>
+        )}
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
+      </button>
+      <Popover
+        open={open}
+        anchor={triggerRef}
+        onClose={() => setOpen(false)}
+        minWidth={220}
+        role="listbox"
+        ariaLabel={label}
+      >
+        <PopoverOption selected={all.active} sub={all.count} onSelect={all.onClick}>
+          {all.label ?? 'Todos'}
+        </PopoverOption>
+        {options.map((option, index) => (
+          <PopoverOption
+            key={option.key ?? index}
+            selected={option.props.active}
+            sub={option.props.count}
+            onSelect={() => option.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>)}
+          >
+            {option.props.children}
+          </PopoverOption>
+        ))}
+      </Popover>
     </div>
   )
 }

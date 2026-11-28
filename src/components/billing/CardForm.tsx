@@ -344,11 +344,11 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         )}
         <SaveButton type="submit" loading={loadingStep !== null} disabled={!canSave}>
           {loadingStep === 'documents'
-            ? 'Actualizando documentos...'
+            ? 'Actualizando documentos…'
             : loadingStep === 'wompi'
-              ? 'Verificando tarjeta...'
+              ? 'Verificando tarjeta…'
               : loadingStep === 'backend'
-                ? 'Guardando...'
+                ? 'Guardando…'
                 : 'Guardar cambios'}
         </SaveButton>
       </div>

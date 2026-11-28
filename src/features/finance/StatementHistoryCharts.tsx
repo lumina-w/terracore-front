@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtMoneyShort, fmtPeriod } from './format'
+import { fmtMoney, fmtMoneyShort, fmtPeriod, fmtMoneyCompact } from './format'
 import type { Statement } from './types'
 
 const RESULT_SERIES = [
@@ -85,7 +85,7 @@ export function StatementHistoryCharts({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title="Evolución de resultados"
         subtitle="Ingresos, gastos y utilidad neta de los períodos registrados."
@@ -107,13 +107,15 @@ export function StatementHistoryCharts({
         <ChartFilterBar select={statementFilter}>{null}</ChartFilterBar>
         {expenseSlices.length ? (
           <DonutChart
-            total={fmtMoney(selected.expensesTotal)}
+            size="large"
+            total={fmtMoneyCompact(selected.expensesTotal)}
             totalLabel="gastos"
-            formatValue={fmtMoney}
+            formatValue={fmtMoneyCompact}
+            formatCenter={fmtMoneyCompact}
             slices={expenseSlices.map((item, index) => ({
               ...item,
               color: chartColor(index),
-              detail: fmtMoney(item.value),
+              detail: fmtMoneyCompact(item.value),
             }))}
           />
         ) : (

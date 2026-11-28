@@ -3,7 +3,7 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO } from './format'
+import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
 import {
   filterByDateRange,
   inPeriodPhrase,
@@ -70,7 +70,7 @@ export function LossesCharts({
   const total = visibleLosses.reduce((sum, loss) => sum + loss.estimatedValue, 0)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title={`Pérdidas ${suffix}`}
         subtitle={`Valor estimado de las pérdidas registradas ${inPeriod}.`}
@@ -91,9 +91,11 @@ export function LossesCharts({
         subtitle={`Participación, valor estimado y número de registros ${inPeriod}.`}
       >
         <DonutChart
-          total={fmtMoney(total)}
+          size="large"
+          total={fmtMoneyCompact(total)}
           totalLabel="pérdidas"
-          formatValue={fmtMoney}
+          formatValue={fmtMoneyCompact}
+          formatCenter={fmtMoneyCompact}
           emptyIcon="trending-down"
           emptyTitle={`Sin pérdidas ${inPeriod}`}
           emptyDescription="Aquí verás la participación y el valor estimado por causa."
@@ -101,7 +103,7 @@ export function LossesCharts({
             name: CAUSE_LABELS[cause],
             value: item.total,
             color: chartColor(index),
-            detail: `${fmtMoney(item.total)} · ${item.count} registro${item.count === 1 ? '' : 's'}`,
+            detail: `${fmtMoneyCompact(item.total)} · ${item.count} registro${item.count === 1 ? '' : 's'}`,
           }))}
         />
       </SectionCard>

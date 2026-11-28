@@ -3,7 +3,7 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtNumber, todayISO } from './format'
+import { fmtMoney, fmtNumber, todayISO, fmtMoneyCompact } from './format'
 import type { Payment, Sale } from './moneyTypes'
 import {
   filterByDateRange,
@@ -101,7 +101,7 @@ export function SalesCharts({
   const totalSold = visibleSales.reduce((total, sale) => total + sale.total, 0)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title={`Ventas y cobros ${suffix}`}
         subtitle={`Compara lo vendido con el dinero recibido ${inPeriod}.`}
@@ -123,9 +123,11 @@ export function SalesCharts({
         subtitle={`Participación, valor vendido y cantidad registrada ${inPeriod}.`}
       >
         <DonutChart
-          total={fmtMoney(totalSold)}
+          size="large"
+          total={fmtMoneyCompact(totalSold)}
           totalLabel="vendido"
-          formatValue={fmtMoney}
+          formatValue={fmtMoneyCompact}
+          formatCenter={fmtMoneyCompact}
           emptyIcon="hand-coins"
           emptyTitle={`Sin ventas ${inPeriod}`}
           emptyDescription="Aquí verás la participación, valor y cantidad vendida por producto."
@@ -133,7 +135,7 @@ export function SalesCharts({
             name,
             value: product.total,
             color: chartColor(index),
-            detail: `${fmtMoney(product.total)} · ${product.count} venta${product.count === 1 ? '' : 's'} · ${quantityDetail(product.quantities)}`,
+            detail: `${fmtMoneyCompact(product.total)} · ${product.count} venta${product.count === 1 ? '' : 's'} · ${quantityDetail(product.quantities)}`,
           }))}
         />
       </SectionCard>

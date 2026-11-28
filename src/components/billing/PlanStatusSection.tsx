@@ -1,8 +1,18 @@
 import { Icon } from '@/components/ui/icon'
+import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/molecules/section-card'
+import { InfoCard } from '@/components/molecules/info-card'
 import { useRole } from '@/hooks/useRole'
 import { fmtLongDate } from '@/lib/dates'
-import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS, upgradeOffer, type PlanLimit } from '@/lib/plan'
+import {
+  PLAN_DISPLAY_NAME,
+  PLAN_HIGHLIGHTS,
+  PROFESSIONAL_WAITLIST_URL,
+  isPlanWaitlisted,
+  nextPlanOf,
+  upgradeOffer,
+  type PlanLimit,
+} from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { PLAN_COLOR, STATUS_COLOR, STATUS_LABEL } from '@/features/billing/labels'
 import {
@@ -148,6 +158,9 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
   const term = planTerm(status)
   const ended = term.kind === 'ended' || (term.kind === 'trial' && term.expired)
   const next = suggestedPlan(plan)
+  const nextPlan = nextPlanOf(plan)
+  const waitlisted = isPlanWaitlisted(nextPlan)
+  const offeredPlan = next ?? (waitlisted ? nextPlan?.toLowerCase() : null)
   const users = status.limits?.users
   const facilities = status.limits?.facilities
 
@@ -175,25 +188,24 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
         </div>
 
         {(users || facilities) && (
-          <div className="grid gap-3 sm:grid-cols-2" aria-label="Uso del plan">
+          <div className="grid items-start gap-3 sm:grid-cols-2" aria-label="Uso del plan">
             {users && <UsageTile icon="users" label="Usuarios" usage={users} />}
             {facilities && <UsageTile icon="warehouse" label="Sedes" usage={facilities} />}
           </div>
         )}
 
         {groups && (
-          <div className="flex flex-col gap-3">
-            <h4 className="m-0 text-sm font-semibold text-foreground">Tu plan {name} incluye</h4>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <InfoCard title={`Tu plan ${name} incluye`} size="md">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               {groups.map((group) => (
                 <div key={group.title} className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  <span className="text-xs font-semibold uppercase tracking-[0.06em] text-info-foreground">
                     {group.title}
                   </span>
                   <ul className="m-0 flex list-none flex-col gap-1 p-0">
                     {group.items.map((item) => (
-                      <li key={item} className="flex items-start gap-1.5 text-sm text-foreground">
-                        <Icon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
+                      <li key={item} className="flex items-start gap-1.5 text-sm">
+                        <Icon name="check" size={14} className="mt-0.5 shrink-0" />
                         {item}
                       </li>
                     ))}
@@ -201,7 +213,7 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
                 </div>
               ))}
             </div>
-          </div>
+          </InfoCard>
         )}
 
         <div className="flex flex-col gap-1.5 rounded-lg bg-muted px-4 py-3">
@@ -219,26 +231,30 @@ export function PlanStatusSection({ status }: { status: BillingStatus }) {
           </ul>
         </div>
 
-        {isAdmin && next && (
+        {isAdmin && offeredPlan && (
           <div className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3">
             <p className="m-0 flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Icon name="sparkles" size={15} className="text-accent" />
-              Mejora al plan {displayName(next)}
+              {waitlisted
+                ? `Profesional estará disponible pronto`
+                : `Mejora al plan ${displayName(offeredPlan)}`}
             </p>
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-sm text-muted-foreground">
-              {PLAN_HIGHLIGHTS[next].map((item) => (
+              {PLAN_HIGHLIGHTS[offeredPlan].map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <a
-              href={PRICING_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-accent underline underline-offset-2 hover:no-underline"
+            <Button
+              variant="tertiary"
+              size="sm"
+              href={waitlisted ? PROFESSIONAL_WAITLIST_URL : PRICING_URL}
+              iconLeft={<Icon name="external-link" size={13} />}
+              className="w-fit"
             >
-              Conocer el plan {displayName(next)}
-              <Icon name="external-link" size={13} />
-            </a>
+              {waitlisted
+                ? 'Unirme a la lista de espera'
+                : `Conocer el plan ${displayName(offeredPlan)}`}
+            </Button>
           </div>
         )}
       </div>

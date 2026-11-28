@@ -97,6 +97,7 @@ export function AnimalDonut({
         key={`${slicedBy}|${activeType ?? ''}`}
         total={shown.length}
         totalLabel="animales"
+        size="dashboard"
         slices={data.map((d) => {
           const url = sliceUrl(d.name)
           return {

@@ -1,8 +1,5 @@
 import type { ColFilterVal, FilterKind, RangeFilter } from './SortableTh'
 
-/** A `list` filter with more than 10 options (>= 11) gets a search box. */
-export const LIST_SEARCH_FROM = 11
-
 export function emptyFilterValue(kind: FilterKind): ColFilterVal {
   if (kind === 'text' || kind === 'digits') return ''
   if (kind === 'list') return []

@@ -11,6 +11,7 @@ const badgeVariants = cva(
         warning: 'bg-warning-100 border-warning-300 text-warning-foreground',
         error: 'bg-destructive-100 border-destructive-300 text-destructive-900',
         info: 'bg-info-100 border-info-300 text-info-foreground',
+        pending: 'bg-pending-100 border-pending-300 text-pending-foreground',
         neutral: 'bg-muted border-border text-muted-foreground',
         brand: 'bg-primary-50 border-primary-100 text-primary',
       },
@@ -24,23 +25,37 @@ const dotColor: Record<NonNullable<VariantProps<typeof badgeVariants>['tone']>, 
   warning: 'bg-warning-dot',
   error: 'bg-destructive',
   info: 'bg-info',
+  pending: 'bg-pending',
   neutral: 'bg-border-strong',
   brand: 'bg-primary',
 }
 
 export type BadgeProps = {
   dot?: boolean
+  /**
+   * The colour classes of a category (a crop or animal type, a production branch), for a
+   * chip that carries the colour of its type instead of a status tone. The dot takes the
+   * text colour.
+   */
+  tint?: string
   children: React.ReactNode
   className?: string
 } & VariantProps<typeof badgeVariants>
 
-export function Badge({ tone = 'neutral', dot = true, children, className }: BadgeProps) {
+export function Badge({ tone = 'neutral', dot = true, tint, children, className }: BadgeProps) {
   return (
-    <span className={cn(badgeVariants({ tone }), !dot && 'pl-2.5', className)}>
+    <span
+      className={cn(
+        badgeVariants({ tone }),
+        tint && ['border-transparent', tint],
+        !dot && 'pl-2.5',
+        className,
+      )}
+    >
       {dot && (
         <span
           aria-hidden="true"
-          className={cn('size-1.5 rounded-pill', dotColor[tone ?? 'neutral'])}
+          className={cn('size-1.5 rounded-pill', tint ? 'bg-current' : dotColor[tone ?? 'neutral'])}
         />
       )}
       {children}

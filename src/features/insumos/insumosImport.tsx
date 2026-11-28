@@ -82,32 +82,32 @@ export function parseInsumosCsv(
   if (rows.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
 
   const hdr = rows[0]
-  const cId = headerIndex(hdr, 'ID')
-  const cNom = headerIndex(hdr, 'Nombre')
-  const cCat = headerIndex(hdr, 'Tipo', 'Categoria')
-  const cCant = headerIndex(hdr, 'Cantidad')
+  const cId = headerIndex(hdr, 'Identificador único', 'ID')
+  const cNom = headerIndex(hdr, 'Nombre del insumo', 'Nombre')
+  const cCat = headerIndex(hdr, 'Tipo de insumo', 'Tipo', 'Categoria')
+  const cCant = headerIndex(hdr, 'Cantidad en stock', 'Cantidad')
   const cUni = headerIndex(hdr, 'Unidad')
   const cCont = headerIndex(hdr, 'Contenido por unidad')
   const cContUni = headerIndex(hdr, 'Unidad del contenido')
-  const cMin = headerIndex(hdr, 'Mínimo', 'Minimo')
+  const cMin = headerIndex(hdr, 'Stock mínimo', 'Mínimo', 'Minimo')
   const cProv = headerIndex(hdr, 'Proveedor')
-  const cFecha = headerIndex(hdr, 'Última compra', 'UltimaCompra')
-  const cCosto = headerIndex(hdr, 'Costo unit.', 'CostoUnitario')
-  const cCreatedAt = headerIndex(hdr, 'Fecha creación')
-  const cNota = headerIndex(hdr, 'Notas', 'Nota')
+  const cFecha = headerIndex(hdr, 'Fecha de la última compra', 'Última compra', 'UltimaCompra')
+  const cCosto = headerIndex(hdr, 'Costo unitario', 'Costo unit.', 'CostoUnitario')
+  const cCreatedAt = headerIndex(hdr, 'Fecha de creación', 'Fecha creación')
+  const cNota = headerIndex(hdr, 'Notas del insumo', 'Notas', 'Nota')
   const cSede = headerIndex(hdr, 'Sede')
-  const cStock = headerIndex(hdr, 'Stock')
+  const cStock = headerIndex(hdr, 'Nivel de stock', 'Stock')
   const cUbi = headerIndex(hdr, 'Ubicación')
 
   const errors: string[] = []
-  if (cId < 0) errors.push("Falta columna 'ID'.")
-  if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-  if (cCat < 0) errors.push("Falta columna 'Tipo'.")
-  if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
+  if (cId < 0) errors.push("Falta columna 'Identificador único'.")
+  if (cNom < 0) errors.push("Falta columna 'Nombre del insumo'.")
+  if (cCat < 0) errors.push("Falta columna 'Tipo de insumo'.")
+  if (cCant < 0) errors.push("Falta columna 'Cantidad en stock'.")
   if (cUni < 0) errors.push("Falta columna 'Unidad'.")
-  if (cMin < 0) errors.push("Falta columna 'Mínimo'.")
+  if (cMin < 0) errors.push("Falta columna 'Stock mínimo'.")
   if (cUbi < 0) errors.push("Falta columna 'Ubicación'.")
-  if (cCosto < 0) errors.push("Falta columna 'Costo unit.'.")
+  if (cCosto < 0) errors.push("Falta columna 'Costo unitario'.")
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
   const categorias = INSUMO_CATEGORIAS as readonly string[]
@@ -150,7 +150,7 @@ export function parseInsumosCsv(
     const supplier =
       proveedor && suppliers ? supplierByKey.get(insumoNameKey(proveedor)) : proveedor
     const rowFacility = sede.id ?? (sedeRaw ? '' : fallbackFacility)
-    const costo = parseMoneyCell(rawCosto, 'Costo unit.')
+    const costo = parseMoneyCell(rawCosto, 'Costo unitario')
 
     const rowErrors: string[] = []
     const expectedPrefix = INSUMO_TIPO_PREFIX[categoria as keyof typeof INSUMO_TIPO_PREFIX]
@@ -161,12 +161,14 @@ export function parseInsumosCsv(
       seen,
     })
     if (idError) rowErrors.push(idError)
-    if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
+    if (!nombre) rowErrors.push('Columna Nombre del insumo: vacío, requerido')
     else if (nombre.length > INSUMO_NAME_MAX)
-      rowErrors.push(`Columna Nombre: máximo ${INSUMO_NAME_MAX} caracteres (${nombre.length})`)
+      rowErrors.push(
+        `Columna Nombre del insumo: máximo ${INSUMO_NAME_MAX} caracteres (${nombre.length})`,
+      )
     else if (takenNames.has(nameKey(rowFacility, nombre)))
       rowErrors.push(
-        `Columna Nombre: "${nombre}" ya existe en esa sede, en el sistema o en una fila anterior del archivo`,
+        `Columna Nombre del insumo: "${nombre}" ya existe en esa sede, en el sistema o en una fila anterior del archivo`,
       )
     if (proveedor && suppliers && !supplier)
       rowErrors.push(
@@ -178,15 +180,15 @@ export function parseInsumosCsv(
       rowErrors.push(
         `Columna Proveedor: máximo ${INSUMO_SUPPLIER_MAX} caracteres (${proveedor.length})`,
       )
-    if (!categoria) rowErrors.push('Columna Tipo: vacío, requerido')
+    if (!categoria) rowErrors.push('Columna Tipo de insumo: vacío, requerido')
     else if (!categorias.includes(categoria))
       rowErrors.push(
-        `Columna Tipo: "${categoria}" no reconocido: esperado: ${categorias.join(', ')}`,
+        `Columna Tipo de insumo: "${categoria}" no reconocido: esperado: ${categorias.join(', ')}`,
       )
-    if (!rawCant) rowErrors.push('Columna Cantidad: vacío, requerido')
+    if (!rawCant) rowErrors.push('Columna Cantidad en stock: vacío, requerido')
     else if (cantidad === null)
       rowErrors.push(
-        `Columna Cantidad: "${rawCant}" no es válido. Número con coma para hasta 3 decimales, como 1250,5`,
+        `Columna Cantidad en stock: "${rawCant}" no es válido. Número con coma para hasta 3 decimales, como 1250,5`,
       )
     if (!rawUni) rowErrors.push('Columna Unidad: vacío, requerido')
     else if (!unidad)
@@ -209,21 +211,21 @@ export function parseInsumosCsv(
       rowErrors.push(
         'Columnas Contenido por unidad y Unidad del contenido: van juntas, llena las dos o deja las dos vacías',
       )
-    if (!rawMin) rowErrors.push('Columna Mínimo: vacío, requerido')
+    if (!rawMin) rowErrors.push('Columna Nivel de stock mínimo: vacío, requerido')
     else if (minimo === null)
       rowErrors.push(
-        `Columna Mínimo: "${rawMin}" no es válido. Número con coma para hasta 3 decimales, como 500`,
+        `Columna Nivel de stock mínimo: "${rawMin}" no es válido. Número con coma para hasta 3 decimales, como 500`,
       )
     const locationError = checkLocationCell(ubicacion)
     if (locationError) rowErrors.push(locationError)
     if (ultimaCompra && !isRealDate(ultimaCompra))
-      rowErrors.push(`Columna Última compra: "${ultimaCompra}" debe ser YYYY-MM-DD`)
+      rowErrors.push(`Columna Fecha de la última compra: "${ultimaCompra}" debe ser YYYY-MM-DD`)
     else if (ultimaCompra > today)
       rowErrors.push(
-        `Columna Última compra: "${ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
+        `Columna Fecha de la última compra: "${ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
       )
     if ('error' in costo) rowErrors.push(costo.error)
-    const notesError = checkNotesCell(nota, INSUMO_NOTES_MAX)
+    const notesError = checkNotesCell(nota, INSUMO_NOTES_MAX, 'Notas del insumo')
     if (notesError) rowErrors.push(notesError)
     if (sede.error) rowErrors.push(sede.error)
 

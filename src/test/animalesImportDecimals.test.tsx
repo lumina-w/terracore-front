@@ -79,6 +79,10 @@ import { buildXlsx, type Cell } from './xlsxFixture'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
 import { openImportExport } from './importExportMenu'
 
+// Parsing a workbook is far slower than a CSV; on a loaded CI runner it outlasts
+// findBy's default one-second wait.
+const XLSX_PARSE_TIMEOUT = 10_000
+
 const fake = db as unknown as FakeDb
 const noop = vi.fn()
 
@@ -94,10 +98,10 @@ const HEADER = [
   'Ubicación',
   'Sede',
   'Salud',
-  'Nacimiento',
+  'Fecha de nacimiento',
   'Madre',
-  'Precio adq.',
-  'Fecha adq.',
+  'Precio de adquisición',
+  'Fecha de adquisición',
   'Notas',
 ]
 
@@ -146,7 +150,7 @@ async function upload(file: File) {
     </MemoryRouter>,
   )
   await openImportExport()
-  await userEvent.click(await screen.findByText('Importar CSV o Excel'))
+  await userEvent.click(await screen.findByText('Importar CSV'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   await userEvent.upload(input, file)
 }
@@ -170,6 +174,7 @@ beforeEach(() => {
   resetFakeDb(fake)
   vi.mocked(useAnimales).mockReturnValue({
     animals: [],
+    allAnimals: [],
     total: 0,
     loading: false,
     error: null,
@@ -357,9 +362,8 @@ describe('Animales import from an Excel workbook', () => {
       expect(
         await screen.findByText(
           `Columna Peso: "${bad}" debe ser un número con máximo 2 decimales`,
-          {
-            exact: false,
-          },
+          { exact: false },
+          { timeout: XLSX_PARSE_TIMEOUT },
         ),
       ).toBeInTheDocument()
     }

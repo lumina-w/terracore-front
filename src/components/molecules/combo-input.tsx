@@ -14,12 +14,14 @@ export function ComboInput({
   onChange,
   placeholder,
   id,
+  invalid,
 }: {
   value: string
   options: string[]
   onChange: (v: string) => void
   placeholder?: string
   id?: string
+  invalid?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -33,9 +35,12 @@ export function ComboInput({
     <div ref={wrapRef} className="relative" data-combo-wrap="">
       <input
         id={id}
+        aria-invalid={invalid || undefined}
         className={cn(
           'w-full h-10 px-3 pr-9 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           FIELD_MOBILE,
         )}
         value={value}

@@ -159,7 +159,7 @@ describe('locations of each facility on /sedes', () => {
     expect(order).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Cambiar sede'])
 
     await user.click(dialog.getByRole('button', { name: /Editar/ }))
-    const input = screen.getByLabelText(/Nombre/)
+    const input = within(screen.getByRole('dialog')).getByLabelText(/Nombre/)
     await user.clear(input)
     await user.type(input, 'Potrero Alto')
     await user.click(screen.getByRole('button', { name: /Guardar cambios/ }))

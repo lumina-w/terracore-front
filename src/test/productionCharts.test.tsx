@@ -38,7 +38,10 @@ describe('production charts', () => {
   it('formats month variation strictly with numbers and percentage symbol', () => {
     render(
       <MonthComparisonTable
-        rows={[{ producto: 'Leche', unidad: 'L', actual: 10, anterior: 0, delta: 100 }]}
+        rows={[
+          { producto: 'Leche', unidad: 'L', actual: 10, anterior: 0, delta: 100 },
+          { producto: 'Huevos', unidad: 'u', actual: 5, anterior: 10, delta: -50 },
+        ]}
         current="noviembre"
         previous="octubre"
       />,
@@ -47,5 +50,18 @@ describe('production charts', () => {
       screen.getByRole('columnheader', { name: 'Variación vs. mes anterior' }),
     ).toBeInTheDocument()
     expect(screen.getByText('+100%')).toBeInTheDocument()
+    expect(screen.getByText('-50%')).toBeInTheDocument()
+    expect(screen.getByText('10 L').closest('td')).toHaveClass(
+      'font-bold',
+      'text-success-foreground',
+    )
+    expect(screen.getByText('5 u').closest('td')).toHaveClass('font-bold', 'text-accent')
+    const chart = screen.getByRole('region', {
+      name: 'Gráfico de comparación con el mes anterior',
+    })
+    const table = screen.getByRole('table')
+    expect(chart.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Octubre')).toBeInTheDocument()
+    expect(screen.getByText('Noviembre')).toBeInTheDocument()
   })
 })

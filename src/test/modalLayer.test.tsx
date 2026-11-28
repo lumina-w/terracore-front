@@ -28,7 +28,11 @@ describe('ModalLayer', () => {
         <div>card</div>
       </ModalLayer>,
     )
-    expect(document.querySelector('[data-modal-layer]')).toHaveClass('tc-modal-layer')
+    expect(document.querySelector('[data-modal-layer]')).toHaveClass(
+      'tc-modal-layer',
+      'bg-primary-900/40',
+      'backdrop-blur-[2px]',
+    )
     // The app-wide motion of floating layers (`lib/motion.ts`) must leave it alone:
     // animating it there too closed every modal twice, a flicker.
     expect(document.querySelector('[data-modal-layer]')).toHaveAttribute('data-tc-static')

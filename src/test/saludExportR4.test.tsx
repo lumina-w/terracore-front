@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -125,6 +125,7 @@ beforeEach(() => {
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
+    team: [],
     vetsLoaded: true,
     loading: false,
     error: null,
@@ -189,7 +190,11 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
     await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
-    expect(screen.getByText(/Salud animal/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('dialog', { name: 'Solicitud de exportación' })).getByText(
+        /Salud animal/,
+      ),
+    ).toBeInTheDocument()
     expect(requestExport).not.toHaveBeenCalled()
     expect(approveExport).not.toHaveBeenCalled()
   })
@@ -201,6 +206,11 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
     await userEvent.click(screen.getByText('Exportar CSV'))
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Confirmar exportación' })).getByText(
+        'Exportar CSV',
+      ),
+    )
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
     await screen.findByText(/1 registro exportado a CSV/)
     expect(requestExport).not.toHaveBeenCalled()
@@ -264,8 +274,8 @@ describe('vacunasToCSV', () => {
 
   it('exports the system creation date and leaves notes as the final editable column', () => {
     const cells = vacunasToCSV([RECORD], animals, vets).split('\n')[1].split(',')
-    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha creación')]).toBe('2026-01-20')
-    expect(VAC_EXPORT_HEADERS.indexOf('Notas')).toBe(VAC_EXPORT_HEADERS.length - 2)
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Fecha de creación')]).toBe('2026-01-20')
+    expect(VAC_EXPORT_HEADERS.indexOf('Notas del evento')).toBe(VAC_EXPORT_HEADERS.length - 2)
   })
 
   it('falls back to the raw id when the animal or vet is unknown', () => {
@@ -278,7 +288,7 @@ describe('vacunasToCSV', () => {
   it('leaves a legacy pendiente result empty, a value the import does not take', () => {
     const csv = vacunasToCSV([{ ...RECORD, resultado: 'pendiente' }], animals, vets)
     const cells = csv.split('\n')[1].split(',')
-    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado')]).toBe('')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado del tratamiento')]).toBe('')
   })
 })
 

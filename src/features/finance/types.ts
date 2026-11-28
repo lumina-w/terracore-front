@@ -29,10 +29,14 @@ export interface FinanceSummary {
   period_start: string
   period_end: string
   plan_level: FinancePlanLevel
-  /** Production sales plus animal sales of the month. */
+  /** All sales recorded in the month: production lots, animals, supplies and tools. */
   ingresos_mes: number
   ingresos_produccion?: number
+  ingresos_lotes_pecuarios?: number
+  ingresos_lotes_agricolas?: number
   ingresos_animales?: number
+  ingresos_insumos?: number
+  ingresos_herramientas?: number
   ingresos_detalle: Record<string, number>
   gastos_salud_mes: number
   utilidad_estimada: number
@@ -301,6 +305,8 @@ export interface BackendLossRecord {
   cause: LossCause
   facility: string | null
   description: string
+  /** Missing on a record saved by a backend from before the field. */
+  notes?: string
   estimated_value: string
   occurred_at: string
   animal: string | null
@@ -319,6 +325,7 @@ export interface LossRecord {
   /** null means the record is unassigned: it only shows in the consolidated view. */
   facility: string | null
   description: string
+  notes: string
   estimatedValue: number
   occurredAt: string
   animal: string | null
@@ -390,6 +397,6 @@ export interface CropProfitabilityResponse {
   facility: string | null
   count: number
   results: CropProfitabilityRow[]
-  /** Plain-Spanish text per figure. */
-  calculo?: Record<string, string>
+  /** Plain-Spanish explanation of the figures (string from API, or per-figure map offline). */
+  calculo?: string | Record<string, string>
 }

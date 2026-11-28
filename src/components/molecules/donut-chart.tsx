@@ -3,6 +3,8 @@ import { ChartLegend } from '@/components/molecules/chart-legend'
 import { DonutPlaceholder } from '@/components/molecules/chart-placeholders'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { capitalize, chartColor } from '@/lib/chartColors'
+import { cn } from '@/lib/utils'
+import { DonutSkeleton, useInitialSkeleton } from '@/components/ui/skeleton'
 
 export interface DonutChartSlice {
   name: string
@@ -17,13 +19,21 @@ export interface DonutChartSlice {
   selectLabel?: string
 }
 
-const SIZE = 168
-const C = SIZE / 2
-const R = 74
-const R2 = 52
+/**
+ * The ring geometry, in viewBox units. `large` scales the viewBox with the rendered
+ * width, so the ring grows while the text in the middle keeps its size.
+ */
+const GEOMETRY = {
+  default: { size: 168, ring: 'w-44 @lg:w-48' },
+  large: { size: 230, ring: 'w-60 max-w-full @lg:w-64' },
+  dashboard: { size: 168, ring: 'w-44 @lg:w-full' },
+} as const
 
-/** The ring of one slice, from `startA` to `endA` (radians). */
-function arc(startA: number, endA: number): string {
+/** The ring of one slice, from `startA` to `endA` (radians), in a viewBox of `size`. */
+function arc(startA: number, endA: number, size: number): string {
+  const C = size / 2
+  const R = (74 / 168) * size
+  const R2 = (52 / 168) * size
   // An SVG arc whose start and end points coincide draws nothing, so a single
   // slice of 100% is drawn as two half rings.
   if (endA - startA >= Math.PI * 2 - 1e-6) {
@@ -56,6 +66,7 @@ export function DonutChart({
   emptyIcon = 'pie-chart',
   emptyTitle = 'Sin datos en este período',
   emptyDescription = 'Cuando haya registros aparecerán aquí.',
+  size = 'default',
 }: {
   slices: DonutChartSlice[]
   total: ReactNode
@@ -67,8 +78,12 @@ export function DonutChart({
   emptyIcon?: string
   emptyTitle?: string
   emptyDescription?: string
+  /** `large`: a bigger ring with the same text size. `dashboard`: half of its card from @lg. */
+  size?: keyof typeof GEOMETRY
 }) {
+  const initialSkeleton = useInitialSkeleton()
   const [hoveredI, setHoveredI] = useState<number | null>(null)
+  if (initialSkeleton) return <DonutSkeleton />
   const hasData = slices.some((s) => s.value > 0)
   if (!hasData) {
     return (
@@ -81,6 +96,8 @@ export function DonutChart({
       />
     )
   }
+  const { size: SIZE, ring } = GEOMETRY[size]
+  const C = SIZE / 2
   const sum = slices.reduce((s, d) => s + d.value, 0) || 1
 
   // Running total before each slice, so each arc starts where the previous one ends.
@@ -93,7 +110,7 @@ export function DonutChart({
       const start = (before[i] / sum) * Math.PI * 2 - Math.PI / 2
       const end = ((before[i] + d.value) / sum) * Math.PI * 2 - Math.PI / 2
       if (end - start < 0.001) return null
-      return { i, midA: (start + end) / 2, path: arc(start, end) }
+      return { i, midA: (start + end) / 2, path: arc(start, end, SIZE) }
     })
     .filter((p): p is { i: number; midA: number; path: string } => p !== null)
 
@@ -110,8 +127,13 @@ export function DonutChart({
     // The ring follows the card's own width, not the screen's: in a narrow card the
     // legend goes under it with the whole width, in a wide one beside it.
     <div className="@container flex flex-1 flex-col">
-      <div className="flex flex-1 flex-col items-center gap-5 px-6 pt-1 pb-6 @lg:flex-row @lg:gap-6">
-        <div className="w-44 shrink-0 @lg:w-48">
+      <div
+        className={cn(
+          'flex flex-1 flex-col items-center gap-5 px-6 pt-1 pb-6 @lg:gap-6',
+          size === 'dashboard' ? '@lg:grid @lg:grid-cols-2' : '@lg:flex-row',
+        )}
+      >
+        <div className={cn('shrink-0', ring)}>
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-auto w-full">
             {paths.map(({ i, midA, path }) => (
               <path

@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
+import { TwoLines } from '@/components/shared/two-lines'
 import { colMinWidth } from '@/lib/tableWidths'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,8 +9,9 @@ import { NumberInput } from '@/components/ui/number-input'
 import { Popover } from '@/components/ui/popover'
 import { SearchField } from '@/components/molecules/search-field'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import { DatePickerInput } from './form-fields'
-import { emptyFilterValue, hasFilterValue, LIST_SEARCH_FROM } from './filterKinds'
+import { emptyFilterValue, hasFilterValue } from './filterKinds'
 
 export interface RangeFilter {
   min: string
@@ -21,14 +23,28 @@ export type ColFilterVal = string | string[] | RangeFilter | null
  * The column filter kinds, the one standard of every table and `FilterButton`:
  * - `text`: "Contiene", ignoring case and accents.
  * - `digits`: "Contiene", numbers only (phones, documents).
- * - `number`: Mínimo / Máximo (`format: 'money'` for COP amounts).
- * - `date`: Desde / Hasta over the calendar, capped by `maxDate`.
- * - `list`: checkboxes of the options, with a search box past `LIST_SEARCH_FROM`.
+ * - `number`: Mínimo / Máximo, with the unit of the column (`format`: `$`, `%`, kg, ha, h, años).
+ * - `date`: Desde / Hasta over the calendar, capped at today (Bogotá) unless `future` (Próxima
+ *   dosis); `maxDate` sets another cap.
+ * - `list`: a search box over the checkboxes of the options (`search: false` drops the box,
+ *   for short fixed lists).
  */
 export type FilterKind = 'text' | 'digits' | 'number' | 'date' | 'list'
 
-/** How a `number` filter reads its inputs: plain figures or money (2 decimals, `$`). */
-export type NumberFormat = 'plain' | 'money'
+/**
+ * The unit of a `number` filter, drawn in its Mínimo / Máximo inputs like the form field of the
+ * same figure: `money` (COP, 2 decimals, `$`), `percent` (%), `weight` (kg), `area` (ha),
+ * `hours` (h), `years` (años). `plain` is a count or a quantity whose unit changes per row.
+ */
+export type NumberFormat = 'plain' | 'money' | 'percent' | 'weight' | 'area' | 'hours' | 'years'
+
+const NUMBER_SUFFIX: Partial<Record<NumberFormat, string>> = {
+  percent: '%',
+  weight: 'kg',
+  area: 'ha',
+  hours: 'h',
+  years: 'años',
+}
 
 export interface FilterTab {
   key: string
@@ -46,14 +62,18 @@ export interface FilterPanelProps {
   optionLabels?: Record<string, string>
   /** Optional internal tabs for a `list` filter, each with its own options. */
   tabs?: FilterTab[]
+  /** Whether a `list` filter shows its search box; `false` for short fixed lists. */
+  search?: boolean
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   onClose: () => void
   /** Decimals a `number` filter accepts (0 = whole numbers); `money` forces 2. */
   rangeDecimals?: number
   format?: NumberFormat
-  /** Latest day a `date` filter accepts (YYYY-MM-DD), e.g. today for past events. */
+  /** Latest day a `date` filter accepts (YYYY-MM-DD); today by default. */
   maxDate?: string
+  /** A `date` filter over days still to come (Próxima dosis): no cap at today. */
+  future?: boolean
 }
 
 /** The body of a column filter: its control by kind plus Limpiar / Listo. */
@@ -63,13 +83,16 @@ export function FilterPanel({
   options = [],
   optionLabels,
   tabs,
+  search = true,
   value,
   onChange,
   onClose,
   rangeDecimals = 0,
   format = 'plain',
-  maxDate,
+  maxDate: maxDateProp,
+  future = false,
 }: FilterPanelProps) {
+  const maxDate = future ? undefined : (maxDateProp ?? todayInBogota())
   const [pending, setPending] = React.useState<ColFilterVal>(() => value ?? emptyFilterValue(kind))
   const [query, setQuery] = React.useState('')
   const [activeTab, setActiveTab] = React.useState<string>(() => tabs?.[0]?.key ?? '')
@@ -110,6 +133,7 @@ export function FilterPanel({
     const v = (pending as RangeFilter) || { min: '', max: '' }
     const money = format === 'money'
     const decimals = money ? 2 : rangeDecimals
+    const suffix = NUMBER_SUFFIX[format]
     content = (
       <>
         <p className={titleCls}>{colLabel}</p>
@@ -120,6 +144,7 @@ export function FilterPanel({
               className="h-8 py-1 text-sm"
               decimals={decimals}
               prefix={money ? '$' : undefined}
+              suffix={suffix}
               placeholder="Mín"
               aria-label={`${colLabel} mínimo`}
               value={v.min}
@@ -132,6 +157,7 @@ export function FilterPanel({
               className="h-8 py-1 text-sm"
               decimals={decimals}
               prefix={money ? '$' : undefined}
+              suffix={suffix}
               placeholder="Máx"
               aria-label={`${colLabel} máximo`}
               value={v.max}
@@ -216,7 +242,7 @@ export function FilterPanel({
             })}
           </div>
         )}
-        {activeOptions.length >= LIST_SEARCH_FROM && (
+        {search && (
           <SearchField
             autoFocus
             className="h-8"
@@ -304,6 +330,9 @@ export interface ThSortableProps {
   filterOpts?: string[]
   filterOptionLabels?: Record<string, string>
   filterTabs?: FilterTab[]
+  filterSearch?: boolean
+  /** A `date` filter over days still to come: no cap at today. */
+  filterFuture?: boolean
   filterValue: ColFilterVal
   onFilterChange: (col: string, v: ColFilterVal) => void
   openFilter: string | null
@@ -326,6 +355,8 @@ export function ThSortable({
   filterOpts,
   filterOptionLabels,
   filterTabs,
+  filterSearch,
+  filterFuture,
   filterValue,
   onFilterChange,
   openFilter,
@@ -346,23 +377,22 @@ export function ThSortable({
     <th
       className={cn(
         colMinWidth(label, { numeric, kind: filterKind }),
-        'bg-background border-b border-border',
-        numeric ? 'text-right' : 'text-left',
+        'bg-background border-b border-border text-left',
         className,
       )}
     >
-      <div className="relative inline-flex items-center gap-1 px-4 py-2.5">
+      <div className="relative inline-flex items-center gap-1 px-3 py-2.5">
         <button
           type="button"
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap',
+            'inline-flex items-center gap-1.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer',
             'transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
+          <TwoLines text={label} className="leading-tight" />
+          <span className="inline-flex shrink-0 flex-col text-[9px] leading-[1]">
             <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
             <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
           </span>
@@ -398,10 +428,12 @@ export function ThSortable({
                 options={filterOpts}
                 optionLabels={filterOptionLabels}
                 tabs={filterTabs}
+                search={filterSearch}
                 value={filterValue}
                 rangeDecimals={rangeDecimals}
                 format={numberFormat}
                 maxDate={maxDate}
+                future={filterFuture}
                 onChange={(v) => onFilterChange(col, v)}
                 onClose={close}
               />
@@ -423,9 +455,11 @@ export function FilterButton({
   options,
   optionLabels,
   tabs,
+  search,
   value,
   onChange,
   maxDate,
+  future,
   rangeDecimals,
   numberFormat,
   className,
@@ -435,9 +469,11 @@ export function FilterButton({
   options?: string[]
   optionLabels?: Record<string, string>
   tabs?: FilterTab[]
+  search?: boolean
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   maxDate?: string
+  future?: boolean
   rangeDecimals?: number
   numberFormat?: NumberFormat
   className?: string
@@ -475,8 +511,10 @@ export function FilterButton({
           options={options}
           optionLabels={optionLabels}
           tabs={tabs}
+          search={search}
           value={value}
           maxDate={maxDate}
+          future={future}
           rangeDecimals={rangeDecimals}
           format={numberFormat}
           onChange={onChange}
