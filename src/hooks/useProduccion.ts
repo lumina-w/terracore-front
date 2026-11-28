@@ -7,7 +7,7 @@ import { fromBackend as supplyFromBackend } from '@/features/insumos/insumosServ
 import type { BackendSupply, Insumo } from '@/features/insumos/types'
 import { useCropOptions } from './useCultivos'
 import { fetchWithAuth } from '@/services/auth'
-import { db } from '@/lib/db'
+import { db, type SyncModelKey } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
@@ -29,6 +29,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
+import { todayInBogota } from '@/lib/dates'
 
 export type CreateLoteResult = {
   /** Code the backend assigned; empty while the batch waits in the outbox. */
@@ -70,6 +71,41 @@ async function pullServerStock(): Promise<void> {
   } catch (e) {
     // The batch is saved all the same; the periodic sync brings the stock.
     console.warn('[TerraCore] pull after a batch write failed', e)
+  }
+}
+
+/**
+ * What a void takes with it on this device: the batch's sales, its linked
+ * expenses, their payments and its exits and adjustments. The server deletes
+ * the synced ones itself, so their rows go and any write of theirs still
+ * queued is dropped (it would only come back as a conflict); one created here
+ * and never sent is simply cancelled with its outbox entry.
+ */
+async function dropBatchDependents(batchId: string): Promise<void> {
+  const ids = (rows: { id?: unknown }[]) => new Set(rows.map((r) => String(r.id)))
+  const sales = ids(await db.sales.where('batch').equals(batchId).toArray())
+  const expenses = ids(await db.expenses.where('batch').equals(batchId).toArray())
+  const payments = ids(
+    await db.payments
+      .filter(
+        (p) =>
+          (p.sale != null && sales.has(String(p.sale))) ||
+          (p.expense != null && expenses.has(String(p.expense))),
+      )
+      .toArray(),
+  )
+  const movements = ids(await db.batch_movements.where('batch').equals(batchId).toArray())
+  const groups: [SyncModelKey, Set<string>][] = [
+    ['payments', payments],
+    ['sales', sales],
+    ['expenses', expenses],
+    ['batch_movements', movements],
+  ]
+  for (const [model, group] of groups) {
+    if (group.size === 0) continue
+    await db.outbox.filter((e) => e.model === model && group.has(e.record_id)).delete()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (db[model] as any).bulkDelete([...group])
   }
 }
 
@@ -272,28 +308,47 @@ export function useProduccion() {
   }
 
   /**
-   * Void a batch recorded by mistake. Online only: the server gives its
-   * supplies back and refuses it while it has sales or linked expenses, and
-   * that answer is what the producer needs to see.
+   * Void a batch recorded by mistake, online or not. The server deletes its
+   * sales and linked expenses (with their payments), gives its supplies back
+   * and drops its exits (`void_batch`, and the same through `/sync/` when the
+   * void arrives queued). This device does the same at once: the records go
+   * from Dexie, and the stock returns as a provisional effect while queued.
    */
   const voidBatch = async (l: LoteProd, reason: string) => {
-    if (!isOnline)
-      throw new Error('Anular un lote necesita conexión. Inténtalo cuando vuelvas a tener señal.')
-    const res = await fetchWithAuth(`/api/v1/production/batches/${l._uuid}/void/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
+    await assertFacilityAllows('production_batches', l._uuid, 'edit')
+    const before = (await db.production_batches.get(l._uuid)) as Record<string, unknown> | undefined
+    const toReturn = await batchDelta(before?.supplies_used, [])
+    await purgeEffects()
+    const voidedAt = todayInBogota()
+    const result = await offlineMutation({
+      model: 'production_batches',
+      operation: 'update',
+      record_id: l._uuid,
+      payload: {
+        id: l._uuid,
+        voided_at: voidedAt,
+        void_reason: reason,
+        status: 'anulado',
+        ...(l.id ? { batch_code: l.id } : {}),
+      },
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/production/batches/${l._uuid}/void/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        }),
+      isOnline,
     })
-    if (!res.ok) await throwApiError(res)
-    const server = (await res.json()) as Record<string, unknown>
-    await db.production_batches.update(l._uuid, {
-      status: server.status,
-      voided_at: server.voided_at,
-      void_reason: server.void_reason,
-      version: server.version,
-      _dirty: false,
-    } as never)
-    await pullServerStock()
+    // After the server took it or it was queued: a refusal leaves everything.
+    await dropBatchDependents(l._uuid)
+    if (!result.offline) {
+      await pullServerStock()
+      return
+    }
+    // A batch whose creation still waits is created already void and consumes
+    // nothing; one the server has gives back all its lines.
+    if (await refreshCreationEffect('production_batches', l._uuid, [])) return
+    await addUpdateEffect('production_batches', l._uuid, toReturn)
   }
 
   return {

@@ -94,10 +94,14 @@ describe('what is left of a batch', () => {
 })
 
 describe('animal age', () => {
-  it('reads in years, months or days', () => {
-    expect(animalAge('2023-05-01', '2026-05-02')).toBe('3 años')
-    expect(animalAge('2026-01-10', '2026-05-12')).toBe('4 meses')
-    expect(animalAge('2026-05-01', '2026-05-13')).toBe('12 días')
+  it('reads in years, months, weeks and days', () => {
+    expect(animalAge('2023-05-01', '2026-05-01')).toBe('3 años')
+    expect(animalAge('2023-05-01', '2026-05-02')).toBe('3 años, 1 día')
+    expect(animalAge('2026-01-10', '2026-05-12')).toBe('4 meses, 2 días')
+    expect(animalAge('2026-05-01', '2026-05-13')).toBe('1 semana, 5 días')
+    expect(animalAge('2026-05-13', '2026-05-13')).toBe('0 días')
+    expect(animalAge('2024-01-31', '2024-03-01')).toBe('1 mes, 1 día')
+    expect(animalAge('2023-02-10', '2026-05-25')).toBe('3 años, 3 meses, 2 semanas, 1 día')
     expect(animalAgeYears('2024-05-13', '2026-05-13')).toBe(2)
   })
 })

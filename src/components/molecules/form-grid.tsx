@@ -39,8 +39,11 @@ export function FormGrid({
   const items = flatten(children)
   const isWide = (el: React.ReactElement) => el.type === FormGridWide
   const spans = items.map(isWide)
+  let lastWide = -1
+  for (let i = 0; i < items.length; i++) if (spans[i]) lastWide = i
+  const trailingCount = items.length - 1 - lastWide
   const last = items.length - 1
-  if (items.length % 2 === 1 && last >= 0 && !isWide(items[last])) spans[last] = true
+  if (trailingCount % 2 === 1 && last >= 0 && !spans[last]) spans[last] = true
 
   return (
     // One column on a phone (two squeeze placeholders, labels and chip groups at

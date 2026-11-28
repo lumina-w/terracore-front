@@ -196,7 +196,7 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
             </div>
           ) : (
             <Button
-              variant="outline"
+              variant="danger"
               size="lg"
               data-tour="logout"
               iconLeft={<LogOut size={18} strokeWidth={1.75} aria-hidden />}

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { Popover } from '@/components/ui/popover'
 import { FilterButton, FilterPanel } from '@/components/shared/SortableTh'
-import { LIST_SEARCH_FROM } from '@/components/shared/filterKinds'
 import {
+  applyTableControls,
   col,
   columnSearchText,
   searchRows,
@@ -55,8 +55,69 @@ describe('Popover', () => {
 })
 
 describe('column filter kinds', () => {
-  it('gives a list filter a search box once it has many options', () => {
-    const options = Array.from({ length: LIST_SEARCH_FROM }, (_, i) => `Lote ${i + 1}`)
+  it('opens every list filter with a search box above its options', () => {
+    render(
+      <FilterPanel
+        colLabel="Sede"
+        kind="list"
+        options={['Norte', 'Sur']}
+        value={[]}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    )
+    const search = screen.getByLabelText('Buscar en Sede')
+    const first = screen.getByText('Norte')
+    expect(search.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'su' } })
+    expect(screen.getByText('Sur')).toBeInTheDocument()
+    expect(screen.queryByText('Norte')).not.toBeInTheDocument()
+  })
+
+  it('drops the search box of a list filter with search false', () => {
+    render(
+      <FilterPanel
+        colLabel="Sexo"
+        kind="list"
+        search={false}
+        options={['Macho', 'Hembra']}
+        value={[]}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.queryByLabelText('Buscar en Sexo')).not.toBeInTheDocument()
+    expect(screen.getByText('Macho')).toBeInTheDocument()
+    expect(screen.getByText('Hembra')).toBeInTheDocument()
+  })
+
+  it('passes search false from a column to its header and mobile filter', () => {
+    const rows = [{ sexo: 'Macho' }, { sexo: 'Hembra' }]
+    const columns = [
+      col<{ sexo: string }>({
+        key: 'sexo',
+        label: 'Sexo',
+        filter: 'list',
+        search: false,
+        value: (r) => r.sexo,
+      }),
+    ]
+    const { result } = renderHook(() => useTableControls(rows, columns))
+    render(
+      <MobileListFilters
+        columns={columns}
+        controls={result.current}
+        filters={['sexo']}
+        sorts={[]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar Sexo' }))
+    expect(screen.getByText('Macho')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Buscar en Sexo')).not.toBeInTheDocument()
+  })
+
+  it('narrows a long list filter by its search box', () => {
+    const options = Array.from({ length: 12 }, (_, i) => `Lote ${i + 1}`)
     render(
       <FilterPanel
         colLabel="Lote"
@@ -84,6 +145,62 @@ describe('column filter kinds', () => {
       />,
     )
     expect(screen.getAllByText('$')).toHaveLength(2)
+  })
+
+  it('caps a date filter at today unless the column is future', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-15T15:00:00Z'))
+    try {
+      const day = (n: string) =>
+        within(document.querySelector('[data-dp-drop]') as HTMLElement).getByText(n)
+      const { unmount } = render(
+        <FilterPanel
+          colLabel="Fecha"
+          kind="date"
+          value={null}
+          onChange={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Fecha desde' }))
+      expect(day('15')).toBeEnabled()
+      expect(day('16')).toBeDisabled()
+      unmount()
+      render(
+        <FilterPanel
+          colLabel="Próxima dosis"
+          kind="date"
+          future
+          value={null}
+          onChange={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Próxima dosis desde' }))
+      expect(day('16')).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('filters a timestamp by the Bogotá day it falls on', () => {
+    const rows = [{ at: '2026-03-16T02:00:00Z' }, { at: '2026-03-16T15:00:00Z' }]
+    const columns = [
+      col<{ at: string }>({
+        key: 'at',
+        label: 'Fecha de creación',
+        filter: 'date',
+        value: (r) => r.at,
+      }),
+    ]
+    const shown = applyTableControls(
+      rows,
+      columns,
+      { at: { min: '2026-03-15', max: '2026-03-15' } },
+      null,
+      'asc',
+    )
+    expect(shown).toEqual([rows[0]])
   })
 
   it('switches between configurable internal tabs in a list filter and filters table rows by either tab', () => {

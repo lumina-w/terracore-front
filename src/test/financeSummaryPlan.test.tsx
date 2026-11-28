@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SummaryTab } from '@/features/finance/SummaryTab'
 import { CalcExplainer } from '@/features/finance/CalcExplainer'
 import { explain, splitEntriesByPlan } from '@/features/finance/calculationGuide'
 import type { FinanceSummary } from '@/features/finance/types'
+
+/** The amber card of today's equity (its rows, not the donut beside it). */
+const equityCard = () =>
+  within(screen.getByRole('heading', { name: 'Patrimonio al día de hoy' }).closest('section')!)
 
 const base: FinanceSummary = {
   mes: 'octubre 2026',
@@ -27,7 +31,7 @@ describe('SummaryTab plan gating', () => {
     render(<SummaryTab summary={base} />)
     expect(screen.queryByText('Equipos')).toBeNull()
     // The backend already leaves tools out of the equity: 500 + 200 = 700.
-    expect(screen.getAllByText(/700/)).toHaveLength(1)
+    expect(equityCard().getAllByText(/700/)).toHaveLength(1)
   })
 
   it('shows the tools value on Profesional', () => {
@@ -43,7 +47,7 @@ describe('SummaryTab plan gating', () => {
         }}
       />,
     )
-    expect(screen.getByText('Equipos')).toBeInTheDocument()
+    expect(equityCard().getByText('Equipos')).toBeInTheDocument()
   })
 
   it('shows cash and pending balances only when they have an amount', () => {

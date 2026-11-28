@@ -371,7 +371,7 @@ describe('financeSummary (build_statement_data)', () => {
     expect(calculo).not.toContain('gastos.herramientas')
   })
 
-  it('Profesional adds tool maintenance', () => {
+  it('Profesional adds tool maintenance and the losses of the month', () => {
     const s = financeSummary(fixture(), 'profesional', null, TODAY)
     expect(s.gastos).toEqual({
       animales: 0,
@@ -382,13 +382,14 @@ describe('financeSummary (build_statement_data)', () => {
       personal: 0,
       otros: 0,
       herramientas: 40,
-      total: 111,
+      total: 136.5,
     })
-    expect(s.utilidad_estimada).toBe(30 - 111)
+    expect(s.utilidad_estimada).toBe(30 - 111 - 25.5)
     expect(s.valor_herramientas).toBe(400)
     expect(s.herramientas_aplica).toBe(true)
     expect(s.patrimonio_estimado).toBe(175 + 400 + 1000 + 5)
-    expect(s.perdidas).toBeUndefined()
+    expect(s.perdidas).toBe(25.5)
+    expect(s.costos_fijos).toBeUndefined()
     expect(Object.keys(s.calculo ?? {})).toContain('gastos.total')
   })
 

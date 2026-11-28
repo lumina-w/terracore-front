@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/icon'
  * (when deleting is the right tool and what to use instead) and footer. Each module only
  * passes its texts, plus any extra warning (`children`) such as what else goes with it.
  */
-type DeleteConfirmProps = {
+export type DeleteConfirmProps = {
   /** "Eliminar insumo". */
   title: string
   /** "¿Seguro que quieres eliminar <strong>X</strong> (ID) del inventario?" */
@@ -61,7 +61,7 @@ export function DeleteConfirmCard({
       footer={
         <>
           <CancelButton disabled={busy} onClick={close} />
-          <DeleteButton disabled={busy} loading={busy} onClick={onConfirm}>
+          <DeleteButton solid disabled={busy} loading={busy} onClick={onConfirm}>
             {confirmLabel}
           </DeleteButton>
         </>

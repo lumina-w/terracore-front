@@ -227,6 +227,11 @@ export interface PaymentDraft {
 /** A figure of the summary whose records can be listed (`/finance/summary/detail/`). */
 export type DetailFigure =
   | 'ventas'
+  | 'lotes_vendidos'
+  | 'lotes_pecuarios_vendidos'
+  | 'lotes_agricolas_vendidos'
+  | 'insumos_vendidos'
+  | 'herramientas_vendidas'
   | 'animales_vendidos'
   | 'compra_animales'
   | 'cultivos'

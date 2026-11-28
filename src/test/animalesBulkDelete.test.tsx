@@ -132,6 +132,7 @@ beforeEach(() => {
   bulkDelete.mockReset()
   vi.mocked(useAnimales).mockReturnValue({
     animals: ANIMALS,
+    allAnimals: ANIMALS,
     total: ANIMALS.length,
     loading: false,
     error: null,

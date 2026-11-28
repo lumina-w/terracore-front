@@ -51,7 +51,6 @@ vi.mock('@/features/billing/billing-page', () => ({
 
 import App from '@/App'
 import { clearTenantInactive } from '@/lib/tenantInactive'
-import { PLAN_BLOCKED_MSG } from '@/components/layout/PlanRoute'
 import { OPERATION_BLOCKED_MSG } from '@/lib/operation'
 
 const json = (status: number, body: unknown) =>
@@ -195,10 +194,10 @@ describe('PlanRoute and OperationRoute before the session is confirmed', () => {
 
     session.release()
 
-    // Once the session is known the plan decides, with its reason.
-    expect(await screen.findByText('panel central')).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent(PLAN_BLOCKED_MSG)
-    expect(window.location.pathname).toBe('/panel')
+    // Once the session is known the plan decides: Semilla sees the module locked.
+    expect(await screen.findByText('Herramientas es parte de Profesional')).toBeInTheDocument()
+    expect(screen.queryByText('página de herramientas')).toBeNull()
+    expect(window.location.pathname).toBe('/herramientas')
   })
 
   it('does not send an agrícola tenant away from /animales before authReady', async () => {

@@ -146,7 +146,11 @@ describe('sidebar and bottom menu parity', () => {
       for (const adminOnly of ['/usuarios', '/sedes', '/finanzas', '/suscripcion']) {
         expect(found.includes(adminOnly), `${menu} ${adminOnly}`).toBe(role === 'admin')
       }
-      expect(found.includes('/herramientas'), `${menu} /herramientas`).toBe(access.tools)
+      // Without the plan, Herramientas stays in both menus with a lock; while the plan is
+      // unknown it stays out, so a guess never shows it.
+      expect(found.includes('/herramientas'), `${menu} /herramientas`).toBe(
+        access.tools || access.planKnown !== false,
+      )
       expect(found.includes('/animales'), `${menu} /animales`).toBe(access.animals)
       expect(found.includes('/salud-animal'), `${menu} /salud-animal`).toBe(access.healthAnimals)
       expect(found.includes('/cultivos'), `${menu} /cultivos`).toBe(access.crops)

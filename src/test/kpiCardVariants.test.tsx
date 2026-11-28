@@ -28,11 +28,12 @@ describe('KpiCard variants', () => {
     expect(document.querySelector('.tc-kpi')).toBeNull()
   })
 
-  it('tints the card for the accent tone', () => {
+  it('never paints a card in a brand colour', () => {
     const { container } = render(
       <KpiCard label="Vacunas vencidas" value={2} icon={<svg />} tone="accent" />,
     )
-    expect(container.firstElementChild).toHaveClass('bg-accent-50')
+    expect(container.firstElementChild).toHaveClass('bg-white')
+    expect(container.firstElementChild).not.toHaveClass('bg-accent-50')
   })
 
   it('keeps success white unless asked to tint it', () => {

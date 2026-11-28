@@ -69,7 +69,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     label: 'Proveedores',
     icon: 'truck',
     minLevel: 'profesional',
-    facilityScoped: false,
+    facilityScoped: true,
   },
   {
     key: 'personal',
@@ -97,7 +97,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     key: 'perdidas',
     label: 'Pérdidas',
     icon: 'trending-down',
-    minLevel: 'enterprise',
+    minLevel: 'profesional',
     facilityScoped: true,
   },
   {
@@ -138,6 +138,24 @@ export function hasLevel(level: FinancePlanLevel, required: FinancePlanLevel): b
 
 export function visibleFinanceTabs(level: FinancePlanLevel): FinanceTab[] {
   return FINANCE_TABS.filter((tab) => hasLevel(level, tab.minLevel))
+}
+
+/** The Profesional tabs that `LockedFinanceTab` can stand in for. */
+export type LockedTabKey = Extract<
+  FinanceTabKey,
+  'compras' | 'proveedores' | 'rentabilidad' | 'perdidas'
+>
+
+export function isLockedTabKey(key: FinanceTabKey): key is LockedTabKey {
+  return key === 'compras' || key === 'proveedores' || key === 'rentabilidad' || key === 'perdidas'
+}
+
+/**
+ * The tabs above the plan. They stay in the row with a lock and open
+ * `LockedFinanceTab`, which says what the next plan adds, instead of vanishing.
+ */
+export function lockedFinanceTabs(level: FinancePlanLevel): FinanceTab[] {
+  return FINANCE_TABS.filter((tab) => !hasLevel(level, tab.minLevel))
 }
 
 /**

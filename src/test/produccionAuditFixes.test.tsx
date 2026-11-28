@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -142,12 +142,12 @@ function expectOneCellPerHeader(table: HTMLElement) {
 }
 
 describe('Producción table', () => {
-  it('renders one cell per column header, Fecha creación included', async () => {
+  it('renders one cell per column header, Fecha de creación included', async () => {
     mockLotes([lote({})])
     renderPage()
     const tables = await screen.findAllByRole('table')
     const lots = tables.find((t) =>
-      within(t).queryByRole('columnheader', { name: /Fecha creación/ }),
+      within(t).queryByRole('columnheader', { name: /Fecha de creación/ }),
     )
     expect(lots).toBeDefined()
     expectOneCellPerHeader(lots!)
@@ -159,10 +159,10 @@ describe('Producción voided batch', () => {
     const user = userEvent.setup()
     mockLotes([lote({ estado: 'anulado', voidedAt: '2026-05-01' })])
     renderPage()
-    await user.click(screen.getByRole('button', { name: /Agotados y anulados/ }))
+    await user.click(screen.getByRole('tab', { name: /Agotados y anulados/ }))
     // The mobile cards and the desktop table are both in the DOM.
-    expect(screen.queryAllByRole('button', { name: /^Editar$/ })).toHaveLength(0)
-    expect(screen.getAllByRole('button', { name: /^Eliminar$/ }).length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryAllByRole('button', { name: /^Editar/ })).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: /^Eliminar/ }).length).toBeGreaterThanOrEqual(2)
   })
 })
 
@@ -181,17 +181,23 @@ describe('BatchDetailModal movement delete', () => {
     { id: 's1', date: '2026-05-03', label: 'Venta a Juan', quantity: -10 },
     { id: 'm1', date: '2026-05-02', label: 'Donación', quantity: -5, movement: exit },
   ]
-  const renderDetail = (props: Partial<React.ComponentProps<typeof BatchDetailModal>> = {}) =>
-    render(
-      <BatchDetailModal
-        batch={lote()}
-        isOpen
-        onClose={vi.fn()}
-        available={85}
-        stockLines={lines}
-        {...props}
-      />,
+  // Exits and adjustments live in the Movimientos tab of the modal.
+  const renderDetail = (props: Partial<React.ComponentProps<typeof BatchDetailModal>> = {}) => {
+    const view = render(
+      <MemoryRouter>
+        <BatchDetailModal
+          batch={lote()}
+          isOpen
+          onClose={vi.fn()}
+          available={85}
+          stockLines={lines}
+          {...props}
+        />
+      </MemoryRouter>,
     )
+    fireEvent.click(screen.getByRole('tab', { name: /^Movimientos/ }))
+    return view
+  }
 
   it('deletes an exit after the shared confirmation, and never offers it for a sale', async () => {
     const user = userEvent.setup()

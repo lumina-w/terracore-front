@@ -9,6 +9,7 @@ export type BackendAnimal = {
   purposes?: string[]
   mother?: string | null
   birth_date: string | null
+  age?: string
   weight_kg: string | null
   health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido'
   location: string
@@ -58,6 +59,7 @@ export type Animal = {
   /** Import only: the ID of a mother on an earlier row of the same file (no id yet). */
   madreCode?: string
   nacimiento: string
+  edad?: string
   peso: number
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido'
   ubicacion: string
@@ -79,17 +81,44 @@ export type Animal = {
 /** An animal that left the herd: out of the active counts and the herd value. */
 export const isExited = (a: { exit_reason?: unknown }): boolean => a.exit_reason != null
 
-/** Age from the birth date, in words: "2 años", "5 meses", "12 días". */
+/** Age from the birth date in years, months, weeks and days (e.g. "2 años, 3 meses, 1 semana, 4 días"). */
 export function animalAge(birth: string, today: string): string {
   if (!birth) return '-'
-  const b = new Date(birth + 'T12:00:00')
-  const t = new Date(today + 'T12:00:00')
-  let months = (t.getFullYear() - b.getFullYear()) * 12 + (t.getMonth() - b.getMonth())
-  if (t.getDate() < b.getDate()) months--
-  if (months >= 24) return `${Math.floor(months / 12)} años`
-  if (months >= 1) return `${months} ${months === 1 ? 'mes' : 'meses'}`
-  const days = Math.max(0, Math.round((t.getTime() - b.getTime()) / 86_400_000))
-  return `${days} ${days === 1 ? 'día' : 'días'}`
+  const [by, bm, bd] = birth.slice(0, 10).split('-').map(Number)
+  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number)
+  if (!by || !bm || !bd || !ty || !tm || !td) return '-'
+
+  const birthDate = new Date(Date.UTC(by, bm - 1, bd))
+  const refDate = new Date(Date.UTC(ty, tm - 1, td))
+  if (refDate <= birthDate) return '0 días'
+
+  const addMonths = (y: number, m: number, d: number, delta: number) => {
+    const total = m - 1 + delta
+    const ny = y + Math.floor(total / 12)
+    const nm = ((total % 12) + 12) % 12
+    const lastDay = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+    return new Date(Date.UTC(ny, nm, Math.min(d, lastDay)))
+  }
+
+  let totalMonths = (ty - by) * 12 + (tm - bm)
+  let anchor = addMonths(by, bm, bd, totalMonths)
+  if (anchor > refDate) {
+    totalMonths -= 1
+    anchor = addMonths(by, bm, bd, totalMonths)
+  }
+
+  const years = Math.floor(totalMonths / 12)
+  const months = totalMonths % 12
+  const remDays = Math.round((refDate.getTime() - anchor.getTime()) / 86_400_000)
+  const weeks = Math.floor(remDays / 7)
+  const days = remDays % 7
+
+  const parts: string[] = []
+  if (years) parts.push(`${years} ${years === 1 ? 'año' : 'años'}`)
+  if (months) parts.push(`${months} ${months === 1 ? 'mes' : 'meses'}`)
+  if (weeks) parts.push(`${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`)
+  if (days) parts.push(`${days} ${days === 1 ? 'día' : 'días'}`)
+  return parts.length > 0 ? parts.join(', ') : '0 días'
 }
 
 /** Age in years with decimals, the value the Edad column sorts and filters by. */

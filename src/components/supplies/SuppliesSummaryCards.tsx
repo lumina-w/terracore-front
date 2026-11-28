@@ -9,6 +9,7 @@ import {
   KpiRowList,
 } from '@/components/molecules/kpi-card'
 import { SummaryCards } from '@/components/molecules/summary-cards'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import type { Insumo } from '@/features/insumos/types'
 import { getStockLevel } from '@/features/insumos/stock'
 
@@ -43,7 +44,7 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
       tiles={[
         { value: loading ? '…' : insumos.length, label: 'Ítems' },
         { value: loading ? '…' : critItems.length, label: 'Stock crítico', tone: 'error' },
-        { value: loading ? '…' : bajoItems.length, label: 'Stock bajo', tone: 'accent' },
+        { value: loading ? '…' : bajoItems.length, label: 'Stock bajo', tone: 'warning' },
       ]}
     >
       {(open) =>
@@ -65,9 +66,25 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
               <KpiDistribution
                 label="Ítems por tipo"
                 open={open}
-                empty={<KpiEmpty>Sin insumos</KpiEmpty>}
+                empty={<KpiEmpty>Ningún insumo registrado</KpiEmpty>}
                 note="Todos los insumos de la lista, por tipo."
-                items={perType(insumos, () => 1).map(([t, n]) => supplyTypeItem(t, n, n))}
+                items={perType(insumos, () => 1).map(([t, n]) =>
+                  supplyTypeItem(
+                    t,
+                    n,
+                    n,
+                    <ChartTooltip
+                      title={`Inventario: ${t}`}
+                      rows={insumos
+                        .filter((supply) => supply.categoria === t)
+                        .slice(0, 6)
+                        .map((supply) => ({
+                          label: supply.nombre,
+                          value: `${fmtQty(supply.cantidad)} ${supply.unidad} · ${getStockLevel(supply.cantidad, supply.minimo)}`,
+                        }))}
+                    />,
+                  ),
+                )}
               />
             </KpiCard>
 
@@ -79,8 +96,9 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
               sub="por debajo del mínimo"
             >
               <KpiRowList
+                label="Insumos con stock crítico"
                 open={open}
-                empty={<KpiEmpty>Sin insumos críticos</KpiEmpty>}
+                empty={<KpiEmpty>Ningún insumo bajo su mínimo</KpiEmpty>}
                 note="Cantidad menor que el mínimo definido en el insumo."
                 rows={critItems.map((r) => ({
                   key: r._uuid,
@@ -98,8 +116,9 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
               sub="cerca del mínimo"
             >
               <KpiRowList
+                label="Insumos con stock bajo"
                 open={open}
-                empty={<KpiEmpty>Sin insumos en stock bajo</KpiEmpty>}
+                empty={<KpiEmpty>Ningún insumo en nivel de stock bajo</KpiEmpty>}
                 note="En el mínimo o hasta 1,5 veces por encima de él."
                 rows={bajoItems.map((r) => ({
                   key: r._uuid,
@@ -119,9 +138,26 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
               <KpiDistribution
                 label="Valor por tipo"
                 open={open}
-                empty={<KpiEmpty>Sin insumos con costo unitario</KpiEmpty>}
+                empty={<KpiEmpty>Ningún insumo con costo unitario registrado</KpiEmpty>}
                 note="Cantidad en stock por costo unitario; un insumo sin costo no suma."
-                items={perType(insumos, valueOf).map(([t, v]) => supplyTypeItem(t, money(v), v))}
+                items={perType(insumos, valueOf).map(([t, v]) =>
+                  supplyTypeItem(
+                    t,
+                    money(v),
+                    v,
+                    <ChartTooltip
+                      title={`Existencias valorizadas: ${t}`}
+                      rows={insumos
+                        .filter((supply) => supply.categoria === t && valueOf(supply) > 0)
+                        .sort((a, b) => valueOf(b) - valueOf(a))
+                        .slice(0, 6)
+                        .map((supply) => ({
+                          label: supply.nombre,
+                          value: `${fmtQty(supply.cantidad)} ${supply.unidad} · ${money(valueOf(supply))}`,
+                        }))}
+                    />,
+                  ),
+                )}
               />
             </KpiCard>
           </>

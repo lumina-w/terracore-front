@@ -2,14 +2,22 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
 import { TextAction } from '@/components/ui/text-action'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
 import {
   controlledFieldIsFilled,
   useReportRequiredField,
+  withInvalidControl,
 } from '@/components/molecules/form-validity'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
-import { PLAN_DISPLAY_NAME, PLAN_HIGHLIGHTS, isPlanSellable } from '@/lib/plan'
+import {
+  PLAN_DISPLAY_NAME,
+  PLAN_HIGHLIGHTS,
+  PROFESSIONAL_WAITLIST_URL,
+  isPlanSellable,
+  isPlanWaitlisted,
+} from '@/lib/plan'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -33,6 +41,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
 import { VerificationSection } from '@/components/shared/VerificationSection'
+import { AppSection } from '@/components/shared/AppSection'
 import {
   AVATAR_ACCEPT,
   avatarFileError,
@@ -60,22 +69,31 @@ function Field({
   label,
   className,
   required,
+  optional,
   children,
 }: {
   label: string
   className?: string
   required?: boolean
+  optional?: boolean
   children: (id: string) => React.ReactNode
 }) {
   const id = useId()
   const control = children(id)
-  useReportRequiredField(id, Boolean(required), controlledFieldIsFilled(control))
+  const filled = controlledFieldIsFilled(control)
+  useReportRequiredField(id, Boolean(required), filled)
+  const missingRequired = Boolean(required) && filled === false
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <Label htmlFor={id} required={required} className="mb-0 text-muted-foreground">
+      <Label
+        htmlFor={id}
+        required={required}
+        optional={optional}
+        className="mb-0 text-muted-foreground"
+      >
         {label}
       </Label>
-      {control}
+      {withInvalidControl(control, missingRequired)}
     </div>
   )
 }
@@ -133,6 +151,7 @@ export function ProfileModal({
     position: '',
     documento_tipo: '',
     documento: '',
+    notes: '',
     company_direction: '',
     nit: '',
     farm_name: '',
@@ -220,6 +239,7 @@ export function ProfileModal({
           position: u.position ?? '',
           documento_tipo: toDocumentType(u.documento_tipo),
           documento: u.documento ?? '',
+          notes: u.notes ?? '',
           company_direction: u.company_direction ?? '',
           nit: u.nit ?? '',
           farm_name: u.farm_name ?? '',
@@ -263,7 +283,8 @@ export function ProfileModal({
       profile.position !== initialProfile.position ||
       profile.phone !== initialProfile.phone ||
       profile.documento !== initialProfile.documento ||
-      profile.documento_tipo !== initialProfile.documento_tipo)
+      profile.documento_tipo !== initialProfile.documento_tipo ||
+      profile.notes !== initialProfile.notes)
   const businessDirty =
     initialProfile !== null &&
     (profile.company_direction !== initialProfile.company_direction ||
@@ -477,15 +498,21 @@ export function ProfileModal({
                       )}
                       {isAdmin &&
                         (planStatus.is_trial || planKey === 'semilla') &&
-                        isPlanSellable('profesional') && (
+                        (isPlanSellable('profesional') || isPlanWaitlisted('profesional')) && (
                           <a
-                            href="https://terracoreapp.co/#precios"
+                            href={
+                              isPlanWaitlisted('profesional')
+                                ? PROFESSIONAL_WAITLIST_URL
+                                : 'https://terracoreapp.co/#precios'
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2 hover:no-underline"
                           >
                             <Icon name="sparkles" size={12} />
-                            Probar Profesional
+                            {isPlanWaitlisted('profesional')
+                              ? 'Lista de espera de Profesional'
+                              : 'Probar Profesional'}
                           </a>
                         )}
                     </div>
@@ -610,11 +637,23 @@ export function ProfileModal({
                     )}
                   </Field>
                 </FormGridWide>
+                <Field label="Notas" optional>
+                  {(id) => (
+                    <NotesInput
+                      id={id}
+                      maxLength={500}
+                      placeholder="Notas internas del usuario…"
+                      value={profile.notes}
+                      onChange={(e) => setF('notes', e.target.value)}
+                    />
+                  )}
+                </Field>
               </FormGrid>
               <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon name="info" size={14} />
                 Solo un administrador puede editar nombre, cargo y teléfono.
               </p>
+              <AppSection />
             </div>
             <FooterBar>
               <CancelButton onClick={onClose} />
@@ -629,6 +668,7 @@ export function ProfileModal({
                       position: profile.position,
                       documento: profile.documento,
                       documento_tipo: profile.documento_tipo,
+                      notes: profile.notes,
                     })
                     setInitialProfile((current) =>
                       current
@@ -640,6 +680,7 @@ export function ProfileModal({
                             position: profile.position,
                             documento: profile.documento,
                             documento_tipo: profile.documento_tipo,
+                            notes: profile.notes,
                           }
                         : current,
                     )

@@ -10,7 +10,6 @@ import {
 } from '@/components/shared/importCommon'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
-import { deriveCsvOrder } from '@/lib/fieldOrder'
 import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
 import {
   CLOSE_REASONS,
@@ -34,8 +33,8 @@ import {
 } from './types'
 
 /**
- * Canonical order of Cultivos fields: shared by the table, the Add/Edit
- * modals and the CSV instructions/template/export.
+ * Canonical field keys of Cultivos. The CSV subset and order are defined in
+ * `CROP_CSV_COLUMNS` below.
  */
 export const CROP_FIELD_ORDER = [
   'code',
@@ -60,50 +59,7 @@ export const CROP_FIELD_ORDER = [
 ] as const
 
 export type CropFieldKey = (typeof CROP_FIELD_ORDER)[number]
-
-const CROP_CSV_BY_KEY: Partial<Record<CropFieldKey, string>> = {
-  code: 'ID',
-  name: 'Nombre',
-  type: 'Tipo',
-  variety: 'Variedad',
-  planting_date: 'Siembra',
-  area: 'Hectareas',
-  planting_cost: 'CostoSiembra',
-  maintenance_cost: 'CostoMantenimiento',
-  location: 'Ubicación',
-  sede: 'Sede',
-  status: 'Estado',
-  close_reason: 'MotivoCierre',
-  closed_at: 'FechaCierre',
-  loss_cause: 'CausaPerdida',
-  close_note: 'NotasCierre',
-  partial_losses: 'PerdidasParciales',
-  note: 'Notas',
-  created_at: 'Fecha creación',
-}
-
-/**
- * Columns of the file, derived from `CROP_FIELD_ORDER`. The template, the
- * preview, the spec table and the export all share this exact 17-column order.
- */
-export const CSV_HEADERS: readonly string[] = deriveCsvOrder(CROP_FIELD_ORDER, CROP_CSV_BY_KEY)
-
-/**
- * Columns that may be left empty: Estado (empty = Activo, or derived from MotivoCierre),
- * the cycle/loss columns, and Notas.
- */
-export const CROP_OPTIONAL_COLS = [
-  'Fecha creación',
-  'Estado',
-  'MotivoCierre',
-  'FechaCierre',
-  'CausaPerdida',
-  'NotasCierre',
-  'PerdidasParciales',
-  'Notas',
-]
-
-export const CSV_EXPORT_HEADERS = CSV_HEADERS
+type CropCsvFieldKey = Exclude<CropFieldKey, 'acciones'>
 
 /** The closing note and each loss note take up to 500 characters (backend). */
 export const CLOSE_NOTE_MAX = 500
@@ -123,6 +79,96 @@ export function lossesToCell(losses: readonly PartialLoss[]): string {
     )
     .join(`${LOSS_SEPARATOR} `)
 }
+
+type CropCsvColumn = {
+  key: CropCsvFieldKey
+  header: string
+  optional?: true
+  exportValue: (crop: Crop, facilityNameById?: Map<string, string>) => string
+}
+
+/**
+ * Single definition of the Cultivos CSV contract. The template, import guide,
+ * parser headers and export all derive their order and labels from this list.
+ */
+export const CROP_CSV_COLUMNS = [
+  { key: 'code', header: 'Identificador único', exportValue: (crop) => crop.code },
+  { key: 'name', header: 'Nombre del cultivo', exportValue: (crop) => crop.name },
+  { key: 'type', header: 'Tipo de cultivo', exportValue: (crop) => CROP_TYPE_LABEL[crop.type] },
+  { key: 'variety', header: 'Variedad', exportValue: (crop) => crop.variety },
+  { key: 'planting_date', header: 'Fecha de siembra', exportValue: (crop) => crop.planting_date },
+  { key: 'area', header: 'Área sembrada', exportValue: (crop) => commaDecimal(crop.area_hectares) },
+  {
+    key: 'planting_cost',
+    header: 'Costo de siembra',
+    exportValue: (crop) => commaDecimal(crop.planting_cost),
+  },
+  {
+    key: 'maintenance_cost',
+    header: 'Costo de mantenimiento',
+    exportValue: (crop) => commaDecimal(crop.maintenance_cost),
+  },
+  { key: 'location', header: 'Ubicación', exportValue: (crop) => crop.location },
+  {
+    key: 'sede',
+    header: 'Sede',
+    exportValue: (crop, facilityNameById) =>
+      (crop.facility && facilityNameById?.get(crop.facility)) || '',
+  },
+  {
+    key: 'status',
+    header: 'Estado',
+    optional: true,
+    exportValue: (crop) => CROP_STATUS_LABEL[crop.status],
+  },
+  {
+    key: 'close_reason',
+    header: 'Motivo de cierre',
+    optional: true,
+    exportValue: (crop) => (crop.close_reason ? CLOSE_REASON_LABEL[crop.close_reason] : ''),
+  },
+  {
+    key: 'closed_at',
+    header: 'Fecha de cierre',
+    optional: true,
+    exportValue: (crop) => crop.closed_at ?? '',
+  },
+  {
+    key: 'loss_cause',
+    header: 'Causa de pérdida',
+    optional: true,
+    exportValue: (crop) => (crop.loss_cause ? LOSS_CAUSE_LABEL[crop.loss_cause] : ''),
+  },
+  {
+    key: 'close_note',
+    header: 'Nota de cierre',
+    optional: true,
+    exportValue: (crop) => crop.close_note,
+  },
+  {
+    key: 'partial_losses',
+    header: 'Área perdida',
+    optional: true,
+    exportValue: (crop) => lossesToCell(crop.partial_losses),
+  },
+  {
+    key: 'created_at',
+    header: 'Fecha de creación',
+    optional: true,
+    exportValue: (crop) => crop.created_at ?? '',
+  },
+  { key: 'note', header: 'Notas del cultivo', optional: true, exportValue: (crop) => crop.note },
+] as const satisfies readonly CropCsvColumn[]
+
+/** The template, preview, guide and export use this exact 18-column order. */
+export const CSV_HEADERS = CROP_CSV_COLUMNS.map((column) => column.header)
+export const CROP_OPTIONAL_COLS: string[] = CROP_CSV_COLUMNS.filter(
+  (column) => 'optional' in column && column.optional,
+).map((column) => column.header)
+export const CSV_EXPORT_HEADERS = CSV_HEADERS
+
+const templateRow = (values: Partial<Record<CropCsvFieldKey, string>>) =>
+  CROP_CSV_COLUMNS.map((column) => values[column.key] ?? '')
 
 /** Reads a PerdidasParciales cell: the losses, or the reasons it cannot be read. */
 export function parseLossesCell(
@@ -183,46 +229,36 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
     filename: 'plantilla-cultivos.csv',
     headers: CSV_HEADERS,
     rows: [
-      [
-        'FRU-001',
-        'Plátano',
-        'Frutales',
-        'Hartón',
-        '2026-01-15',
-        '2,50',
-        '450000',
-        '120000',
-        'Lote 3',
+      templateRow({
+        code: 'FRU-001',
+        name: 'Plátano',
+        type: 'Frutales',
+        variety: 'Hartón',
+        planting_date: '2026-01-15',
+        area: '2,50',
+        planting_cost: '450000',
+        maintenance_cost: '120000',
+        location: 'Lote 3',
         sede,
-        'Activo',
-        '',
-        '',
-        '',
-        '',
-        '2026-03-02|0,25|Plaga o enfermedad|Sigatoka en la orilla',
-        '2026-11-17',
-        'Lote de la ladera norte',
-      ],
-      [
-        'BEB-001',
-        'Cacao',
-        'Cultivos para bebidas',
-        'CCN-51',
-        '2025-11-02',
-        '1,75',
-        '0',
-        '0',
-        'Ladera norte',
+        status: 'Activo',
+        partial_losses: '2026-03-02|0,25|Plaga o enfermedad|Sigatoka en la orilla',
+        note: 'Lote de la ladera norte',
+      }),
+      templateRow({
+        code: 'BEB-001',
+        name: 'Cacao',
+        type: 'Cultivos para bebidas',
+        variety: 'CCN-51',
+        planting_date: '2025-11-02',
+        area: '1,75',
+        planting_cost: '0',
+        maintenance_cost: '0',
+        location: 'Ladera norte',
         sede,
-        'Otro',
-        'Renovación o erradicación',
-        '2026-02-10',
-        '',
-        '',
-        '',
-        '2026-11-17',
-        '',
-      ],
+        status: 'Otro',
+        close_reason: 'Renovación o erradicación',
+        closed_at: '2026-02-10',
+      }),
     ],
   }
 }
@@ -238,23 +274,30 @@ const TYPE_BY_LABEL = new Map(CROP_TYPES.map((t) => [norm(CROP_TYPE_LABEL[t]), t
  * name. "Codigo"/"Código" is read as "ID" by `headerIndex`.
  */
 const HEADER_ALIASES = {
-  code: ['ID', 'code'],
-  name: ['Nombre', 'name'],
-  type: ['Tipo', 'type'],
+  code: ['Identificador único', 'ID', 'code'],
+  name: ['Nombre del cultivo', 'Nombre', 'name'],
+  type: ['Tipo de cultivo', 'Tipo', 'type'],
   variety: ['Variedad', 'variety'],
-  date: ['Siembra', 'Fecha siembra', 'planting_date'],
-  area: ['Hectareas', 'Área', 'area_hectares'],
+  date: ['Fecha de siembra', 'Siembra', 'Fecha siembra', 'planting_date'],
+  area: ['Área sembrada', 'Hectareas', 'Área', 'area_hectares'],
   location: ['Ubicación', 'Ubicacion', 'location'],
   facility: ['Sede', 'facility'],
   status: ['Estado', 'status'],
-  note: ['Notas', 'Nota', 'note'],
-  plantingCost: ['CostoSiembra', 'planting_cost'],
-  maintenanceCost: ['CostoMantenimiento', 'CostoCiclo', 'maintenance_cost'],
-  closeReason: ['MotivoCierre', 'close_reason'],
-  closedAt: ['FechaCierre', 'closed_at'],
-  lossCause: ['CausaPerdida', 'loss_cause'],
-  closeNote: ['NotasCierre', 'close_note'],
-  losses: ['PerdidasParciales', 'partial_losses'],
+  note: ['Notas del cultivo', 'Notas', 'Nota', 'note'],
+  plantingCost: ['Costo de siembra', 'Costo siembra', 'CostoSiembra', 'planting_cost'],
+  maintenanceCost: [
+    'Costo de mantenimiento',
+    'Costo mant.',
+    'Costo mantenimiento',
+    'CostoMantenimiento',
+    'CostoCiclo',
+    'maintenance_cost',
+  ],
+  closeReason: ['Motivo de cierre', 'MotivoCierre', 'close_reason'],
+  closedAt: ['Fecha de cierre', 'Cierre', 'FechaCierre', 'closed_at'],
+  lossCause: ['Causa de pérdida', 'Causa pérdida', 'CausaPerdida', 'loss_cause'],
+  closeNote: ['Nota de cierre', 'NotasCierre', 'close_note'],
+  losses: ['Área perdida', 'Pérdidas parciales', 'PerdidasParciales', 'partial_losses'],
 } satisfies Record<string, string[]>
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -313,14 +356,14 @@ export function parseCropsCsv(
   }
 
   const errors: string[] = []
-  if (idx.code < 0) errors.push("Falta columna 'ID'.")
-  if (idx.name < 0) errors.push("Falta columna 'Nombre'.")
-  if (idx.type < 0) errors.push("Falta columna 'Tipo'.")
+  if (idx.code < 0) errors.push("Falta columna 'Identificador único'.")
+  if (idx.name < 0) errors.push("Falta columna 'Nombre del cultivo'.")
+  if (idx.type < 0) errors.push("Falta columna 'Tipo de cultivo'.")
   if (idx.variety < 0) errors.push("Falta columna 'Variedad'.")
-  if (idx.date < 0) errors.push("Falta columna 'Siembra'.")
-  if (idx.area < 0) errors.push("Falta columna 'Hectareas'.")
-  if (idx.plantingCost < 0) errors.push("Falta columna 'CostoSiembra'.")
-  if (idx.maintenanceCost < 0) errors.push("Falta columna 'CostoMantenimiento'.")
+  if (idx.date < 0) errors.push("Falta columna 'Fecha de siembra'.")
+  if (idx.area < 0) errors.push("Falta columna 'Área sembrada'.")
+  if (idx.plantingCost < 0) errors.push("Falta columna 'Costo de siembra'.")
+  if (idx.maintenanceCost < 0) errors.push("Falta columna 'Costo de mantenimiento'.")
   if (idx.location < 0) errors.push("Falta columna 'Ubicación'.")
   if (errors.length > 0) return { rows: [], errors }
 
@@ -364,24 +407,24 @@ export function parseCropsCsv(
       seen,
     })
     if (idError) problems.push(idError)
-    if (!name) problems.push('Columna Nombre: vacío (requerido)')
-    else if (name.length > 100) problems.push('Columna Nombre: máximo 100 caracteres')
-    if (!rawType) problems.push('Columna Tipo: vacío (requerido)')
+    if (!name) problems.push('Columna Nombre del cultivo: vacío (requerido)')
+    else if (name.length > 100) problems.push('Columna Nombre del cultivo: máximo 100 caracteres')
+    if (!rawType) problems.push('Columna Tipo de cultivo: vacío (requerido)')
     else if (!isCropType(type))
       problems.push(
-        `Columna Tipo: "${rawType}" no reconocido, esperado: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')}`,
+        `Columna Tipo de cultivo: "${rawType}" no reconocido, esperado: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')}`,
       )
     if (!variety) problems.push('Columna Variedad: vacío (requerido)')
     else if (variety.length > 100) problems.push('Columna Variedad: máximo 100 caracteres')
     if (!date) problems.push('Columna Siembra: vacío (requerido)')
     else if (!isRealDate(date)) problems.push(`Columna Siembra: "${date}" debe ser YYYY-MM-DD`)
     else if (date > today) problems.push('Columna Siembra: no puede ser una fecha futura')
-    if (!area) problems.push('Columna Hectareas: vacío (requerido)')
+    if (!area) problems.push('Columna Área sembrada: vacío (requerido)')
     else if (hectares === null || !(hectares > 0))
       problems.push(
-        `Columna Hectareas: "${area}" debe ser un número mayor a 0, con coma y hasta 2 decimales, como 2,50`,
+        `Columna Área sembrada: "${area}" debe ser un número mayor a 0, con coma y hasta 2 decimales, como 2,50`,
       )
-    else if (hectares >= 1e8) problems.push('Columna Hectareas: el valor es demasiado grande')
+    else if (hectares >= 1e8) problems.push('Columna Área sembrada: el valor es demasiado grande')
     for (const error of [
       checkLocationCell(location, CROP_LOCATION_MAX),
       sedeCheck.error,
@@ -458,8 +501,8 @@ export function parseCropsCsv(
     if (hectares !== null && losses.length > 0 && lost >= hectares)
       problems.push('Columna PerdidasParciales: las pérdidas suman el área sembrada o más')
 
-    const plantingCost = money('CostoSiembra', rawPlantingCost)
-    const maintenanceCost = money('CostoMantenimiento', rawMaintenanceCost)
+    const plantingCost = money('Costo de siembra', rawPlantingCost)
+    const maintenanceCost = money('Costo de mantenimiento', rawMaintenanceCost)
 
     const ok = problems.length === 0
     if (ok) seen.add(code)
@@ -530,26 +573,7 @@ export function cropsToCsv(rows: Crop[], facilityNameById?: Map<string, string>)
   const head = CSV_EXPORT_HEADERS.join(',')
   const body = rows
     .map((r) =>
-      [
-        r.code,
-        r.name,
-        CROP_TYPE_LABEL[r.type],
-        r.variety,
-        r.planting_date,
-        commaDecimal(r.area_hectares),
-        commaDecimal(r.planting_cost),
-        commaDecimal(r.maintenance_cost),
-        r.location,
-        (r.facility && facilityNameById?.get(r.facility)) || '',
-        CROP_STATUS_LABEL[r.status],
-        r.close_reason ? CLOSE_REASON_LABEL[r.close_reason] : '',
-        r.closed_at ?? '',
-        r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '',
-        r.close_note,
-        lossesToCell(r.partial_losses),
-        r.created_at ?? '',
-        r.note,
-      ]
+      CROP_CSV_COLUMNS.map((column) => column.exportValue(r, facilityNameById))
         .map(csvEscape)
         .join(','),
     )

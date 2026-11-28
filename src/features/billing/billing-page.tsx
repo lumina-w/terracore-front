@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { COL_MIN_W } from '@/lib/tableWidths'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { useBilling } from '@/hooks/useBilling'
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
 import { ReferralCodeSection } from '@/components/billing/ReferralCodeSection'
@@ -196,11 +197,7 @@ export function BillingPage() {
           subtitle="Consulta tu plan actual y lo que incluye, cámbialo cuando lo necesites, actualiza el método de pago y revisa el historial de facturación."
         />
 
-        {!data && (
-          <p className="text-sm text-muted-foreground">
-            No se pudo cargar la información de facturación.
-          </p>
-        )}
+        {!data && <ErrorScreen onRetry={refetch} />}
 
         {data && (
           // Desktop: the plan and the account settings on the left, payment and

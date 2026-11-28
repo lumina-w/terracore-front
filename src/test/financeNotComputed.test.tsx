@@ -141,7 +141,8 @@ describe('LoteCostsTab', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(listOf([COST]))
     render(<LoteCostsTab />)
 
-    expect(await screen.findByText('LOTE-001')).toBeInTheDocument()
+    // The batch is named in the table and in the cost summary above it.
+    expect((await screen.findAllByText('LOTE-001')).length).toBeGreaterThan(0)
     expect(
       screen.getByText(/suma los insumos que consumió el lote/, { exact: false }),
     ).toBeInTheDocument()

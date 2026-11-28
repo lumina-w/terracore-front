@@ -24,6 +24,7 @@ export function StatusScreen({
   children,
   actions,
   blocking,
+  contained,
   titleId,
   descriptionId,
 }: {
@@ -37,6 +38,8 @@ export function StatusScreen({
   children?: React.ReactNode
   actions?: React.ReactNode
   blocking?: boolean
+  /** Inside the app layout (a module that failed to load): fills the content area, not the window. */
+  contained?: boolean
   titleId?: string
   descriptionId?: string
 }) {
@@ -91,6 +94,19 @@ export function StatusScreen({
     )
   }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">{body}</div>
+    <div
+      className={cn(
+        'flex items-center justify-center bg-background px-6',
+        // The app-layout content wrapper is only as tall as its children. A percentage
+        // height here therefore cannot centre a failed module vertically. Use the
+        // viewport minus the persistent header instead, so every contained status
+        // screen shares the same centred placement.
+        contained
+          ? 'min-h-[calc(100dvh-3.5rem)] py-16 md:min-h-[calc(100dvh-4rem)]'
+          : 'min-h-screen',
+      )}
+    >
+      {body}
+    </div>
   )
 }

@@ -1,22 +1,24 @@
 import React from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, type ButtonProps } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Popover } from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
 
 export type MoreAction = {
   label: string
   icon: string
   onClick: () => void
-  /** A destructive action, shown in red. */
+  /** A destructive action, shown in red when no explicit `variant` is set. */
   danger?: boolean
+  /** Visual hierarchy of the action button inside the menu. */
+  variant?: ButtonProps['variant']
 }
 
 /**
- * The primary "Más acciones" button of an info modal footer and its menu of the
- * module's own actions, in a `Popover` (so the modal's `overflow-hidden` card
- * cannot clip it). It opens upward from the footer and closes on a pick, a click
- * outside or Escape (which leaves the modal open).
+ * The primary "Más acciones" button of an info modal footer and its horizontal
+ * bar of module actions, in a `Popover` (so the modal's `overflow-hidden` card
+ * cannot clip it). Opens below the button when it fits, so it does not cover the
+ * modal body, and flips above it when a tall modal leaves no room underneath.
+ * Closes on a pick, a click outside or Escape (which leaves the modal open).
  */
 export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
   const [open, setOpen] = React.useState(false)
@@ -29,14 +31,20 @@ export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
   }, [open])
 
   const onMenuKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    if (
+      e.key !== 'ArrowDown' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'ArrowRight' &&
+      e.key !== 'ArrowLeft'
+    )
+      return
     e.preventDefault()
     const items = [
       ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
     ]
     const i = items.indexOf(document.activeElement as HTMLButtonElement)
-    const next =
-      e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length
+    const forward = e.key === 'ArrowDown' || e.key === 'ArrowRight'
+    const next = forward ? (i + 1) % items.length : (i - 1 + items.length) % items.length
     items[next]?.focus()
   }
 
@@ -44,7 +52,7 @@ export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
   return (
     <>
       <Button
-        variant="primary"
+        variant={open ? 'outline-primary' : 'primary'}
         aria-haspopup="menu"
         aria-expanded={open}
         iconLeft={<Icon name="ellipsis" size={16} />}
@@ -60,35 +68,64 @@ export function MoreActionsMenu({ actions }: { actions: MoreAction[] }) {
         open={open}
         anchor={buttonRef}
         onClose={close}
-        side="top"
+        side="auto"
         align="end"
-        minWidth={220}
+        gap={24}
         role="menu"
         ariaLabel="Más acciones"
         onKeyDown={onMenuKey}
-        className="rounded-xl p-1"
+        className="rounded-xl p-2"
       >
-        <div ref={menuRef} className="flex flex-col" onClick={(e) => e.stopPropagation()}>
-          {actions.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              role="menuitem"
-              className={cn(
-                'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium outline-none hover:bg-background focus-visible:bg-background',
-                a.danger ? 'text-destructive-900' : 'text-foreground',
-              )}
-              onClick={() => {
-                setOpen(false)
-                a.onClick()
-              }}
-            >
-              <Icon name={a.icon} size={16} />
-              {a.label}
-            </button>
-          ))}
-        </div>
+        <ActionsBar
+          ref={menuRef}
+          itemRole="menuitem"
+          actions={actions}
+          onPick={() => setOpen(false)}
+        />
       </Popover>
     </>
   )
 }
+
+type BarAction = MoreAction & { key?: string; disabled?: boolean; loading?: boolean }
+
+/**
+ * The row of action buttons inside "Más acciones" and inside a table row's
+ * overflow menu: one look for both, equal widths, listed least to most
+ * important so the main action sits on the right.
+ */
+export const ActionsBar = React.forwardRef<
+  HTMLDivElement,
+  {
+    actions: BarAction[]
+    onPick: () => void
+    /** `menuitem` inside a `role="menu"` popover; plain buttons elsewhere. */
+    itemRole?: 'menuitem'
+  }
+>(function ActionsBar({ actions, onPick, itemRole }, ref) {
+  return (
+    <div
+      ref={ref}
+      className="grid grid-flow-col auto-cols-fr items-center gap-2 max-sm:flex max-sm:flex-wrap"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {actions.map((a) => (
+        <Button
+          key={a.key ?? a.label}
+          role={itemRole}
+          size="sm"
+          variant={a.variant ?? (a.danger ? 'danger' : 'outline')}
+          disabled={a.disabled || a.loading}
+          loading={a.loading}
+          iconLeft={<Icon name={a.icon} size={15} />}
+          onClick={() => {
+            onPick()
+            a.onClick()
+          }}
+        >
+          {a.label}
+        </Button>
+      ))}
+    </div>
+  )
+})

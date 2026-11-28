@@ -38,7 +38,10 @@ export function SummaryCards({
     <div className={cn('flex flex-col gap-2', className)}>
       {tiles && (
         <div
-          className={cn('grid gap-2 md:hidden', tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}
+          className={cn(
+            'columns-2 -mb-2 gap-2 md:hidden [&>*]:mb-2 [&>*]:break-inside-avoid',
+            tiles.length !== 2 && 'columns-3',
+          )}
         >
           {tiles.map((t) => (
             <SummaryTile key={t.label} {...t} />
@@ -62,11 +65,10 @@ export function SummaryCards({
       </div>
       <div
         className={cn(
-          'grid grid-cols-2 gap-2 md:gap-4',
+          'columns-2 -mb-2 gap-2 [&>*]:mb-2 [&>*]:break-inside-avoid md:-mb-4 md:gap-4 md:[&>*]:mb-4',
           tiles && 'max-md:hidden',
-          columns === 2 && 'md:grid-cols-2',
-          columns === 3 && 'md:grid-cols-3',
-          columns === 4 && 'md:grid-cols-2 xl:grid-cols-4',
+          columns === 3 && 'md:columns-3',
+          columns === 4 && 'xl:columns-4',
         )}
       >
         {children(open)}
@@ -83,32 +85,30 @@ export function SummaryDetail({ open, children }: { open: boolean; children: Rea
 export type SummaryTileProps = {
   value: React.ReactNode
   label: string
-  tone?: 'error' | 'accent'
+  /** The state of the figure, with the colours of the KPI cards. */
+  tone?: 'error' | 'warning' | 'success' | 'info' | 'pending'
+}
+
+const TILE_TONE: Record<NonNullable<SummaryTileProps['tone']>, { box: string; text: string }> = {
+  error: { box: 'border-destructive-300 bg-destructive-100', text: 'text-destructive-900' },
+  warning: { box: 'border-warning-300 bg-warning-100', text: 'text-warning-foreground' },
+  success: { box: 'border-success-300 bg-success-100', text: 'text-success-foreground' },
+  info: { box: 'border-info-300 bg-info-100', text: 'text-info-foreground' },
+  pending: { box: 'border-pending-300 bg-pending-100', text: 'text-pending-foreground' },
 }
 
 /** One figure of the summary on a phone, where the full cards do not fit. */
 export function SummaryTile({ value, label, tone }: SummaryTileProps) {
+  const look = tone ? TILE_TONE[tone] : null
   return (
     <div
       className={cn(
         'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5',
-        tone === 'accent' ? 'border-accent-100 bg-accent-50' : 'border-border bg-white',
+        look ? look.box : 'border-border bg-white',
       )}
     >
-      <span
-        className={cn(
-          'text-xl font-bold tabular-nums',
-          tone === 'error' && 'text-destructive-900',
-          tone === 'accent' && 'text-accent-900',
-        )}
-      >
-        {value}
-      </span>
-      <span
-        className={cn('text-2xs', tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground')}
-      >
-        {label}
-      </span>
+      <span className={cn('text-xl font-bold tabular-nums', look?.text)}>{value}</span>
+      <span className={cn('text-2xs', look ? look.text : 'text-muted-foreground')}>{label}</span>
     </div>
   )
 }

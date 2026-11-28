@@ -1,5 +1,32 @@
+import { createContext, useContext, useEffect, useState } from 'react'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { cn } from '@/lib/utils'
+
+const InitialSkeletonContext = createContext(false)
+
+/**
+ * Enables the mount skeleton for the shared visual primitives. It deliberately
+ * lives at the application boundary so individual feature modules do not need
+ * to repeat loading state just to avoid a flash of already-available content.
+ */
+export function InitialSkeletonProvider({ children }: { children: React.ReactNode }) {
+  return <InitialSkeletonContext.Provider value>{children}</InitialSkeletonContext.Provider>
+}
+
+/** Shows a component-shaped skeleton briefly every time that component mounts. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useInitialSkeleton(duration = 320) {
+  const enabled = useContext(InitialSkeletonContext)
+  const [visible, setVisible] = useState(enabled)
+
+  useEffect(() => {
+    if (!enabled) return
+    const timer = window.setTimeout(() => setVisible(false), duration)
+    return () => window.clearTimeout(timer)
+  }, [duration, enabled])
+
+  return visible
+}
 
 /** A gray placeholder block with a light sweep, standing in for content that is loading. */
 export function Skeleton({ className }: { className?: string }) {
@@ -115,6 +142,33 @@ export function ChartSkeleton({
       {['h-20', 'h-30', 'h-15', 'h-35', 'h-22', 'h-28'].map((h) => (
         <Skeleton key={h} className={cn('flex-1 rounded-b-none rounded-t-lg', h)} />
       ))}
+    </SkeletonStatus>
+  )
+}
+
+/** A ring chart loading: a neutral ring and short legend rows. */
+export function DonutSkeleton({
+  label = 'Cargando gráfico…',
+  className,
+}: {
+  label?: string
+  className?: string
+}) {
+  return (
+    <SkeletonStatus
+      label={label}
+      className={cn('flex flex-1 flex-col items-center gap-5 px-6 py-6 @lg:flex-row', className)}
+    >
+      <Skeleton className="size-44 shrink-0 rounded-full" />
+      <div className="flex w-full flex-col gap-3">
+        {[1, 2, 3].map((row) => (
+          <div key={row} className="flex items-center gap-2">
+            <Skeleton className="size-3 rounded-full" />
+            <Skeleton className="h-3 flex-1" />
+            <Skeleton className="h-3 w-10" />
+          </div>
+        ))}
+      </div>
     </SkeletonStatus>
   )
 }

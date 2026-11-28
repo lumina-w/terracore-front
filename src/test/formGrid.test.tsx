@@ -62,4 +62,21 @@ describe('FormGrid', () => {
     )
     expect(cells(container)).toEqual(['half', 'half', 'half', 'wide', 'half', 'half'])
   })
+
+  it('pairs an even run of fields after a FormGridWide even when total children is odd', () => {
+    const { container } = render(
+      <FormGrid>
+        <input />
+        <input />
+        <FormGridWide>
+          <input />
+        </FormGridWide>
+        <input />
+        <input />
+        <input />
+        <input />
+      </FormGrid>,
+    )
+    expect(cells(container)).toEqual(['half', 'half', 'wide', 'half', 'half', 'half', 'half'])
+  })
 })

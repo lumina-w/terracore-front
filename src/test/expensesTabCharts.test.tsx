@@ -85,7 +85,7 @@ describe('ExpensesTab y ExpensesCharts', () => {
 
     // Por defecto ("Este mes", noviembre 2026): KPIs, gráficos y tabla dicen "de este mes" y muestran solo Transporte ($25.000).
     expect(await screen.findByText(/1 gasto\(s\) en este mes · \$ 25\.000/)).toBeInTheDocument()
-    expect(screen.getByText('Gastos de este mes')).toBeInTheDocument()
+    expect(screen.getByText('Gastos registrados de este mes')).toBeInTheDocument()
     expect(screen.getByText('Total gastado de este mes')).toBeInTheDocument()
     expect(screen.getByText('Pagado de este mes')).toBeInTheDocument()
     expect(screen.getByText('Por pagar de este mes')).toBeInTheDocument()
@@ -101,7 +101,9 @@ describe('ExpensesTab y ExpensesCharts', () => {
     expect(
       await screen.findByText('Total gastado del período (01/11/2026 - 16/11/2026)'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Gastos del período (01/11/2026 - 16/11/2026)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Gastos registrados del período (01/11/2026 - 16/11/2026)'),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('Gastos y pagos del período (01/11/2026 - 16/11/2026)'),
     ).toBeInTheDocument()
@@ -114,7 +116,7 @@ describe('ExpensesTab y ExpensesCharts', () => {
     fireEvent.click(await screen.findByText('Todo'))
 
     expect(await screen.findByText('Gastos y pagos en total')).toBeInTheDocument()
-    expect(screen.getByText('Gastos en total')).toBeInTheDocument()
+    expect(screen.getByText('Gastos registrados en total')).toBeInTheDocument()
     expect(screen.getByText(/2 gasto\(s\) en total · \$ 75\.000/)).toBeInTheDocument()
     expect(screen.getByText('Gastos por categoría en total')).toBeInTheDocument()
     expect(screen.getAllByText('Servicio veterinario').length).toBeGreaterThanOrEqual(2)

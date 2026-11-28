@@ -17,7 +17,7 @@ JWT. Tokens siempre en `localStorage` (la sesión es persistente, sin "Recordarm
 | Key          | Contenido             |
 | ------------ | --------------------- |
 | `tc_access`  | JWT de corta duración |
-| `tc_refresh` | Token de refresh      |
+| `tc_refresh` | Marcador `cookie`: el refresh es una cookie HttpOnly |
 
 ### Flujo de refresh automático
 

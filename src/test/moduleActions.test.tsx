@@ -22,14 +22,33 @@ describe('ModuleActions on a secondary tab', () => {
     expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'true')
   })
 
-  it('folds the buttons away but keeps the scope badge', () => {
+  it('disables import and create buttons on a secondary tab instead of hiding them', () => {
     render(<ModuleActions {...props} actionsVisible={false} />)
-    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Nuevo insumo/ })).toBeNull()
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    expect(screen.getByRole('button', { name: /Nuevo insumo/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Importar/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
     const group = document.querySelector('[data-module-actions]')!
     expect(group).toHaveAttribute('data-visible', 'false')
-    expect(group).toHaveAttribute('inert')
-    expect(group.className).toContain('transition-')
+    expect(group).not.toHaveAttribute('inert')
+  })
+
+  it('keeps clear filters and export enabled while disabling import and create on a secondary tab', () => {
+    const onExport = vi.fn()
+    render(
+      <ModuleActions
+        {...props}
+        onExport={onExport}
+        persistClearFilters
+        persistExport
+        actionsVisible={false}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Importar\/Exportar/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Nuevo insumo/ })).toBeDisabled()
+    expect(document.querySelector('[data-module-actions]')).toHaveAttribute('data-visible', 'false')
   })
 
   it('brings in the selection delete between Limpiar filtros and Importar', () => {

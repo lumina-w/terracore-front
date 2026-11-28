@@ -3,7 +3,7 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtNumber, todayISO } from './format'
+import { fmtNumber, todayISO, fmtMoneyCompact } from './format'
 import { PERSONNEL_CATEGORIES, type Expense, type WorkLog, type Worker } from './moneyTypes'
 import {
   filterByDateRange,
@@ -106,7 +106,7 @@ export function PersonnelCharts({
   const totalCosts = visibleExpenses.reduce((total, expense) => total + expense.amount, 0)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title={`Horas trabajadas ${suffix}`}
         subtitle={`Distribución mensual de las horas registradas por trabajador ${inPeriod}.`}
@@ -128,9 +128,11 @@ export function PersonnelCharts({
         subtitle={`Participación, valor y número de gastos por trabajador ${inPeriod}.`}
       >
         <DonutChart
-          total={fmtMoney(totalCosts)}
+          size="large"
+          total={fmtMoneyCompact(totalCosts)}
           totalLabel="registrado"
-          formatValue={fmtMoney}
+          formatValue={fmtMoneyCompact}
+          formatCenter={fmtMoneyCompact}
           emptyIcon="hard-hat"
           emptyTitle={`Sin gastos de personal ${inPeriod}`}
           emptyDescription="Aquí verás los pagos de salarios, jornales y contratistas por trabajador."
@@ -143,7 +145,7 @@ export function PersonnelCharts({
                   : (workerName.get(worker) ?? 'Sin trabajador'),
               value: item.total,
               color: chartColor(index),
-              detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}${worked ? ` · ${fmtNumber(worked)} h` : ''}`,
+              detail: `${fmtMoneyCompact(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}${worked ? ` · ${fmtNumber(worked)} h` : ''}`,
             }
           })}
         />

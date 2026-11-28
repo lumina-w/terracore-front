@@ -25,6 +25,17 @@ Every piece of UI is a shared component, never a custom design.
 - A section card takes a tone only when its content asks for it: `warning` (yellow) while something
   is near its limit (Stock bajo with 1 or more supplies), `info` (blue) for a card that only informs.
 
+## Table cells
+
+- A name, a plain text cell and a column title take at most two lines (`TwoLines`,
+  `components/shared/two-lines.tsx`), and the column is as wide as the longer one. The ID column is as wide as its
+  content (`IdCell`).
+- Money is `MoneyCell`: bold, in one colour per meaning (`income`, `expense`, or `signed` for a result that can be
+  positive or negative; `--color-money-*`).
+- Only status columns (Condición, Estado, Estado de salud, Movimiento) and the event type of the Salud animal
+  history carry a chip. Every other column is plain text: no chip, no coloured text (`DateCell` and `QtyCell` have
+  no tone).
+
 ## Type chips
 
 A chip of a type always carries the icon and colours of that type, never a generic icon or colour.
@@ -35,6 +46,7 @@ A chip of a type always carries the icon and colours of that type, never a gener
 | Crops | `cropTypeItem` | `ui/crop-icons.ts`, `--color-crop-*` |
 | Supplies | `supplyTypeItem` | `ui/supply-icons.ts`, `--color-supply-*` |
 | Production | `productionTypeItem` | `ui/production-icons.ts`, on the animal and crop tokens |
+| Tools | `ToolTypeIcon` (`ui/tool-type-icon.tsx`) | family picked from the name (`resolveToolGlyph`), `--color-tool-*` |
 
 Animals show the icon of their type, never initials: `ui/animal-type-icon.tsx` (`AnimalTypeIcon`).
 

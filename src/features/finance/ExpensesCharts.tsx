@@ -3,7 +3,7 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO } from './format'
+import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
 import { EXPENSE_CATEGORY_LABEL, type Expense, type Payment } from './moneyTypes'
 import {
   filterByDateRange,
@@ -88,7 +88,7 @@ export function ExpensesCharts({
   const totalExpenses = visibleExpenses.reduce((total, expense) => total + expense.amount, 0)
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <SectionCard
         title={`Gastos y pagos ${suffix}`}
         subtitle={`Compara lo registrado con el dinero pagado ${inPeriod}.`}
@@ -110,9 +110,11 @@ export function ExpensesCharts({
         subtitle={`Participación, valor registrado y número de gastos ${inPeriod}.`}
       >
         <DonutChart
-          total={fmtMoney(totalExpenses)}
+          size="large"
+          total={fmtMoneyCompact(totalExpenses)}
           totalLabel="registrado"
-          formatValue={fmtMoney}
+          formatValue={fmtMoneyCompact}
+          formatCenter={fmtMoneyCompact}
           emptyIcon="receipt"
           emptyTitle={`Sin gastos ${inPeriod}`}
           emptyDescription="Aquí verás la participación y el valor de gastos por categoría."
@@ -121,7 +123,7 @@ export function ExpensesCharts({
               EXPENSE_CATEGORY_LABEL[category as keyof typeof EXPENSE_CATEGORY_LABEL] ?? category,
             value: item.total,
             color: chartColor(index),
-            detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}`,
+            detail: `${fmtMoneyCompact(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}`,
           }))}
         />
       </SectionCard>

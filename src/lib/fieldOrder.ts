@@ -46,19 +46,32 @@ export function deriveCsvOrder<K extends string>(
   return cols
 }
 
+const LOCATION_KEYS: readonly string[] = ['ubicacion', 'location']
+
 /**
  * Orders form field nodes according to the module's canonical table field
  * order, skipping keys that are absent or falsy (computed/table-only columns
  * or conditional fields). Any extra keys in `fields` not present in `order`
  * are appended at the end so nothing is silently dropped.
+ *
+ * In forms, `sede` always precedes `ubicacion` / `location` because location
+ * options depend on the selected facility, without altering table or CSV order.
  */
 export function orderFormFields<K extends string>(
   order: readonly K[],
   fields: Partial<Record<K, ReactNode>>,
 ): ReactNode[] {
+  const effectiveOrder = [...order]
+  const sedeIdx = effectiveOrder.indexOf('sede' as K)
+  const locIdx = effectiveOrder.findIndex((k) => LOCATION_KEYS.includes(k))
+  if (sedeIdx !== -1 && locIdx !== -1 && sedeIdx > locIdx) {
+    const [sedeKey] = effectiveOrder.splice(sedeIdx, 1)
+    effectiveOrder.splice(locIdx, 0, sedeKey)
+  }
+
   const out: ReactNode[] = []
   const seen = new Set<string>()
-  for (const key of order) {
+  for (const key of effectiveOrder) {
     seen.add(key)
     const node = fields[key]
     if (node) out.push(node)

@@ -46,6 +46,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
         'Todo lo de Semilla',
         'Compras y proveedores',
         'Rentabilidad por lote, animal y cultivo',
+        'Registro de pérdidas',
         'Gasto de herramientas en el estado de resultados',
       ],
     },
@@ -69,7 +70,7 @@ export const PLAN_DETAILS: Record<string, readonly PlanDetailGroup[]> = {
     },
     {
       title: 'Finanzas',
-      items: ['Todo lo de Profesional', 'Registro de pérdidas'],
+      items: ['Todo lo de Profesional', 'Costos fijos y variables'],
     },
     {
       title: 'Datos',
@@ -125,11 +126,11 @@ export function endOfPlanEffects(status: BillingStatus): readonly string[] {
   const common = [
     'Tu cuenta pasa a solo lectura: puedes consultar tus datos, pero no crear, editar ni borrar registros.',
     'No se borra nada: animales, cultivos, insumos, producción y finanzas se conservan.',
-    'Exportar a CSV deja de estar disponible.',
   ]
   if (status.billing_status === 'trial' || status.is_trial)
     return [
       ...common,
+      'Exportar a CSV deja de estar disponible.',
       status.has_payment_method
         ? 'Con tu tarjeta guardada, el cobro se hace al terminar la prueba y sigues sin interrupciones.'
         : 'Agrega un método de pago antes de que termine para seguir sin interrupciones.',

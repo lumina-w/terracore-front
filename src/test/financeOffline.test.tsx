@@ -169,6 +169,7 @@ describe('losses offline', () => {
       cause: 'robo' as const,
       facility: null,
       description: 'Dos gallinas',
+      notes: '',
       estimatedValue: 80,
       occurredAt: '2026-09-01',
       animal: null,

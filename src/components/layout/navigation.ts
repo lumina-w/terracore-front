@@ -5,6 +5,8 @@ export interface NavItem {
   label: string
   icon: string
   href: string
+  /** In the menu with a lock: the next plan sells it and its page says how to get it. */
+  locked?: boolean
 }
 
 export interface NavGroup {
@@ -128,22 +130,30 @@ export function getVisibleNavGroups(moduleAccess: ModuleAccess, userRole: string
   return navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => {
-        if (
-          ['usuarios', 'facilities', 'finance', 'billing'].includes(item.key) &&
-          userRole !== 'admin'
+      items: group.items
+        // Herramientas is sold from Profesional: once the plan is known to lack it, the item
+        // stays with a lock and opens the page that says so (`PlanRoute` `locked`).
+        .map((item) =>
+          item.key === 'herramientas' && !moduleAccess.tools && moduleAccess.planKnown !== false
+            ? { ...item, icon: 'lock', locked: true }
+            : item,
         )
-          return false
-        // Operation-type axis: these three disappear for a tenant that does
-        // not produce that half, at any plan level.
-        if (item.key === 'animales' && !moduleAccess.animals) return false
-        if (item.key === 'salud' && !moduleAccess.healthAnimals) return false
-        if (item.key === 'cultivos' && !moduleAccess.crops) return false
-        if (item.key === 'herramientas' && !moduleAccess.tools) return false
-        if (item.key === 'finance' && !moduleAccess.finance) return false
-        if (item.key === 'facilities' && !moduleAccess.facilities) return false
-        return true
-      }),
+        .filter((item) => {
+          if (
+            ['usuarios', 'facilities', 'finance', 'billing'].includes(item.key) &&
+            userRole !== 'admin'
+          )
+            return false
+          // Operation-type axis: these three disappear for a tenant that does
+          // not produce that half, at any plan level.
+          if (item.key === 'animales' && !moduleAccess.animals) return false
+          if (item.key === 'salud' && !moduleAccess.healthAnimals) return false
+          if (item.key === 'cultivos' && !moduleAccess.crops) return false
+          if (item.key === 'herramientas' && !moduleAccess.tools && !item.locked) return false
+          if (item.key === 'finance' && !moduleAccess.finance) return false
+          if (item.key === 'facilities' && !moduleAccess.facilities) return false
+          return true
+        }),
     }))
     .filter((group) => group.items.length > 0)
 }

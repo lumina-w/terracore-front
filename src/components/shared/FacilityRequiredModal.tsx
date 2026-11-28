@@ -64,6 +64,13 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
       onBackdropClick={onClose}
       footer={
         <>
+          <Button
+            variant={isAdmin ? 'outline' : 'primary'}
+            iconLeft={isAdmin ? undefined : <Icon name="check" size={16} />}
+            onClick={onClose}
+          >
+            {isAdmin ? 'Ahora no' : 'Entendido'}
+          </Button>
           {isAdmin && (
             <Button
               variant="primary"
@@ -73,12 +80,9 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
                 navigate('/sedes?nueva=1')
               }}
             >
-              Crear sede
+              Agregar sede
             </Button>
           )}
-          <Button variant="outline" onClick={onClose}>
-            {isAdmin ? 'Ahora no' : 'Entendido'}
-          </Button>
         </>
       }
     />

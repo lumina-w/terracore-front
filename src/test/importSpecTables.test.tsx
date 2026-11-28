@@ -40,25 +40,25 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
-    // ID, Fecha creación and the costs are system-assigned; Rama follows from the
+    // ID, Fecha de creación and the costs are system-assigned; Rama follows from the
     // Tipo; Animales and Cultivo depend on the branch of the row, so the parser
     // checks them per row and the file may leave the column out.
     optional: [
-      'Fecha creación',
-      'ID',
-      'Rama',
+      'Fecha de creación',
+      'Identificador único',
+      'Rama productiva',
       'Costo total',
-      'Costo/u',
+      'Costo por unidad',
       'Animales',
       'Cultivo',
-      'Área cosechada',
-      'Disponible',
-      'Estado',
-      'Fecha anulación',
-      'Motivo anulación',
-      'Insumos',
+      'Área producida',
+      'Cantidad disponible',
+      'Estado de producción',
+      'Fecha de anulación',
+      'Motivo de anulación',
+      'Insumos consumidos',
       'Responsable',
-      'Notas',
+      'Notas del lote',
     ],
   },
   'Salud Animal': { specs: VAC_SPECS, optional: VAC_OPTIONAL_COLS },
@@ -87,7 +87,7 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
       expect(markedOptional, spec.col).toBe(!spec.required)
       expect(spec.required, spec.col).toBe(!optional.includes(spec.col))
     }
-    const notes = specs.find((s) => /^Notas?$/.test(s.col))
+    const notes = specs.find((s) => /^Notas?\b/.test(s.col))
     if (notes) expect(notes.required).toBe(false)
   })
 
@@ -105,7 +105,7 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
 describe('the required set comes from the parser', () => {
   it('Cultivos: a blank required column is a row error, a blank optional one is not', () => {
     const header =
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Estado,Ubicación,Sede,Notas'
+      'Identificador único,Nombre del cultivo,Tipo de cultivo,Variedad,Fecha de siembra,Área sembrada,Costo de siembra,Costo de mantenimiento,Estado,Ubicación,Sede,Notas del cultivo'
     const good = [
       'FRU-001',
       'Plátano',
@@ -146,39 +146,39 @@ describe('the required set comes from the parser', () => {
     for (const s of specs.filter((x) => x.col !== 'Sede'))
       expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
     expect(specs.filter((s) => s.required).map((s) => s.col)).toEqual([
-      'Nombre',
-      'Tipo',
-      'Producto',
-      'Fecha prod.',
+      'Nombre del lote',
+      'Tipo de producto',
+      'Nombre del producto',
+      'Fecha de producción',
       'Ubicación',
       'Sede',
-      'Cantidad',
+      'Cantidad producida',
       'Unidad',
       'Costo extra',
-      'Precio venta',
-      'Horas',
+      'Precio de venta',
+      'Horas de trabajo',
     ])
   })
 
   it('Salud Animal lists every column; Animal, Tipo de evento, Aplicada, Veterinario, Horas trabajadas and Costo always required', () => {
     expect(VAC_SPECS.map((s) => s.col)).toEqual([
-      'Animal',
+      'Animal (nombre e identificador)',
       'Tipo de evento',
-      'Vacuna',
-      'Aplicada',
+      'Vacuna o medicamento',
+      'Fecha de aplicación',
       'Sede',
       'Ubicación',
-      'Próxima dosis',
-      'Dosis',
+      'Fecha de la próxima dosis',
+      'Dosis aplicada',
       'Unidad',
-      'Resultado',
+      'Resultado del tratamiento',
       'Próxima dosis aplicada',
       'Veterinario',
-      'Horas trabajadas',
+      'Horas de trabajo',
       'Costo',
-      'Fecha creación',
+      'Fecha de creación',
       'Código',
-      'Hora próxima dosis',
+      'Hora de la próxima dosis',
       'Aplicada por',
       'Insumo usado',
       'Cantidad descontada',
@@ -189,29 +189,29 @@ describe('the required set comes from the parser', () => {
       'Cantidad usada dosis',
       'Cantidad dosis',
       'Unidad insumo dosis',
-      'Costo/u dosis',
+      'Costo por unidad de la dosis',
       'Movimiento dosis',
       'Costo producto',
       'Estado anterior',
       'Próxima vencida',
       'Próxima por vencer',
-      'Lote',
+      'Lote del medicamento',
       'Hallazgos',
       'Estado nuevo',
-      'Notas',
+      'Notas del evento',
     ])
     // The rest depend on the event type (a review has no dose): the parser checks them.
     const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
     expect(required).toEqual([
-      'Animal',
+      'Animal (nombre e identificador)',
       'Tipo de evento',
-      'Aplicada',
+      'Fecha de aplicación',
       'Veterinario',
-      'Horas trabajadas',
+      'Horas de trabajo',
       'Costo',
     ])
     expect(required).not.toContain('Próxima dosis aplicada')
-    expect(required).not.toContain('Notas')
+    expect(required).not.toContain('Notas del evento')
     expect(VAC_SPECS.find((s) => s.col === 'Próxima dosis aplicada')?.type).toBe('bool')
   })
 })
@@ -224,7 +224,6 @@ describe('import spec on a phone', () => {
     expect(cards).toHaveLength(specs.length)
     const id = cards[0] as HTMLElement
     const toggle = id.querySelector('button') as HTMLElement
-    expect(toggle).toHaveTextContent('ID')
     expect(toggle).toHaveTextContent('Identificador único')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
@@ -234,7 +233,7 @@ describe('import spec on a phone', () => {
       'transition-[grid-template-rows,opacity]',
     )
     expect(id).toHaveTextContent('Regla')
-    expect(id).toHaveTextContent('BOV-001')
+    expect(id).toHaveTextContent('AVI-001')
     expect(container.querySelector('table')?.parentElement).toHaveClass('max-md:hidden')
   })
 })

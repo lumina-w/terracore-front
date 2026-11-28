@@ -16,6 +16,10 @@ export type ModuleAccess = {
   csvExport: boolean
   /** The Proveedores catalog of Finanzas (Profesional up): Insumos links its Proveedor to it. */
   suppliers: boolean
+  /** The plan is known and does not sell CSV export: "Exportar CSV" shows with a lock. Left out reads as not locked. */
+  csvExportLocked?: boolean
+  /** Profit per batch, animal and crop (Rentabilidad, the result of an animal's exit): Profesional up. Left out reads as closed. */
+  profitability?: boolean
   /** False while the plan is unknown; `PlanRoute` does not redirect on a guess. */
   planKnown?: boolean
 }
@@ -50,6 +54,7 @@ export function computeModuleAccess(
       csvImport: true,
       csvExport: false,
       suppliers: false,
+      profitability: false,
       planKnown: false,
     }
   }
@@ -88,6 +93,7 @@ export function computeModuleAccess(
     // entitled to it. The backend agrees (IsProfessionalOrEnterprise on the
     // export endpoints), so this only stops the button from reaching a 403.
     csvExport: isProfOrEnterprise,
+    csvExportLocked: !isProfOrEnterprise,
     // Sedes has no plan gate on the backend (`back/facilities/views.py`):
     // Semilla is entitled to 1 facility, Profesional to 5, Enterprise to no
     // cap. The module stays open at every plan; `limits.facilities` of
@@ -96,6 +102,8 @@ export function computeModuleAccess(
     csvImport: true,
     // Same gate as the Proveedores tab (`tabs.ts`) and the backend's 403 below Profesional.
     suppliers: isProfOrEnterprise,
+    // Same gate as the Rentabilidad tab and the backend's profitability endpoints.
+    profitability: isProfOrEnterprise,
   }
 }
 

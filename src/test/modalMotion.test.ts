@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest'
 import { CARD_FRAMES, MODAL_EASE, MODAL_MOTION_MS, REVERSE } from '@/lib/modalMotion'
 import { readFileSync } from 'node:fs'

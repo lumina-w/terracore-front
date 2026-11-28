@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { PageSkeleton } from '@/components/ui/skeleton'
-import { isPlanSellable } from '@/lib/plan'
+import { isPlanSellable, isPlanWaitlisted } from '@/lib/plan'
+import { UpgradeAction } from '@/components/shared/UpgradeAction'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { Segment } from '@/components/molecules/segmented'
 import { PageTabs } from '@/components/molecules/page-tabs'
 import { Icon } from '@/components/ui/icon'
-import { TextAction } from '@/components/ui/text-action'
 import { useRole } from '@/hooks/useRole'
 import { useActiveFacility } from '@/context/facility-context'
 import { useFinanceSummary, useSuppliers } from '@/hooks/useFinance'
@@ -24,6 +23,7 @@ import { ExpensesTab } from './ExpensesTab'
 import { FinanceTrendCard } from './FinanceTrendCard'
 import { FinancePeriodProvider } from './useFinancePeriod'
 import type { OpenTarget } from './FigureDetailModal'
+import { LockedFinanceTab } from './LockedFinanceTab'
 import { LossesTab } from './LossesTab'
 import { PersonnelTab } from './PersonnelTab'
 import { ProfitabilityTab } from './ProfitabilityTab'
@@ -36,6 +36,8 @@ import { SuppliersTab } from './SuppliersTab'
 import {
   FINANCE_CREATE,
   isFacilityScoped,
+  isLockedTabKey,
+  lockedFinanceTabs,
   resolveActiveTab,
   visibleFinanceTabs,
   type FinanceTabKey,
@@ -43,15 +45,22 @@ import {
 } from './tabs'
 
 // What the next plan adds to these figures; Enterprise has no next plan.
-const FINANCE_UPSELL: Record<string, { text: string; plan: string }> = {
+const FINANCE_UPSELL: Record<string, { text: string; plan: 'profesional' | 'enterprise' }> = {
   semilla: {
-    text: '¿Quieres más detalle? Con Profesional registras tus compras y proveedores, ves la rentabilidad de cada lote y sumas tus herramientas.',
-    plan: 'Profesional',
+    text: '¿Quieres saber si tu finca gana dinero? Con Profesional registras compras, proveedores y pérdidas, y ves la rentabilidad de cada lote, animal y cultivo.',
+    plan: 'profesional',
   },
   profesional: {
-    text: '¿Quieres más detalle? Con Enterprise registras pérdidas y ves cómo afectan tu resultado.',
-    plan: 'Enterprise',
+    text: '¿Quieres más detalle? Con Enterprise ves tus costos fijos y variables y sumas sedes y usuarios sin tope.',
+    plan: 'enterprise',
   },
+}
+
+// What the plan's own tabs hold; a locked tab is not something the tenant has yet.
+const SUBTITLE_MODULES: Record<string, string> = {
+  semilla: 'Ventas, gastos y personal',
+  profesional: 'Ventas, gastos, compras, proveedores, pérdidas y personal',
+  enterprise: 'Ventas, gastos, compras, proveedores, pérdidas y personal',
 }
 
 const PLAN_LABELS: Record<string, string> = {
@@ -63,7 +72,8 @@ const PLAN_LABELS: Record<string, string> = {
 export function FinancePage() {
   const { summary, loading, error, refetch } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
-  // `?tab=ventas&lote=<id>`: Producción's "Registrar salida > Venta" of a batch.
+  // `?tab=ventas&lote=<id>&cantidad=<n>&fecha=<yyyy-mm-dd>`: Producción's
+  // "Registrar salida > Venta" of a batch.
   const [searchParams, setSearchParams] = useSearchParams()
   const saleBatch = searchParams.get('lote')
   const tabParam = searchParams.get('tab') as FinanceTabKey | null
@@ -113,7 +123,6 @@ export function FinancePage() {
   const reopen = useReopen<{ figure: DetailFigure }>()
   const [returnFigure, setReturnFigure] = useState<DetailFigure | null>(reopen?.figure ?? null)
   const leaveTo = useLeaveTo()
-  const navigate = useNavigate()
   const { isAdmin, canWrite } = useRole()
   const { suppliers } = useSuppliers()
   // The tab whose create form the header button opened.
@@ -134,8 +143,12 @@ export function FinancePage() {
       disabled: tab === 'compras' && !suppliers.some((s) => s.isActive),
     }
   }
+  const lockedKeys = summary ? lockedFinanceTabs(summary.plan_level).map((t) => t.key) : []
+  const lockedTab =
+    lockedKeys.includes(requestedTab) && isLockedTabKey(requestedTab) ? requestedTab : null
   const activeKey = summary ? resolveActiveTab(summary.plan_level, requestedTab) : requestedTab
-  const tabActions = useTabActions(activeKey, createActions)
+  // A locked tab has nothing to create: its header actions fold away like Resumen's.
+  const tabActions = useTabActions<FinanceTabKey>(lockedTab ? 'resumen' : activeKey, createActions)
 
   const openRecord = (target: OpenTarget, from: DetailFigure) => {
     if (target.kind === 'animal') return leaveTo('/animales', { figure: from })
@@ -168,31 +181,25 @@ export function FinancePage() {
   if (error || !summary) {
     return (
       <AppLayout activeNav="finance">
-        <div className="p-8 flex flex-col items-start gap-3">
-          <p className="text-sm text-destructive-900">
-            No se pudo cargar la información financiera{error ? `: ${error}` : '.'}
-          </p>
-          <Button
-            variant="outline"
-            iconLeft={<Icon name="refresh-cw" size={14} />}
-            onClick={refetch}
-          >
-            Reintentar
-          </Button>
-        </div>
+        <ErrorScreen message={error ?? undefined} onRetry={refetch} />
       </AppLayout>
     )
   }
 
   const tabs = visibleFinanceTabs(summary.plan_level)
+  const locked = lockedFinanceTabs(summary.plan_level)
   const activeTab = resolveActiveTab(summary.plan_level, requestedTab)
+  // The tab body on screen: none of the plan's own while a locked tab is open.
+  const contentTab: FinanceTabKey | null = lockedTab ? null : activeTab
   const tabIsScoped = isFacilityScoped(activeTab)
   // A guide holds no figures, so neither the scope nor the facility notice applies to it.
-  const showsFigures = activeTab !== 'recursos'
+  const showsFigures = !lockedTab && activeTab !== 'recursos'
   // Only an admin can change the plan, so nobody else is pointed at Suscripción.
   const nextOffer = isAdmin ? FINANCE_UPSELL[summary.plan_level] : undefined
-  // Hidden while that plan cannot be activated (`SELLABLE_PLANS`).
-  const upsell = nextOffer && isPlanSellable(nextOffer.plan) ? nextOffer : undefined
+  const upsell =
+    nextOffer && (isPlanSellable(nextOffer.plan) || isPlanWaitlisted(nextOffer.plan))
+      ? nextOffer
+      : undefined
 
   return (
     <AppLayout activeNav="finance">
@@ -206,13 +213,8 @@ export function FinancePage() {
               </Badge>
             </span>
           }
-          subtitle={`Ventas, gastos, compras, proveedores y personal en un solo lugar, con el resultado estimado del periodo. Las pestañas disponibles dependen de tu plan. Mes: ${summary.mes}.`}
-          actions={
-            <>
-              {showsFigures && <ScopeBadge inModule scoped={tabIsScoped} />}
-              <ModuleActions showScope={false} {...tabActions} />
-            </>
-          }
+          subtitle={`${SUBTITLE_MODULES[summary.plan_level] ?? SUBTITLE_MODULES.semilla} en un solo lugar, con el resultado estimado del periodo. Mes: ${summary.mes}.`}
+          actions={<ModuleActions {...tabActions} />}
         />
 
         <Notice tone="brand" icon={<Icon name="info" size={16} className="shrink-0" />}>
@@ -223,12 +225,7 @@ export function FinancePage() {
           {upsell && (
             <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               {upsell.text}
-              <TextAction
-                onClick={() => navigate('/suscripcion')}
-                icon={<Icon name="sparkles" size={14} />}
-              >
-                Ver plan {upsell.plan}
-              </TextAction>
+              <UpgradeAction plan={upsell.plan} variant="text" />
             </span>
           )}
         </Notice>
@@ -248,7 +245,7 @@ export function FinancePage() {
 
         <PageTabs
           ariaLabel="Secciones de finanzas"
-          value={activeTab}
+          value={lockedTab ?? activeTab}
           onValueChange={(nv) => {
             setReturnFigure(null)
             setCreatingTab(null)
@@ -261,11 +258,18 @@ export function FinancePage() {
               {tab.label}
             </Segment>
           ))}
+          {locked.map((tab) => (
+            <Segment key={tab.key} value={tab.key}>
+              <Icon name="lock" size={15} />
+              {tab.label}
+            </Segment>
+          ))}
         </PageTabs>
 
         <FinancePeriodProvider>
-          <div key={activeTab} className="animate-tc-fade-up">
-            {activeTab === 'resumen' && (
+          <div key={lockedTab ?? activeTab} className="animate-tc-fade-up">
+            {lockedTab && <LockedFinanceTab tab={lockedTab} />}
+            {contentTab === 'resumen' && (
               <SummaryTab
                 summary={summary}
                 onOpenRecord={openRecord}
@@ -274,34 +278,37 @@ export function FinancePage() {
                 trend={<FinanceTrendCard level={summary.plan_level} initialPeriod={trendPeriod} />}
               />
             )}
-            {activeTab === 'ventas' && (
+            {contentTab === 'ventas' && (
               <SalesTab
                 focusId={focus}
                 onFocused={() => setFocus(null)}
                 onFocusClosed={backToSummary}
                 newSaleBatch={saleBatch}
+                newSaleQuantity={searchParams.get('cantidad')}
+                newSaleDate={searchParams.get('fecha')}
                 {...createProps('ventas')}
                 onNewSaleOpened={() => setSearchParams({}, { replace: true })}
               />
             )}
-            {activeTab === 'gastos' && (
+            {contentTab === 'gastos' && (
               <ExpensesTab
                 {...createProps('gastos')}
+                planLevel={summary.plan_level}
                 focusId={focus}
                 onFocused={() => setFocus(null)}
                 onFocusClosed={backToSummary}
               />
             )}
-            {activeTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
-            {activeTab === 'historico' && (
+            {contentTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
+            {contentTab === 'historico' && (
               <StatementsTab
                 planLevel={summary.plan_level}
                 onConsolidatedOnly={setHistoryConsolidatedOnly}
               />
             )}
-            {activeTab === 'rentabilidad' && <ProfitabilityTab />}
-            {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
-            {activeTab === 'compras' && (
+            {contentTab === 'rentabilidad' && <ProfitabilityTab />}
+            {contentTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
+            {contentTab === 'compras' && (
               <PurchasesTab
                 {...createProps('compras')}
                 focusId={focus}
@@ -309,8 +316,8 @@ export function FinancePage() {
                 onFocusClosed={backToSummary}
               />
             )}
-            {activeTab === 'perdidas' && <LossesTab {...createProps('perdidas')} />}
-            {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
+            {contentTab === 'perdidas' && <LossesTab {...createProps('perdidas')} />}
+            {contentTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
           </div>
         </FinancePeriodProvider>
       </div>

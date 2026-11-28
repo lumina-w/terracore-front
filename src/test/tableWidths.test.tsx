@@ -7,8 +7,8 @@ describe('colMinWidth', () => {
   it('gives each kind of column its minimum width', () => {
     expect(colMinWidth('ID')).toBe(COL_MIN_W.code)
     expect(colMinWidth('Fecha de siembra')).toBe(COL_MIN_W.date)
-    expect(colMinWidth('Nacimiento', { kind: 'date' })).toBe(COL_MIN_W.date)
-    expect(colMinWidth('Precio adq.', { numeric: true })).toBe(COL_MIN_W.number)
+    expect(colMinWidth('Fecha de nacimiento', { kind: 'date' })).toBe(COL_MIN_W.date)
+    expect(colMinWidth('Precio de adquisición', { numeric: true })).toBe(COL_MIN_W.number)
     expect(colMinWidth('Nombre')).toBe(COL_MIN_W.name)
     expect(colMinWidth('Notas')).toBe(COL_MIN_W.long)
     expect(colMinWidth('Estado')).toBe(COL_MIN_W.short)

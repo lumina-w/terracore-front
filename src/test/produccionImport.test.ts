@@ -11,17 +11,17 @@ import { MONEY_RULE } from '@/components/shared/importCommon'
 const HEADER = IMPORT_HEADERS.join(',')
 type Cells = Partial<Record<(typeof IMPORT_HEADERS)[number], string>>
 const BASE: Cells = {
-  Nombre: 'Ordeño',
-  Tipo: 'Leche',
-  Producto: 'Leche cruda de vaca',
-  'Fecha prod.': '2026-05-01',
+  'Nombre del lote': 'Ordeño',
+  'Tipo de producto': 'Leche',
+  'Nombre del producto': 'Leche cruda de vaca',
+  'Fecha de producción': '2026-05-01',
   Animales: 'Lola, Rosa',
   Ubicación: 'Sala',
-  Cantidad: '180',
+  'Cantidad producida': '180',
   Unidad: 'L',
   'Costo extra': '0',
-  'Precio venta': '3200',
-  Horas: '4',
+  'Precio de venta': '3200',
+  'Horas de trabajo': '4',
 }
 /** A file line in `IMPORT_HEADERS` order, `BASE` plus the cells given. */
 const line = (over: Cells = {}) =>
@@ -53,32 +53,32 @@ const parse = (text: string, facilities = ONE, origins = ORIGINS) =>
 describe('Producción import parser', () => {
   it('keeps the columns in the order of the table on screen, starting with ID', () => {
     expect([...IMPORT_HEADERS]).toEqual([
-      'ID',
-      'Nombre',
-      'Rama',
-      'Tipo',
-      'Producto',
-      'Fecha prod.',
+      'Identificador único',
+      'Nombre del lote',
+      'Rama productiva',
+      'Tipo de producto',
+      'Nombre del producto',
+      'Fecha de producción',
       'Animales',
       'Cultivo',
       'Ubicación',
       'Sede',
-      'Cantidad',
+      'Cantidad producida',
       'Unidad',
-      'Área cosechada',
-      'Disponible',
-      'Estado',
-      'Fecha anulación',
-      'Motivo anulación',
-      'Insumos',
+      'Área producida',
+      'Cantidad disponible',
+      'Estado de producción',
+      'Fecha de anulación',
+      'Motivo de anulación',
+      'Insumos consumidos',
       'Costo extra',
       'Costo total',
-      'Costo/u',
-      'Precio venta',
+      'Costo por unidad',
+      'Precio de venta',
       'Responsable',
-      'Horas',
-      'Fecha creación',
-      'Notas',
+      'Horas de trabajo',
+      'Fecha de creación',
+      'Notas del lote',
     ])
     for (const r of exampleRowsForOperation('mixta')) expect(r).toHaveLength(IMPORT_HEADERS.length)
     const specs = prodImportSpecs(['Leche'], exampleRowsForOperation('mixta'))
@@ -86,10 +86,12 @@ describe('Producción import parser', () => {
   })
 
   it('links a livestock row to its animals by name and ignores any ID cell', () => {
-    const out = parse(`${HEADER}\n${line({ ID: 'LEC-999', Sede: 'Finca norte', Notas: 'Nota' })}`)
+    const out = parse(
+      `${HEADER}\n${line({ 'Identificador único': 'LEC-999', Sede: 'Finca norte', 'Notas del lote': 'Nota' })}`,
+    )
     expect(out.errors).toEqual([])
     expect(out.rows[0]).toMatchObject({ line: 2, ok: true })
-    expect(out.rows[0].cells[importCol('ID')]).toBe('Lo asigna el sistema')
+    expect(out.rows[0].cells[importCol('Identificador único')]).toBe('Lo asigna el sistema')
     expect(out.rows[0].hints?.[importCol('Animales')]).toBe('BOV-001, BOV-002')
     expect(out.rows[0].data).toMatchObject({
       id: '',
@@ -121,7 +123,7 @@ describe('Producción import parser', () => {
 
   it('lets bee products in without animals', () => {
     const row = parse(
-      `${HEADER}\n${line({ Tipo: 'Productos apícolas', Producto: 'Miel', Animales: '', Unidad: 'kg' })}`,
+      `${HEADER}\n${line({ 'Tipo de producto': 'Productos apícolas', 'Nombre del producto': 'Miel', Animales: '', Unidad: 'kg' })}`,
     ).rows[0]
     expect(row.ok).toBe(true)
     expect(row.data).toMatchObject({ tipo: 'apicolas', animales: [] })
@@ -130,12 +132,12 @@ describe('Producción import parser', () => {
   it('takes the location from the crop of an agricultural row', () => {
     const row = parse(
       `${HEADER}\n${line({
-        Tipo: 'Café y cacao',
-        Producto: 'Café pergamino seco',
+        'Tipo de producto': 'Café y cacao',
+        'Nombre del producto': 'Café pergamino seco',
         Animales: '',
         Cultivo: 'cafe ladera norte',
         Ubicación: '',
-        'Área cosechada': '"1,5"',
+        'Área producida': '"1,5"',
         Unidad: 'kg',
       })}`,
     ).rows[0]
@@ -151,13 +153,14 @@ describe('Producción import parser', () => {
 
   it('needs the crop of an agricultural row and keeps the branch of the type', () => {
     expect(
-      parse(`${HEADER}\n${line({ Tipo: 'Cereales', Animales: '', Unidad: 'kg' })}`).rows[0].error,
+      parse(`${HEADER}\n${line({ 'Tipo de producto': 'Cereales', Animales: '', Unidad: 'kg' })}`)
+        .rows[0].error,
     ).toContain('Columna Cultivo: vacía')
-    expect(parse(`${HEADER}\n${line({ Rama: 'Agrícola' })}`).rows[0].error).toContain(
+    expect(parse(`${HEADER}\n${line({ 'Rama productiva': 'Agrícola' })}`).rows[0].error).toContain(
       'no corresponde al tipo',
     )
     const otro = parse(
-      `${HEADER}\n${line({ Tipo: 'Otro', Rama: 'Agrícola', Animales: '', Cultivo: 'Café ladera norte' })}`,
+      `${HEADER}\n${line({ 'Tipo de producto': 'Otro', 'Rama productiva': 'Agrícola', Animales: '', Cultivo: 'Café ladera norte' })}`,
     ).rows[0]
     expect(otro.data).toMatchObject({ rama: 'agricola', tipo: 'otro' })
   })
@@ -172,7 +175,7 @@ describe('Producción import parser', () => {
 
   describe('money columns (shared rule)', () => {
     const withMoney = (costo: string, precio: string) =>
-      parse(`${HEADER}\n${line({ 'Costo extra': costo, 'Precio venta': precio })}`).rows[0]
+      parse(`${HEADER}\n${line({ 'Costo extra': costo, 'Precio de venta': precio })}`).rows[0]
 
     it('accepts integers and up to 2 decimals with a comma, 0 included', () => {
       expect(withMoney('0', '0').data).toMatchObject({ costo: 0, sale_price: 0 })
@@ -190,7 +193,7 @@ describe('Producción import parser', () => {
       }
     })
 
-    it('reports an empty Precio venta with its own meaning', () => {
+    it('reports an empty Precio de venta with its own meaning', () => {
       expect(withMoney('', '0').error).toContain('Columna Costo extra: vacío (requerido)')
       expect(withMoney('0', '').error).toContain('Escribe 0 si no se vende')
     })
@@ -198,7 +201,7 @@ describe('Producción import parser', () => {
     it('the spec of both columns shows the shared rule', () => {
       const specs = prodImportSpecs(['Leche'], [])
       expect(specs.find((s) => s.col === 'Costo extra')?.rule?.format).toBe('0,00')
-      expect(specs.find((s) => s.col === 'Precio venta')?.rule?.rules?.join(' ')).toContain(
+      expect(specs.find((s) => s.col === 'Precio de venta')?.rule?.rules?.join(' ')).toContain(
         'Escribe 0 si no se vende',
       )
     })
@@ -227,13 +230,13 @@ describe('Producción import parser', () => {
 
   it('keeps Notas optional up to 500 characters', () => {
     expect(parse(`${HEADER}\n${ROW}`).rows[0].ok).toBe(true)
-    const long = parse(`${HEADER}\n${line({ Notas: 'a'.repeat(501) })}`).rows[0]
-    expect(long.error).toContain('Columna Notas: máximo 500 caracteres')
+    const long = parse(`${HEADER}\n${line({ 'Notas del lote': 'a'.repeat(501) })}`).rows[0]
+    expect(long.error).toContain('Columna Notas del lote: máximo 500 caracteres')
   })
 
   it('requires Nombre, Producto and Ubicación, and checks Área cosechada', () => {
     const row = parse(
-      `${HEADER}\n${line({ Nombre: '', Producto: '', Ubicación: '', 'Área cosechada': '-2' })}`,
+      `${HEADER}\n${line({ 'Nombre del lote': '', 'Nombre del producto': '', Ubicación: '', 'Área producida': '-2' })}`,
     ).rows[0]
     expect(row.ok).toBe(false)
     expect(row.error).toContain('Nombre vacío')

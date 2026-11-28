@@ -42,11 +42,13 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('No se pudo cargar esta pantalla')).toBeInTheDocument()
   })
 
-  it('uses the outline, primary and tertiary buttons', () => {
+  it('uses the primary, outline and danger buttons', () => {
     renderWith(new Error('x'))
-    expect(screen.getByRole('button', { name: 'Recargar' }).className).toContain('border-border')
-    expect(screen.getByRole('button', { name: 'Ir al panel' }).className).toContain('bg-primary')
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' }).className).toContain('text-accent')
+    expect(screen.getByRole('button', { name: 'Recargar' }).className).toContain('bg-primary')
+    expect(screen.getByRole('button', { name: 'Ir al panel' }).className).toContain('border-border')
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' }).className).toContain(
+      'border-destructive',
+    )
   })
 
   it('asks before signing out with unsynced changes', async () => {

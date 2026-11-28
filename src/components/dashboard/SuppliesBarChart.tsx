@@ -112,7 +112,7 @@ export function SuppliesBarChart({
   useEffect(() => {
     if (!snapshot) return
     setSupplies(
-      (snapshot.supplies as Record<string, unknown>[]).map((s) => ({
+      (scopedToFacility(snapshot.supplies, facilityId) as Record<string, unknown>[]).map((s) => ({
         id: String(s.id ?? ''),
         name: String(s.name ?? ''),
         category: String(s.category ?? 'otro'),
