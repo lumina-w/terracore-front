@@ -31,7 +31,6 @@ import { Button } from '@/components/ui/button'
 import { IconButton, iconButtonVariants } from '@/components/ui/icon-button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { GlobalSearch } from '@/components/shared/GlobalSearch'
-import { InstallAppButton } from '@/components/shared/InstallAppButton'
 import { useNavSession } from './useNavSession'
 import { HeaderCompanyName, HeaderFacilityPicker } from './HeaderFacilityPicker'
 import { cn } from '@/lib/utils'
@@ -289,7 +288,6 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
               <SyncIndicator />
             </SyncBoundary>
             <GlobalSearch moduleAccess={moduleAccess} isAdmin={isAdmin} />
-            <InstallAppButton />
             <SyncRejectionsButton />
             <Tooltip tip="Documentación oficial del uso de la app" side="bottom" hoverOnly>
               <a
