@@ -306,15 +306,6 @@ const ALL_STEPS: TourStep[] = [
     order: 6.1,
   },
   {
-    element: '[data-tour="install"]',
-    title: 'Instalar TerraCore',
-    icon: 'download',
-    intro:
-      'Descarga e instala TerraCore en tu celular o computador para abrirla como aplicación directa y trabajar con mayor comodidad, incluso sin conexión.',
-    position: 'bottom-right-aligned',
-    order: 6.2,
-  },
-  {
     element: '[data-tour="docs"]',
     title: 'Documentación oficial',
     icon: 'book-open',

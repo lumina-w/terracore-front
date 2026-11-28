@@ -185,12 +185,11 @@ describe('tourService.resolveSteps on desktop (sidebar)', () => {
     ])
   })
 
-  it('walks the header controls left to right, including install and active facility', () => {
+  it('walks the header controls left to right, including active facility', () => {
     document.body.innerHTML = `
       <header>
         <div data-tour="sync"></div>
         <button data-tour="global-search"></button>
-        <button data-tour="install"></button>
         <a data-tour="docs"></a>
         <button data-tour="tour"></button>
         <button data-tour="facility"></button>
@@ -201,7 +200,6 @@ describe('tourService.resolveSteps on desktop (sidebar)', () => {
       '¡Hola!',
       'Modo sin conexión',
       'Buscador rápido',
-      'Instalar TerraCore',
       'Documentación oficial',
       'Tour de la app',
       'Sede activa',
