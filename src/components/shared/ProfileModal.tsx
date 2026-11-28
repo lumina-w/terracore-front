@@ -41,6 +41,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
 import { VerificationSection } from '@/components/shared/VerificationSection'
+import { AppSection } from '@/components/shared/AppSection'
 import {
   AVATAR_ACCEPT,
   avatarFileError,
@@ -652,6 +653,7 @@ export function ProfileModal({
                 <Icon name="info" size={14} />
                 Solo un administrador puede editar nombre, cargo y teléfono.
               </p>
+              <AppSection />
             </div>
             <FooterBar>
               <CancelButton onClick={onClose} />
