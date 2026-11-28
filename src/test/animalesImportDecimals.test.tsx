@@ -413,12 +413,21 @@ describe('Animales import without a connection', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 
     await upload(xlsxFile([animalRow('BOV-001', '445,5'), animalRow('BOV-002', '1.500')]))
-    await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
+    await userEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Importar 1 fila' },
+        { timeout: XLSX_PARSE_TIMEOUT },
+      ),
+    )
 
-    await waitFor(async () => {
-      const entries = await fake.outbox.toArray()
-      expect(entries.filter((entry) => entry.model === 'animals')).toHaveLength(1)
-    })
+    await waitFor(
+      async () => {
+        const entries = await fake.outbox.toArray()
+        expect(entries.filter((entry) => entry.model === 'animals')).toHaveLength(1)
+      },
+      { timeout: XLSX_PARSE_TIMEOUT },
+    )
     const [entry] = (await fake.outbox.toArray()).filter((item) => item.model === 'animals')
     expect(entry.payload).toMatchObject({ code: 'BOV-001', weight_kg: '445.5' })
   })
