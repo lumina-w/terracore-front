@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { Popover } from '@/components/ui/popover'
 import { FilterButton, FilterPanel } from '@/components/shared/SortableTh'
@@ -40,6 +40,12 @@ describe('Popover', () => {
   })
 
   it('keeps a date filter open while its calendar, a popover inside it, is used', () => {
+    // Day 15 of the month on screen must not be a future (disabled) day.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00'))
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const onChange = vi.fn()
     render(<FilterButton label="Fecha" kind="date" value={null} onChange={onChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar Fecha' }))
