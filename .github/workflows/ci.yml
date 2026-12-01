@@ -16,7 +16,7 @@ jobs:
   ci:
     uses: lumina-w/agents/.github/workflows/shared-ci-vite-react.yml@v4
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
 
   gitleaks:
     uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
@@ -27,6 +27,6 @@ jobs:
       contents: read
       pull-requests: read
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
