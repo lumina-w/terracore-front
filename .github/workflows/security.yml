@@ -25,7 +25,7 @@ jobs:
   audit:
     uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
     with:
-      runner-label: '["self-hosted", "build", "lumina-w"]'
+      runner-label: ubuntu-latest
       package-manager: npm
       node-version: "20.x"
       timeout-minutes: 10
