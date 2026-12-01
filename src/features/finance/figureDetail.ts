@@ -19,6 +19,11 @@ const cents = (n: number) => Math.round(n * 100) / 100
 /** Which summary figure each row of the Resumen opens. */
 export const FIGURE_LABEL: Record<DetailFigure, string> = {
   ventas: 'Ventas del período',
+  lotes_vendidos: 'Lotes de producción vendidos',
+  lotes_pecuarios_vendidos: 'Lotes pecuarios vendidos',
+  lotes_agricolas_vendidos: 'Lotes agrícolas vendidos',
+  insumos_vendidos: 'Insumos vendidos',
+  herramientas_vendidas: 'Herramientas vendidas',
   animales_vendidos: 'Ventas de animales',
   compra_animales: 'Compra de animales',
   cultivos: 'Gastos de cultivos',
@@ -63,7 +68,9 @@ export function localFigureDetail(
 ): DetailResponse {
   const inFacility = (r: Row) => facilityId === null || r.facility === facilityId
   const within = (d: string) => d !== '' && d >= start && d <= end
-  const sales = (snap.sales ?? []).filter((s) => inFacility(s) && within(day(s.date)))
+  const sales = (snap.sales ?? []).filter(
+    (s) => inFacility(s) && within(day(s.date)) && s.batch != null,
+  )
   const saleTotal = (s: Row) =>
     s.total == null || s._dirty === true ? cents(num(s.quantity) * num(s.unit_price)) : num(s.total)
   const soldAnimals = snap.animals.filter(
@@ -85,17 +92,57 @@ export function localFigureDetail(
         : `Compra ${String(r.invoice_number ?? '')}`.trim()
 
   let rows: DetailRow[] = []
-  if (figure === 'ventas') {
+  if (
+    figure === 'ventas' ||
+    figure === 'lotes_vendidos' ||
+    figure === 'lotes_pecuarios_vendidos' ||
+    figure === 'lotes_agricolas_vendidos'
+  ) {
+    const batchBranch = new Map(
+      (snap.batches ?? []).map((b) => [String(b.id), String(b.branch ?? '')]),
+    )
+    const lotSales =
+      figure === 'lotes_pecuarios_vendidos'
+        ? sales.filter((s) => batchBranch.get(String(s.batch)) === 'pecuaria')
+        : figure === 'lotes_agricolas_vendidos'
+          ? sales.filter((s) => batchBranch.get(String(s.batch)) === 'agricola')
+          : sales
     rows = [
-      ...sales.map((s): DetailRow => ({
+      ...lotSales.map((s): DetailRow => ({
         model: 'sale',
         id: String(s.id),
         date: day(s.date),
         label: String(s.product ?? ''),
         amount: saleTotal(s),
       })),
-      ...animalRows(),
+      ...(figure === 'ventas' ? animalRows() : []),
     ]
+  } else if (figure === 'insumos_vendidos') {
+    const supplies = new Map((snap.supplies ?? []).map((s) => [String(s.id), s]))
+    rows = (snap.movements ?? [])
+      .filter(
+        (m) =>
+          String(m.reason) === 'Venta' &&
+          within(day(m.sale_date)) &&
+          inFacility(supplies.get(String(m.supply)) ?? {}),
+      )
+      .map((m) => ({
+        model: 'supply' as const,
+        id: String(m.supply),
+        date: day(m.sale_date),
+        label: `Venta de insumo: ${String(supplies.get(String(m.supply))?.name ?? '')}`,
+        amount: num(m.sale_total),
+      }))
+  } else if (figure === 'herramientas_vendidas') {
+    rows = (snap.tools ?? [])
+      .filter((t) => inFacility(t) && t.exit_reason === 'venta' && within(day(t.exited_at)))
+      .map((t) => ({
+        model: 'tool' as const,
+        id: String(t.id),
+        date: day(t.exited_at),
+        label: `Venta de herramienta: ${String(t.name ?? '')}`,
+        amount: num(t.sale_value),
+      }))
   } else if (figure === 'animales_vendidos') {
     rows = animalRows().filter((r) => r.amount > 0)
   } else if (figure === 'compra_animales') {

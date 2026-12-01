@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { IconButton } from '@/components/ui/icon-button'
+import { RowActions as BaseRowActions } from '@/components/shared/DataTable'
 import { CalcExplainer } from './CalcExplainer'
 import type { Explanation } from './calculationGuide'
 
@@ -22,6 +22,7 @@ export function AmountRow({
   value,
   strong,
   negative,
+  positive,
   explain,
   onDetail,
 }: {
@@ -29,6 +30,8 @@ export function AmountRow({
   value: string
   strong?: boolean
   negative?: boolean
+  /** Colours the amount green (a positive balance). `negative` wins. */
+  positive?: boolean
   /** Adds the "¿Cómo se calcula?" dropdown under the row. */
   explain?: Explanation | null
   /** Adds a "Ver detalle" link that lists the records behind the amount. */
@@ -62,7 +65,11 @@ export function AmountRow({
           className={cn(
             'text-right text-sm tabular-nums',
             strong ? 'font-bold' : 'font-semibold',
-            negative ? 'text-destructive-900' : 'text-foreground',
+            negative
+              ? 'text-destructive-900'
+              : positive
+                ? 'text-success-foreground'
+                : 'text-foreground',
           )}
         >
           {value}
@@ -210,25 +217,5 @@ export function ModalShell({
 }
 
 export function RowActions({ onEdit, onDelete }: { onEdit?: () => void; onDelete?: () => void }) {
-  if (!onEdit && !onDelete) return null
-  return (
-    <div className="flex items-center justify-end gap-1">
-      {onEdit && (
-        <IconButton variant="ghost" size="sm" aria-label="Editar" onClick={onEdit}>
-          <Icon name="pencil" size={14} />
-        </IconButton>
-      )}
-      {onDelete && (
-        <IconButton
-          variant="ghost"
-          size="sm"
-          aria-label="Eliminar"
-          className="enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-          onClick={onDelete}
-        >
-          <Icon name="trash-2" size={14} />
-        </IconButton>
-      )}
-    </div>
-  )
+  return <BaseRowActions edit={onEdit} remove={onDelete} />
 }

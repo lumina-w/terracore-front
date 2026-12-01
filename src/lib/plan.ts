@@ -4,10 +4,13 @@ import { readStatusCache } from './statusCache'
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
 /**
- * Shown when a Colaborador taps export. Semilla never sees the button (no plan
- * notice), so the only way out left is an administrator.
+ * Shown when a Colaborador taps export on a plan that sells it: the only way out
+ * left is an administrator. Semilla gets `ExportLockedModal` instead.
  */
 export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitas permiso del administrador para exportar datos.'
+
+/** Profesional is not purchasable yet; interested Semilla accounts join this form. */
+export const PROFESSIONAL_WAITLIST_URL = 'https://forms.gle/qjXqNmwLxcF669iJ7'
 
 /**
  * The API returns `tenant.plan` in lowercase (`semilla`, `profesional`,
@@ -166,6 +169,11 @@ export function upgradeOffer(next: string | null | undefined): string | null {
   return next && isPlanSellable(next) ? next : null
 }
 
+/** A plan can be announced without being available to activate or purchase. */
+export function isPlanWaitlisted(plan: string | null | undefined): boolean {
+  return (plan ?? '').toLowerCase() === 'profesional' && !isPlanSellable(plan)
+}
+
 export function nextPlanOf(plan: string | null | undefined): 'PROFESIONAL' | 'ENTERPRISE' | null {
   switch ((plan ?? '').toUpperCase()) {
     case 'SEMILLA':
@@ -229,10 +237,11 @@ export const PLAN_HIGHLIGHTS: Record<string, readonly string[]> = {
     'Herramientas',
     'Exportar a CSV (el administrador, sin aprobación)',
     'Compras, proveedores y rentabilidad por lote, animal y cultivo',
+    'Registro de pérdidas en Finanzas',
   ],
   enterprise: [
     'Todo lo de Profesional',
     'Usuarios y sedes sin tope',
-    'Registro de pérdidas en Finanzas',
+    'Costos fijos y variables en Finanzas',
   ],
 }

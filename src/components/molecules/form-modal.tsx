@@ -7,7 +7,11 @@ import { cn } from '@/lib/utils'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { type FacilityOption, type facilityFieldState } from '@/lib/facilityField'
 import { FormGrid } from './form-grid'
-import { controlledFieldIsFilled, useReportRequiredField } from './form-validity'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+  withInvalidControl,
+} from './form-validity'
 import { ModalShell } from './modal-shell'
 import { useActiveFacility } from '@/context/facility-context'
 
@@ -75,13 +79,16 @@ export function FormField({
   const effectiveRequired = isId ? true : required
   const effectiveOptional = isId ? false : (optional ?? !required)
   const effectiveTip = disabledTip ?? (isId ? DEFAULT_ID_DISABLED_TIP : undefined)
-  useReportRequiredField(id, effectiveRequired, controlledFieldIsFilled(children))
+  const filled = controlledFieldIsFilled(children)
+  useReportRequiredField(id, effectiveRequired, filled)
+  const missingRequired = effectiveRequired && filled === false
+  const rendered = withInvalidControl(children, Boolean(error) || missingRequired)
   const control = effectiveTip ? (
     <Tooltip tip={effectiveTip} hoverOnly className="block w-full">
-      <div className="w-full">{children}</div>
+      <div className="w-full">{rendered}</div>
     </Tooltip>
   ) : (
-    children
+    rendered
   )
   return (
     <div className="flex flex-col gap-1.5">
@@ -131,16 +138,64 @@ export function IdField({
 }
 
 export const TEXTAREA_CLS =
-  'w-full h-10 max-md:h-12 px-3 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none max-md:rounded-xl max-md:text-base'
+  'w-full h-auto max-md:h-auto min-h-10 max-md:min-h-12 px-3 py-2 max-md:py-3 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none overflow-hidden field-sizing-content max-md:rounded-xl max-md:text-base'
 
-/** Shared notes control: always keeps the same height as a standard input. */
-export function NotesInput({
-  className,
-  rows = 1,
-  ...props
-}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} rows={rows} className={cn(className, TEXTAREA_CLS)} />
+function syncTextareaHeight(el: HTMLTextAreaElement | null) {
+  if (!el) return
+  if (!el.value) {
+    el.style.height = ''
+    return
+  }
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight > 0 ? `${el.scrollHeight}px` : ''
 }
+
+/** Shared notes control: matches standard input height when empty and grows vertically as text wraps. */
+export const NotesInput = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function NotesInput({ className, rows: _rows, onInput, ...props }, ref) {
+  const innerRef = React.useRef<HTMLTextAreaElement | null>(null)
+
+  const setRefs = React.useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      innerRef.current = node
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref],
+  )
+
+  React.useLayoutEffect(() => {
+    syncTextareaHeight(innerRef.current)
+  }, [props.value, props.defaultValue])
+
+  React.useEffect(() => {
+    const el = innerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let lastWidth = el.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === lastWidth) return
+      lastWidth = el.clientWidth
+      syncTextareaHeight(el)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <textarea
+      {...props}
+      ref={setRefs}
+      rows={1}
+      onInput={(e) => {
+        syncTextareaHeight(e.currentTarget)
+        onInput?.(e)
+      }}
+      className={cn(className, TEXTAREA_CLS)}
+    />
+  )
+})
 
 /** The optional Notas of a form: a textarea that grows with its text, and its counter. */
 export function NotesField({

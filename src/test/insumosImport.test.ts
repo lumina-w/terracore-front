@@ -16,22 +16,22 @@ const TODAY = '2026-11-12'
 
 function row(over: Partial<Record<(typeof INSUMO_CSV_COLS)[number], string>> = {}): string {
   const base: Record<(typeof INSUMO_CSV_COLS)[number], string> = {
-    ID: 'SUP-010',
+    'Identificador único': 'SUP-010',
     // One name per ID: two rows with the same name in one facility are refused.
-    Nombre: `Sal mineralizada ${over.ID ?? 'SUP-010'}`,
-    Tipo: 'Suplementos',
-    Cantidad: '100',
+    'Nombre del insumo': `Sal mineralizada ${over['Identificador único'] ?? 'SUP-010'}`,
+    'Tipo de insumo': 'Suplementos',
+    'Cantidad en stock': '100',
     Unidad: 'kg',
     'Contenido por unidad': '',
     'Unidad del contenido': '',
-    Mínimo: '20',
+    'Stock mínimo': '20',
     Proveedor: 'Solla',
     Ubicación: 'Bodega 1',
-    Stock: 'Suficiente',
-    'Última compra': '2025-01-01',
-    'Costo unit.': '5000',
-    'Fecha creación': '2026-11-17',
-    Notas: '',
+    'Nivel de stock': 'Suficiente',
+    'Fecha de la última compra': '2025-01-01',
+    'Costo unitario': '5000',
+    'Fecha de creación': '2026-11-17',
+    'Notas del insumo': '',
     Sede: '',
     ...over,
   }
@@ -44,22 +44,22 @@ const parse = (lines: string[], facilities = ONE, header = HEADER) =>
 describe('Insumos import: column order', () => {
   it('template, spec table and preview follow the Insumos table', () => {
     const expected = [
-      'ID',
-      'Nombre',
-      'Tipo',
+      'Identificador único',
+      'Nombre del insumo',
+      'Tipo de insumo',
       'Proveedor',
-      'Cantidad',
+      'Cantidad en stock',
       'Unidad',
       'Contenido por unidad',
       'Unidad del contenido',
-      'Mínimo',
+      'Stock mínimo',
       'Ubicación',
       'Sede',
-      'Stock',
-      'Última compra',
-      'Costo unit.',
-      'Fecha creación',
-      'Notas',
+      'Nivel de stock',
+      'Fecha de la última compra',
+      'Costo unitario',
+      'Fecha de creación',
+      'Notas del insumo',
     ]
     expect([...INSUMO_CSV_COLS]).toEqual(expected)
     expect(insumoImportSpecs(undefined, ['Bodega Principal']).map((s) => s.col)).toEqual(expected)
@@ -85,9 +85,9 @@ describe('Insumos import: column order', () => {
     const res = parseInsumosCsv(
       [
         HEADER,
-        row({ ID: 'SUP-200', Sede: 'Vieja' }),
-        row({ ID: 'SUP-201', Ubicación: 'x'.repeat(256) }),
-        row({ ID: 'SUP-202', Nombre: 'n'.repeat(256) }),
+        row({ 'Identificador único': 'SUP-200', Sede: 'Vieja' }),
+        row({ 'Identificador único': 'SUP-201', Ubicación: 'x'.repeat(256) }),
+        row({ 'Identificador único': 'SUP-202', 'Nombre del insumo': 'n'.repeat(256) }),
       ].join('\n'),
       {
         facilities: [...ONE, { id: 'f-old', name: 'Vieja', is_active: false }],
@@ -97,14 +97,21 @@ describe('Insumos import: column order', () => {
     const [inactive, longPlace, longName] = res.rows
     expect(inactive.error).toContain('está desactivada')
     expect(longPlace.error).toContain('Columna Ubicación: máximo 255 caracteres')
-    expect(longName.error).toContain('Columna Nombre: máximo 255 caracteres')
+    expect(longName.error).toContain('Columna Nombre del insumo: máximo 255 caracteres')
   })
 })
 
 describe('Insumos import: headers', () => {
   it('reads a "Código" header as ID and the old "Nota" header as Notas', () => {
-    const header = HEADER.replace('ID', 'Código').replace('Notas', 'Nota')
-    const res = parse([row({ ID: 'SUP-021', Notas: 'Buena' })], ONE, header)
+    const header = HEADER.replace('Identificador único', 'Código').replace(
+      'Notas del insumo',
+      'Nota',
+    )
+    const res = parse(
+      [row({ 'Identificador único': 'SUP-021', 'Notas del insumo': 'Buena' })],
+      ONE,
+      header,
+    )
     expect(res.errors).toEqual([])
     expect(res.rows[0].ok).toBe(true)
     expect(res.rows[0].data?.id).toBe('SUP-021')
@@ -121,17 +128,17 @@ describe('Insumos import: headers', () => {
 
   it('reports missing required columns', () => {
     const res = parseInsumosCsv('Nombre\nSal', { today: TODAY })
-    expect(res.errors).toContain("Falta columna 'Costo unit.'.")
-    expect(res.errors).toContain("Falta columna 'Tipo'.")
-    expect(res.errors).toContain("Falta columna 'ID'.")
+    expect(res.errors).toContain("Falta columna 'Costo unitario'.")
+    expect(res.errors).toContain("Falta columna 'Tipo de insumo'.")
+    expect(res.errors).toContain("Falta columna 'Identificador único'.")
   })
 })
 
-describe('Insumos import: Costo unit. money rule', () => {
+describe('Insumos import: Costo unitario money rule', () => {
   it('accepts 0 and up to 2 decimals', () => {
     const res = parse([
-      row({ 'Costo unit.': '0' }),
-      row({ ID: 'SUP-011', 'Costo unit.': '1500,5' }),
+      row({ 'Costo unitario': '0' }),
+      row({ 'Identificador único': 'SUP-011', 'Costo unitario': '1500,5' }),
     ])
     expect(res.rows.map((r) => r.ok)).toEqual([true, true])
     expect(res.rows[0].data?.unit_cost).toBe(0)
@@ -139,13 +146,13 @@ describe('Insumos import: Costo unit. money rule', () => {
   })
 
   it.each(['1.500', '$5000', '1500.5', '-1', '1,555'])('refuses %s', (v) => {
-    const r = parse([row({ 'Costo unit.': v })]).rows[0]
+    const r = parse([row({ 'Costo unitario': v })]).rows[0]
     expect(r.ok).toBe(false)
-    expect(r.error).toContain('Columna Costo unit.')
+    expect(r.error).toContain('Columna Costo unitario')
   })
 
   it('reports an empty cost as required', () => {
-    const r = parse([row({ 'Costo unit.': '' })]).rows[0]
+    const r = parse([row({ 'Costo unitario': '' })]).rows[0]
     expect(r.ok).toBe(false)
     expect(r.error).toContain('vacío (requerido)')
   })
@@ -186,19 +193,19 @@ describe('Insumos import: ID by type', () => {
     const res = parseInsumosCsv(
       [
         HEADER,
-        row({ ID: '' }),
-        row({ ID: 'SUP-1' }),
-        row({ ID: 'INS-001' }),
-        row({ ID: 'VAC-001' }),
-        row({ ID: 'SUP-500' }),
-        row({ ID: 'SUP-500' }),
-        row({ ID: 'SUP-001' }),
-        row({ ID: 'VAC-002', Tipo: 'Vacuna' }),
+        row({ 'Identificador único': '' }),
+        row({ 'Identificador único': 'SUP-1' }),
+        row({ 'Identificador único': 'INS-001' }),
+        row({ 'Identificador único': 'VAC-001' }),
+        row({ 'Identificador único': 'SUP-500' }),
+        row({ 'Identificador único': 'SUP-500' }),
+        row({ 'Identificador único': 'SUP-001' }),
+        row({ 'Identificador único': 'VAC-002', 'Tipo de insumo': 'Vacuna' }),
       ].join('\n'),
       { existingIds: ['SUP-001'], facilities: ONE, today: TODAY },
     )
     const [blank, badFormat, oldPrefix, wrongType, first, dup, existing, vaccine] = res.rows
-    expect(blank.error).toContain('Columna ID: vacío (requerido)')
+    expect(blank.error).toContain('Columna Identificador único: vacío (requerido)')
     expect(badFormat.error).toContain('debe ser PREFIJO-NNN')
     expect(oldPrefix.error).toContain('esperado "SUP"')
     expect(wrongType.error).toContain('no corresponde al tipo "Suplementos"')
@@ -209,7 +216,7 @@ describe('Insumos import: ID by type', () => {
   })
 
   it('lists one prefix per type in the ID rule and marks the column required', () => {
-    const id = insumoImportSpecs().find((s) => s.col === 'ID')
+    const id = insumoImportSpecs().find((s) => s.col === 'Identificador único')
     expect(id?.required).toBe(true)
     expect(id?.ex).toBe('ALI-001')
   })
@@ -220,19 +227,19 @@ describe('Insumos import: row rules kept from the old modal', () => {
     const res = parseInsumosCsv(
       [
         HEADER,
-        row({ ID: 'SUP-100', Tipo: 'Juguetes' }),
-        row({ ID: 'SUP-101', Unidad: 'litros' }),
-        row({ ID: 'SUP-106', Ubicación: '' }),
-        row({ ID: 'SUP-102', Cantidad: '1.500' }),
-        row({ ID: 'SUP-103', 'Última compra': '2027-01-01' }),
-        row({ ID: 'SUP-104', 'Última compra': '01/01/2025' }),
-        row({ ID: 'SUP-105', Unidad: 'KG', Cantidad: '0,5' }),
+        row({ 'Identificador único': 'SUP-100', 'Tipo de insumo': 'Juguetes' }),
+        row({ 'Identificador único': 'SUP-101', Unidad: 'litros' }),
+        row({ 'Identificador único': 'SUP-106', Ubicación: '' }),
+        row({ 'Identificador único': 'SUP-102', 'Cantidad en stock': '1.500' }),
+        row({ 'Identificador único': 'SUP-103', 'Fecha de la última compra': '2027-01-01' }),
+        row({ 'Identificador único': 'SUP-104', 'Fecha de la última compra': '01/01/2025' }),
+        row({ 'Identificador único': 'SUP-105', Unidad: 'KG', 'Cantidad en stock': '0,5' }),
       ].join('\n'),
       { facilities: ONE, today: TODAY },
     )
     const [tipo, unit, noLocation, qty, future, fmt, ok] = res.rows
     expect(noLocation.error).toContain('Columna Ubicación: vacío (requerido)')
-    expect(tipo.error).toContain('Columna Tipo: "Juguetes" no reconocido')
+    expect(tipo.error).toContain('Columna Tipo de insumo: "Juguetes" no reconocido')
     expect(unit.error).toContain('Columna Unidad: "litros" no reconocida')
     expect(qty.error).toContain('Columna Cantidad')
     expect(future.error).toContain('es fecha futura')
@@ -245,19 +252,21 @@ describe('Insumos import: row rules kept from the old modal', () => {
   })
 
   it('caps Notas at 500 characters', () => {
-    expect(parse([row({ Notas: 'a'.repeat(501) })]).rows[0].error).toContain('máximo 500')
+    expect(parse([row({ 'Notas del insumo': 'a'.repeat(501) })]).rows[0].error).toContain(
+      'máximo 500',
+    )
   })
 })
 
 describe('Insumos import: stock with no purchase on record', () => {
   it('takes a row without Proveedor or Última compra', () => {
-    const { rows } = parse([row({ Proveedor: '', 'Última compra': '' })])
+    const { rows } = parse([row({ Proveedor: '', 'Fecha de la última compra': '' })])
     expect(rows[0].ok).toBe(true)
     expect(rows[0].data).toMatchObject({ proveedor: '', ultimaCompra: '' })
   })
 
   it('still checks a date that is written', () => {
-    expect(parse([row({ 'Última compra': '01/02/2025' })]).rows[0].error).toContain(
+    expect(parse([row({ 'Fecha de la última compra': '01/02/2025' })]).rows[0].error).toContain(
       'debe ser YYYY-MM-DD',
     )
   })
@@ -267,29 +276,33 @@ describe('Insumos import: content per unit', () => {
   it('takes the pair together, above 0 and in a dose unit other than the stock one', () => {
     const res = parse([
       row({
-        ID: 'VAC-001',
-        Tipo: 'Vacuna',
+        'Identificador único': 'VAC-001',
+        'Tipo de insumo': 'Vacuna',
         Unidad: 'caja',
         'Contenido por unidad': '200',
         'Unidad del contenido': 'ml',
       }),
-      row({ ID: 'VAC-002', Tipo: 'Vacuna', 'Contenido por unidad': '200' }),
       row({
-        ID: 'VAC-003',
-        Tipo: 'Vacuna',
+        'Identificador único': 'VAC-002',
+        'Tipo de insumo': 'Vacuna',
+        'Contenido por unidad': '200',
+      }),
+      row({
+        'Identificador único': 'VAC-003',
+        'Tipo de insumo': 'Vacuna',
         'Contenido por unidad': '0',
         'Unidad del contenido': 'ml',
       }),
       row({
-        ID: 'VAC-004',
-        Tipo: 'Vacuna',
+        'Identificador único': 'VAC-004',
+        'Tipo de insumo': 'Vacuna',
         Unidad: 'ml',
         'Contenido por unidad': '1',
         'Unidad del contenido': 'ml',
       }),
       row({
-        ID: 'VAC-005',
-        Tipo: 'Vacuna',
+        'Identificador único': 'VAC-005',
+        'Tipo de insumo': 'Vacuna',
         'Contenido por unidad': '5',
         'Unidad del contenido': 'litros',
       }),
@@ -310,10 +323,14 @@ describe('Insumos import: name unique per facility', () => {
     const res = parseInsumosCsv(
       [
         HEADER,
-        row({ ID: 'SUP-301', Nombre: 'Melaza' }),
-        row({ ID: 'SUP-302', Nombre: 'MELAZA ' }),
-        row({ ID: 'SUP-303', Nombre: 'Sal', Sede: 'Corral 2' }),
-        row({ ID: 'SUP-304', Nombre: 'Sal', Sede: 'Bodega Principal' }),
+        row({ 'Identificador único': 'SUP-301', 'Nombre del insumo': 'Melaza' }),
+        row({ 'Identificador único': 'SUP-302', 'Nombre del insumo': 'MELAZA ' }),
+        row({ 'Identificador único': 'SUP-303', 'Nombre del insumo': 'Sal', Sede: 'Corral 2' }),
+        row({
+          'Identificador único': 'SUP-304',
+          'Nombre del insumo': 'Sal',
+          Sede: 'Bodega Principal',
+        }),
       ].join('\n'),
       {
         facilities: TWO,
@@ -325,14 +342,14 @@ describe('Insumos import: name unique per facility', () => {
     // Two facilities and blank Sede: the Sede error, not a name one.
     expect(first.error).toContain('Columna Sede')
     expect(repeated.error).not.toContain('Columna Nombre')
-    expect(inSystem.error).toContain('Columna Nombre: "Sal" ya existe en esa sede')
+    expect(inSystem.error).toContain('Columna Nombre del insumo: "Sal" ya existe en esa sede')
     expect(otherFacility.ok).toBe(true)
   })
 
   it('catches a repeat inside the file with one facility', () => {
     const res = parse([
-      row({ ID: 'SUP-311', Nombre: 'Melaza' }),
-      row({ ID: 'SUP-312', Nombre: 'melaza' }),
+      row({ 'Identificador único': 'SUP-311', 'Nombre del insumo': 'Melaza' }),
+      row({ 'Identificador único': 'SUP-312', 'Nombre del insumo': 'melaza' }),
     ])
     expect(res.rows[0].ok).toBe(true)
     expect(res.rows[1].error).toContain('ya existe en esa sede')
@@ -341,7 +358,7 @@ describe('Insumos import: name unique per facility', () => {
 
 describe('Insumos import: Proveedor and the Finanzas catalog', () => {
   it('is free text below Profesional', () => {
-    const res = parse([row({ ID: 'SUP-401', Proveedor: 'Cualquiera' })])
+    const res = parse([row({ 'Identificador único': 'SUP-401', Proveedor: 'Cualquiera' })])
     expect(res.rows[0].data?.proveedor).toBe('Cualquiera')
     const spec = insumoImportSpecs().find((s) => s.col === 'Proveedor')
     expect(spec?.rule?.format).toBe('Texto')
@@ -351,9 +368,9 @@ describe('Insumos import: Proveedor and the Finanzas catalog', () => {
     const res = parseInsumosCsv(
       [
         HEADER,
-        row({ ID: 'SUP-411', Proveedor: 'solla' }),
-        row({ ID: 'SUP-412', Proveedor: 'Otro SA' }),
-        row({ ID: 'SUP-413', Proveedor: '' }),
+        row({ 'Identificador único': 'SUP-411', Proveedor: 'solla' }),
+        row({ 'Identificador único': 'SUP-412', Proveedor: 'Otro SA' }),
+        row({ 'Identificador único': 'SUP-413', Proveedor: '' }),
       ].join('\n'),
       { facilities: ONE, suppliers: ['Solla', 'Italcol'], today: TODAY },
     )

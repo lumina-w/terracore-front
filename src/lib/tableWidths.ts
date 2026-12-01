@@ -5,20 +5,20 @@
  * Tailwind sees them.
  */
 export const COL_MIN_W = {
-  /** Codes and ids. */
-  code: 'min-w-[7rem]',
-  /** Dates. */
-  date: 'min-w-[8rem]',
-  /** Money and numbers. */
-  number: 'min-w-[7.5rem]',
-  /** Short text and statuses. */
-  short: 'min-w-[8.5rem]',
-  /** Names and people. */
-  name: 'min-w-[12rem]',
-  /** Notes and long text. */
-  long: 'min-w-[15rem]',
-  /** Row actions. */
-  actions: 'min-w-[6rem]',
+  /** Codes and ids: shrink to content width. */
+  code: 'w-px whitespace-nowrap',
+  /** Dates: shrink to content width. */
+  date: 'w-auto',
+  /** Money and numbers: shrink to content width. */
+  number: 'w-auto',
+  /** Short text and statuses: shrink to content width. */
+  short: 'w-auto',
+  /** Names and people: fit content, cap wrapping to 2 lines in NameCell. */
+  name: 'w-auto',
+  /** Notes and long text: fit content, wrap into up to 2 lines. */
+  long: 'w-auto',
+  /** Row actions: shrink to content width. */
+  actions: 'w-px whitespace-nowrap',
 } as const
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')

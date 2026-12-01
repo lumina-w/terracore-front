@@ -80,20 +80,20 @@ export const INSUMO_FIELD_ORDER = [
 export type InsumoFieldKey = (typeof INSUMO_FIELD_ORDER)[number]
 
 const INSUMO_CSV_BY_KEY: Partial<Record<InsumoFieldKey, string | readonly string[]>> = {
-  id: 'ID',
-  nombre: 'Nombre',
-  categoria: 'Tipo',
+  id: 'Identificador único',
+  nombre: 'Nombre del insumo',
+  categoria: 'Tipo de insumo',
   proveedor: 'Proveedor',
-  cantidad: ['Cantidad', 'Unidad'],
+  cantidad: ['Cantidad en stock', 'Unidad'],
   contenido: ['Contenido por unidad', 'Unidad del contenido'],
-  minimo: 'Mínimo',
+  minimo: 'Stock mínimo',
   ubicacion: 'Ubicación',
   sede: 'Sede',
-  _stock: 'Stock',
-  ultimaCompra: 'Última compra',
-  unit_cost: 'Costo unit.',
-  nota: 'Notas',
-  created_at: 'Fecha creación',
+  _stock: 'Nivel de stock',
+  ultimaCompra: 'Fecha de la última compra',
+  unit_cost: 'Costo unitario',
+  nota: 'Notas del insumo',
+  created_at: 'Fecha de creación',
 }
 
 /**
@@ -109,13 +109,13 @@ export const INSUMO_CSV_COLS: readonly string[] = deriveCsvOrder(
 
 /** Insumos import columns that may be left empty; every other one is required. */
 export const INSUMO_OPTIONAL_COLS = [
-  'Fecha creación',
-  'Stock',
+  'Fecha de creación',
+  'Nivel de stock',
   'Proveedor',
   'Contenido por unidad',
   'Unidad del contenido',
-  'Última compra',
-  'Notas',
+  'Fecha de la última compra',
+  'Notas del insumo',
 ]
 
 /** The units a content per unit is written in: the ones a Salud animal dose takes. */
@@ -139,7 +139,7 @@ export function insumoSharedColumns(
       desc: 'Identificador único del insumo. Su prefijo equivale al tipo de insumo',
       ex: 'ALI-001',
       prefixes: categorias.map((c) => [insumoPrefixOf(c), c]),
-      matchCol: 'Tipo',
+      matchCol: 'Tipo de insumo',
     },
     location: {
       desc: 'Lugar dentro de la sede donde se guarda el insumo',
@@ -154,6 +154,7 @@ export function insumoSharedColumns(
       ],
     },
     notes: {
+      col: 'Notas del insumo',
       desc: 'Observaciones sobre el insumo',
       ex: 'Guardar en lugar seco',
       max: INSUMO_NOTES_MAX,
@@ -170,7 +171,7 @@ export function insumoOwnSpecs(
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
-      col: 'Stock',
+      col: 'Nivel de stock',
       type: 'text',
       desc: 'Nivel de stock calculado según la Cantidad y el Mínimo',
       ex: 'Suficiente',
@@ -180,7 +181,7 @@ export function insumoOwnSpecs(
       },
     },
     {
-      col: 'Fecha creación',
+      col: 'Fecha de creación',
       type: 'date',
       desc: 'Fecha en que se creó el registro',
       ex: '2026-11-17',
@@ -190,7 +191,7 @@ export function insumoOwnSpecs(
       },
     },
     {
-      col: 'Nombre',
+      col: 'Nombre del insumo',
       type: 'text',
       desc: 'Nombre del insumo',
       ex: 'Concentrado lechero 18%',
@@ -202,7 +203,7 @@ export function insumoOwnSpecs(
       ],
     },
     {
-      col: 'Tipo',
+      col: 'Tipo de insumo',
       type: 'option',
       desc: 'Tipo de insumo',
       ex: 'Alimento',
@@ -245,7 +246,7 @@ export function insumoOwnSpecs(
           ],
         },
     {
-      col: 'Cantidad',
+      col: 'Cantidad en stock',
       type: 'number',
       desc: 'Cantidad que hay hoy en inventario, en la Unidad de la fila',
       ex: '1250,5',
@@ -292,7 +293,7 @@ export function insumoOwnSpecs(
       ),
     },
     {
-      col: 'Mínimo',
+      col: 'Stock mínimo',
       type: 'number',
       desc: 'Cantidad mínima antes de alertar, en la misma Unidad',
       ex: '500',
@@ -303,14 +304,14 @@ export function insumoOwnSpecs(
       ],
     },
     {
-      col: 'Última compra',
+      col: 'Fecha de la última compra',
       type: 'date',
       desc: 'Fecha de la última compra',
       ex: '2025-01-15',
       rule: dateRule(['No puede ser futura', 'Puede ir vacía']),
     },
     {
-      ...moneySpec('Costo unit.', 'Costo de cada unidad del stock, en pesos COP', '15000'),
+      ...moneySpec('Costo unitario', 'Costo de cada unidad del stock, en pesos COP', '15000'),
       context: [
         'Finanzas lo usa para el gasto de insumos y el costo de cada lote de Producción y evento de Salud animal',
       ],

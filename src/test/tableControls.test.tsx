@@ -2,7 +2,19 @@ import { describe, it, expect } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
-import { ColumnHeads, DataHead, DataTable } from '@/components/shared/DataTable'
+import {
+  ActionsCell,
+  ColumnCells,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  MoneyCell,
+  NameCell,
+  QtyCell,
+  TD,
+  twoLineMinWidth,
+} from '@/components/shared/DataTable'
 
 type Row = { name: string; qty: number | null; kind: string; day: string }
 
@@ -79,6 +91,132 @@ describe('ColumnHeads', () => {
     expect(screen.queryByText('Acciones')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Filtrar Tipo' }))
     expect(screen.getByText('A')).toBeInTheDocument()
+  })
+
+  it('can keep sorting while hiding filter triggers until filters are shown', () => {
+    function TableWithHiddenFilters() {
+      const controls = useTableControls(ROWS, COLUMNS)
+      return (
+        <DataTable>
+          <DataHead>
+            <ColumnHeads columns={COLUMNS} controls={controls} filtersVisible={false} />
+          </DataHead>
+        </DataTable>
+      )
+    }
+
+    render(<TableWithHiddenFilters />)
+
+    expect(screen.getByRole('button', { name: /^Nombre/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filtrar Nombre' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ColumnCells', () => {
+  it('renders cells in the exact order of columns and respects skip', () => {
+    function Table() {
+      const controls = useTableControls(ROWS, COLUMNS)
+      return (
+        <DataTable>
+          <DataHead>
+            <ColumnHeads columns={COLUMNS} controls={controls} skip={['actions', 'day']} />
+          </DataHead>
+          <tbody>
+            <tr>
+              <ColumnCells
+                columns={COLUMNS}
+                skip={['actions', 'day']}
+                cells={{
+                  actions: <td>act</td>,
+                  notes: <td>nota-1</td>,
+                  kind: <td>A</td>,
+                  qty: <td>12</td>,
+                  name: <td>Café</td>,
+                  day: <td>2026-02-10</td>,
+                }}
+              />
+            </tr>
+          </tbody>
+        </DataTable>
+      )
+    }
+
+    const { container } = render(<Table />)
+    const headers = [...container.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
+    const cells = [...container.querySelectorAll('tbody td')].map((td) => td.textContent?.trim())
+    expect(cells).toHaveLength(headers.length)
+    expect(cells).toEqual(['Café', '12', 'A', 'nota-1'])
+  })
+
+  it('left-aligns every header and body cell regardless of column type or align prop', () => {
+    function Table() {
+      const controls = useTableControls(ROWS, COLUMNS)
+      return (
+        <DataTable>
+          <DataHead>
+            <ColumnHeads columns={COLUMNS} controls={controls} />
+          </DataHead>
+          <tbody>
+            <tr>
+              <ColumnCells
+                columns={COLUMNS}
+                cells={{
+                  name: <td>Café</td>,
+                  qty: <QtyCell value={12} unit="kg" />,
+                  kind: <td>A</td>,
+                  day: <MoneyCell value="$10.000" />,
+                  notes: <td>nota</td>,
+                  actions: <ActionsCell>editar</ActionsCell>,
+                }}
+              />
+            </tr>
+          </tbody>
+        </DataTable>
+      )
+    }
+
+    const { container } = render(<Table />)
+    for (const th of container.querySelectorAll('thead th')) {
+      expect(th.className).toContain('text-left')
+      expect(th.className).not.toContain('text-right')
+      expect(th.className).not.toContain('text-center')
+    }
+    for (const td of container.querySelectorAll('tbody td')) {
+      expect(td.className).not.toContain('text-right')
+      expect(td.className).not.toContain('text-center')
+    }
+  })
+
+  it('adapts column min-width to fit content in at most 2 lines without truncating or ellipsis', () => {
+    expect(twoLineMinWidth('Bovino')).toBeUndefined()
+    expect(twoLineMinWidth('Potrero 1')).toBeUndefined()
+    expect(twoLineMinWidth('Paso Fino Colombiano')).toBe('11ch')
+    expect(twoLineMinWidth('Ana de la Cruz')).toBe('8ch')
+
+    const longText = 'Leche, Carne, Reproducción, Doble propósito'
+    const { container } = render(
+      <DataTable>
+        <tbody>
+          <DataRow>
+            <NameCell name="Vaca Lechera Holstein #14" />
+            <td className={TD}>{longText}</td>
+            <QtyCell value={445} unit="kg" />
+          </DataRow>
+        </tbody>
+      </DataTable>,
+    )
+    const [nameTd, textTd, qtyTd] = [...container.querySelectorAll('tbody td')]
+    expect(nameTd.querySelector('.line-clamp-2')).toBeNull()
+    expect(textTd.querySelector('.line-clamp-2')).toBeNull()
+    // Plain text and names break at most once, each line kept whole.
+    for (const td of [nameTd, textTd]) {
+      const lines = td.querySelector('span.whitespace-nowrap') as HTMLElement | null
+      expect(lines).not.toBeNull()
+      expect(lines!.querySelectorAll('br').length).toBeLessThanOrEqual(1)
+    }
+    expect(textTd.textContent).toBe(longText)
+    expect(nameTd.textContent).toBe('Vaca Lechera Holstein #14')
+    expect(qtyTd.querySelector('br')).toBeNull()
   })
 })
 

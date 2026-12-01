@@ -38,4 +38,40 @@ describe('shared FilterPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Listo/ }))
     expect(onChange).toHaveBeenCalledWith(['salida'])
   })
+
+  it.each([
+    ['percent', 'Margen', '%'],
+    ['weight', 'Peso', 'kg'],
+    ['area', 'Área', 'ha'],
+    ['hours', 'Horas', 'h'],
+    ['years', 'Edad', 'años'],
+    ['money', 'Total', '$'],
+  ] as const)('draws the unit of a %s range in both inputs', (format, label, unit) => {
+    render(
+      <FilterPanel
+        colLabel={label}
+        kind="number"
+        format={format}
+        value={{ min: '', max: '' }}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getAllByText(unit, { exact: true })).toHaveLength(2)
+  })
+
+  it('draws no unit on a plain range', () => {
+    render(
+      <FilterPanel
+        colLabel="Cantidad"
+        kind="number"
+        value={{ min: '', max: '' }}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    )
+    for (const unit of ['%', 'kg', 'ha', 'h', '$']) {
+      expect(screen.queryByText(unit, { exact: true })).toBeNull()
+    }
+  })
 })

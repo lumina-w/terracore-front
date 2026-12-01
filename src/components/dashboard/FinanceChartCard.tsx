@@ -16,6 +16,7 @@ export function FinanceChartCard({
   dateRange,
   titleSuffix,
   inPeriod,
+  tall,
 }: {
   snapshot: LocalSnapshot | undefined
   level: FinancePlanLevel | null
@@ -27,6 +28,7 @@ export function FinanceChartCard({
   dateRange?: { start: string; end: string } | null
   titleSuffix?: string
   inPeriod?: string
+  tall?: boolean
 }) {
   const title = titleSuffix
     ? `Finanzas ${titleSuffix}`
@@ -48,6 +50,7 @@ export function FinanceChartCard({
           period={period}
           onPeriodChange={onPeriodChange}
           dateRange={dateRange}
+          tall={tall}
         />
       ) : (
         <ChartSkeleton label="Cargando finanzas…" />

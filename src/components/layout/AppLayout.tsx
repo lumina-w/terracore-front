@@ -32,8 +32,7 @@ import { IconButton, iconButtonVariants } from '@/components/ui/icon-button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { GlobalSearch } from '@/components/shared/GlobalSearch'
 import { useNavSession } from './useNavSession'
-import { FacilitySelector } from './FacilitySelector'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { HeaderCompanyName, HeaderFacilityPicker } from './HeaderFacilityPicker'
 import { cn } from '@/lib/utils'
 import { isTrialReadOnly } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
@@ -114,7 +113,7 @@ function SyncIndicator() {
     icon = <CloudUpload size={16} strokeWidth={1.75} />
     title = `${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} pendiente${pendingCount !== 1 ? 's' : ''} de sincronizar`
     label = `${pendingCount > 9 ? '9+' : pendingCount} pendiente${pendingCount !== 1 ? 's' : ''}`
-    tone = 'bg-warning-100 border-warning-300 text-warning-foreground'
+    tone = 'bg-pending-100 border-pending-300 text-pending-foreground'
   } else if (isOnline && lastSync) {
     icon = <CloudCheck size={16} strokeWidth={1.75} />
     title = 'Todo sincronizado'
@@ -279,24 +278,12 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
               Plataforma de gestión agropecuaria
             </p>
           </div>
-          {/* Below `lg` there is no sidebar to carry the brand, so the header does. */}
-          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar">
-              <img src="/logo.png" alt="TerraCore" className="size-[26px] object-contain" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-[3px]">
-              <p className="text-[15px] font-bold leading-none tracking-[-0.01em] text-foreground">
-                TerraCore
-              </p>
-              <p className="hidden text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-muted-foreground sm:block">
-                Plataforma de gestión agropecuaria
-              </p>
-            </div>
-          </div>
+          {/* Below `lg` there is no sidebar to carry the brand, so the header shows its logo. */}
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar lg:hidden">
+            <img src="/logo.png" alt="TerraCore" className="size-[26px] object-contain" />
+          </span>
           <div className="flex items-center gap-1">
-            <FacilitySelector className="mr-1 lg:hidden" />
-            {/* From lg the picker is in the side menu; the header still says where the user is. */}
-            <ScopeBadge className="mr-1 max-lg:hidden" />
+            <HeaderCompanyName name={me?.farm_name} className="mr-2" />
             <SyncBoundary>
               <SyncIndicator />
             </SyncBoundary>
@@ -325,6 +312,7 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
                 <Icon name="circle-help" size={18} strokeWidth={1.75} />
               </IconButton>
             </Tooltip>
+            <HeaderFacilityPicker />
             <NotificacionesCampana />
           </div>
         </header>
@@ -361,25 +349,19 @@ function AppLayoutShell({ children, activeNav, fullHeight = false }: AppLayoutPr
                 actions={
                   <>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       iconLeft={<Icon name="key-round" size={16} />}
                       onClick={() => setActivateOpen(true)}
                     >
                       Ingresar código de licencia
                     </Button>
-                    <a
+                    <Button
                       href="https://terracoreapp.co/#precios"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      iconLeft={<Icon name="sparkles" size={16} />}
+                      variant="primary"
                     >
-                      <Button
-                        iconLeft={<Icon name="sparkles" size={16} />}
-                        variant="primary"
-                        className="w-full"
-                      >
-                        Ver planes
-                      </Button>
-                    </a>
+                      Ver planes
+                    </Button>
                   </>
                 }
               />

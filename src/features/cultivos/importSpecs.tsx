@@ -36,7 +36,7 @@ export function cropSharedColumns(facilityNames: readonly string[] = []): Shared
       desc: 'Identificador único del cultivo. Su prefijo equivale al tipo de cultivo',
       ex: 'FRU-001',
       prefixes: CROP_TYPES.map((t) => [CROP_TYPE_PREFIX[t], CROP_TYPE_LABEL[t]] as const),
-      matchCol: 'Tipo',
+      matchCol: 'Tipo de cultivo',
       context: ['Es el ID que usa la columna Ciclo de un lote agrícola en Producción'],
     },
     location: {
@@ -47,7 +47,12 @@ export function cropSharedColumns(facilityNames: readonly string[] = []): Shared
       context: ['Los lotes de Producción de este ciclo toman su sede y esta ubicación'],
     },
     facility: { names: facilityNames, desc: 'Sede a la que pertenece el cultivo' },
-    notes: { desc: 'Observaciones del cultivo', ex: 'Lote de la ladera norte', max: CROP_NOTE_MAX },
+    notes: {
+      col: 'Notas del cultivo',
+      desc: 'Observaciones del cultivo',
+      ex: 'Lote de la ladera norte',
+      max: CROP_NOTE_MAX,
+    },
   }
 }
 
@@ -55,7 +60,7 @@ export function cropSharedColumns(facilityNames: readonly string[] = []): Shared
 export function cropOwnSpecs(): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
-      col: 'Fecha creación',
+      col: 'Fecha de creación',
       type: 'date',
       desc: 'Fecha en que se creó el registro',
       ex: '2026-11-17',
@@ -65,14 +70,14 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       },
     },
     {
-      col: 'Nombre',
+      col: 'Nombre del cultivo',
       type: 'text',
       desc: 'Nombre del cultivo',
       ex: 'Plátano',
       rule: textRule(100),
     },
     {
-      col: 'Tipo',
+      col: 'Tipo de cultivo',
       type: 'option',
       desc: 'Categoría del cultivo',
       ex: CROP_TYPE_LABEL.frutales,
@@ -106,7 +111,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       rule: textRule(100),
     },
     {
-      col: 'Siembra',
+      col: 'Fecha de siembra',
       type: 'date',
       desc: 'Fecha de siembra',
       ex: '2026-01-15',
@@ -117,7 +122,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ],
     },
     {
-      col: 'Hectareas',
+      col: 'Área sembrada',
       type: 'number',
       desc: 'Área sembrada en hectáreas',
       ex: '2,50',
@@ -126,11 +131,11 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       context: ['Las pérdidas parciales se descuentan de esta área'],
     },
     {
-      ...moneySpec('CostoSiembra', 'Costo de la siembra en COP', '450000'),
+      ...moneySpec('Costo de siembra', 'Costo de la siembra en COP', '450000'),
       context: ['Finanzas lo cuenta como gasto "Cultivos" en el mes de Siembra'],
     },
     {
-      ...moneySpec('CostoMantenimiento', 'Costo del ciclo o mantenimiento en COP', '120000'),
+      ...moneySpec('Costo de mantenimiento', 'Costo del ciclo o mantenimiento en COP', '120000'),
       context: [
         'Finanzas lo cuenta como gasto "Cultivos" en el mes de Siembra',
         'La rentabilidad del cultivo lo resta',
@@ -150,7 +155,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ),
     },
     {
-      col: 'MotivoCierre',
+      col: 'Motivo de cierre',
       type: 'option',
       desc: 'Por qué se cerró el ciclo',
       ex: 'Renovación o erradicación',
@@ -164,7 +169,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ],
     },
     {
-      col: 'FechaCierre',
+      col: 'Fecha de cierre',
       type: 'date',
       desc: 'Día en que se cerró el ciclo',
       ex: '2026-04-30',
@@ -175,7 +180,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ]),
     },
     {
-      col: 'CausaPerdida',
+      col: 'Causa de pérdida',
       type: 'option',
       desc: 'Causa de una pérdida total',
       ex: 'Plaga o enfermedad',
@@ -186,7 +191,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ),
     },
     {
-      col: 'NotasCierre',
+      col: 'Nota de cierre',
       type: 'text',
       desc: 'Nota del cierre del ciclo',
       ex: 'Se renovó el lote',
@@ -196,7 +201,7 @@ export function cropOwnSpecs(): ImportColumnSpec[] {
       ]),
     },
     {
-      col: 'PerdidasParciales',
+      col: 'Área perdida',
       type: 'text',
       desc: 'Pérdidas de una parte del área, cada una con su fecha, área, causa y nota',
       ex: '2026-03-02|0,25|Plaga o enfermedad|Sigatoka en la orilla',

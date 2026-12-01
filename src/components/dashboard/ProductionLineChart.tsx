@@ -80,6 +80,7 @@ export function ProductionLineChart({
   animals = [],
   period: periodProp,
   onPeriodChange,
+  tall = false,
 }: {
   batches: ChartBatch[]
   /** Crop cycles and animals (given de baja too), to name where each batch came from. */
@@ -87,6 +88,8 @@ export function ProductionLineChart({
   animals?: OriginAnimal[]
   period?: ProductionPeriod
   onPeriodChange?: (p: ProductionPeriod) => void
+  /** Taller plotting area for the dashboard from tablet widths. */
+  tall?: boolean
 }) {
   const [hoveredLine, setHoveredLine] = useState<string | null>(null)
   const [ownPeriod, setOwnPeriod] = useState<ProductionPeriod>('6')
@@ -168,8 +171,11 @@ export function ProductionLineChart({
   return (
     <div className="flex flex-col">
       {filters}
-      <div className="px-4 pt-2 pb-4 md:px-6" style={{ height: 280 }}>
-        <ResponsiveContainer width="100%" height={248}>
+      <div
+        className={tall ? 'h-[280px] px-4 pt-2 pb-4 md:h-80 md:px-6' : 'px-4 pt-2 pb-4 md:px-6'}
+        style={tall ? undefined : { height: 280 }}
+      >
+        <ResponsiveContainer width="100%" height={tall ? '100%' : 248}>
           <LineChart data={lineData} margin={{ top: 16, right: 48, left: 12, bottom: 0 }}>
             <CartesianGrid stroke="var(--color-muted)" vertical={false} />
             <XAxis

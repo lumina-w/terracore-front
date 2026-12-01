@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
@@ -164,6 +164,11 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
       await openImportExport()
       await userEvent.click(await screen.findByText('Exportar CSV'))
       await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith(page.module))
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Confirmar exportación' })).getByText(
+          'Exportar CSV',
+        ),
+      )
       await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
       expect(requestExport).not.toHaveBeenCalled()
       expect(approveExport).not.toHaveBeenCalled()

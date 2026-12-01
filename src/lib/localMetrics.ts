@@ -130,8 +130,12 @@ function dayOf(value: unknown): string {
   return Number.isNaN(d.getTime()) ? value.slice(0, 10) : todayInBogota(d)
 }
 
-/** Vaccines inherit the facility of their animal, which is the single source of truth. */
+/**
+ * Historical facility of a health event: uses the facility stamped on the event
+ * when it occurred, falling back to the animal's facility for offline/legacy rows.
+ */
 function vaccineFacility(v: Row, animals: Row[]): string | null {
+  if (typeof v.facility === 'string' && v.facility) return v.facility
   const animal = animals.find((a) => a.id === v.animal)
   return (animal?.facility as string | null | undefined) ?? null
 }
@@ -212,10 +216,12 @@ export function dashboardMetrics(
   // an animal given de baja, dead or deleted (absent from the live snapshot) will
   // never be applied, so it is neither expired nor due.
   const herdIds = new Set(snap.animals.filter(isHerdAnimal).map((a) => a.id))
+  const animalFacility = new Map(
+    snap.animals.map((a) => [a.id, (a.facility as string | null | undefined) ?? null]),
+  )
   const vaccines = snap.vaccines.filter(
     (v) =>
-      herdIds.has(v.animal) &&
-      (vaccineFacility(v, snap.animals) === facilityId || facilityId === null),
+      herdIds.has(v.animal) && (animalFacility.get(v.animal) === facilityId || facilityId === null),
   )
   // Next-dose rules, same as the backend: only the next-dose date and whether it
   // was applied count, never the result of the first dose.
@@ -437,7 +443,7 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
   ],
   [
     'perdidas',
-    'enterprise',
+    'profesional',
     'Pérdidas',
     'Suma del valor estimado de las pérdidas registradas con fecha del mes.',
   ],
@@ -711,7 +717,7 @@ export function statementData(
           ),
           (t) => num(t.maintenance_cost),
         )
-  const loss_total = isEnterprise
+  const loss_total = isPro
     ? sum(
         snap.losses.filter((l) => inFacility(l, facilityId) && within(dayOf(l.occurred_at))),
         (l) => num(l.estimated_value),
@@ -821,7 +827,14 @@ export function financeSummary(
       .filter((b) => inFac(b) && dayOf(b.date) >= start && dayOf(b.date) <= end)
       .reduce((acc, b) => acc + num(b.hours_worked), 0) +
       snap.vaccines
-        .filter((v) => inFac(v) && dayOf(v.applied_at) >= start && dayOf(v.applied_at) <= end)
+        .filter((v) => {
+          const fac = vaccineFacility(v, snap.animals)
+          return (
+            (facilityId === null || fac === facilityId) &&
+            dayOf(v.applied_at) >= start &&
+            dayOf(v.applied_at) <= end
+          )
+        })
         .reduce((acc, v) => acc + num(v.hours_worked), 0),
   )
   const suppliesById = new Map(snap.supplies.map((s) => [String(s.id), s]))
@@ -872,10 +885,10 @@ export function financeSummary(
     saldos: { por_cobrar: d.receivable, por_pagar: d.payable },
     calculo: methodology(level),
   }
+  if (isPro) summary.perdidas = d.loss_total
   if (level === 'enterprise') {
     summary.costos_fijos = d.fixed_costs
     summary.costos_variables = d.variable_costs
-    summary.perdidas = d.loss_total
   }
   return summary
 }
@@ -928,12 +941,11 @@ function backendStatementOf(
     cash_out: money(d.cash_out),
     receivable: money(d.receivable),
     payable: money(d.payable),
-    ...(isPro ? { tool_expenses: money(d.tool_expenses) } : {}),
+    ...(isPro ? { tool_expenses: money(d.tool_expenses), loss_total: money(d.loss_total) } : {}),
     ...(isEnterprise
       ? {
           fixed_costs: money(d.fixed_costs),
           variable_costs: money(d.variable_costs),
-          loss_total: money(d.loss_total),
         }
       : {}),
     is_closed: meta.closed,

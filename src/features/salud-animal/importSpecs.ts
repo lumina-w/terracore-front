@@ -43,21 +43,21 @@ export const VAC_FIELD_ORDER = [
 export type VacFieldKey = (typeof VAC_FIELD_ORDER)[number]
 
 const VAC_CSV_BY_KEY: Partial<Record<VacFieldKey, string | readonly string[]>> = {
-  animal: 'Animal',
+  animal: 'Animal (nombre e identificador)',
   tipo: 'Tipo de evento',
-  detalle: 'Vacuna',
-  aplicada: 'Aplicada',
+  detalle: 'Vacuna o medicamento',
+  aplicada: 'Fecha de aplicación',
   sede: 'Sede',
   ubicacion: 'Ubicación',
-  proxima: 'Próxima dosis',
-  dosis: ['Dosis', 'Unidad'],
-  resultado: 'Resultado',
+  proxima: 'Fecha de la próxima dosis',
+  dosis: ['Dosis aplicada', 'Unidad'],
+  resultado: 'Resultado del tratamiento',
   estadoProxima: 'Próxima dosis aplicada',
   veterinario: 'Veterinario',
-  horas: 'Horas trabajadas',
+  horas: 'Horas de trabajo',
   treatment_cost: 'Costo',
-  notas: 'Notas',
-  created_at: 'Fecha creación',
+  notas: 'Notas del evento',
+  created_at: 'Fecha de creación',
 }
 
 /**
@@ -66,9 +66,11 @@ const VAC_CSV_BY_KEY: Partial<Record<VacFieldKey, string | readonly string[]>> =
  * Template, spec table, preview and export all use it.
  */
 export const VAC_COLUMNS: readonly string[] = [
-  ...deriveCsvOrder(VAC_FIELD_ORDER, VAC_CSV_BY_KEY).filter((column) => column !== 'Notas'),
+  ...deriveCsvOrder(VAC_FIELD_ORDER, VAC_CSV_BY_KEY).filter(
+    (column) => column !== 'Notas del evento',
+  ),
   'Código',
-  'Hora próxima dosis',
+  'Hora de la próxima dosis',
   'Aplicada por',
   'Insumo usado',
   'Cantidad descontada',
@@ -79,25 +81,25 @@ export const VAC_COLUMNS: readonly string[] = [
   'Cantidad usada dosis',
   'Cantidad dosis',
   'Unidad insumo dosis',
-  'Costo/u dosis',
+  'Costo por unidad de la dosis',
   'Movimiento dosis',
   'Costo producto',
   'Estado anterior',
   'Próxima vencida',
   'Próxima por vencer',
-  'Lote',
+  'Lote del medicamento',
   'Hallazgos',
   'Estado nuevo',
-  'Notas',
+  'Notas del evento',
 ]
 
 /** Always required; the rest depend on the event type (see vacImportSpecs) or are optional. */
 export const VAC_REQUIRED_COLS: string[] = [
-  'Animal',
+  'Animal (nombre e identificador)',
   'Tipo de evento',
-  'Aplicada',
+  'Fecha de aplicación',
   'Veterinario',
-  'Horas trabajadas',
+  'Horas de trabajo',
   'Costo',
 ]
 
@@ -121,6 +123,7 @@ const required = (col: string) => VAC_REQUIRED_COLS.includes(col)
 export function vacSharedColumns(): SharedImportColumns {
   return {
     notes: {
+      col: 'Notas del evento',
       desc: 'Observaciones del evento',
       ex: 'Sin novedad',
       max: VAC_NOTES_MAX,
@@ -136,7 +139,7 @@ export function vacImportSpecs(
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
-      col: 'Fecha creación',
+      col: 'Fecha de creación',
       type: 'date',
       desc: 'Fecha en que se creó el registro',
       ex: '2026-11-17',
@@ -147,7 +150,7 @@ export function vacImportSpecs(
     },
     ...[
       'Código',
-      'Hora próxima dosis',
+      'Hora de la próxima dosis',
       'Aplicada por',
       'Insumo usado',
       'Cantidad descontada',
@@ -158,7 +161,7 @@ export function vacImportSpecs(
       'Cantidad usada dosis',
       'Cantidad dosis',
       'Unidad insumo dosis',
-      'Costo/u dosis',
+      'Costo por unidad de la dosis',
       'Movimiento dosis',
       'Costo producto',
       'Estado anterior',
@@ -183,7 +186,7 @@ export function vacImportSpecs(
       },
     })),
     {
-      col: 'Animal',
+      col: 'Animal (nombre e identificador)',
       type: 'option',
       desc: 'Animal al que corresponde el evento',
       ex: 'Lola',
@@ -208,7 +211,7 @@ export function vacImportSpecs(
       rule: optionsRule(VAC_TYPE_OPTIONS),
     },
     {
-      col: 'Vacuna',
+      col: 'Vacuna o medicamento',
       type: 'option',
       desc: 'Vacuna aplicada, o medicamento de un tratamiento',
       ex: vaccineNames[0] ?? 'Aftosa',
@@ -228,7 +231,7 @@ export function vacImportSpecs(
       },
     },
     {
-      col: 'Aplicada',
+      col: 'Fecha de aplicación',
       type: 'date',
       desc: 'Fecha del evento',
       ex: '2025-03-14',
@@ -264,14 +267,14 @@ export function vacImportSpecs(
       ]),
     },
     {
-      col: 'Próxima dosis',
+      col: 'Fecha de la próxima dosis',
       type: 'date',
       desc: 'Fecha programada de la próxima dosis',
       ex: '2026-03-14',
       rule: dateRule(['No puede ser anterior a Aplicada', 'Puede ir vacía']),
     },
     {
-      col: 'Dosis',
+      col: 'Dosis aplicada',
       type: 'number',
       desc: 'Cantidad aplicada',
       ex: '2',
@@ -296,7 +299,7 @@ export function vacImportSpecs(
       ),
     },
     {
-      col: 'Resultado',
+      col: 'Resultado del tratamiento',
       type: 'option',
       desc: 'Resultado de la dosis aplicada',
       ex: 'exitoso',
@@ -331,7 +334,7 @@ export function vacImportSpecs(
       },
     },
     {
-      col: 'Horas trabajadas',
+      col: 'Horas de trabajo',
       type: 'number',
       desc: 'Horas trabajadas en el evento',
       ex: '2',
@@ -339,7 +342,7 @@ export function vacImportSpecs(
     },
     moneySpec('Costo', 'Costo extra en COP (mano de obra u otros gastos)', '25000'),
     {
-      col: 'Lote',
+      col: 'Lote del medicamento',
       type: 'text',
       desc: 'Lote de la vacuna',
       ex: 'L-2025-03',

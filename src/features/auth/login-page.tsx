@@ -210,7 +210,7 @@ export function LoginPage() {
   // any offline sign-in it held, since that belonged to a password session.
   const signIn = async (
     access: string,
-    refresh: string,
+    refresh: string | undefined,
     mustChangePw?: boolean,
     afterSignIn?: () => Promise<void>,
     loginLocation?: Promise<LoginLocation | null> | null,
@@ -454,7 +454,7 @@ export function LoginPage() {
       setGoogleTermsToken(null)
       if (data.is_new_user) {
         setPendingAccess(data.access)
-        setPendingRefresh(data.refresh)
+        setPendingRefresh(data.refresh ?? '')
         // What Google knows about the person fills the form; all of it stays editable. The
         // phone is null when Google has none or the person did not share it.
         const profile: GoogleProfile = data.profile ?? {}
@@ -667,7 +667,7 @@ export function LoginPage() {
               footer={
                 <>
                   <CancelButton onClick={() => setForeignPending(null)} />
-                  <Button variant="danger" onClick={foreignPending.proceed}>
+                  <Button variant="danger-solid" onClick={foreignPending.proceed}>
                     Descartar y entrar
                   </Button>
                 </>
@@ -950,7 +950,7 @@ export function LoginPage() {
               variant="outline"
               size="lg"
               fullWidth
-              iconLeft={<LogIn size={16} />}
+              iconLeft={<ArrowLeft size={16} />}
               onClick={() => {
                 setDuplicateAccount(false)
                 setDuplicateDoc('')

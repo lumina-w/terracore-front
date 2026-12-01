@@ -25,7 +25,8 @@ export function NativeSelect({
           'focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring',
           'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           size === 'sm' ? 'h-9 text-sm' : 'h-10 max-md:h-12 max-md:rounded-xl max-md:text-base',
-          invalid && 'border-destructive',
+          invalid &&
+            'border-destructive shadow-[0_0_0_3px_var(--color-ring-error)] focus:ring-ring-error',
           className,
         )}
         {...props}

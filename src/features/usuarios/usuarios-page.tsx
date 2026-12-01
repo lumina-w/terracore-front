@@ -1,16 +1,18 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
-import { ModalLayer } from '@/components/molecules/modal-layer'
+import { RowActions } from '@/components/shared/DataTable'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
+import { NotesInput } from '@/components/molecules/form-modal'
 import {
   controlledFieldIsFilled,
   useReportRequiredField,
+  withInvalidControl,
 } from '@/components/molecules/form-validity'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
-import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
+import { isBlank, isMissing } from '@/lib/requiredFields'
+import React, { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTour } from '@/hooks/useTour'
 import {
@@ -26,9 +28,10 @@ import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { SearchField } from '@/components/molecules/search-field'
-import { toneChip } from '@/components/molecules/tones'
 import { SummaryCards } from '@/components/molecules/summary-cards'
-import { KpiCard, KpiDistribution, KpiEmpty, KpiNote } from '@/components/molecules/kpi-card'
+import { categoryLook, KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ListRow } from '@/components/molecules/list-row'
+import { SectionCard } from '@/components/molecules/section-card'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { UserPhoto } from '@/components/ui/user-photo'
@@ -38,7 +41,6 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip, ChipGroup } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
@@ -51,6 +53,7 @@ import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
+import { useActiveFacility } from '@/context/facility-context'
 import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -63,8 +66,8 @@ import { allowsCollaboratorRole, planLimitReached, resolvePlanLimit } from '@/li
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { useToast } from '@/hooks/useToast'
 import { useModalHistory } from '@/hooks/useModalHistory'
-import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
-import { Popover } from '@/components/ui/popover'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { SortControl } from '@/components/shared/SortControl'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
@@ -131,22 +134,11 @@ const ROLE_ICON: Record<Rol, string> = {
   Colaborador: 'book-open',
 }
 
-const ROLE_CHIP_TONE: Record<Rol, 'primary' | 'accent' | 'neutral'> = {
-  Administrador: 'primary',
-  Operario: 'accent',
-  Colaborador: 'neutral',
-}
-
-const ROLE_BAR: Record<Rol, string> = {
-  Administrador: 'bg-primary',
-  Operario: 'bg-accent',
-  Colaborador: 'bg-muted-foreground',
-}
-
 const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
   Administrador:
     'Acceso total: usuarios, sedes, finanzas, suscripción y aprobación de exportaciones.',
-  Operario: 'Crea y edita animales, insumos, lotes y vacunas. Pide aprobación para exportar CSV.',
+  Operario:
+    'Crea y edita animales, cultivos, insumos, herramientas, lotes y salud animal. Pide aprobación para exportar CSV.',
   Colaborador: 'Consulta la información sin modificarla. Útil para contadores y asesores.',
 }
 
@@ -207,148 +199,87 @@ function RowMenu({
 }) {
   const isSelf = row._uuid === getCurrentUserUuid()
   const isOtherAdmin = !isSelf && row.rol === 'Administrador' && getCurrentUserRole() === 'admin'
-  const [open, setOpen] = useState(false)
-  // Below md the actions open as a bottom sheet; from md, as a `Popover` menu.
-  const [sheet, setSheet] = useState(false)
-  const btnRef = useRef<HTMLSpanElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const close = useCallback(() => setOpen(false), [])
-
-  const handleOpen = () => {
-    setSheet(window.matchMedia?.('(max-width: 767px)').matches ?? false)
-    setOpen((o) => !o)
-  }
-
-  useEffect(() => {
-    if (!open || !sheet) return
-    const onDown = (e: MouseEvent) => {
-      if (
-        btnRef.current &&
-        !btnRef.current.contains(e.target as Node) &&
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node)
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open, sheet])
-
-  const fire = (kind: RowAction) => {
-    setOpen(false)
-    onAction(kind, row)
-  }
-
-  const itemCls =
-    'flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-[120ms] hover:bg-muted max-md:h-12 max-md:text-base'
 
   if (isSelf) {
     return (
-      <IconButton
-        variant="ghost"
-        title="Editar mi perfil"
-        aria-label="Editar mi perfil"
-        onClick={() => onAction('edit', row)}
-      >
-        <Icon name="pencil" size={15} />
-      </IconButton>
+      <RowActions
+        edit={{
+          label: 'Editar mi perfil',
+          title: 'Editar mi perfil',
+          onClick: () => onAction('edit', row),
+        }}
+      />
     )
   }
 
   if (isOtherAdmin) {
     return (
-      <IconButton
-        variant="ghost"
-        title="Restablecer contraseña"
-        aria-label="Restablecer contraseña"
-        onClick={() => onAction('password', row)}
-      >
-        <Icon name="key-round" size={15} />
-      </IconButton>
+      <RowActions
+        extra={[
+          {
+            key: 'password',
+            icon: 'key-round',
+            label: 'Restablecer contraseña',
+            title: 'Restablecer contraseña',
+            onClick: () => onAction('password', row),
+          },
+        ]}
+      />
     )
   }
 
   return (
-    <>
-      <span ref={btnRef} className="inline-flex">
-        <IconButton variant="ghost" title="Acciones" aria-label="Acciones" onClick={handleOpen}>
-          <Icon name="ellipsis-vertical" size={16} />
-        </IconButton>
-      </span>
-
-      {open && sheet && (
-        <ModalLayer className="z-[200] items-end bg-primary-900/40">
-          <div
-            ref={menuRef}
-            className="w-full overflow-hidden rounded-t-3xl border border-border bg-white px-3 pt-2.5 pb-[30px] shadow-lg"
-          >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border" />
-            <div className="mb-2 flex items-center gap-3 px-1">
-              <UserAvatar u={row} />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
-                <span className="truncate text-xs text-muted-foreground">{row.correo}</span>
-              </span>
-            </div>
-            <button className={itemCls} onClick={() => fire('edit')}>
-              <Icon name="pencil" size={16} /> Editar usuario
-            </button>
-            <button className={itemCls} onClick={() => fire('rol')}>
-              <Icon name="shield" size={16} /> Cambiar rol
-            </button>
-            <button className={itemCls} onClick={() => fire('password')}>
-              <Icon name="key-round" size={16} /> Restablecer contraseña
-            </button>
-            <button className={itemCls} onClick={() => fire('access')}>
-              <Icon name="map-pin" size={16} /> Accesos por sede
-            </button>
-            <button className={itemCls} onClick={() => fire('toggle')}>
-              <Icon name="power" size={16} /> {row.activo ? 'Desactivar' : 'Activar'}
-            </button>
-            <div className="my-1 border-t border-muted" />
-            <button
-              className={cn(itemCls, 'text-destructive-900 hover:bg-destructive-100')}
-              onClick={() => fire('delete')}
-            >
-              <Icon name="trash-2" size={16} /> Eliminar usuario
-            </button>
-          </div>
-        </ModalLayer>
-      )}
-      <Popover
-        open={open && !sheet}
-        anchor={btnRef}
-        onClose={close}
-        align="end"
-        width={230}
-        role="menu"
-        ariaLabel="Acciones"
-        className="rounded-xl p-1.5"
-      >
-        <button className={itemCls} onClick={() => fire('edit')}>
-          <Icon name="pencil" size={16} /> Editar usuario
-        </button>
-        <button className={itemCls} onClick={() => fire('rol')}>
-          <Icon name="shield" size={16} /> Cambiar rol
-        </button>
-        <button className={itemCls} onClick={() => fire('password')}>
-          <Icon name="key-round" size={16} /> Restablecer contraseña
-        </button>
-        <button className={itemCls} onClick={() => fire('access')}>
-          <Icon name="map-pin" size={16} /> Accesos por sede
-        </button>
-        <button className={itemCls} onClick={() => fire('toggle')}>
-          <Icon name="power" size={16} /> {row.activo ? 'Desactivar' : 'Activar'}
-        </button>
-        <div className="my-1 border-t border-muted" />
-        <button
-          className={cn(itemCls, 'text-destructive-900 hover:bg-destructive-100')}
-          onClick={() => fire('delete')}
-        >
-          <Icon name="trash-2" size={16} /> Eliminar usuario
-        </button>
-      </Popover>
-    </>
+    <RowActions
+      extra={[
+        {
+          key: 'rol',
+          icon: 'shield',
+          variant: 'primary',
+          label: 'Cambiar rol',
+          onClick: () => onAction('rol', row),
+        },
+        {
+          key: 'access',
+          icon: 'map-pin',
+          variant: 'secondary',
+          label: 'Accesos por sede',
+          onClick: () => onAction('access', row),
+        },
+        {
+          key: 'password',
+          icon: 'key-round',
+          variant: 'tertiary',
+          label: 'Restablecer contraseña',
+          onClick: () => onAction('password', row),
+        },
+        {
+          key: 'toggle',
+          icon: 'power',
+          variant: 'tertiary',
+          label: row.activo ? 'Desactivar' : 'Activar',
+          onClick: () => onAction('toggle', row),
+        },
+      ]}
+      edit={{
+        label: 'Editar usuario',
+        title: 'Editar usuario',
+        onClick: () => onAction('edit', row),
+      }}
+      remove={{
+        label: 'Eliminar usuario',
+        title: 'Eliminar usuario',
+        onClick: () => onAction('delete', row),
+      }}
+      menuHeader={
+        <div className="mb-2 flex items-center gap-3 px-1">
+          <UserAvatar u={row} />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
+            <span className="truncate text-xs text-muted-foreground">{row.correo}</span>
+          </span>
+        </div>
+      }
+    />
   )
 }
 
@@ -360,13 +291,17 @@ function Field({
   label,
   children,
   required = false,
+  optional = false,
 }: {
   label: string
   children: React.ReactNode
   required?: boolean
+  optional?: boolean
 }) {
   const fieldId = React.useId()
-  useReportRequiredField(fieldId, required, controlledFieldIsFilled(children))
+  const filled = controlledFieldIsFilled(children)
+  useReportRequiredField(fieldId, required, filled)
+  const missingRequired = required && filled === false
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-foreground">
@@ -376,8 +311,9 @@ function Field({
             *
           </span>
         )}
+        {optional && <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>}
       </span>
-      {children}
+      {withInvalidControl(children, missingRequired)}
     </div>
   )
 }
@@ -454,6 +390,8 @@ function UsuarioForm({
   isSelf?: boolean
   noColaborador?: boolean
 }) {
+  const { isAdmin } = useRole()
+  const canEditEstado = isAdmin && !isSelf
   const [d, setD] = useState<UsuarioDraft>(
     () =>
       initial ?? {
@@ -470,6 +408,7 @@ function UsuarioForm({
         farm_name: '',
         nit: '',
         documento: '',
+        notas: '',
         company_direction: '',
         avatar: null,
       },
@@ -483,27 +422,24 @@ function UsuarioForm({
   const phoneMissing = isMissing(d.telefono, initial?.telefono, !!initial)
   const positionMissing = isMissing(d.position, initial?.position, !!initial)
   const docMissing = isMissing(d.documento, initial?.documento, !!initial)
-  const phoneMsg =
-    d.telefono !== (initial?.telefono ?? '')
-      ? isBlank(d.telefono)
-        ? REQUIRED_MSG
-        : phoneError(d.telefono)
-      : null
+  const phoneChanged = d.telefono !== (initial?.telefono ?? '')
+  const phoneMsg = phoneChanged && !isBlank(d.telefono) ? phoneError(d.telefono) : null
+  const phoneInvalid = Boolean(phoneMsg) || isBlank(d.telefono)
   const docChanged =
     d.documento !== (initial?.documento ?? '') ||
     (d.documentoTipo ?? '') !== (initial?.documentoTipo ?? '')
-  const docMsg = docChanged
-    ? isBlank(d.documento)
-      ? REQUIRED_MSG
-      : documentError(d.documentoTipo, d.documento)
-    : null
+  const docMsg =
+    docChanged && !isBlank(d.documento) ? documentError(d.documentoTipo, d.documento) : null
+  const docInvalid = Boolean(docMsg) || !d.documentoTipo || isBlank(d.documento)
   const valid =
     d.id.trim() &&
     d.nombre.trim().length >= 2 &&
     emailOk &&
     d.rol &&
     !phoneMsg &&
+    !(phoneChanged && isBlank(d.telefono)) &&
     !docMsg &&
+    !(docChanged && isBlank(d.documento)) &&
     !phoneMissing &&
     !positionMissing &&
     !docMissing
@@ -516,7 +452,8 @@ function UsuarioForm({
     d.rol !== initial.rol ||
     d.activo !== initial.activo ||
     d.documento !== initial.documento ||
-    (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '')
+    (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '') ||
+    (d.notas ?? '') !== (initial.notas ?? '')
 
   const ua = formatLastAccess(d.ultimoAcceso, now)
 
@@ -578,7 +515,7 @@ function UsuarioForm({
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
-            invalid={Boolean(phoneMsg)}
+            invalid={phoneInvalid}
             className={cn('h-10', mobileField)}
           />
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
@@ -598,7 +535,7 @@ function UsuarioForm({
               number={d.documento}
               onType={(t) => set('documentoTipo', t)}
               onNumber={(n) => set('documento', n)}
-              invalid={Boolean(docMsg)}
+              invalid={docInvalid}
               className={cn('h-10', mobileField)}
             />
             {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
@@ -606,12 +543,14 @@ function UsuarioForm({
         </FormGridWide>
 
         <Field label="Rol" required>
-          {isSelf ? (
+          {isSelf || !isAdmin ? (
             <div className="flex flex-col gap-1.5">
               <Input className={mobileField} value={d.rol} disabled readOnly />
-              <span className="text-xs text-muted-foreground">
-                No puedes cambiar tu propio rol.
-              </span>
+              {isSelf && (
+                <span className="text-xs text-muted-foreground">
+                  No puedes cambiar tu propio rol.
+                </span>
+              )}
             </div>
           ) : (
             <RoleSelect
@@ -624,15 +563,9 @@ function UsuarioForm({
         </Field>
 
         <Field label="Estado" required>
-          {isSelf ? (
-            <Input
-              className={mobileField}
-              value={d.activo ? 'Activo' : 'Inactivo'}
-              disabled
-              readOnly
-            />
-          ) : (
+          {canEditEstado ? (
             <CustomSelect
+              ariaLabel="Estado"
               value={d.activo ? '1' : '0'}
               onChange={(v) => set('activo', v === '1')}
               options={[
@@ -640,11 +573,15 @@ function UsuarioForm({
                 { value: '0', label: 'Inactivo' },
               ]}
             />
+          ) : (
+            <Input
+              className={mobileField}
+              value={d.activo ? 'Activo' : 'Inactivo'}
+              disabled
+              readOnly
+            />
           )}
         </Field>
-        <InputGroup label="ID" required>
-          <Input className={cn(mobileField, 'font-mono')} value={d.id} disabled readOnly />
-        </InputGroup>
 
         {/* The backend only takes the joining date when the user is created, so
             here it is read-only. */}
@@ -664,6 +601,18 @@ function UsuarioForm({
             readOnly
           />
         </InputGroup>
+
+        <InputGroup label="ID" required>
+          <Input className={cn(mobileField, 'font-mono')} value={d.id} disabled readOnly />
+        </InputGroup>
+        <Field label="Notas" optional>
+          <NotesInput
+            maxLength={500}
+            placeholder="Notas internas del usuario…"
+            value={d.notas ?? ''}
+            onChange={(e) => set('notas', e.target.value)}
+          />
+        </Field>
       </FormGrid>
       {REQUIRED_NOTE}
     </ModalFrame>
@@ -683,31 +632,35 @@ function InviteForm({
   onSave: (u: Usuario) => void | Promise<void>
   noColaborador?: boolean
 }) {
+  const { isAdmin } = useRole()
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds])
+  const ingreso = useMemo(() => todayInBogota(), [])
   const [busy, setBusy] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [d, setD] = useState({
     nombre: '',
     rol: 'Operario' as Rol,
+    activo: true,
     correo: '',
     telefono: '',
     position: '',
     documentoTipo: '' as DocumentType | '',
     documento: '',
-    ingreso: todayInBogota(),
+    notas: '',
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
   const phoneMsg = isBlank(d.telefono) ? null : phoneError(d.telefono)
-  const docMsg = documentError(d.documentoTipo, d.documento, true)
-  // Every field but the notes is required; the invitation has no notes.
+  const phoneInvalid = Boolean(phoneMsg) || isBlank(d.telefono)
+  const docMsg = isBlank(d.documento) ? null : documentError(d.documentoTipo, d.documento, true)
+  const docInvalid = Boolean(docMsg) || !d.documentoTipo || isBlank(d.documento)
   const valid =
     d.nombre.trim().length >= 2 &&
     emailOk &&
     !phoneMsg &&
     !isBlank(d.telefono) &&
     !isBlank(d.position) &&
-    !docMsg
+    !documentError(d.documentoTipo, d.documento, true)
 
   return (
     <ModalFrame
@@ -735,13 +688,14 @@ function InviteForm({
                   correo: d.correo,
                   telefono: d.telefono,
                   position: d.position,
-                  activo: true,
+                  activo: d.activo,
                   ultimoAcceso: '',
-                  ingreso: d.ingreso,
+                  ingreso,
                   farm_name: '',
                   nit: '',
                   documento: d.documento,
                   documentoTipo: d.documentoTipo,
+                  notas: d.notas,
                   company_direction: '',
                   avatar: null,
                 })
@@ -799,7 +753,7 @@ function InviteForm({
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
-            invalid={Boolean(phoneMsg)}
+            invalid={phoneInvalid}
             className={cn('h-10', mobileField)}
           />
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
@@ -819,18 +773,12 @@ function InviteForm({
               number={d.documento}
               onType={(t) => set('documentoTipo', t)}
               onNumber={(n) => set('documento', n)}
-              invalid={Boolean(docMsg)}
+              invalid={docInvalid}
               className={cn('h-10', mobileField)}
             />
             {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
           </div>
         </FormGridWide>
-
-        {/* No Estado: the backend always creates the invited user active, it can
-            be deactivated later. */}
-        <Field label="Fecha de ingreso">
-          <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
-        </Field>
 
         <Field label="Rol" required>
           <RoleSelect
@@ -840,13 +788,45 @@ function InviteForm({
             onChange={(r) => set('rol', r)}
           />
         </Field>
+        <Field label="Estado" required>
+          {isAdmin ? (
+            <CustomSelect
+              ariaLabel="Estado"
+              value={d.activo ? '1' : '0'}
+              onChange={(v) => set('activo', v === '1')}
+              options={[
+                { value: '1', label: 'Activo' },
+                { value: '0', label: 'Inactivo' },
+              ]}
+            />
+          ) : (
+            <Input
+              className={mobileField}
+              value={d.activo ? 'Activo' : 'Inactivo'}
+              disabled
+              readOnly
+            />
+          )}
+        </Field>
 
-        <InputGroup label="ID" required>
-          <Input className={cn(mobileField, 'font-mono')} value={autoId} disabled readOnly />
+        <InputGroup label="Fecha de ingreso">
+          <Input className={mobileField} value={fmtDate(ingreso)} disabled readOnly />
         </InputGroup>
         <InputGroup label="Último acceso">
           <Input className={mobileField} disabled value="-" readOnly />
         </InputGroup>
+
+        <InputGroup label="ID" required>
+          <Input className={cn(mobileField, 'font-mono')} value={autoId} disabled readOnly />
+        </InputGroup>
+        <Field label="Notas" optional>
+          <NotesInput
+            maxLength={500}
+            placeholder="Notas internas del usuario…"
+            value={d.notas}
+            onChange={(e) => set('notas', e.target.value)}
+          />
+        </Field>
       </FormGrid>
       {submitError && (
         <p role="alert" className="mt-3.5 text-sm font-medium text-destructive-900">
@@ -892,7 +872,7 @@ function ChangeRoleForm({
             disabled={!changed}
             onClick={() => changed && onSave({ ...row, rol })}
           >
-            Asignar nuevo rol
+            Cambiar rol
           </Button>
         </>
       }
@@ -911,14 +891,13 @@ function ChangeRoleForm({
 }
 
 const SORT_OPTIONS = [
-  { value: '', label: 'Sin orden' },
-  { value: 'nombre', label: 'Nombre' },
-  { value: 'id', label: 'ID' },
-  { value: 'position', label: 'Cargo' },
+  { value: 'nombre', label: 'Nombre del usuario' },
+  { value: 'id', label: 'Identificador único' },
+  { value: 'position', label: 'Cargo en la finca' },
   { value: 'correo', label: 'Correo' },
   { value: 'telefono', label: 'Teléfono' },
-  { value: 'rol', label: 'Rol' },
-  { value: 'activo', label: 'Estado' },
+  { value: 'rol', label: 'Rol del usuario' },
+  { value: 'activo', label: 'Estado del usuario' },
   { value: 'ingreso', label: 'Fecha de ingreso' },
   { value: 'ultimoAcceso', label: 'Último acceso' },
 ]
@@ -1169,7 +1148,7 @@ function UsuariosContent() {
     action()
   }
   const {
-    usuarios: data,
+    usuarios: allUsuarios,
     loading,
     error: fetchError,
     refetch,
@@ -1177,6 +1156,20 @@ function UsuariosContent() {
     update,
     remove,
   } = useUsuarios()
+  const { facilityId } = useActiveFacility()
+  const { permissions: facilityPermissions } = useFacilityPermissions(isAdmin)
+  const data = useMemo(() => {
+    if (!facilityId) return allUsuarios
+    const usersWithExplicitPerms = new Set(facilityPermissions.map((p) => p.user))
+    const allowedInFacility = new Set(
+      facilityPermissions.filter((p) => p.facility === facilityId).map((p) => p.user),
+    )
+    return allUsuarios.filter((u) => {
+      if (u.rol === 'Administrador') return true
+      if (usersWithExplicitPerms.has(u._uuid)) return allowedInFacility.has(u._uuid)
+      return true
+    })
+  }, [allUsuarios, facilityId, facilityPermissions])
   // Two independent rules that used to share one flag: how many users the plan
   // sells, and whether it sells the Colaborador role at all.
   // `limits.users` of /billing/status/ (cap, use, next plan), the same count the
@@ -1185,8 +1178,8 @@ function UsuariosContent() {
   const userCap = resolvePlanLimit(
     planStatus,
     'users',
-    data.length,
-    !navigator.onLine || data.some((u) => u.pending),
+    allUsuarios.length,
+    !navigator.onLine || allUsuarios.some((u) => u.pending),
   )
   const userLimit = userCap?.limit ?? null
   const atUserLimit = userCap?.reached === true
@@ -1472,8 +1465,8 @@ function UsuariosContent() {
     Operario: kpis.oper,
     Colaborador: kpis.lect,
   }
-  const activeByRole = (r: Rol) => data.filter((u) => u.rol === r && u.activo).length
-  const usedSeats = userCap?.used ?? data.length
+  const usedSeats = userCap?.used ?? allUsuarios.length
+  const freeSeats = userLimit !== null ? Math.max(userLimit - usedSeats, 0) : 0
   const planName = planStatus?.plan
     ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
     : ''
@@ -1526,9 +1519,13 @@ function UsuariosContent() {
         columns={userLimit !== null ? 3 : 2}
         tiles={[
           { value: kpis.total, label: 'Usuarios' },
-          { value: kpis.active, label: 'Activos' },
+          { value: `${kpis.active} de ${kpis.total}`, label: 'Activos' },
           userLimit !== null
-            ? { value: `${usedSeats}/${userLimit}`, label: 'Cupo del plan', tone: 'accent' }
+            ? {
+                value: `${freeSeats} de ${userLimit}`,
+                label: 'Cupos libres',
+                tone: atUserLimit ? 'error' : 'success',
+              }
             : { value: kpis.total - kpis.active, label: 'Inactivos', tone: 'error' },
         ]}
       >
@@ -1537,56 +1534,75 @@ function UsuariosContent() {
             <KpiCard
               label="Equipo"
               icon={<Icon name="users" size={20} />}
-              value={kpis.total}
-              sub={`${kpis.admin} ${kpis.admin === 1 ? 'administrador' : 'administradores'} · ${kpis.oper} ${kpis.oper === 1 ? 'operario' : 'operarios'}`}
+              value={userLimit !== null ? `${kpis.total} de ${userLimit}` : kpis.total}
+              sub={`${userLimit !== null ? 'usuarios del plan' : kpis.total === 1 ? 'usuario' : 'usuarios'} · ${kpis.admin} ${kpis.admin === 1 ? 'administrador' : 'administradores'} · ${kpis.oper} ${kpis.oper === 1 ? 'operario' : 'operarios'}`}
             >
               <KpiDistribution
                 label="Usuarios por rol"
                 open={open}
-                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
-                items={roleCards.map((r) => ({
-                  key: r,
-                  label: r,
-                  count: roleCount[r],
-                  barClass: ROLE_BAR[r],
-                  chipClass: toneChip[ROLE_CHIP_TONE[r]],
-                  icon: <Icon name={ROLE_ICON[r]} size={15} />,
-                  tooltip: (
-                    <ChartTooltip
-                      title={r}
-                      rows={[
-                        { label: 'Activos', value: String(activeByRole(r)) },
-                        { label: 'Inactivos', value: String(roleCount[r] - activeByRole(r)) },
-                      ]}
-                    />
-                  ),
-                }))}
-              >
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                  {roleCards.map((r) => (
-                    <li key={r}>
-                      <KpiNote>
-                        <strong className="font-semibold text-foreground">{r}:</strong>{' '}
-                        {ROLE_CARD_DESCRIPTIONS[r]}
-                      </KpiNote>
-                    </li>
-                  ))}
-                </ul>
-              </KpiDistribution>
+                empty={<KpiEmpty>Ningún usuario registrado</KpiEmpty>}
+                items={[
+                  ...roleCards.map((r) => ({
+                    key: r,
+                    label: r,
+                    count: roleCount[r],
+                    icon: <Icon name={ROLE_ICON[r]} size={15} />,
+                    tooltip: (
+                      <ChartTooltip
+                        title={r}
+                        rows={[
+                          ...data
+                            .filter((user) => user.rol === r)
+                            .slice(0, 6)
+                            .map((user) => ({
+                              label: user.nombre,
+                              value: user.position?.trim() || 'Cargo sin registrar',
+                            })),
+                          ...(roleCount[r] > 6
+                            ? [{ label: 'Más usuarios', value: `${roleCount[r] - 6} adicionales` }]
+                            : []),
+                        ]}
+                      />
+                    ),
+                  })),
+                  ...(userLimit !== null
+                    ? [
+                        {
+                          key: 'libres',
+                          label: 'Disponibles',
+                          count: freeSeats,
+                          barClass: 'bg-success',
+                          chipClass: 'bg-success-100 text-success-foreground',
+                          icon: <Icon name="circle-check" size={15} />,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </KpiCard>
 
             <KpiCard
               label="Acceso a la app"
               icon={<Icon name="power" size={20} />}
               status={{ kind: 'good', count: kpis.active }}
-              value={kpis.active}
-              sub={`con acceso · ${kpis.total - kpis.active} sin acceso`}
+              value={`${kpis.active} de ${kpis.total}`}
+              sub={`${kpis.total === 1 ? 'usuario' : 'usuarios'} con acceso · ${kpis.total - kpis.active} sin acceso`}
             >
               <KpiDistribution
                 label="Usuarios por estado"
                 open={open}
-                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
-                note="Un usuario inactivo no puede entrar hasta que un administrador lo active."
+                empty={
+                  <KpiEmpty>
+                    {kpis.total === 0
+                      ? 'Ningún usuario registrado'
+                      : 'Ningún usuario con acceso a la app'}
+                  </KpiEmpty>
+                }
+                note={
+                  kpis.pending > 0
+                    ? `Un usuario inactivo no puede entrar hasta que un administrador lo active. ${kpis.pending} ${kpis.pending === 1 ? 'cambio está' : 'cambios están'} sin enviar al servidor.`
+                    : 'Un usuario inactivo no puede entrar hasta que un administrador lo active.'
+                }
                 items={[
                   {
                     key: 'activo',
@@ -1595,22 +1611,38 @@ function UsuariosContent() {
                     barClass: 'bg-success',
                     chipClass: 'bg-success-100 text-success-foreground',
                     icon: <Icon name="circle-check" size={15} />,
+                    tooltip: (
+                      <ChartTooltip
+                        title="Usuarios con acceso"
+                        rows={data
+                          .filter((user) => user.activo)
+                          .slice(0, 6)
+                          .map((user) => ({
+                            label: user.nombre,
+                            value: `${user.rol} · ${user.position?.trim() || 'Cargo sin registrar'}`,
+                          }))}
+                      />
+                    ),
                   },
                   {
                     key: 'inactivo',
                     label: 'Inactivos',
                     count: kpis.total - kpis.active,
-                    barClass: 'bg-muted-foreground',
-                    chipClass: 'bg-muted text-muted-foreground',
+                    barClass: 'bg-destructive',
+                    chipClass: 'bg-destructive-100 text-destructive-900',
                     icon: <Icon name="circle-off" size={15} />,
-                  },
-                  {
-                    key: 'pendiente',
-                    label: 'Sin enviar',
-                    count: kpis.pending,
-                    barClass: 'bg-warning-dot',
-                    chipClass: 'bg-warning-100 text-warning-foreground',
-                    icon: <Icon name="cloud-off" size={15} />,
+                    tooltip: (
+                      <ChartTooltip
+                        title="Usuarios sin acceso"
+                        rows={data
+                          .filter((user) => !user.activo)
+                          .slice(0, 6)
+                          .map((user) => ({
+                            label: user.nombre,
+                            value: `${user.rol} · ${user.position?.trim() || 'Cargo sin registrar'}`,
+                          }))}
+                      />
+                    ),
                   },
                 ]}
               />
@@ -1620,33 +1652,36 @@ function UsuariosContent() {
               <KpiCard
                 label="Cupo del plan"
                 icon={<Icon name="user-plus" size={20} />}
-                status={{ kind: 'warn', count: atUserLimit ? 1 : 0 }}
-                value={`${usedSeats} de ${userLimit}`}
+                status={
+                  atUserLimit ? { kind: 'alert', count: 1 } : { kind: 'good', count: freeSeats }
+                }
+                value={`${freeSeats} de ${userLimit}`}
                 sub={
                   atUserLimit
-                    ? `cupo lleno en el plan ${planName}`
-                    : `usuarios del plan ${planName} · ${Math.max(userLimit - usedSeats, 0)} disponibles`
+                    ? `cupos disponibles · cupo lleno en el plan ${planName}`
+                    : `${freeSeats === 1 ? 'cupo disponible' : 'cupos disponibles'} en el plan ${planName} · ${usedSeats} ${usedSeats === 1 ? 'usado' : 'usados'}`
                 }
               >
                 <KpiDistribution
                   label="Cupo de usuarios del plan"
                   open={open}
-                  empty={<KpiEmpty>Sin usuarios en el plan</KpiEmpty>}
+                  empty={<KpiEmpty>Ningún usuario incluido en el cupo actual del plan</KpiEmpty>}
                   note="Cuenta todos los usuarios de la empresa, activos e inactivos."
                   items={[
+                    {
+                      key: 'libres',
+                      label: 'Disponibles',
+                      count: freeSeats,
+                      barClass: 'bg-success',
+                      chipClass: 'bg-success-100 text-success-foreground',
+                      icon: <Icon name="circle-check" size={15} />,
+                    },
                     {
                       key: 'usados',
                       label: 'Usados',
                       count: usedSeats,
-                      barClass: 'bg-primary',
-                      chipClass: toneChip.primary,
-                    },
-                    {
-                      key: 'libres',
-                      label: 'Disponibles',
-                      count: Math.max(userLimit - usedSeats, 0),
-                      barClass: 'bg-border-strong',
-                      chipClass: 'bg-muted text-foreground',
+                      barClass: atUserLimit ? 'bg-destructive' : undefined,
+                      icon: <Icon name="user" size={15} />,
                     },
                   ]}
                 />
@@ -1655,6 +1690,30 @@ function UsuariosContent() {
           </>
         )}
       </SummaryCards>
+
+      <SectionCard title="Roles del equipo" className="min-h-0">
+        <ul className="m-0 grid list-none grid-cols-1 p-0 md:grid-cols-2 lg:grid-cols-3">
+          {roleCards.map((r) => (
+            <li key={r}>
+              <ListRow
+                leading={
+                  <span
+                    className={cn(
+                      'flex size-8 shrink-0 items-center justify-center rounded-[9px]',
+                      categoryLook(ROLES.indexOf(r)).chip,
+                    )}
+                  >
+                    <Icon name={ROLE_ICON[r]} size={15} />
+                  </span>
+                }
+                title={r}
+                meta={ROLE_CARD_DESCRIPTIONS[r]}
+                className="h-full items-start border-b-0"
+              />
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
 
       {/* ── Search, chips, filters and sort ───────────────────────────────── */}
       <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
@@ -1666,6 +1725,7 @@ function UsuariosContent() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <ChipGroup
+            label="Rol del usuario"
             className="md:gap-2"
             all={{
               active: rolFilter === 'all' && estadoFilter === 'all',
@@ -1692,21 +1752,21 @@ function UsuariosContent() {
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
             <FilterButton
-              label="ID"
+              label="Identificador único"
               kind="list"
               options={idOptions}
               value={colFilters['id'] ?? null}
               onChange={(v) => setColFilter('id', v)}
             />
             <FilterButton
-              label="Nombre"
+              label="Nombre del usuario"
               kind="list"
               options={nombreOptions}
               value={colFilters['nombre'] ?? null}
               onChange={(v) => setColFilter('nombre', v)}
             />
             <FilterButton
-              label="Cargo"
+              label="Cargo en la finca"
               kind="list"
               options={positions}
               value={colFilters['position'] ?? null}
@@ -1727,14 +1787,14 @@ function UsuariosContent() {
               onChange={(v) => setColFilter('telefono', v)}
             />
             <FilterButton
-              label="Rol"
+              label="Rol del usuario"
               kind="list"
               options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
               value={colFilters['rol'] ?? null}
               onChange={(v) => setColFilter('rol', v)}
             />
             <FilterButton
-              label="Estado"
+              label="Estado del usuario"
               kind="list"
               options={['Activo', 'Inactivo']}
               value={colFilters['activo'] ?? null}
@@ -1755,33 +1815,16 @@ function UsuariosContent() {
               onChange={(v) => setColFilter('ultimoAcceso', v)}
             />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Ordenar</span>
-            <div className="w-[170px]">
-              <CustomSelect
-                ariaLabel="Ordenar por"
-                className="h-8 text-sm"
-                value={sortKey ?? ''}
-                onChange={(v) => {
-                  setSortKey(v || null)
-                  setSortDir('asc')
-                }}
-                options={SORT_OPTIONS}
-              />
-            </div>
-            <IconButton
-              variant="ghost"
-              disabled={!sortKey}
-              aria-label={sortDir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
-              title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
-              onClick={() => sortKey && onSort(sortKey)}
-            >
-              <Icon
-                name={sortDir === 'asc' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow'}
-                size={16}
-              />
-            </IconButton>
-          </div>
+          <SortControl
+            options={SORT_OPTIONS}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onChange={(key) => {
+              setSortKey(key)
+              setSortDir('asc')
+            }}
+            onToggleDir={() => sortKey && onSort(sortKey)}
+          />
         </div>
       </div>
 
@@ -1916,7 +1959,7 @@ function UsuariosContent() {
       {/* Modals */}
       {modal?.kind === 'new' && (
         <InviteForm
-          existingIds={data.map((r) => r.id)}
+          existingIds={allUsuarios.map((r) => r.id)}
           noColaborador={noColaborador}
           onCancel={() => setModal(null)}
           onSave={async (u) => {

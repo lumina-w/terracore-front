@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils'
  * Producción, Salud animal): from `lg` a white bordered card. Modules only pass
  * their pieces; the layout and the behaviour live here, never in a page:
  *
+ * - `actions`: optional right-corner tab ear protruding above the top-right corner
+ *   of the card for the module's primary actions (`ModuleActions`).
  * - `toolbar`: the search and filter bar, a `ListPanelHeader` (it brings the full
  *   screen toggle).
  * - `children`: the content, the table, the mobile cards or the `EmptyState`.
@@ -23,10 +25,12 @@ import { cn } from '@/lib/utils'
  * ways, with the sticky table header on top. Below `lg` it is a plain column.
  */
 export function ListPanel({
+  actions,
   toolbar,
   footer,
   children,
 }: {
+  actions?: React.ReactNode
   toolbar?: React.ReactNode
   footer?: React.ReactNode
   children: React.ReactNode
@@ -37,15 +41,27 @@ export function ListPanel({
   return (
     <TabsBox.Provider value={tabsBox}>
       <section data-fs-keep="panel" className="flex flex-col">
-        {/* Centered tabs sit in their own snug ear protruding above the table card. */}
+        {/* Left-corner tabs and right-corner actions sit in snug ears protruding above the table card. */}
         <div
           ref={setTabsBox}
           data-list-tabs
-          className="empty:hidden max-lg:mb-3 lg:flex lg:justify-center lg:relative lg:z-10 lg:-mb-px"
-        />
+          className="empty:hidden max-lg:mb-3 max-lg:flex max-lg:flex-col max-lg:gap-3 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-end lg:gap-3 lg:relative lg:z-10 lg:-mb-px"
+        >
+          {actions && (
+            <div
+              data-list-actions-ear
+              className="max-lg:order-first w-full lg:relative lg:row-start-1 lg:col-start-3 lg:justify-self-end lg:w-fit lg:bg-white lg:border lg:border-b-0 lg:border-border lg:rounded-t-xl lg:px-3 lg:pt-2.5 lg:pb-2"
+            >
+              {actions}
+            </div>
+          )}
+        </div>
         <div
           data-list-panel
-          className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden"
+          className={cn(
+            'flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden',
+            actions && 'lg:rounded-tr-none',
+          )}
         >
           {toolbar}
           <div data-list-body className="flex flex-col gap-3 lg:gap-0">
@@ -96,7 +112,7 @@ export function ListPanelHeader({
     const tabEar = (
       <div
         data-list-tab-ear
-        className="w-full lg:relative lg:w-fit lg:bg-white lg:border lg:border-b-0 lg:border-border lg:rounded-t-xl lg:px-3 lg:pt-2.5 lg:pb-2"
+        className="w-full lg:relative lg:row-start-1 lg:col-start-1 lg:justify-self-start lg:w-fit lg:bg-white lg:border lg:border-b-0 lg:border-border lg:rounded-t-xl lg:px-3 lg:pt-2.5 lg:pb-2"
       >
         {tabs}
       </div>

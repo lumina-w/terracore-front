@@ -80,7 +80,7 @@ describe('OnboardingGuide', () => {
 
   it('leads straight to creating the facility', async () => {
     renderGuide()
-    fireEvent.click(await screen.findByRole('button', { name: 'Crear sede' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar sede' }))
     expect(screen.getByTestId('where').textContent).toBe('/sedes?nueva=1')
   })
 

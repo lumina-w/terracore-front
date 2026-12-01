@@ -19,7 +19,10 @@ const syncState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }))
 vi.mock('@/context/SyncContext', () => ({ useSyncContext: () => syncState.value }))
-vi.mock('@/components/layout/FacilitySelector', () => ({ FacilitySelector: () => null }))
+vi.mock('@/components/layout/HeaderFacilityPicker', () => ({
+  HeaderFacilityPicker: () => null,
+  HeaderCompanyName: () => null,
+}))
 vi.mock('@/components/NotificacionesCampana', () => ({ NotificacionesCampana: () => null }))
 vi.mock('@/components/shared/SyncRejections', () => ({ SyncRejectionsButton: () => null }))
 vi.mock('@/hooks/useTour', () => ({ useTour: () => ({ resetAndStart: vi.fn() }) }))

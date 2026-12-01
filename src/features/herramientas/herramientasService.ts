@@ -35,6 +35,10 @@ export function fromBackend(b: BackendTool): Herramienta {
     maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
     facility: b.facility ?? null,
     createdAt: b.created_at ?? '',
+    motivoSalida: b.exit_reason ?? null,
+    fechaSalida: b.exited_at ?? null,
+    valorVenta: b.sale_value != null ? Number(b.sale_value) : null,
+    notaSalida: b.exit_note ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -48,6 +52,12 @@ export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
     notes: h.notas || '',
     purchase_cost: h.purchase_cost ?? null,
     maintenance_cost: h.maintenance_cost ?? null,
+    ...(h.motivoSalida !== undefined && {
+      exit_reason: h.motivoSalida,
+      exited_at: h.fechaSalida ?? null,
+      sale_value: h.valorVenta ?? null,
+      exit_note: h.notaSalida ?? '',
+    }),
   }
 }
 

@@ -118,9 +118,16 @@ describe('FinanceBarChart', () => {
         },
       ],
     }
-    render(
-      <FinanceBarChart snapshot={withSale} level="semilla" facilityId={null} today="2026-11-14" />,
+    const { container } = render(
+      <FinanceBarChart
+        snapshot={withSale}
+        level="semilla"
+        facilityId={null}
+        today="2026-11-14"
+        tall
+      />,
     )
     expect(screen.queryByText('Sin movimientos registrados')).toBeNull()
+    expect(container.querySelector('.md\\:h-80')).not.toBeNull()
   })
 })

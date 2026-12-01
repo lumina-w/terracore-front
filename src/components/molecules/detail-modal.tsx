@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils'
  * primary action last. The primary action is Editar when the module has no action of its
  * own (Cerrar, Eliminar, Editar); its single action when it has one (Editar turns outline
  * and stays second); and a "Más acciones" menu only with two or more. A destructive action
- * (Dar de baja) keeps its icon and goes red. Each button takes an equal share of the row.
+ * keeps its icon and goes red ("Dar de baja" is not destructive: it stays green). Each
+ * button takes an equal share of the row.
  */
 export function DetailFooter({
   onClose,
@@ -41,7 +42,7 @@ export function DetailFooter({
       {onDelete && <DeleteButton onClick={onDelete}>Eliminar</DeleteButton>}
       {single ? (
         <Button
-          variant={single.danger ? 'danger-solid' : 'primary'}
+          variant={single.variant ?? (single.danger ? 'danger-solid' : 'primary')}
           iconLeft={<Icon name={single.icon} size={16} />}
           onClick={single.onClick}
         >

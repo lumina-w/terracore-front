@@ -8,7 +8,12 @@ vi.mock('@/lib/statusCache', async (orig) => ({
   readStatusCache: () => status.value,
 }))
 
-import { isPlanSellable, upgradeOffer } from '@/lib/plan'
+import {
+  PROFESSIONAL_WAITLIST_URL,
+  isPlanSellable,
+  isPlanWaitlisted,
+  upgradeOffer,
+} from '@/lib/plan'
 import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 
@@ -21,6 +26,7 @@ describe('plans that cannot be activated yet', () => {
     expect(isPlanSellable('SEMILLA')).toBe(true)
     expect(isPlanSellable('profesional')).toBe(false)
     expect(upgradeOffer('PROFESIONAL')).toBeNull()
+    expect(isPlanWaitlisted('profesional')).toBe(true)
   })
 
   it('keeps the offers with an older backend that sends no list', () => {
@@ -28,14 +34,14 @@ describe('plans that cannot be activated yet', () => {
     expect(upgradeOffer('PROFESIONAL')).toBe('PROFESIONAL')
   })
 
-  it('the plan limit modal does not offer Profesional', () => {
+  it('the plan limit modal puts Profesional on the waitlist', () => {
     render(
       <MemoryRouter>
         <PlanLimitModal kind="users" plan="SEMILLA" onClose={() => {}} />
       </MemoryRouter>,
     )
-    expect(screen.queryByText(/Profesional/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Ver planes/ })).not.toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /lista de espera/i })
+    expect(link).toHaveAttribute('href', PROFESSIONAL_WAITLIST_URL)
   })
 
   it('the trial block modal shows Semilla, the plan the user is on', () => {

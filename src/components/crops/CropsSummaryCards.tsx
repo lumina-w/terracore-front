@@ -59,15 +59,12 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
     const byType: Record<string, number> = {}
     const haByType: Record<string, number> = {}
     const byCycle: Record<string, number> = {}
-    const cycleByType: Record<string, Record<string, number>> = {}
     let hectares = 0
     let lost = 0
     let open = 0
     for (const c of crops) {
       const key: CycleKey = c.close_reason ?? 'abierto'
       byCycle[key] = (byCycle[key] ?? 0) + 1
-      cycleByType[key] ??= {}
-      cycleByType[key][c.type] = (cycleByType[key][c.type] ?? 0) + 1
       if (isCropClosed(c)) continue
       open += 1
       const ha = activeArea(c)
@@ -80,7 +77,6 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
       byType,
       haByType,
       byCycle,
-      cycleByType,
       hectares,
       lost: Math.round(lost * 100) / 100,
       open,
@@ -90,9 +86,6 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
   const total = stats.open
   const all = crops.length
   const closed = all - stats.open
-  const noneOpen = (
-    <KpiEmpty>{all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}</KpiEmpty>
-  )
 
   return (
     <SummaryCards
@@ -121,22 +114,23 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
               <KpiDistribution
                 label="Cultivos en curso por tipo"
                 open={open}
-                empty={noneOpen}
+                empty={<KpiEmpty>Ningún cultivo en curso</KpiEmpty>}
                 note="Solo cuenta los ciclos en curso de la lista: un ciclo cerrado sale del conteo."
-                items={CROP_TYPES.map((t) =>
-                  cropTypeItem(
+                items={CROP_TYPES.map((t) => {
+                  const ofType = crops.filter((crop) => !isCropClosed(crop) && crop.type === t)
+                  return cropTypeItem(
                     t,
                     stats.byType[t] ?? 0,
                     stats.byType[t] ?? 0,
                     <ChartTooltip
-                      title={CROP_TYPE_LABEL[t]}
-                      rows={[
-                        { label: 'Ciclos en curso', value: String(stats.byType[t] ?? 0) },
-                        { label: 'Hectáreas', value: `${fmtHa(stats.haByType[t] ?? 0)} ha` },
-                      ]}
+                      title={`Ciclos de ${CROP_TYPE_LABEL[t]}`}
+                      rows={ofType.slice(0, 6).map((crop) => ({
+                        label: crop.name || CROP_TYPE_LABEL[t],
+                        value: `${fmtHa(activeArea(crop))} ha · ${crop.location || 'Sin ubicación'}`,
+                      }))}
                     />,
-                  ),
-                )}
+                  )
+                })}
               />
             </KpiCard>
 
@@ -149,7 +143,7 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
               <KpiDistribution
                 label="Distribución por ciclo"
                 open={open}
-                empty={<KpiEmpty>No hay cultivos registrados</KpiEmpty>}
+                empty={<KpiEmpty>Ningún ciclo de cultivo registrado</KpiEmpty>}
                 note="Todos los cultivos de la lista, en curso y cerrados, por cómo terminó su ciclo."
                 items={CYCLE_KEYS.map((k) => ({
                   key: k,
@@ -161,12 +155,13 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                   tooltip: (
                     <ChartTooltip
                       title={CYCLE_LABEL[k]}
-                      rows={CROP_TYPES.filter((t) => (stats.cycleByType[k]?.[t] ?? 0) > 0).map(
-                        (t) => ({
-                          label: CROP_TYPE_LABEL[t],
-                          value: String(stats.cycleByType[k][t]),
-                        }),
-                      )}
+                      rows={crops
+                        .filter((crop) => (crop.close_reason ?? 'abierto') === k)
+                        .slice(0, 6)
+                        .map((crop) => ({
+                          label: crop.name || CROP_TYPE_LABEL[crop.type],
+                          value: `${CROP_TYPE_LABEL[crop.type]} · ${crop.location || 'Sin ubicación'}`,
+                        }))}
                     />
                   ),
                 }))}
@@ -185,29 +180,28 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                 </>
               }
               sub={`hectáreas · ${fmtHa(stats.lost)} ha de pérdidas parciales`}
+              subEmpty={stats.hectares === 0}
             >
               <KpiDistribution
                 label="Hectáreas por tipo"
                 open={open}
-                empty={noneOpen}
+                empty={<KpiEmpty>Ninguna hectárea en producción</KpiEmpty>}
                 note="Área de los ciclos en curso, sin las hectáreas de sus pérdidas parciales."
-                items={CROP_TYPES.map((t) =>
-                  cropTypeItem(
+                items={CROP_TYPES.map((t) => {
+                  const ofType = crops.filter((crop) => !isCropClosed(crop) && crop.type === t)
+                  return cropTypeItem(
                     t,
                     `${fmtHa(stats.haByType[t] ?? 0)} ha`,
                     stats.haByType[t] ?? 0,
                     <ChartTooltip
-                      title={CROP_TYPE_LABEL[t]}
-                      rows={[
-                        { label: 'Hectáreas', value: `${fmtHa(stats.haByType[t] ?? 0)} ha` },
-                        {
-                          label: 'Del total',
-                          value: `${stats.hectares ? Math.round(((stats.haByType[t] ?? 0) / stats.hectares) * 100) : 0}%`,
-                        },
-                      ]}
+                      title={`Área de ${CROP_TYPE_LABEL[t]}`}
+                      rows={ofType.slice(0, 6).map((crop) => ({
+                        label: crop.name || CROP_TYPE_LABEL[t],
+                        value: `${fmtHa(activeArea(crop))} ha · ${crop.location || 'Sin ubicación'}`,
+                      }))}
                     />,
-                  ),
-                )}
+                  )
+                })}
               />
             </KpiCard>
           </>

@@ -51,7 +51,10 @@ export function ModalLayer({
       data-modal-layer
       // `lib/motion.ts` animates floating layers it finds; this one animates itself.
       data-tc-static
-      className={cn('tc-modal-layer fixed inset-0 flex items-center justify-center', className)}
+      className={cn(
+        'tc-modal-layer fixed inset-0 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px]',
+        className,
+      )}
       onClick={(e) => {
         if (e.target === e.currentTarget) onBackdropClick?.()
       }}

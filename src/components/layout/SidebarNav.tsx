@@ -9,7 +9,6 @@ import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
 import { useNavSession } from './useNavSession'
 import { LogoutConfirm } from './LogoutConfirm'
-import { SidebarFacilitySwitcher } from './SidebarFacilitySwitcher'
 
 /**
  * The menu from the desktop breakpoint (`lg`) up: the same items and actions as
@@ -22,8 +21,6 @@ export interface SidebarNavProps {
   expanded?: boolean
   onProfileClick?: () => void
   moduleAccess: ModuleAccess
-  /** Whether the facility list offers "Todas las sedes" (not in Profesional or Enterprise). */
-  facilityAllowAll?: boolean
 }
 
 export function SidebarNav({
@@ -31,7 +28,6 @@ export function SidebarNav({
   expanded = true,
   onProfileClick,
   moduleAccess,
-  facilityAllowAll = true,
 }: SidebarNavProps) {
   const { me, confirmLogout, keepable, pending, cancelLogout, requestLogout, signOut } =
     useNavSession()
@@ -68,15 +64,6 @@ export function SidebarNav({
             </p>
           </div>
         </div>
-
-        {/* Farm, and the facility picker */}
-        {me?.farm_name && (
-          <SidebarFacilitySwitcher
-            farmName={me.farm_name}
-            expanded={expanded}
-            allowAll={facilityAllowAll}
-          />
-        )}
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden pt-2 pb-4 px-3 flex flex-col gap-[18px]">
@@ -184,7 +171,7 @@ export function SidebarNav({
       </aside>
 
       {confirmLogout && (
-        <ModalLayer className="z-[70] bg-sidebar/40 max-lg:hidden" onBackdropClick={cancelLogout}>
+        <ModalLayer className="z-[70] max-lg:hidden" onBackdropClick={cancelLogout}>
           <div
             role="alertdialog"
             aria-label="Confirmar cierre de sesión"

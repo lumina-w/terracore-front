@@ -18,7 +18,10 @@ vi.mock('@/context/auth-context', () => ({
 vi.mock('@/context/SyncContext', () => ({
   useSyncContext: () => ({ isSyncing: false, pendingCount: 0, isOnline: true, lastSync: null }),
 }))
-vi.mock('@/components/layout/FacilitySelector', () => ({ FacilitySelector: () => null }))
+vi.mock('@/components/layout/HeaderFacilityPicker', () => ({
+  HeaderFacilityPicker: () => null,
+  HeaderCompanyName: () => null,
+}))
 vi.mock('@/components/NotificacionesCampana', () => ({ NotificacionesCampana: () => null }))
 vi.mock('@/components/shared/SyncRejections', () => ({ SyncRejectionsButton: () => null }))
 vi.mock('@/hooks/useTour', () => ({ useTour: () => ({ resetAndStart: vi.fn() }) }))

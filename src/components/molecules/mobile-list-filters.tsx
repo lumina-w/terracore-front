@@ -61,9 +61,11 @@ export function MobileListFilters<T>({
                 kind={c.filter}
                 options={c.options ?? controls.options?.[c.key]}
                 optionLabels={c.optionLabels}
+                search={c.search}
                 value={controls.filters[c.key] ?? null}
                 onChange={(v) => controls.setFilter(c.key, v)}
                 maxDate={c.maxDate}
+                future={c.future}
                 rangeDecimals={c.rangeDecimals}
                 numberFormat={c.format}
               />

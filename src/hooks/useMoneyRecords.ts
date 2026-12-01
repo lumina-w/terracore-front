@@ -140,7 +140,7 @@ export function useWorkers() {
   return {
     workers,
     loading: rows === undefined,
-    create: (d: WorkerDraft) =>
+    create: async (d: WorkerDraft) =>
       writes.create(workerToBackend({ ...d, facility: resolveFacility(d.facility ?? facilityId) })),
     update: (id: string, d: WorkerDraft) => writes.update(id, workerToBackend(d)),
     remove: writes.remove,
@@ -165,7 +165,7 @@ export function useExpenses() {
   return {
     expenses,
     loading: rows === undefined,
-    create: (d: ExpenseDraft) =>
+    create: async (d: ExpenseDraft) =>
       writes.create(
         expenseToBackend({ ...d, facility: resolveFacility(d.facility ?? facilityId) }),
       ),
@@ -192,7 +192,7 @@ export function useWorkLogs() {
   return {
     workLogs,
     loading: rows === undefined,
-    create: (d: WorkLogDraft) =>
+    create: async (d: WorkLogDraft) =>
       writes.create(
         workLogToBackend({ ...d, facility: resolveFacility(d.facility ?? facilityId) }),
       ),
@@ -227,7 +227,7 @@ export function useSales() {
     sales,
     allSales,
     loading: rows === undefined,
-    create: (d: SaleDraft) =>
+    create: async (d: SaleDraft) =>
       writes.create(
         saleToBackend({ ...d, facility: resolveFacility(d.facility ?? facilityId) }),
         localTotal(d),

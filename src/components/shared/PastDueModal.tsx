@@ -20,6 +20,7 @@ export function PastDueModal({ onClose }: Props) {
       onBackdropClick={onClose}
       footer={
         <>
+          <ModalCloseButton onClick={onClose} />
           <Button
             variant="primary"
             iconLeft={<Icon name="credit-card" size={16} />}
@@ -29,9 +30,8 @@ export function PastDueModal({ onClose }: Props) {
               navigate('/suscripcion')
             }}
           >
-            Actualizar pago
+            Actualizar tarjeta
           </Button>
-          <ModalCloseButton onClick={onClose} />
         </>
       }
     />

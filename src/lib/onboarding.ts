@@ -35,7 +35,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     key: 'facility',
     title: 'Crea tu sede',
     description: 'Obligatoria: todo registro y toda importación se guardan en una sede.',
-    action: 'Crear sede',
+    action: 'Agregar sede',
     href: '/sedes?nueva=1',
     required: true,
     icon: 'map-pin',

@@ -79,12 +79,12 @@ function moduleList(operation: OperationType | null): string {
   return [
     animals && 'animales',
     crops && 'cultivos',
-    'insumos',
-    'herramientas',
     'producción',
     animals && 'salud animal',
-    'sedes',
+    'insumos',
+    'herramientas',
     'finanzas',
+    'sedes',
     'usuarios y más',
   ]
     .filter(Boolean)
@@ -135,7 +135,7 @@ const ALL_STEPS: TourStep[] = [
     icon: TERRACORE_ICON,
     greet: true,
     intro:
-      '<span class="tc-tour-tagline">Bienvenid@ a TerraCore | Campo inteligente</span>Tu plataforma de gestión agropecuaria. Te mostramos en un minuto cada módulo del menú y cómo trabajar sin conexión.',
+      '<span class="tc-tour-tagline">Bienvenid@ a TerraCore | Campo inteligente</span>Tu plataforma de gestión agropecuaria. Te mostramos en un minuto cada módulo del menú, las herramientas del encabezado y cómo trabajar sin conexión.',
     order: 0,
   },
   {
@@ -148,7 +148,7 @@ const ALL_STEPS: TourStep[] = [
     desktop: {
       element: 'aside[data-tour="nav"]',
       intro:
-        'Este menú lateral tiene todos los módulos de la plataforma, tu perfil y el cierre de sesión. Veámoslos uno a uno.',
+        'Este menú lateral tiene todos los módulos de la plataforma, tu perfil y el cierre de sesión. Puedes contraerlo desde el botón del encabezado cuando necesites más espacio.',
       position: 'right',
     },
     order: 1,
@@ -183,27 +183,6 @@ const ALL_STEPS: TourStep[] = [
     needs: 'crops',
   },
   {
-    element: navLink('/insumos'),
-    desktop: { element: sidebarLink('/insumos'), position: 'right' },
-    title: 'Insumos',
-    icon: 'package',
-    intro: (operation) =>
-      `Inventario de ${byOperation(operation, {
-        ganadera: 'alimentos, medicamentos y suplementos',
-        agricola: 'semillas, fertilizantes y agroquímicos',
-        mixta: 'alimentos, medicamentos y fertilizantes',
-      })}, con alertas cuando el stock baja del mínimo.`,
-    position: 'top',
-  },
-  {
-    element: navLink('/herramientas'),
-    desktop: { element: sidebarLink('/herramientas'), position: 'right' },
-    title: 'Herramientas',
-    icon: 'wrench',
-    intro: 'Controla equipos y herramientas de la finca, su estado y dónde están.',
-    position: 'top',
-  },
-  {
     element: navLink('/produccion'),
     desktop: { element: sidebarLink('/produccion'), position: 'right' },
     title: 'Producción',
@@ -236,11 +215,33 @@ const ALL_STEPS: TourStep[] = [
     order: 3,
   },
   {
-    element: navLink('/usuarios'),
-    desktop: { element: sidebarLink('/usuarios'), position: 'right' },
-    title: 'Usuarios',
-    icon: 'users',
-    intro: 'Invita a tu equipo y define qué puede hacer cada persona: administrador u operario.',
+    element: navLink('/insumos'),
+    desktop: { element: sidebarLink('/insumos'), position: 'right' },
+    title: 'Insumos',
+    icon: 'package',
+    intro: (operation) =>
+      `Inventario de ${byOperation(operation, {
+        ganadera: 'alimentos, medicamentos y suplementos',
+        agricola: 'semillas, fertilizantes y agroquímicos',
+        mixta: 'alimentos, medicamentos y fertilizantes',
+      })}, con alertas cuando el stock baja del mínimo.`,
+    position: 'top',
+  },
+  {
+    element: navLink('/herramientas'),
+    desktop: { element: sidebarLink('/herramientas'), position: 'right' },
+    title: 'Herramientas',
+    icon: 'wrench',
+    intro: 'Controla equipos y herramientas de la finca, su estado, mantenimientos y dónde están.',
+    position: 'top',
+  },
+  {
+    element: navLink('/finanzas'),
+    desktop: { element: sidebarLink('/finanzas'), position: 'right' },
+    title: 'Finanzas',
+    icon: 'dollar-sign',
+    intro:
+      'Ingresos, costos, compras, pérdidas y rentabilidad por lote para saber cuánto deja cada actividad.',
     position: 'top',
   },
   {
@@ -252,12 +253,11 @@ const ALL_STEPS: TourStep[] = [
     position: 'top',
   },
   {
-    element: navLink('/finanzas'),
-    desktop: { element: sidebarLink('/finanzas'), position: 'right' },
-    title: 'Finanzas',
-    icon: 'dollar-sign',
-    intro:
-      'Ingresos, costos, compras, pérdidas y rentabilidad por lote para saber cuánto deja cada actividad.',
+    element: navLink('/usuarios'),
+    desktop: { element: sidebarLink('/usuarios'), position: 'right' },
+    title: 'Usuarios',
+    icon: 'users',
+    intro: 'Invita a tu equipo y define qué puede hacer cada persona: administrador u operario.',
     position: 'top',
   },
   {
@@ -272,7 +272,7 @@ const ALL_STEPS: TourStep[] = [
     element: '[data-tour="perfil"]',
     title: 'Tu perfil',
     icon: 'user-round',
-    intro: 'Actualiza tu nombre, cargo y contraseña desde aquí.',
+    intro: 'Actualiza tu foto, nombre, cargo y contraseña desde aquí.',
     position: 'top',
     desktop: { position: 'right' },
     order: 5,
@@ -312,24 +312,7 @@ const ALL_STEPS: TourStep[] = [
     intro:
       'Abre la documentación oficial de TerraCore para consultar guías paso a paso sobre cada módulo.',
     position: 'bottom-right-aligned',
-    order: 6.2,
-  },
-  {
-    element: '[data-tour="notifications"]',
-    title: 'Notificaciones',
-    icon: 'bell',
-    intro:
-      'Revisa aquí tus alertas de stock mínimo, vacunas próximas y actividad reciente de la finca.',
-    position: 'bottom-right-aligned',
     order: 6.3,
-  },
-  {
-    element: '[data-tour="whatsapp"]',
-    title: 'Soporte por WhatsApp',
-    icon: 'message-circle',
-    intro: 'Escríbenos directamente por WhatsApp si necesitas ayuda con tu cuenta o tus registros.',
-    position: 'top',
-    order: 6.4,
   },
   {
     element: '[data-tour="tour"]',
@@ -337,7 +320,35 @@ const ALL_STEPS: TourStep[] = [
     icon: 'circle-help',
     intro: 'Vuelve a ver este tour guiado en cualquier momento desde este botón.',
     position: 'bottom-right-aligned',
+    order: 6.4,
+  },
+  {
+    element: '[data-tour="facility"]',
+    title: 'Sede activa',
+    icon: 'map-pin',
+    intro:
+      'Consulta en qué sede estás trabajando y, si tienes varias fincas o sedes, cambia entre ellas o mira todas consolidadas.',
+    position: 'bottom-right-aligned',
     order: 6.5,
+  },
+  {
+    element: '[data-tour="notifications"]',
+    title: 'Notificaciones',
+    icon: 'bell',
+    intro: (operation) =>
+      showsAnimals(operation)
+        ? 'Revisa aquí tus alertas de stock mínimo, vacunas próximas y actividad reciente de la finca.'
+        : 'Revisa aquí tus alertas de stock mínimo y actividad reciente de la finca.',
+    position: 'bottom-right-aligned',
+    order: 6.6,
+  },
+  {
+    element: '[data-tour="whatsapp"]',
+    title: 'Soporte por WhatsApp',
+    icon: 'message-circle',
+    intro: 'Escríbenos directamente por WhatsApp si necesitas ayuda con tu cuenta o tus registros.',
+    position: 'top',
+    order: 6.7,
   },
   {
     title: '¡Todo listo!',

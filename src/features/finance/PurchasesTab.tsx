@@ -11,10 +11,16 @@ import {
   DataHead,
   DataRow,
   DataTable,
+  DateCell,
+  IdCell,
+  MoneyCell,
+  NoteCell,
+  QtyCell,
 } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
+  notesCol,
   plainCol,
   searchRows,
   useTableControls,
@@ -36,8 +42,10 @@ import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { FinancePeriodBar } from './FinancePeriodBar'
 import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { SummaryCards } from '@/components/molecules/summary-cards'
 import { useFinancePeriod } from './useFinancePeriod'
 import { filterByDateRange } from './summaryPeriod'
@@ -107,16 +115,18 @@ function toDraft(p: Purchase): PurchaseDraft {
   }
 }
 
-function useSupplyOptions() {
+function useSupplyOptions(facilityOverride?: string | null) {
+  const { facilityId: activeFacilityId } = useActiveFacility()
+  const targetFacility = facilityOverride !== undefined ? facilityOverride : activeFacilityId
   const supplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
   return useMemo(
     () => [
       { value: '', label: 'Sin vincular' },
-      ...(supplies ?? [])
+      ...scopedToFacility(supplies ?? [], targetFacility)
         .map((s) => ({ value: String(s.id), label: String(s.name ?? s.id) }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     ],
-    [supplies],
+    [supplies, targetFacility],
   )
 }
 
@@ -140,7 +150,7 @@ function PurchaseForm({
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const supplyOptions = useSupplyOptions()
+  const supplyOptions = useSupplyOptions(draft.facility)
 
   const supplierOptions = useMemo(
     () => [
@@ -418,7 +428,12 @@ export function PurchasesTab({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const columns = useMemo(
     () => [
-      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'date', value: (p) => p.date }),
+      col<Purchase>({
+        key: 'date',
+        label: 'Fecha de la compra',
+        filter: 'date',
+        value: (p) => p.date,
+      }),
       col<Purchase>({
         key: 'supplier',
         label: 'Proveedor',
@@ -427,27 +442,27 @@ export function PurchasesTab({
       }),
       col<Purchase>({
         key: 'invoice',
-        label: 'Factura',
-        filter: 'text',
+        label: 'Número de factura',
+        filter: 'list',
         value: (p) => p.invoiceNumber,
       }),
       col<Purchase>({
         key: 'items',
-        label: 'Ítems',
+        label: 'Cantidad de ítems',
         filter: 'number',
         value: (p) => p.items.length,
       }),
       col<Purchase>({ key: 'detail', label: 'Detalle', filter: 'text', value: itemsText }),
       col<Purchase>({
         key: 'total',
-        label: 'Total',
+        label: 'Total de la compra',
         filter: 'number',
         format: 'money',
         value: (p) => p.totalAmount,
       }),
       col<Purchase>({
         key: 'status',
-        label: 'Estado',
+        label: 'Estado de pago',
         filter: 'list',
         options: Object.keys(STATUS_LABELS),
         optionLabels: STATUS_LABELS,
@@ -455,7 +470,7 @@ export function PurchasesTab({
       }),
       col<Purchase>({
         key: 'owed',
-        label: 'Por pagar',
+        label: 'Saldo por pagar',
         filter: 'number',
         format: 'money',
         value: (p) =>
@@ -473,7 +488,7 @@ export function PurchasesTab({
         filter: 'date',
         value: (p) => p.createdAt ?? '',
       }),
-      plainCol<Purchase>('notas', 'Notas'),
+      notesCol<Purchase>('notas', (r) => r.notes, 'Notas de la compra'),
       plainCol<Purchase>('acciones', 'Acciones', 'right'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -530,7 +545,25 @@ export function PurchasesTab({
       )
       .entries(),
   ].sort((a, b) => b[1] - a[1])
-  const noPurchases = <KpiEmpty>Sin compras {inPeriod}</KpiEmpty>
+  const purchaseRows = (
+    rows: Purchase[],
+    amount: (purchase: Purchase) => number = (p) => p.totalAmount,
+  ) =>
+    rows.slice(0, 6).map((purchase) => ({
+      label: purchase.invoiceNumber || purchase.supplierName || 'Compra',
+      value: `${fmtDate(purchase.date)} · ${purchase.items.length} ítems · ${fmtMoney(amount(purchase))}`,
+    }))
+  const owedBySupplier = [
+    ...live
+      .reduce((acc, p) => {
+        const amount = owedOf(p)
+        if (amount <= 0) return acc
+        const supplier = p.supplierName || '-'
+        return acc.set(supplier, (acc.get(supplier) ?? 0) + amount)
+      }, new Map<string, number>())
+      .entries(),
+  ].sort((a, b) => b[1] - a[1])
+  const noPurchases = <KpiEmpty>Ninguna compra registrada {inPeriod}</KpiEmpty>
 
   return (
     <div className="space-y-6">
@@ -558,6 +591,16 @@ export function PurchasesTab({
                   icon: <Icon name="truck" size={15} />,
                   chipClass: 'bg-info-100 text-info-foreground',
                   barClass: 'bg-info',
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Compras de ${supplier}`}
+                      rows={purchaseRows(
+                        live
+                          .filter((purchase) => (purchase.supplierName || '-') === supplier)
+                          .sort((a, b) => b.totalAmount - a.totalAmount),
+                      )}
+                    />
+                  ),
                 }))}
               />
               <CalcExplainer items={explainAll(['compra-total'], 'profesional')} />
@@ -586,6 +629,12 @@ export function PurchasesTab({
                     icon: <Icon name="circle-check" size={15} />,
                     chipClass: 'bg-success-100 text-success-foreground',
                     barClass: 'bg-success',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Compras pagadas"
+                        rows={purchaseRows(live.filter((purchase) => owedOf(purchase) === 0))}
+                      />
+                    ),
                   },
                   {
                     key: 'owed',
@@ -595,6 +644,15 @@ export function PurchasesTab({
                     icon: <Icon name="clock" size={15} />,
                     chipClass: 'bg-warning-100 text-warning-foreground',
                     barClass: 'bg-warning',
+                    tooltip: (
+                      <ChartTooltip
+                        title="Compras con saldo pendiente"
+                        rows={purchaseRows(
+                          live.filter((purchase) => owedOf(purchase) > 0),
+                          (purchase) => owedOf(purchase),
+                        )}
+                      />
+                    ),
                   },
                 ]}
               />
@@ -603,10 +661,29 @@ export function PurchasesTab({
             <KpiCard
               label={`Por pagar ${suffix}`}
               value={fmtMoney(owed)}
-              sub={owingCount ? `${owingCount} compra(s) con saldo` : 'Sin saldos pendientes'}
+              sub={
+                owingCount
+                  ? `${owingCount} compra(s) con saldo`
+                  : 'Ninguna compra con saldo pendiente'
+              }
               icon={<Icon name="clock" size={20} />}
               status={{ kind: 'warn', count: owed }}
-            />
+            >
+              <KpiDistribution
+                open={openCards}
+                label="Saldo por proveedor"
+                max={4}
+                empty={<KpiEmpty>Ninguna compra con saldo pendiente {inPeriod}</KpiEmpty>}
+                note="El saldo de cada compra es su total menos los pagos registrados. Las compras canceladas no suman."
+                items={owedBySupplier.map(([supplier, amount]) => ({
+                  key: supplier,
+                  label: supplier,
+                  count: fmtMoney(amount),
+                  value: amount,
+                  icon: <Icon name="truck" size={15} />,
+                }))}
+              />
+            </KpiCard>
           </>
         )}
       </SummaryCards>
@@ -669,21 +746,17 @@ export function PurchasesTab({
                 <tbody>
                   {pager.rows.map((p) => (
                     <DataRow key={p.id} lock={lockOf(p.facility)}>
-                      <td className={tdCls}>{fmtDate(p.date)}</td>
+                      <DateCell value={fmtDate(p.date)} className="text-foreground" />
                       <td className={cn(tdCls, 'font-medium')}>
                         {p.supplierName || '-'}
                         <DirtyIndicator isDirty={p.pending} />
                       </td>
-                      <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '-'}</td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtNumber(p.items.length)}
-                      </td>
+                      <IdCell>{p.invoiceNumber || '-'}</IdCell>
+                      <QtyCell value={fmtNumber(p.items.length)} className="font-normal" />
                       <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
                         {itemsText(p) || '-'}
                       </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                        {fmtMoney(p.totalAmount)}
-                      </td>
+                      <MoneyCell value={fmtMoney(p.totalAmount)} tone="expense" />
                       <td className={tdCls}>
                         <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
                       </td>
@@ -700,7 +773,7 @@ export function PurchasesTab({
                       </td>
                       <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
                       <CreatedAtCell value={p.createdAt} />
-                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{p.notes || '-'}</td>
+                      <NoteCell note={p.notes || null} maxWidthClass="max-w-[16rem]" />
                       <td className={tdCls}>
                         <RowActions
                           onEdit={

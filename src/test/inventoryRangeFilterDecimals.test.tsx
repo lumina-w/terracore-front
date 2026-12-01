@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
 
-// ── Audit (ronda 2 seguimiento): the "Cantidad"/"Mínimo"/"Costo unit." range
-// filters (Insumos) and the "Costo compra" column filter (Herramientas) stripped
+// ── Audit (ronda 2 seguimiento): the "Cantidad"/"Mínimo"/"Costo unitario" range
+// filters (Insumos) and the "Costo de compra" column filter (Herramientas) stripped
 // every non-digit character while typing, so a decimal boundary (the backend
 // stores DecimalField(decimal_places=2) quantities and costs) could never be
 // entered, and rows just above/below a decimal threshold could not be told
@@ -136,12 +136,12 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
     })
   })
 
-  it('renders one cell per column header, Fecha creación included', async () => {
+  it('renders one cell per column header, Fecha de creación included', async () => {
     renderPage(<InsumosPage />)
     await screen.findAllByRole('button', { name: 'Bajo el corte' })
     const table = screen
       .getAllByRole('table')
-      .find((t) => within(t).queryByRole('columnheader', { name: /Fecha creación/ }))
+      .find((t) => within(t).queryByRole('columnheader', { name: /Fecha de creación/ }))
     expect(table).toBeDefined()
     const headers = within(table!).getAllByRole('columnheader').length
     const rows = within(table!).getAllByRole('row').slice(1)
@@ -157,7 +157,7 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
     await screen.findAllByRole('button', { name: 'Bajo el corte' })
     expect(screen.getAllByRole('button', { name: 'Sobre el corte' }).length).toBeGreaterThan(0)
 
-    await userEvent.click(screen.getByLabelText('Filtrar Cantidad'))
+    await userEvent.click(screen.getByLabelText('Filtrar Cantidad en stock'))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '10,5')
     expect(min).toHaveValue('10,5')
@@ -168,7 +168,7 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
   })
 })
 
-describe('Herramientas: the "Costo compra" column filter keeps decimals', () => {
+describe('Herramientas: the "Costo de compra" column filter keeps decimals', () => {
   beforeEach(() => {
     vi.mocked(useHerramientas).mockReturnValue({
       herramientas: [
@@ -190,7 +190,7 @@ describe('Herramientas: the "Costo compra" column filter keeps decimals', () => 
     await screen.findAllByText('Bajo el corte')
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)
 
-    await userEvent.click(screen.getByLabelText('Filtrar Costo compra'))
+    await userEvent.click(screen.getByLabelText('Filtrar Costo de compra'))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '100,5')
     expect(min).toHaveValue('100,5')

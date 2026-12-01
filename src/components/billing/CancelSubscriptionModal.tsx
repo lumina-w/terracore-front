@@ -43,9 +43,9 @@ export function CancelSubscriptionModal({ onClose }: Props) {
         title="Cancelación programada"
         description={
           <>
-            Conservas el acceso completo hasta el{' '}
+            La cancelación se hará efectiva el{' '}
             <span className="font-semibold text-foreground">{fmtLongDate(effectiveAt)}</span>. Hasta
-            esa fecha no se te cobra y puedes revertir la cancelación cuando quieras.
+            esa fecha no se te cobra y puedes revertirla cuando quieras.
           </>
         }
         ariaLabel="Cancelar suscripción"
@@ -68,7 +68,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
       icon="triangle-alert"
       tone="danger"
       title="Cancelar suscripción"
-      description="La cancelación respeta un aviso de 30 días: tu servicio sigue activo y sin cobros hasta la fecha de efecto, que te mostramos al confirmar."
+      description="La cancelación respeta un aviso de 30 días. No se te cobrará durante ese plazo y puedes revertirla antes de la fecha de efecto, que te mostramos al confirmar. Si tu cuenta está en solo lectura por un pago pendiente, seguirá así hasta que se reactive o llegue esa fecha."
       ariaLabel="Cancelar suscripción"
       onBackdropClick={() => !loading && onClose(false)}
       footerEnd
@@ -83,7 +83,7 @@ export function CancelSubscriptionModal({ onClose }: Props) {
             Volver
           </Button>
           <Button
-            variant="danger"
+            variant="danger-solid"
             iconLeft={<Icon name="circle-x" size={16} />}
             onClick={handleConfirm}
             disabled={loading}

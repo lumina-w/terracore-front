@@ -65,30 +65,30 @@ export const PROD_FIELD_ORDER = [
 export type ProdFieldKey = (typeof PROD_FIELD_ORDER)[number]
 
 const PROD_CSV_BY_KEY: Partial<Record<ProdFieldKey, string | readonly string[]>> = {
-  id: 'ID',
-  nombre: 'Nombre',
-  rama: 'Rama',
-  producto: 'Tipo',
-  productoNombre: 'Producto',
-  fecha: 'Fecha prod.',
+  id: 'Identificador único',
+  nombre: 'Nombre del lote',
+  rama: 'Rama productiva',
+  producto: 'Tipo de producto',
+  productoNombre: 'Nombre del producto',
+  fecha: 'Fecha de producción',
   origen: ['Animales', 'Cultivo'],
   ubicacion: 'Ubicación',
   sede: 'Sede',
-  cantidad: ['Cantidad', 'Unidad'],
-  area: 'Área cosechada',
-  disponible: 'Disponible',
-  estado: 'Estado',
-  voidedAt: 'Fecha anulación',
-  voidReason: 'Motivo anulación',
-  insumos: 'Insumos',
+  cantidad: ['Cantidad producida', 'Unidad'],
+  area: 'Área producida',
+  disponible: 'Cantidad disponible',
+  estado: 'Estado de producción',
+  voidedAt: 'Fecha de anulación',
+  voidReason: 'Motivo de anulación',
+  insumos: 'Insumos consumidos',
   costo: 'Costo extra',
   costoTotal: 'Costo total',
-  costoUnidad: 'Costo/u',
-  sale_price: 'Precio venta',
+  costoUnidad: 'Costo por unidad',
+  sale_price: 'Precio de venta',
   responsable: 'Responsable',
-  horas: 'Horas',
-  notas: 'Notas',
-  created_at: 'Fecha creación',
+  horas: 'Horas de trabajo',
+  notas: 'Notas del lote',
+  created_at: 'Fecha de creación',
 }
 
 /**
@@ -108,9 +108,24 @@ export type ImportHeader = (typeof IMPORT_HEADERS)[number]
 
 /** Older names a header of the file may still carry. */
 const HEADER_FALLBACKS: Partial<Record<string, string[]>> = {
-  'Fecha prod.': ['Fecha'],
+  'Fecha de producción': ['Fecha prod.', 'Fecha'],
+  'Fecha de anulación': ['Fecha anulación'],
+  'Motivo de anulación': ['Motivo anulación'],
+  'Costo por unidad': ['Costo/u'],
+  'Precio de venta': ['Precio venta'],
+  'Fecha de creación': ['Fecha creación'],
   'Costo extra': ['Costo prod.', 'Costo'],
-  'Área cosechada': ['Área'],
+  'Área producida': ['Área cosechada', 'Área'],
+  'Nombre del lote': ['Nombre'],
+  'Rama productiva': ['Rama'],
+  'Tipo de producto': ['Tipo'],
+  'Nombre del producto': ['Producto'],
+  'Cantidad producida': ['Cantidad'],
+  'Cantidad disponible': ['Disponible'],
+  'Estado de producción': ['Estado'],
+  'Insumos consumidos': ['Insumos'],
+  'Horas de trabajo': ['Horas'],
+  'Notas del lote': ['Notas'],
   Cultivo: ['Ciclo'],
 }
 
@@ -120,62 +135,62 @@ const toRow = (r: ExampleRow) => IMPORT_HEADERS.map((h) => r[h])
 
 /** Example row of the livestock side (what an animal operation produces). */
 const LIVESTOCK_EXAMPLE: ExampleRow = {
-  ID: '',
-  Nombre: 'Ordeño de la mañana',
-  Rama: 'Pecuaria',
-  Tipo: 'Leche',
-  Producto: 'Leche cruda de vaca',
-  'Fecha prod.': '2026-05-01',
+  'Identificador único': '',
+  'Nombre del lote': 'Ordeño de la mañana',
+  'Rama productiva': 'Pecuaria',
+  'Tipo de producto': 'Leche',
+  'Nombre del producto': 'Leche cruda de vaca',
+  'Fecha de producción': '2026-05-01',
   Animales: 'Lola, Rosa, Canela',
   Cultivo: '',
   Ubicación: 'Sala de ordeño',
   Sede: '',
-  Cantidad: '85',
+  'Cantidad producida': '85',
   Unidad: 'L',
-  'Área cosechada': '',
-  Disponible: '85',
-  Estado: 'Disponible',
-  'Fecha anulación': '2026-05-02',
-  'Motivo anulación': 'Registro duplicado',
-  Insumos: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
+  'Área producida': '',
+  'Cantidad disponible': '85',
+  'Estado de producción': 'Disponible',
+  'Fecha de anulación': '2026-05-02',
+  'Motivo de anulación': 'Registro duplicado',
+  'Insumos consumidos': 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
   'Costo extra': '9000',
   'Costo total': '9000',
-  'Costo/u': '105,88',
-  'Precio venta': '3200',
+  'Costo por unidad': '105,88',
+  'Precio de venta': '3200',
   Responsable: 'ana@finca.co',
-  Horas: '2',
-  'Fecha creación': '2026-11-17',
-  Notas: 'Ordeño matutino',
+  'Horas de trabajo': '2',
+  'Fecha de creación': '2026-11-17',
+  'Notas del lote': 'Ordeño matutino',
 }
 
 /** Example row of the crop side (what a crop operation produces). */
 const CROP_EXAMPLE: ExampleRow = {
-  ID: '',
-  Nombre: 'Cosecha ladera norte',
-  Rama: 'Agrícola',
-  Tipo: 'Café y cacao',
-  Producto: 'Café pergamino seco',
-  'Fecha prod.': '2026-05-03',
+  'Identificador único': '',
+  'Nombre del lote': 'Cosecha ladera norte',
+  'Rama productiva': 'Agrícola',
+  'Tipo de producto': 'Café y cacao',
+  'Nombre del producto': 'Café pergamino seco',
+  'Fecha de producción': '2026-05-03',
   Animales: '',
   Cultivo: 'Café ladera norte',
   Ubicación: 'Ladera norte',
   Sede: '',
-  Cantidad: '240',
+  'Cantidad producida': '240',
   Unidad: 'kg',
-  'Área cosechada': '1,5',
-  Disponible: '240',
-  Estado: 'Disponible',
-  'Fecha anulación': '2026-05-04',
-  'Motivo anulación': 'Registro duplicado',
-  Insumos: 'Fertilizante 50 kg',
+  'Área producida': '1,5',
+  'Cantidad disponible': '240',
+  'Estado de producción': 'Disponible',
+  'Fecha de anulación': '2026-05-04',
+  'Motivo de anulación': 'Registro duplicado',
+  'Insumos consumidos': 'Fertilizante 50 kg',
   'Costo extra': '50000',
   'Costo total': '50000',
-  'Costo/u': '208,33',
-  'Precio venta': '9500',
+  'Costo por unidad': '208,33',
+  'Precio de venta': '9500',
   Responsable: 'ana@finca.co',
-  Horas: '6',
-  'Fecha creación': '2026-11-17',
-  Notas: 'Primera recolección',
+  'Horas de trabajo': '6',
+  'Fecha de creación': '2026-11-17',
+  'Notas del lote': 'Primera recolección',
 }
 
 export const IMPORT_TEMPLATE_ROW = toRow(LIVESTOCK_EXAMPLE)
@@ -217,7 +232,7 @@ export function exampleRowsForOperation(
 /** Concrete examples for the Producto and Unidad rows of the spec. */
 export function productExampleFor(operationType: OperationType | null | undefined): string {
   return exampleRowsForOperation(operationType)
-    .map((r) => r[importCol('Tipo')])
+    .map((r) => r[importCol('Tipo de producto')])
     .join(' / ')
 }
 
@@ -385,16 +400,16 @@ function branchFromCell(raw: string): Branch | null {
 }
 
 const REQUIRED_COLUMNS: ImportHeader[] = [
-  'Nombre',
-  'Tipo',
-  'Producto',
-  'Fecha prod.',
+  'Nombre del lote',
+  'Tipo de producto',
+  'Nombre del producto',
+  'Fecha de producción',
   'Ubicación',
-  'Cantidad',
+  'Cantidad producida',
   'Unidad',
   'Costo extra',
-  'Precio venta',
-  'Horas',
+  'Precio de venta',
+  'Horas de trabajo',
 ]
 
 /** Most characters a Notas cell takes, as the shared `notesSpec` rule says. */
@@ -410,11 +425,11 @@ export function isRequiredImportColumn(col: string): boolean {
 }
 
 /** Precio venta reads "0 if it is not sold", not "0 if it had no cost". */
-function moneyCell(raw: string, label: 'Costo extra' | 'Precio venta'): number | string {
+function moneyCell(raw: string, label: 'Costo extra' | 'Precio de venta'): number | string {
   const res = parseMoneyCell(
     raw,
     label,
-    label === 'Precio venta' ? 'Escribe 0 si no se vende' : undefined,
+    label === 'Precio de venta' ? 'Escribe 0 si no se vende' : undefined,
   )
   if ('error' in res) return res.error
   if (res.value > DECIMAL_LIMITS.money) return `Columna ${label}: "${raw.trim()}" es demasiado alto`
@@ -458,20 +473,20 @@ export function parseProduccionRows(
   const out: CsvPreviewRow<LoteProd>[] = rows.slice(1).map((r, i) => {
     const col = (h: ImportHeader) => (idx[h] >= 0 ? String(r[idx[h]] ?? '').trim() : '')
     const rowErrors: string[] = []
-    const fecha = col('Fecha prod.')
-    const nombre = col('Nombre')
-    const rawTipo = col('Tipo')
-    const productoNombre = col('Producto')
+    const fecha = col('Fecha de producción')
+    const nombre = col('Nombre del lote')
+    const rawTipo = col('Tipo de producto')
+    const productoNombre = col('Nombre del producto')
     let ubicacion = col('Ubicación')
-    const rawRama = col('Rama')
+    const rawRama = col('Rama productiva')
     const rawAnimales = col('Animales')
     const rawCultivo = col('Cultivo')
-    const rawArea = col('Área cosechada')
-    const rawCant = col('Cantidad')
+    const rawArea = col('Área producida')
+    const rawCant = col('Cantidad producida')
     const unidad = col('Unidad')
-    const rawHor = col('Horas')
+    const rawHor = col('Horas de trabajo')
     const rawResp = col('Responsable')
-    const notas = col('Notas')
+    const notas = col('Notas del lote')
 
     if (!nombre) rowErrors.push('Nombre vacío')
 
@@ -506,7 +521,14 @@ export function parseProduccionRows(
         .filter(Boolean)
       const codes: string[] = []
       for (const name of names) {
-        const matches = animalsByName.get(nameKey(name)) ?? []
+        let matches = animalsByName.get(nameKey(name)) ?? []
+        if (sede.id) {
+          matches = matches.filter(
+            (m) =>
+              !(m as { facility?: string | null }).facility ||
+              (m as { facility?: string | null }).facility === sede.id,
+          )
+        }
         if (matches.length === 0)
           rowErrors.push(`Columna Animales: "${name}" no está registrado en Animales`)
         else if (matches.length > 1)
@@ -529,10 +551,8 @@ export function parseProduccionRows(
       let matches = rawCultivo
         ? origins.crops.filter((c) => nameKey(c.name) === nameKey(rawCultivo))
         : []
-      // A repeated name: the crop of the row's sede, then the open one.
-      if (matches.length > 1 && sede.id) {
-        const inSede = matches.filter((c) => c.facility === sede.id)
-        if (inSede.length) matches = inSede
+      if (sede.id) {
+        matches = matches.filter((c) => !c.facility || c.facility === sede.id)
       }
       if (matches.length > 1) {
         const open = matches.filter((c) => !c.closedAt)
@@ -558,7 +578,7 @@ export function parseProduccionRows(
         if (cycle.location) ubicacion = cycle.location
         if (cycle.closedAt && fecha && fecha > cycle.closedAt)
           rowErrors.push(
-            `Columna Fecha prod.: el cultivo "${rawCultivo}" se cerró el ${cycle.closedAt}, el lote no puede ser posterior`,
+            `Columna Fecha de producción: el cultivo "${rawCultivo}" se cerró el ${cycle.closedAt}, el lote no puede ser posterior`,
           )
       }
       const locationError = checkLocationCell(ubicacion)
@@ -581,13 +601,14 @@ export function parseProduccionRows(
     else if (horas === null || horas < 0 || horas > DECIMAL_LIMITS.hours)
       rowErrors.push(`Horas "${rawHor}" no es un número válido`)
 
-    if (!fecha) rowErrors.push('Fecha prod. vacía')
-    else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha prod. debe ser YYYY-MM-DD')
+    if (!fecha) rowErrors.push('Fecha de producción vacía')
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+      rowErrors.push('Fecha de producción debe ser YYYY-MM-DD')
 
     // Both are required; 0 is a valid value (a batch with no extra cost).
     const costo = moneyCell(col('Costo extra'), 'Costo extra')
     if (typeof costo === 'string') rowErrors.push(costo)
-    const salePrice = moneyCell(col('Precio venta'), 'Precio venta')
+    const salePrice = moneyCell(col('Precio de venta'), 'Precio de venta')
     if (typeof salePrice === 'string') rowErrors.push(salePrice)
 
     let responsable = ''
@@ -600,15 +621,15 @@ export function parseProduccionRows(
         )
     }
 
-    const supplies = parseSuppliesCell(col('Insumos'))
+    const supplies = parseSuppliesCell(col('Insumos consumidos'))
     if (supplies.error) rowErrors.push(supplies.error)
 
-    const notesError = checkNotesCell(notas, NOTES_MAX)
+    const notesError = checkNotesCell(notas, NOTES_MAX, 'Notas del lote')
     if (notesError) rowErrors.push(notesError)
 
     // The ID is the system's: whatever the file says, the preview shows who assigns it.
     const cells = IMPORT_HEADERS.map((h) =>
-      h === 'ID'
+      h === 'Identificador único'
         ? 'Lo asigna el sistema'
         : h === 'Sede'
           ? sede.label
@@ -693,10 +714,10 @@ function emptyLote(cells: string[]): LoteProd {
   return {
     _uuid: '',
     id: '',
-    fecha: cell('Fecha prod.'),
-    nombre: cell('Nombre'),
-    producto: cell('Tipo'),
-    productoNombre: cell('Producto'),
+    fecha: cell('Fecha de producción'),
+    nombre: cell('Nombre del lote'),
+    producto: cell('Tipo de producto'),
+    productoNombre: cell('Nombre del producto'),
     cantidad: 0,
     unidad: cell('Unidad'),
     suppliesUsed: [],
@@ -704,6 +725,6 @@ function emptyLote(cells: string[]): LoteProd {
     horas: null,
     costo: null,
     sale_price: null,
-    notas: cell('Notas'),
+    notas: cell('Notas del lote'),
   }
 }

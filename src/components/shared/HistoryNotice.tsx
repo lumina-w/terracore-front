@@ -1,19 +1,18 @@
 import React from 'react'
 import { Icon } from '@/components/ui/icon'
-import { ClearFiltersButton } from '@/components/molecules/module-actions'
 
 /**
  * The banner on top of every history view (Movimientos of Insumos, Historial of
- * Producción): what the history holds, how many records are on screen and the
- * "Limpiar filtros" button.
+ * Producción, Bajas of Animales, Ciclos cerrados of Cultivos, Mantenimientos of
+ * Herramientas): what the history holds, how many records are on screen and an
+ * optional contextual action.
  */
 export function HistoryNotice({
   children,
   shown,
   total,
   noun,
-  hasFilter,
-  onClearFilters,
+  action,
 }: {
   /** What the history holds. */
   children: React.ReactNode
@@ -21,8 +20,8 @@ export function HistoryNotice({
   total: number
   /** Singular and plural of what is counted: ['movimiento', 'movimientos']. */
   noun: [string, string]
-  hasFilter: boolean
-  onClearFilters: () => void
+  /** A single action that belongs beside the history summary. */
+  action?: React.ReactNode
 }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-accent-100 bg-accent-50 px-4 py-3 text-sm text-accent-700">
@@ -35,12 +34,7 @@ export function HistoryNotice({
             : `${total} ${total === 1 ? noun[0] : noun[1]} en total`}
         </p>
       </div>
-      <ClearFiltersButton
-        size="sm"
-        disabled={!hasFilter}
-        onClick={onClearFilters}
-        className="max-md:hidden"
-      />
+      {action}
     </div>
   )
 }

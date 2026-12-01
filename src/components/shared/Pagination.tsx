@@ -145,7 +145,7 @@ export function Pagination({ total, pageSize, page, onPage, onPageSize }: Pagina
         <Button
           variant="outline"
           size="sm"
-          iconRight={<Icon name="chevron-right" size={14} />}
+          iconLeft={<Icon name="chevron-right" size={14} />}
           disabled={page === totalPages}
           onClick={() => onPage(page + 1)}
           aria-label="Página siguiente"

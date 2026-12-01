@@ -62,6 +62,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     finalidades: b.purposes ?? [],
     madre: b.mother ?? null,
     nacimiento: b.birth_date ?? '',
+    edad: b.age ?? '',
     peso: Number(b.weight_kg ?? 0),
     salud:
       HEALTH_MAP[(b.health_status ?? '').toLowerCase() as BackendAnimal['health_status']] ??
@@ -74,7 +75,10 @@ export function fromBackend(b: BackendAnimal): Animal {
     sale_value: b.sale_value != null ? Number(b.sale_value) : null,
     exited_at: b.exited_at ?? null,
     exit_note: b.exit_note ?? '',
-    health_before_exit: b.health_before_exit ?? '',
+    health_before_exit: b.health_before_exit
+      ? (HEALTH_MAP[(b.health_before_exit ?? '').toLowerCase() as BackendAnimal['health_status']] ??
+        b.health_before_exit)
+      : '',
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
@@ -111,7 +115,9 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
           exited_at: a.exited_at ?? null,
           sale_value: a.sale_value ?? null,
           exit_note: a.exit_note ?? '',
-          health_before_exit: a.health_before_exit ?? '',
+          health_before_exit: a.health_before_exit
+            ? (HEALTH_MAP_INV[a.health_before_exit as Animal['salud']] ?? a.health_before_exit)
+            : '',
         }
       : {}),
     note: a.note ?? '',

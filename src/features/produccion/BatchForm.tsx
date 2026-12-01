@@ -9,17 +9,17 @@ import {
   NotesField,
 } from '@/components/molecules/form-modal'
 import { CreatedAtField } from '@/components/molecules/created-at-field'
+import { FormGridWide } from '@/components/molecules/form-grid'
+import { SelectedList } from '@/components/molecules/selected-list'
 import { LocationField } from '@/components/shared/LocationField'
+import { MultiSelect } from '@/components/shared/MultiSelect'
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { facilityFieldState, type FacilityOption } from '@/lib/facilityField'
 import { orderFormFields } from '@/lib/fieldOrder'
-import { PROD_FIELD_ORDER, type ProdFieldKey } from './produccionCsv'
+import { type ProdFieldKey } from './produccionCsv'
 import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { isMissing } from '@/lib/requiredFields'
 import { todayInBogota } from '@/lib/dates'
@@ -103,8 +103,34 @@ const samePlace = (a: string, b: string) =>
  * how much and what it cost: supplies consumed plus an extra cost, with the
  * total and the cost per unit shown as they are typed.
  */
+const PROD_FORM_ORDER: readonly ProdFieldKey[] = [
+  'id',
+  'nombre',
+  'rama',
+  'producto',
+  'productoNombre',
+  'sede',
+  'ubicacion',
+  'fecha',
+  'responsable',
+  'origen',
+  'cantidad',
+  'area',
+  'disponible',
+  'estado',
+  'voidedAt',
+  'voidReason',
+  'insumos',
+  'costo',
+  'sale_price',
+  'horas',
+  'created_at',
+  'notas',
+]
+
 export function BatchForm({
   initial,
+  available,
   title,
   subtitle,
   teamUsers,
@@ -118,6 +144,8 @@ export function BatchForm({
   onSave,
 }: {
   initial?: LoteProd
+  /** What is left of the batch being edited, after its sales and stock movements. */
+  available?: number
   title: string
   subtitle: string
   teamUsers: Usuario[]
@@ -214,6 +242,16 @@ export function BatchForm({
       .sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }))
   }, [herd, d.facility, d.ubicacion, d.fecha, d.tipo, d.producto, d.animales])
 
+  const animalOptions = useMemo(
+    () =>
+      candidates.map((a) => ({
+        value: a.id,
+        label: a.name ? `${a.code} · ${a.name}` : a.code,
+        sub: a.location || undefined,
+      })),
+    [candidates],
+  )
+
   const cropOptions = useMemo(
     () =>
       cropsForBatch(crops, d.fecha, d.crop)
@@ -258,12 +296,6 @@ export function BatchForm({
       tipo: x.tipo === 'otro' && c ? typeOfCrop(c.type) : x.tipo,
     }))
   }
-  const toggleAnimal = (id: string) =>
-    set(
-      'animales',
-      d.animales.includes(id) ? d.animales.filter((x) => x !== id) : [...d.animales, id],
-    )
-
   const setSupply = (i: number, patch: Partial<SupplyDraft>) =>
     set(
       'supplies',
@@ -429,6 +461,7 @@ export function BatchForm({
   }
 
   const unitLabel = d.unidad || 'unidad'
+  const isVoided = Boolean(initial && (initial.estado === 'anulado' || initial.voidedAt))
 
   return (
     <FormModal
@@ -443,7 +476,7 @@ export function BatchForm({
         </>
       }
     >
-      {orderFormFields<ProdFieldKey>(PROD_FIELD_ORDER, {
+      {orderFormFields<ProdFieldKey>(PROD_FORM_ORDER, {
         id: (
           <IdField
             id="lote-id"
@@ -521,18 +554,16 @@ export function BatchForm({
             <DatePickerInput value={d.fecha} onChange={(v) => set('fecha', v)} max={today} />
           </FormField>
         ),
-        origen: (
-          <>
+        // Only the origin that applies to the branch and type is on screen.
+        origen:
+          d.rama === 'agricola' ? (
             <FormField
               id="lote-ciclo"
               label="Ciclo de cultivo"
-              required={d.rama === 'agricola'}
-              error={d.rama === 'agricola' && d.crop ? cropClosedError : null}
-              disabledTip={
-                d.rama === 'agricola' ? undefined : 'Solo aplica a lotes de rama agrícola.'
-              }
+              required
+              error={d.crop ? cropClosedError : null}
               hint={
-                d.rama === 'agricola' && cropOptions.length === 0
+                cropOptions.length === 0
                   ? 'No hay ciclos de esta sede que den este tipo.'
                   : undefined
               }
@@ -542,69 +573,64 @@ export function BatchForm({
                 onChange={pickCrop}
                 options={cropOptions}
                 placeholder="Seleccionar ciclo"
-                disabled={d.rama !== 'agricola'}
                 searchable
               />
             </FormField>
-            <div className="md:col-span-2">
+          ) : needsAnimals(d.tipo) ? (
+            <>
               <FormField
                 id="lote-animales"
                 label="Animales que aportaron"
-                required={d.rama === 'pecuaria' && needsAnimals(d.tipo)}
-                disabledTip={
-                  d.rama !== 'pecuaria'
-                    ? 'Solo aplica a lotes de rama pecuaria.'
-                    : !needsAnimals(d.tipo)
-                      ? 'Este tipo de producción no requiere vincular animales.'
-                      : undefined
-                }
+                required
                 hint={
-                  d.rama === 'pecuaria' && needsAnimals(d.tipo)
+                  candidates.length === 0
                     ? d.ubicacion
-                      ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
+                      ? 'No hay animales compatibles en esta ubicación. Revisa la especie, el sexo y la finalidad en Animales.'
                       : 'Elige primero la ubicación.'
-                    : undefined
+                    : d.animales.length > 0
+                      ? undefined
+                      : d.ubicacion
+                        ? `Animales compatibles con ${d.producto || TYPE_INFO[d.tipo].label.toLowerCase()} en ${d.ubicacion}.`
+                        : 'Elige primero la ubicación.'
                 }
               >
-                {d.rama !== 'pecuaria' || !needsAnimals(d.tipo) ? (
-                  <Input id="lote-animales" className={INPUT} value="-" disabled readOnly />
-                ) : candidates.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
-                    {d.ubicacion
-                      ? 'No hay animales compatibles en esta ubicación. Revisa la especie, el sexo y la finalidad en Animales.'
-                      : 'Sin ubicación no hay animales para elegir.'}
-                  </p>
-                ) : (
-                  <div className="flex max-h-56 flex-col overflow-y-auto rounded-xl border border-border">
-                    {candidates.map((a) => (
-                      <label
-                        key={a.id}
-                        className="flex cursor-pointer items-center gap-3 border-b border-muted px-3 py-2.5 text-sm last:border-0 hover:bg-background"
-                      >
-                        <Checkbox
-                          checked={d.animales.includes(a.id)}
-                          onCheckedChange={() => toggleAnimal(a.id)}
-                          aria-label={`${a.code} ${a.name}`}
-                        />
-                        <span className="font-mono text-xs text-muted-foreground">{a.code}</span>
-                        <span className="flex-1 truncate font-medium text-foreground">
-                          {a.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{a.location}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-                {d.rama === 'pecuaria' && needsAnimals(d.tipo) && d.animales.length > 0 && (
-                  <span className="text-xs text-muted-foreground">
-                    {d.animales.length}{' '}
-                    {d.animales.length === 1 ? 'animal seleccionado' : 'animales seleccionados'}
-                  </span>
-                )}
+                <MultiSelect
+                  id="lote-animales"
+                  values={d.animales}
+                  options={animalOptions}
+                  onChange={(next) => set('animales', next)}
+                  placeholder="Seleccionar animales"
+                  pickedText={(n) =>
+                    n === 1 ? '1 animal seleccionado' : `${n} animales seleccionados`
+                  }
+                  disabled={candidates.length === 0}
+                  searchable
+                  searchPlaceholder="Buscar animal…"
+                />
               </FormField>
-            </div>
-          </>
-        ),
+              {d.animales.length > 0 && (
+                <FormGridWide>
+                  <SelectedList
+                    title="Animales seleccionados"
+                    items={d.animales.map((id) => {
+                      const o = animalOptions.find((x) => x.value === id)
+                      return {
+                        key: id,
+                        label: o?.label ?? id,
+                        sub: o?.sub,
+                        removeLabel: `Quitar ${o?.label ?? 'animal'}`,
+                        onRemove: () =>
+                          set(
+                            'animales',
+                            d.animales.filter((x) => x !== id),
+                          ),
+                      }
+                    })}
+                  />
+                </FormGridWide>
+              )}
+            </>
+          ) : null,
         ubicacion:
           d.rama === 'agricola' ? (
             <FormField
@@ -640,7 +666,14 @@ export function BatchForm({
             hadFacility={!!initial?.facility}
             value={d.facility}
             onChange={(v) =>
-              setD((x) => ({ ...x, facility: v, ubicacion: '', animales: [], crop: '' }))
+              setD((x) => ({
+                ...x,
+                facility: v,
+                ubicacion: '',
+                animales: [],
+                crop: '',
+                supplies: [],
+              }))
             }
           />
         ),
@@ -669,47 +702,41 @@ export function BatchForm({
             </FormField>
           </>
         ),
-        area: (
-          <>
-            <FormField
-              id="lote-area-sembrada"
-              label="Área sembrada del ciclo"
-              disabledTip={
-                d.rama === 'agricola'
-                  ? 'Dato de referencia tomado del ciclo de cultivo seleccionado.'
-                  : 'Solo aplica a lotes de rama agrícola.'
-              }
-            >
-              <Input
+        area:
+          d.rama === 'agricola' ? (
+            <>
+              <FormField
                 id="lote-area-sembrada"
-                className={INPUT}
-                value={d.rama === 'agricola' && plantedArea != null ? `${plantedArea} ha` : '-'}
-                disabled
-                readOnly
-              />
-            </FormField>
-            <FormField
-              id="lote-area"
-              label="Área cosechada (ha)"
-              hint={d.rama === 'agricola' ? 'Solo si se recolectó una parte del ciclo.' : undefined}
-              error={d.rama === 'agricola' ? areaError : null}
-              disabledTip={
-                d.rama === 'agricola' ? undefined : 'Solo aplica a lotes de rama agrícola.'
-              }
-            >
-              <NumberInput
+                label="Área sembrada del ciclo"
+                disabledTip="Dato de referencia tomado del ciclo de cultivo seleccionado."
+              >
+                <Input
+                  id="lote-area-sembrada"
+                  className={INPUT}
+                  value={plantedArea != null ? `${plantedArea} ha` : '-'}
+                  disabled
+                  readOnly
+                />
+              </FormField>
+              <FormField
                 id="lote-area"
-                className={INPUT}
-                invalid={d.rama === 'agricola' && !!areaError}
-                placeholder="0"
-                value={d.rama === 'agricola' ? d.area : ''}
-                disabled={d.rama !== 'agricola'}
-                onValueChange={(v) => set('area', v)}
-              />
-            </FormField>
-          </>
-        ),
-        disponible: (
+                label="Área cosechada (ha)"
+                hint="Solo si se recolectó una parte del ciclo."
+                error={areaError}
+              >
+                <NumberInput
+                  id="lote-area"
+                  className={INPUT}
+                  invalid={!!areaError}
+                  placeholder="0"
+                  value={d.area}
+                  onValueChange={(v) => set('area', v)}
+                />
+              </FormField>
+            </>
+          ) : null,
+        // Computed by the system, so they mean something only once the batch exists.
+        disponible: initial ? (
           <FormField
             id="lote-disponible"
             label="Disponible"
@@ -718,21 +745,13 @@ export function BatchForm({
             <Input
               id="lote-disponible"
               className={INPUT}
-              value={
-                initial
-                  ? initial.estado === 'anulado'
-                    ? `0 ${unitLabel}`
-                    : `${initial.cantidad.toLocaleString('es-CO')} ${unitLabel}`
-                  : d.cantidad
-                    ? `${d.cantidad} ${unitLabel}`
-                    : '-'
-              }
+              value={`${(initial.estado === 'anulado' ? 0 : (available ?? initial.cantidad)).toLocaleString('es-CO')} ${unitLabel}`}
               disabled
               readOnly
             />
           </FormField>
-        ),
-        estado: (
+        ) : null,
+        estado: initial ? (
           <FormField
             id="lote-estado"
             label="Estado"
@@ -741,16 +760,16 @@ export function BatchForm({
             <Input
               id="lote-estado"
               className={INPUT}
-              value={initial ? BATCH_STATUS_LABEL[initial.estado ?? 'disponible'] : 'Disponible'}
+              value={BATCH_STATUS_LABEL[initial.estado ?? 'disponible']}
               disabled
               readOnly
             />
           </FormField>
-        ),
-        voidedAt: (
+        ) : null,
+        voidedAt: isVoided ? (
           <FormField
             id="lote-voided-at"
-            label="Fecha anulación"
+            label="Fecha de anulación"
             disabledTip="Se registra automáticamente al anular el lote."
           >
             <Input
@@ -761,11 +780,11 @@ export function BatchForm({
               readOnly
             />
           </FormField>
-        ),
-        voidReason: (
+        ) : null,
+        voidReason: isVoided ? (
           <FormField
             id="lote-void-reason"
-            label="Motivo anulación"
+            label="Motivo de anulación"
             disabledTip="Se registra automáticamente al anular el lote."
           >
             <Input
@@ -776,171 +795,151 @@ export function BatchForm({
               readOnly
             />
           </FormField>
-        ),
+        ) : null,
         insumos: (
-          <div className="md:col-span-2">
-            <FormField
-              id="lote-insumos"
-              label="Insumos consumidos"
-              hint={
-                insumos.length === 0
-                  ? 'No hay insumos registrados en el inventario.'
-                  : initial
-                    ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
-                    : 'Al guardar se descuenta del stock y el lote guarda el costo de cada insumo en ese momento.'
-              }
-            >
-              {(() => {
-                const usedIds = new Set(d.supplies.map((x) => x.supplyId).filter(Boolean))
-                const availableOptions = insumos
-                  .filter((x) => !usedIds.has(x._uuid))
-                  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                  .map((x) => ({
-                    label: x.nombre,
-                    value: x._uuid,
-                    sub: `${x.cantidad.toLocaleString('es-CO')} ${x.unidad}`,
-                  }))
-                return (
-                  <div className="flex flex-col gap-2.5">
-                    <CustomSelect
-                      id="lote-insumos"
-                      value=""
-                      onChange={(v) => {
-                        const found = insumos.find((x) => x._uuid === v)
-                        if (!found) return
-                        set('supplies', [
-                          ...d.supplies,
-                          {
-                            supplyId: found._uuid,
-                            name: found.nombre,
-                            quantity: '',
-                            unit: found.unidad,
-                            // A new line takes the cost the supply has now; the
-                            // server freezes it when the consumption is saved.
-                            unitCost: null,
-                          },
-                        ])
-                      }}
-                      options={availableOptions}
-                      placeholder={
-                        availableOptions.length > 0
-                          ? 'Seleccionar insumo…'
-                          : insumos.length === 0
-                            ? 'Sin insumos en inventario'
-                            : 'Todos los insumos agregados'
-                      }
-                      searchable
-                      searchPlaceholder="Buscar insumo…"
-                    />
-
-                    {d.supplies.length > 0 && (
-                      <div className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">
-                        {d.supplies.map((s, i) => {
-                          const ins = s.supplyId
-                            ? insumos.find((x) => x._uuid === s.supplyId)
-                            : undefined
-                          const err = lineError(s)
-                          const unitCost = s.unitCost ?? ins?.unit_cost ?? null
-                          return (
-                            <div
-                              key={s.supplyId || `${LEGACY_PREFIX}${s.name}-${i}`}
-                              className="flex flex-col gap-1 px-3.5 py-2.5"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="truncate text-sm font-medium text-foreground">
-                                      {s.name}
-                                    </span>
-                                    {!s.supplyId && (
-                                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">
-                                        Sin vínculo
-                                      </span>
-                                    )}
-                                  </div>
-                                  {ins && (
-                                    <p className="mt-0.5 text-2xs text-muted-foreground">
-                                      Stock:{' '}
-                                      <span
-                                        className={cn(
-                                          'font-semibold',
-                                          overStock(s)
-                                            ? 'text-warning-foreground'
-                                            : 'text-foreground',
-                                        )}
-                                      >
-                                        {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
-                                      </span>
-                                      {unitCost != null && ` · ${fmtCOP(unitCost)} / ${ins.unidad}`}
-                                      {overStock(s) && ' · Supera el stock'}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                  <div className="flex items-center rounded-lg border border-border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20">
-                                    <NumberInput
-                                      aria-label={`Cantidad de ${s.name || 'insumo'}`}
-                                      className={cn(
-                                        'h-9 w-24 border-0 bg-transparent px-2.5 text-right text-sm shadow-none focus-visible:ring-0',
-                                        overStock(s) && 'text-warning-foreground',
-                                      )}
-                                      invalid={!!err}
-                                      placeholder="0"
-                                      decimals={QTY_DECIMALS}
-                                      value={s.quantity}
-                                      onValueChange={(v) => setSupply(i, { quantity: v })}
-                                    />
-                                    <span className="border-l border-border/70 px-2.5 text-xs font-medium text-muted-foreground">
-                                      {s.unit || '-'}
-                                    </span>
-                                  </div>
-
-                                  <IconButton
-                                    variant="ghost"
-                                    size="sm"
-                                    aria-label="Quitar insumo"
-                                    onClick={() =>
-                                      set(
-                                        'supplies',
-                                        d.supplies.filter((_, j) => j !== i),
-                                      )
-                                    }
-                                    className="text-muted-foreground hover:bg-destructive-100 hover:text-destructive"
-                                  >
-                                    <Icon name="x" size={14} />
-                                  </IconButton>
-                                </div>
-                              </div>
-                              {err && <span className="text-2xs text-destructive">{err}</span>}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
+          <FormField
+            id="lote-insumos"
+            label="Insumos consumidos"
+            hint={
+              insumos.length === 0
+                ? 'No hay insumos registrados en el inventario.'
+                : initial
+                  ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
+                  : 'Al guardar se descuenta del stock y el lote guarda el costo de cada insumo en ese momento.'
+            }
+          >
+            {(() => {
+              const usedIds = new Set(d.supplies.map((x) => x.supplyId).filter(Boolean))
+              const availableOptions = insumos
+                .filter(
+                  (x) =>
+                    !usedIds.has(x._uuid) &&
+                    (!d.facility || !x.facility || x.facility === d.facility),
                 )
-              })()}
-            </FormField>
-          </div>
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                .map((x) => ({
+                  label: x.nombre,
+                  value: x._uuid,
+                  sub: `${x.cantidad.toLocaleString('es-CO')} ${x.unidad}`,
+                }))
+              return (
+                <CustomSelect
+                  id="lote-insumos"
+                  value=""
+                  onChange={(v) => {
+                    const found = insumos.find((x) => x._uuid === v)
+                    if (!found) return
+                    set('supplies', [
+                      ...d.supplies,
+                      {
+                        supplyId: found._uuid,
+                        name: found.nombre,
+                        quantity: '',
+                        unit: found.unidad,
+                        // A new line takes the cost the supply has now; the
+                        // server freezes it when the consumption is saved.
+                        unitCost: null,
+                      },
+                    ])
+                  }}
+                  options={availableOptions}
+                  placeholder={
+                    availableOptions.length > 0
+                      ? 'Seleccionar insumo…'
+                      : insumos.length === 0
+                        ? 'Sin insumos en inventario'
+                        : 'Todos los insumos agregados'
+                  }
+                  searchable
+                  searchPlaceholder="Buscar insumo…"
+                />
+              )
+            })()}
+          </FormField>
         ),
         costo: (
-          <FormField
-            id="lote-costo"
-            label="Costo extra (COP)"
-            required
-            hint="Mano de obra, transporte u otros, sin los insumos."
-            error={costoError}
-          >
-            <NumberInput
+          <>
+            <FormField
               id="lote-costo"
-              className={INPUT}
-              invalid={!!costoError}
-              placeholder="0"
-              value={d.costo}
-              onValueChange={(v) => set('costo', v)}
-            />
-          </FormField>
+              label="Costo extra (COP)"
+              required
+              hint="Mano de obra, transporte u otros, sin los insumos."
+              error={costoError}
+            >
+              <NumberInput
+                id="lote-costo"
+                className={INPUT}
+                invalid={!!costoError}
+                placeholder="0"
+                value={d.costo}
+                onValueChange={(v) => set('costo', v)}
+              />
+            </FormField>
+
+            {d.supplies.length > 0 && (
+              <FormGridWide>
+                <SelectedList
+                  title="Insumos seleccionados"
+                  items={d.supplies.map((s, i) => {
+                    const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
+                    const err = lineError(s)
+                    const unitCost = s.unitCost ?? ins?.unit_cost ?? null
+                    const over = overStock(s)
+                    return {
+                      key: s.supplyId || `${LEGACY_PREFIX}${s.name}-${i}`,
+                      label: s.name,
+                      tag: !s.supplyId ? (
+                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">
+                          Sin vínculo
+                        </span>
+                      ) : undefined,
+                      sub: ins ? (
+                        <>
+                          Stock:{' '}
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              over ? 'text-warning-foreground' : 'text-foreground',
+                            )}
+                          >
+                            {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
+                          </span>
+                          {unitCost != null && ` · ${fmtCOP(unitCost)} / ${ins.unidad}`}
+                          {over && ' · Supera el stock'}
+                        </>
+                      ) : undefined,
+                      control: (
+                        <div className="flex shrink-0 items-center rounded-lg border border-border bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20">
+                          <NumberInput
+                            aria-label={`Cantidad de ${s.name || 'insumo'}`}
+                            className={cn(
+                              'h-9 w-20 border-0 bg-transparent px-2.5 text-right text-sm shadow-none focus-visible:ring-0',
+                              over && 'text-warning-foreground',
+                            )}
+                            invalid={!!err}
+                            placeholder="0"
+                            decimals={QTY_DECIMALS}
+                            value={s.quantity}
+                            onValueChange={(v) => setSupply(i, { quantity: v })}
+                          />
+                          <span className="border-l border-border/70 px-2.5 text-xs font-medium text-muted-foreground">
+                            {s.unit || '-'}
+                          </span>
+                        </div>
+                      ),
+                      error: err,
+                      removeLabel: 'Quitar insumo',
+                      onRemove: () =>
+                        set(
+                          'supplies',
+                          d.supplies.filter((_, j) => j !== i),
+                        ),
+                    }
+                  })}
+                />
+              </FormGridWide>
+            )}
+          </>
         ),
         sale_price: (
           <>
@@ -959,44 +958,6 @@ export function BatchForm({
                 onValueChange={(v) => set('salePrice', v)}
               />
             </FormField>
-
-            <div className="md:col-span-2">
-              <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
-                <div className="flex items-center justify-between border-b border-border/70 px-4 py-2">
-                  <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    Resumen de costos
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Por {unitLabel}:{' '}
-                    <span className="font-semibold tabular-nums text-foreground">
-                      {cost.perUnit != null ? fmtCOP(cost.perUnit) : '-'}
-                    </span>
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 divide-y divide-border/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  {[
-                    { label: 'Insumos', value: fmtCOP(cost.supplies), strong: false },
-                    { label: 'Costo extra', value: fmtCOP(cost.extra), strong: false },
-                    { label: 'Costo total', value: fmtCOP(cost.total), strong: true },
-                  ].map(({ label, value, strong }) => (
-                    <div
-                      key={label}
-                      className="flex items-baseline justify-between gap-2 px-4 py-3 sm:flex-col sm:gap-0.5"
-                    >
-                      <span className="text-xs text-muted-foreground">{label}</span>
-                      <span
-                        className={cn(
-                          'tabular-nums text-foreground',
-                          strong ? 'text-base font-bold' : 'text-sm font-semibold',
-                        )}
-                      >
-                        {value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           </>
         ),
         responsable: (
@@ -1032,16 +993,55 @@ export function BatchForm({
           </FormField>
         ),
         horas: (
-          <FormField id="lote-horas" label="Horas de trabajo" required error={horasError}>
-            <NumberInput
-              id="lote-horas"
-              className={INPUT}
-              invalid={!!horasError}
-              placeholder="0"
-              value={d.horas}
-              onValueChange={(v) => set('horas', v)}
-            />
-          </FormField>
+          <>
+            <FormField id="lote-horas" label="Horas de trabajo" required error={horasError}>
+              <NumberInput
+                id="lote-horas"
+                className={INPUT}
+                invalid={!!horasError}
+                placeholder="0"
+                value={d.horas}
+                onValueChange={(v) => set('horas', v)}
+              />
+            </FormField>
+            <FormGridWide>
+              <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
+                <div className="flex items-center justify-between border-b border-border/70 px-4 py-2">
+                  <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    Resumen de costos
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Por {unitLabel}:{' '}
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {cost.perUnit != null ? fmtCOP(cost.perUnit) : '-'}
+                    </span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 divide-y divide-border/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  {[
+                    { label: 'Insumos', value: fmtCOP(cost.supplies), strong: false },
+                    { label: 'Costo extra', value: fmtCOP(cost.extra), strong: false },
+                    { label: 'Costo total', value: fmtCOP(cost.total), strong: true },
+                  ].map(({ label, value, strong }) => (
+                    <div
+                      key={label}
+                      className="flex items-baseline justify-between gap-2 px-4 py-3 sm:flex-col sm:gap-0.5"
+                    >
+                      <span className="text-xs text-muted-foreground">{label}</span>
+                      <span
+                        className={cn(
+                          'tabular-nums text-foreground',
+                          strong ? 'text-base font-bold' : 'text-sm font-semibold',
+                        )}
+                      >
+                        {value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </FormGridWide>
+          </>
         ),
         created_at: (
           <CreatedAtField id="lote-created-at" className={INPUT} createdAt={initial?.createdAt} />

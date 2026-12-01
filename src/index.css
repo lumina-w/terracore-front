@@ -51,31 +51,69 @@
   --color-sidebar-active: rgba(217, 119, 6, 0.16);
   --color-sidebar-accent: #d97706;
 
-  /* ── Semantic: success ── */
-  --color-success: #4caf50;
-  --color-success-100: #e8f5e9;
-  --color-success-300: #a5d6a7;
-  --color-success-foreground: #1b5e20;
+  /* ── Semantic states, the same in every module: success is positive (active,
+     available, up to date), warning is to watch, destructive is negative
+     (inactive, expired, critical), info only informs, pending is waiting to sync
+     or to be approved, idle is a zero or the remainder of a bar. None of them
+     uses the brand green or amber. ── */
+  --color-success: #10b981;
+  --color-success-100: #ecfdf5;
+  --color-success-300: #6ee7b7;
+  --color-success-foreground: #065f46;
 
-  /* ── Semantic: warning ── */
-  --color-warning: #ffc107;
-  --color-warning-100: #fff8e1;
-  --color-warning-300: #ffe082;
-  --color-warning-foreground: #7a4f01;
-  --color-warning-dot: #e0a800;
+  --color-warning: #eab308;
+  --color-warning-100: #fefce8;
+  --color-warning-300: #fde047;
+  --color-warning-foreground: #854d0e;
+  --color-warning-dot: #ca8a04;
 
-  /* ── Semantic: destructive / error ── */
-  --color-destructive: #f44336;
-  --color-destructive-100: #ffebee;
-  --color-destructive-300: #ef9a9a;
+  --color-destructive: #ef4444;
+  --color-destructive-100: #fef2f2;
+  --color-destructive-300: #fca5a5;
   --color-destructive-foreground: #ffffff;
-  --color-destructive-900: #7f1d1d;
+  --color-destructive-900: #991b1b;
 
-  /* ── Semantic: info ── */
-  --color-info: #2196f3;
-  --color-info-100: #e3f2fd;
-  --color-info-300: #90caf9;
-  --color-info-foreground: #0d47a1;
+  --color-info: #3b82f6;
+  --color-info-100: #eff6ff;
+  --color-info-300: #93c5fd;
+  --color-info-foreground: #1e40af;
+
+  --color-pending: #8b5cf6;
+  --color-pending-100: #f5f3ff;
+  --color-pending-300: #c4b5fd;
+  --color-pending-foreground: #5b21b6;
+
+  --color-idle: #94a3b8;
+  --color-idle-100: #f8fafc;
+  --color-idle-300: #cbd5e1;
+  --color-idle-foreground: #475569;
+
+  /* ── Categorical: parts that are neither good nor bad (roles, types). No green,
+     red or yellow, so a part never reads as a state. ── */
+  --color-cat-1: #6366f1;
+  --color-cat-1-100: #eef2ff;
+  --color-cat-1-foreground: #3730a3;
+  --color-cat-2: #14b8a6;
+  --color-cat-2-100: #f0fdfa;
+  --color-cat-2-foreground: #115e59;
+  --color-cat-3: #06b6d4;
+  --color-cat-3-100: #ecfeff;
+  --color-cat-3-foreground: #155e75;
+  --color-cat-4: #d946ef;
+  --color-cat-4-100: #fdf4ff;
+  --color-cat-4-foreground: #86198f;
+  --color-cat-5: #0ea5e9;
+  --color-cat-5-100: #f0f9ff;
+  --color-cat-5-foreground: #075985;
+  --color-cat-6: #ec4899;
+  --color-cat-6-100: #fdf2f8;
+  --color-cat-6-foreground: #9d174d;
+  --color-cat-7: #64748b;
+  --color-cat-7-100: #f1f5f9;
+  --color-cat-7-foreground: #334155;
+  --color-cat-8: #78716c;
+  --color-cat-8-100: #f5f5f4;
+  --color-cat-8-foreground: #44403c;
 
   /* ── Animal types: the chip next to an animal's name (soft fill, deep icon) ── */
   --color-animal-bovino: #f3ebe4;
@@ -144,6 +182,38 @@
   --color-supply-suplementos-foreground: #7342a0;
   --color-supply-otro: #e9f4f3;
   --color-supply-otro-foreground: #2f6a63;
+
+  /* ── Money figures in tables: one bold, vivid colour per meaning ── */
+  --color-money-income: #087a4b;
+  --color-money-expense: #c2560c;
+  --color-money-positive: #1d6fd8;
+  --color-money-negative: #c81e1e;
+
+  /* ── Tool families: the chip next to a tool's name, picked from its name (soft fill, deep icon) ── */
+  --color-tool-corte: #fdeaea;
+  --color-tool-corte-foreground: #a3333d;
+  --color-tool-suelo: #f6ebe6;
+  --color-tool-suelo-foreground: #83402a;
+  --color-tool-maquinaria: #eaf0f7;
+  --color-tool-maquinaria-foreground: #3f5f86;
+  --color-tool-riego: #e6f3f1;
+  --color-tool-riego-foreground: #256a62;
+  --color-tool-fumigacion: #eff3e3;
+  --color-tool-fumigacion-foreground: #5a6a1f;
+  --color-tool-medicion: #f3ebf8;
+  --color-tool-medicion-foreground: #7342a0;
+  --color-tool-ordeno: #e8f2fb;
+  --color-tool-ordeno-foreground: #2c5f8f;
+  --color-tool-cercado: #fdf0e3;
+  --color-tool-cercado-foreground: #9a4f16;
+  --color-tool-transporte: #fdf6d8;
+  --color-tool-transporte-foreground: #7d6000;
+  --color-tool-limpieza: #ebeff6;
+  --color-tool-limpieza-foreground: #3f5578;
+  --color-tool-avicola: #fbe9f3;
+  --color-tool-avicola-foreground: #a03673;
+  --color-tool-otro: #e9f4f3;
+  --color-tool-otro-foreground: #2f6a63;
 
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -463,9 +533,12 @@ select {
    the toggle) and the one below it (pagination) stay put, and the sticky table header
    stays on top. Modals and toasts are portaled to <body> and stay above it. */
 @media (min-width: 1024px) {
-  /* Concave fillets joining the centered tab ear to the ListPanel card below it. */
-  [data-list-tab-ear]::before,
-  [data-list-tab-ear]::after {
+  /* Concave fillets joining the tab ears to the ListPanel card below them. */
+  [data-list-tabs]:has([data-list-tab-ear]) + [data-list-panel] {
+    border-top-left-radius: 0;
+  }
+  [data-list-tab-ear]::after,
+  [data-list-actions-ear]::before {
     content: '';
     position: absolute;
     bottom: 0;
@@ -473,7 +546,7 @@ select {
     height: 12px;
     pointer-events: none;
   }
-  [data-list-tab-ear]::before {
+  [data-list-actions-ear]::before {
     left: -12px;
     background: radial-gradient(
       circle at 0 0,
@@ -795,7 +868,7 @@ aside {
 }
 
 .tc-tour-dot--pending {
-  background-color: #f59e0b;
+  background-color: var(--color-pending);
 }
 
 .tc-tour-dot--off {

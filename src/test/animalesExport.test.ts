@@ -40,15 +40,15 @@ describe('animalesToCsv', () => {
       ]),
     )
     expect(byCol).toMatchObject({
-      ID: 'BOV-002',
+      'Identificador único': 'BOV-002',
       Especie: 'Bos taurus',
       Raza: 'Holstein',
       Sexo: 'Hembra',
-      Finalidad: '"Leche,Carne"',
+      'Finalidad productiva': '"Leche,Carne"',
       Peso: '"445,5"',
       Sede: 'Finca El Rancho',
       Madre: 'Rosa',
-      Notas: 'Mansa',
+      'Notas del animal': 'Mansa',
     })
   })
 

@@ -15,17 +15,25 @@ interface LocalAnimal extends SyncBase {
   code: string
   type: string
   breed: string | null
-  gender: string | null
+  sex?: string
+  species?: string
+  purposes?: string[]
+  mother?: string | null
   birth_date: string | null
-  weight: number | null
-  status: string
-  purchase_price: number | null
+  weight_kg?: number | string | null
+  health_status?: string
+  location?: string
+  facility?: string | null
+  purchase_price: number | string | null
   /** Date the animal joined the herd (YYYY-MM-DD). */
   acquired_at?: string | null
   /** Set when the animal was given de baja; all three travel together. */
-  exit_reason?: 'venta' | 'muerte' | 'otro' | null
+  exit_reason?: 'venta' | 'muerte' | 'beneficio' | 'otro' | null
   sale_value?: number | string | null
   exited_at?: string | null
+  exit_note?: string
+  health_before_exit?: string
+  note?: string | null
   created_at: string
   [key: string]: unknown
 }

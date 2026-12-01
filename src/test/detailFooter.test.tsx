@@ -119,4 +119,41 @@ describe('DetailModal footer', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['below the button when there is room', 100, 'below'],
+    [
+      'above the button when a tall modal leaves no room under it',
+      window.innerHeight - 40,
+      'above',
+    ],
+  ])('opens the Más acciones menu %s', (_, top, where) => {
+    render(
+      <DetailModal
+        icon={null}
+        title="Lote"
+        onClose={() => {}}
+        onEdit={() => {}}
+        moreActions={[
+          { label: 'Registrar', icon: 'plus', onClick: () => {} },
+          { label: 'Cerrar lote', icon: 'lock', onClick: () => {} },
+        ]}
+      >
+        x
+      </DetailModal>,
+    )
+    const more = screen.getByRole('button', { name: /más acciones/i })
+    const rect = { top, bottom: top + 36, left: 400, right: 520, width: 120, height: 36 }
+    more.getBoundingClientRect = () => ({ ...rect, x: rect.left, y: top, toJSON: () => rect })
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 52 })
+    try {
+      fireEvent.click(more)
+      const menuTop = parseFloat(screen.getByRole('menu').style.top)
+      if (where === 'below') expect(menuTop).toBeGreaterThanOrEqual(rect.bottom)
+      else expect(menuTop + 52).toBeLessThanOrEqual(rect.top)
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original)
+    }
+  })
 })

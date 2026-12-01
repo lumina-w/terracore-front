@@ -178,6 +178,42 @@ describe('ListPanel slots', () => {
     expect(body).not.toHaveTextContent('2 de 4')
     expect(footer).toHaveTextContent('2 de 4')
   })
+
+  it('places module actions in a top-right ear above the panel', () => {
+    const { container } = render(
+      <ListPanel
+        actions={
+          <ModuleActions
+            hasActiveFilter={false}
+            onClearFilters={() => {}}
+            onImport={() => {}}
+            onExport={() => {}}
+            createLabel="Agregar animal"
+            onCreate={() => {}}
+          />
+        }
+        toolbar={
+          <ListPanelHeader centered>
+            <div>Buscar</div>
+            <div>Pestañas</div>
+            <div>Chips</div>
+          </ListPanelHeader>
+        }
+      >
+        <p>Tabla</p>
+      </ListPanel>,
+    )
+    const tabsRow = container.querySelector('[data-list-tabs]')!
+    const actionsEar = tabsRow.querySelector('[data-list-actions-ear]')!
+    const tabEar = tabsRow.querySelector('[data-list-tab-ear]')!
+    const panel = container.querySelector('[data-list-panel]')!
+    expect(actionsEar).toHaveClass('lg:row-start-1', 'lg:col-start-3', 'lg:justify-self-end')
+    expect(actionsEar).toHaveTextContent('Limpiar filtros')
+    expect(actionsEar).toHaveTextContent('Importar/Exportar')
+    expect(actionsEar).toHaveTextContent('Agregar animal')
+    expect(tabEar).toHaveClass('lg:row-start-1', 'lg:col-start-1', 'lg:justify-self-start')
+    expect(panel).toHaveClass('lg:rounded-tr-none')
+  })
 })
 
 describe('PageTabs', () => {

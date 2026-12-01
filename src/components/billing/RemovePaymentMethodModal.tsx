@@ -51,7 +51,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
             Volver
           </Button>
           <Button
-            variant="danger"
+            variant="danger-solid"
             iconLeft={<Icon name="trash-2" size={16} />}
             onClick={handleConfirm}
             disabled={loading}

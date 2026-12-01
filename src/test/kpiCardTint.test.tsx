@@ -6,7 +6,7 @@ import { SummaryCards } from '@/components/molecules/summary-cards'
 import { SectionCard } from '@/components/molecules/section-card'
 import { productionKpiProducts } from '@/features/dashboard/productionUnitsKpi'
 
-const item = { key: 'a', label: 'Ingresos', count: '$10', value: 10, chipClass: 'bg-success-100' }
+const item = { key: 'a', label: 'Ingresos', count: '$10', value: 10, barClass: 'bg-success' }
 
 describe('KpiCard colours', () => {
   it('turns the chips of a tinted card white, so they stand out', () => {
@@ -51,7 +51,7 @@ describe('KpiCard colours', () => {
     expect(screen.getByText('-8%')).toHaveClass('text-destructive-900')
   })
 
-  it('uses the UI accent chip when there is no data and switches to tone colour when tinted', () => {
+  it('uses the idle chip when there is no data and switches to tone colour when tinted', () => {
     const { rerender } = render(
       <KpiCard
         label="Stock crítico"
@@ -61,7 +61,7 @@ describe('KpiCard colours', () => {
       />,
     )
     const chipEmpty = screen.getByTestId('kpi-icon').parentElement
-    expect(chipEmpty).toHaveClass('bg-accent-50', 'text-accent-700')
+    expect(chipEmpty).toHaveClass('bg-idle-100', 'text-idle-foreground')
 
     rerender(
       <KpiCard
@@ -153,24 +153,27 @@ describe('base card sizing', () => {
 })
 
 describe('KpiDistribution bar colours', () => {
-  it('never paints two parts of a bar in the same colour', () => {
+  it('keeps state colours and gives every category the next categorical colour', () => {
     render(
       <KpiDistribution
         open
         label="Partes"
         empty={null}
         items={[
-          { key: 'a', label: 'A', count: 1, value: 1, barClass: 'bg-info' },
-          { key: 'b', label: 'B', count: 1, value: 1, barClass: 'bg-info' },
+          { key: 'a', label: 'A', count: 1, value: 1, barClass: 'bg-success' },
+          { key: 'b', label: 'B', count: 1, value: 1, barClass: 'bg-primary' },
           { key: 'c', label: 'C', count: 1, value: 1 },
+          { key: 'd', label: 'D', count: 1, value: 1, barClass: 'bg-muted-foreground' },
+          { key: 'e', label: 'E', count: 1, value: 1, barClass: 'bg-danger' },
         ]}
       />,
     )
     const parts = [...screen.getByRole('img', { name: 'Partes' }).children].map((el) =>
       [...el.classList].find((c) => c.startsWith('bg-')),
     )
-    expect(new Set(parts).size).toBe(3)
-    expect(parts[0]).toBe('bg-info')
+    expect(parts).toEqual(['bg-success', 'bg-cat-1', 'bg-cat-2', 'bg-idle-300', 'bg-destructive'])
+    // The chip always matches its segment.
+    expect(screen.getByText('B').closest('span.rounded-pill')).toHaveClass('bg-cat-1-100')
   })
 })
 

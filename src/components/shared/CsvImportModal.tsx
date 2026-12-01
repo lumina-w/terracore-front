@@ -506,16 +506,10 @@ export function CsvImportModal<T>({
                                 </td>
                                 <td className="px-2.5 py-1.5 max-w-xs">
                                   {r.ok ? (
-                                    <Badge tone="success" dot={false}>
-                                      <Icon name="check" size={12} />
-                                      OK
-                                    </Badge>
+                                    <Badge tone="success">OK</Badge>
                                   ) : (
                                     <div>
-                                      <Badge tone="error" dot={false}>
-                                        <Icon name="x" size={12} />
-                                        Error
-                                      </Badge>
+                                      <Badge tone="error">Error</Badge>
                                       <p className="text-2xs leading-snug mt-0.5 break-words">
                                         {r.error}
                                       </p>

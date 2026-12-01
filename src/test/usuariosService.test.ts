@@ -92,7 +92,7 @@ describe('GET auth/users/', () => {
 })
 
 describe('inviteUsuario', () => {
-  it('sends the joining date and no company_direction nor state', async () => {
+  it('sends the joining date, state, and notes, and no company_direction', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       jsonResponse(201, {
         user: { ...ADMIN_ROW, id: 'u-2', role: 'operator' },
@@ -102,13 +102,14 @@ describe('inviteUsuario', () => {
       }),
     )
 
-    const result = await inviteUsuario(DRAFT)
+    const result = await inviteUsuario({ ...DRAFT, notas: '  Turno mañana  ' })
 
     const [, init] = vi.mocked(fetchWithAuth).mock.calls[0]
     const body = JSON.parse(String(init?.body))
     expect(body.date_joined).toBe('2026-02-01')
+    expect(body.is_active).toBe(false)
+    expect(body.notes).toBe('Turno mañana')
     expect(body).not.toHaveProperty('company_direction')
-    expect(body).not.toHaveProperty('is_active')
     expect(result).toMatchObject({
       email: 'carlos@finca.co',
       invitationSent: true,

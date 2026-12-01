@@ -3,45 +3,52 @@ import { render, screen } from '@testing-library/react'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { kpiSub } from '@/features/dashboard/kpiSub'
 
-const Card = (props: ReturnType<typeof kpiSub>) => (
-  <KpiCard label="Insumos" value="0" icon={null} density="compact" {...props} />
+const EMPTY = '(No hay registros en Insumos)'
+
+const Card = ({ count, ...props }: ReturnType<typeof kpiSub> & { count: number }) => (
+  <KpiCard label="Insumos" value={String(count)} icon={null} density="compact" {...props} />
 )
 
 describe('kpiSub (Panel KPI subtitle)', () => {
-  it('says there is nothing yet, italic and dimmed, when the count is 0', () => {
-    render(<Card {...kpiSub(0, 'Sin insumos registrados', 'ítem en stock', 'ítems en stock')} />)
-    const empty = screen.getByText('Sin insumos registrados')
-    expect(empty).toHaveClass('italic', 'opacity-70')
+  it('marks the line empty when there are no records', () => {
+    expect(kpiSub(0, 'Sin insumos registrados', 'ítem en stock', 'ítems en stock')).toEqual({
+      sub: 'Sin insumos registrados',
+      subEmpty: true,
+    })
+  })
+
+  it('picks singular or plural once there are records', () => {
+    expect(kpiSub(1, 'Sin insumos', 'ítem en stock', 'ítems en stock').sub).toBe('ítem en stock')
+    expect(kpiSub(3, 'Sin insumos', 'ítem en stock', 'ítems en stock').sub).toBe('ítems en stock')
+  })
+
+  it('reads "nothing registered" from the module total when the figure is a subset', () => {
+    expect(kpiSub(0, 'Sin insumos', 'insumo requiere', 'insumos requieren', 0).subEmpty).toBe(true)
+    expect(kpiSub(0, 'Sin insumos', 'insumo requiere', 'insumos requieren', 12)).toEqual({
+      sub: 'insumos requieren',
+      subEmpty: false,
+    })
+  })
+
+  it('uses the one description for every count when no plural is given', () => {
+    expect(kpiSub(5, 'Sin animales registrados', 'con buena salud').sub).toBe('con buena salud')
+  })
+})
+
+describe('KpiCard subtitle', () => {
+  it('says the module has no records, italic and dimmed, when the count is 0', () => {
+    render(<Card count={0} {...kpiSub(0, 'Sin insumos', 'ítem en stock', 'ítems en stock')} />)
+    expect(screen.getByText(EMPTY)).toHaveClass('italic', 'opacity-70')
   })
 
   it('switches to the description once there are records', () => {
     const { rerender } = render(
-      <Card {...kpiSub(1, 'Sin insumos', 'ítem en stock', 'ítems en stock')} />,
+      <Card count={1} {...kpiSub(1, 'Sin insumos', 'ítem en stock', 'ítems en stock')} />,
     )
     expect(screen.getByText('ítem en stock')).toBeInTheDocument()
-    rerender(<Card {...kpiSub(3, 'Sin insumos', 'ítem en stock', 'ítems en stock')} />)
+    rerender(<Card count={3} {...kpiSub(3, 'Sin insumos', 'ítem en stock', 'ítems en stock')} />)
     expect(screen.getByText('ítems en stock')).toBeInTheDocument()
-    expect(screen.queryByText('Sin insumos')).toBeNull()
-  })
-
-  it('reads "nothing registered" from the module total when the figure is a subset', () => {
-    const { rerender } = render(
-      <Card {...kpiSub(0, 'Sin insumos registrados', 'insumo requiere', 'insumos requieren', 0)} />,
-    )
-    expect(screen.getByText('Sin insumos registrados')).toBeInTheDocument()
-    // 0 critical out of 12 supplies: the description, never "nothing registered".
-    rerender(
-      <Card
-        {...kpiSub(0, 'Sin insumos registrados', 'insumo requiere', 'insumos requieren', 12)}
-      />,
-    )
-    expect(screen.queryByText('Sin insumos registrados')).toBeNull()
-    expect(screen.getByText('insumos requieren')).toBeInTheDocument()
-  })
-
-  it('uses the one description for every count when no plural is given', () => {
-    render(<Card {...kpiSub(5, 'Sin animales registrados', 'con buena salud')} />)
-    expect(screen.getByText('con buena salud')).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
   it('keeps empty italic text gray regardless of tone, and applies tone color once populated', () => {
@@ -55,7 +62,7 @@ describe('kpiSub (Panel KPI subtitle)', () => {
         {...kpiSub(0, 'Sin insumos registrados', 'registrado', 'registrados')}
       />,
     )
-    const empty = screen.getByText('Sin insumos registrados')
+    const empty = screen.getByText(EMPTY)
     expect(empty).toHaveClass('text-muted-foreground', 'italic', 'opacity-70')
     expect(empty).not.toHaveClass('text-info-foreground')
 

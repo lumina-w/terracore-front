@@ -1196,7 +1196,14 @@ describe('the supply a dose comes out of', () => {
     expect((await matchDoseSupply('Aftosa', 'a1'))?.id).toBe('here')
   })
 
+  it('takes nothing from another facility when the animal has one', async () => {
+    await put('elsewhere', { facility: 'f2' })
+
+    expect(await matchDoseSupply('Aftosa', 'a1')).toBeUndefined()
+  })
+
   it('falls back to the lowest code, then the lowest id', async () => {
+    await fake.animals.put({ id: 'a1', facility: null, deleted_at: null })
     await put('b', { facility: 'f2', code: 'IN-200' })
     await put('c', { facility: 'f3', code: 'IN-100' })
     await put('a', { facility: 'f2', code: 'IN-200' })

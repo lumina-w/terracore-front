@@ -35,11 +35,11 @@ describe('AnimalsSummaryCards health card', () => {
 })
 
 describe('AnimalsSummaryCards type chips', () => {
-  it('colors each type chip like its icon in the table', () => {
+  it('colors each type chip with the categorical palette of the KPIs', () => {
     render(<AnimalsSummaryCards animalsLoading={false} animals={animals} />)
     expect(screen.getByText('Bovino', { exact: false }).closest('span.rounded-pill')).toHaveClass(
-      'bg-animal-bovino',
-      'text-animal-bovino-foreground',
+      'bg-cat-1-100',
+      'text-cat-1-foreground',
     )
   })
 })

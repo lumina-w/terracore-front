@@ -99,7 +99,7 @@ function FilePick({
 }
 
 function StatusBadge({ s }: { s: VerificationStatus }) {
-  if (s.status === 'pending') return <Badge tone="warning">En revisión</Badge>
+  if (s.status === 'pending') return <Badge tone="pending">En revisión</Badge>
   if (s.status === 'approved') {
     return (
       <Badge tone="success">

@@ -17,6 +17,14 @@ import { SyncProvider } from './context/SyncContext'
 import { FacilityProvider } from './context/facility-context'
 import { WifiOff, Loader2 } from 'lucide-react'
 
+// Semilla sees Herramientas with a lock instead of losing it from the menu.
+const TOOLS_LOCKED = {
+  title: 'Herramientas es parte de Profesional',
+  description:
+    'Lleva el inventario de tus equipos y herramientas, su valor y el costo de cada mantenimiento, que entra en tu estado de resultados.',
+  activeNav: 'herramientas',
+}
+
 const LoginPage = React.lazy(() =>
   import('./features/auth/login-page').then((m) => ({ default: m.LoginPage })),
 )
@@ -171,7 +179,7 @@ export default function App() {
                   <Route
                     path="/herramientas"
                     element={
-                      <PlanRoute requiredModule="tools">
+                      <PlanRoute requiredModule="tools" locked={TOOLS_LOCKED}>
                         <HerramientasPage />
                       </PlanRoute>
                     }

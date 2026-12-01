@@ -62,8 +62,16 @@ describe('production CSV quantities', () => {
   it('accepts fractional batch and supply quantities', () => {
     const rows = [
       [
-        ...['Nombre', 'Tipo', 'Producto', 'Ubicación', 'Animales', 'Fecha prod.', 'Cantidad'],
-        ...['Unidad', 'Horas', 'Costo extra', 'Precio venta', 'Insumos'],
+        ...[
+          'Nombre',
+          'Tipo',
+          'Producto',
+          'Ubicación',
+          'Animales',
+          'Fecha de producción',
+          'Cantidad',
+        ],
+        ...['Unidad', 'Horas', 'Costo extra', 'Precio de venta', 'Insumos'],
       ],
       [
         ...['Ordeño', 'Leche', 'Leche entera', 'Sala', 'Lola', '2026-10-01', '0,5'],

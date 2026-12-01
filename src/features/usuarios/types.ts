@@ -12,6 +12,7 @@ export type BackendUser = {
   position?: string
   documento_tipo?: string
   documento?: string
+  notes?: string
   company_direction?: string
   farm_name?: string
   nit?: string
@@ -35,6 +36,7 @@ export type UpdateMePayload = {
   position?: string
   documento_tipo?: string
   documento?: string
+  notes?: string
   company_direction?: string
   nit?: string
   farm_name?: string
@@ -49,6 +51,7 @@ export type ProfileDraft = {
   position: string
   documento_tipo: DocumentType | ''
   documento: string
+  notes: string
   company_direction: string
   nit: string
   farm_name: string
@@ -65,6 +68,7 @@ export type Usuario = {
   /** `CC` or `CE`; empty for a document saved before types existed. */
   documentoTipo?: DocumentType | ''
   documento: string
+  notas?: string
   company_direction: string
   farm_name: string
   nit: string

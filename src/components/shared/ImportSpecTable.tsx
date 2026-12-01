@@ -239,9 +239,7 @@ export function ImportSpecTable({
                         {required ? <RequiredMark /> : <OptionalMark />}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        <Badge tone={typeTone(type)} dot={false}>
-                          {DATA_TYPE_LABEL[type]}
-                        </Badge>
+                        <Badge tone={typeTone(type)}>{DATA_TYPE_LABEL[type]}</Badge>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         <DescView spec={spec} />
