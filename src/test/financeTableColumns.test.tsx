@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
@@ -29,7 +29,14 @@ const tab = { creating: false, onCreatingChange: () => {} }
 const heads = () =>
   screen.getAllByRole('columnheader').map((h) => (h.textContent ?? '').replace(/[▲▼]/g, '').trim())
 
+// The rows are dated 2026-11-01 and the tabs open on the current month: pin "today" inside it.
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T12:00:00'))
   resetFakeDb(fake)
   const base = { facility: 'f1', version: 1, deleted_at: null }
   await fake.suppliers.add({
