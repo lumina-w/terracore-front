@@ -64,7 +64,7 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
    npm run build
    ```
 3. Abrir PR a `dev` (no draft). El CI (`ci.yml`) debe pasar.
-4. No hay paso de merge manual: `automerge-dev.yml` arma el squash auto-merge en
+4. No hay paso de merge manual: `automerge-dev.yml` arma el auto-merge con merge commit en
    todo PR a `dev` que no sea draft y venga de una rama de este repo, así que el
    PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
    rojo deja el PR abierto.
@@ -89,7 +89,7 @@ sobre este archivo si los dos dicen algo distinto.
 
 Formato: `<type>(<scope>): <imperative summary>`, en inglés, scope obligatorio,
 minúscula después de los dos puntos, máximo 72 caracteres. Aplica igual al
-título del PR, que es el commit que queda en `dev` tras el squash.
+título del PR, que va en el mensaje del merge commit en `dev`.
 
 - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
   `ci`, `chore`, `revert`.
