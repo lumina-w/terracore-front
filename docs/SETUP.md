@@ -15,7 +15,7 @@
 ```bash
 git clone git@github.com:lumina-w/TerraCore-App-Frontend.git
 cd TerraCore-App-Frontend
-npm install
+npm ci
 ```
 
 ## Variables de entorno

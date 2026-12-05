@@ -47,7 +47,7 @@ Tailwind v4 is configured via `@tailwindcss/vite`: no `tailwind.config.js`.
 ```bash
 git clone git@github.com:lumina-w/TerraCore-App-Frontend.git
 cd TerraCore-App-Frontend
-npm install
+npm ci
 cp .env.example .env.local
 # edit .env.local with your values
 npm run dev   # http://localhost:5173
