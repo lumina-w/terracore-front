@@ -40,7 +40,7 @@ jobs:
   docker-publish:
     name: Build, scan and push image to GHCR
     needs: [lint-build-test]
-    uses: lumina-w/engineering-standards/.github/workflows/shared-cd-docker-publish.yml@v0.19.4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-cd-docker-publish.yml@v0.19.6
     permissions:
       contents: read
       packages: write
