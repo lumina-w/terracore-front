@@ -2,6 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Lúmina W agent standard
+
+@AGENTS.md
+
+@.agents/agent-standard.md
+
+Byte-for-byte copy of `docs/agent-standard.md` in
+`lumina-w/engineering-standards` (`v0.19.4`). Not edited here. The rest of
+this file is specific to this repo and wins where they overlap.
+
 ## Read the global CLAUDE.md first
 
 Before starting any work here, read the user's global instructions at
