@@ -120,7 +120,7 @@ Si el módulo requiere un plan específico, usar `PlanRoute` en lugar de `Protec
 ## CI
 
 GitHub Actions (`ci.yml`) corre en cada pull request, llamando al workflow compartido
-`shared-ci-vite-react.yml` de `lumina-w/agents`, más un build de Docker de comprobación y un
+`shared-ci-vite-react.yml` de `lumina-w/engineering-standards`, más un build de Docker de comprobación y un
 escaneo de secretos con gitleaks. Los pasos del frontend son los cuatro scripts:
 
 ```
