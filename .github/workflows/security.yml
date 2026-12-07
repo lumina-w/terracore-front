@@ -23,7 +23,7 @@ jobs:
   # decisión aparte (blocking: true). Lógica en lumina-w/engineering-standards
   # (shared-security-audit-node.yml).
   audit:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v1.0.1
+    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v1.1.0
     with:
       runner-label: ubuntu-latest
       package-manager: npm
