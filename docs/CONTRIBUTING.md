@@ -2,6 +2,24 @@
 
 Última actualización: 2026-10-04
 
+## Contents
+
+<!-- toc -->
+- [Requisitos previos](#requisitos-previos)
+- [Convenciones de código](#convenciones-de-código)
+  - [TypeScript](#typescript)
+  - [Componentes](#componentes)
+  - [Estilos](#estilos)
+  - [Linting](#linting)
+- [Branches and commits](#branches-and-commits)
+  - [Branch names](#branch-names)
+  - [Commit messages](#commit-messages)
+- [Flujo de trabajo](#flujo-de-trabajo)
+- [Claude Code en este repo](#claude-code-en-este-repo)
+- [Agregar un nuevo módulo (feature)](#agregar-un-nuevo-módulo-feature)
+- [CI](#ci)
+<!-- tocstop -->
+
 ## Requisitos previos
 
 Ver [docs/SETUP.md](SETUP.md) para setup local.
@@ -33,23 +51,89 @@ npm run lint    # Debe pasar con 0 errores y 0 warnings
 Prettier está configurado (`.prettierrc`): `npm run format` formatea `src/` a mano y
 `npm run format:check` es el que corre el CI. No hay hook local que lo dispare.
 
-## Estructura de branches
+## Branches and commits
 
-| Prefijo             | Cuándo                                |
-| ------------------- | ------------------------------------- |
-| `feat/<nombre>`     | Nueva funcionalidad                   |
-| `fix/<nombre>`      | Corrección de bug                     |
-| `chore/<nombre>`    | Dependencias, config, CI              |
-| `refactor/<nombre>` | Refactor sin cambio de comportamiento |
-| `docs/<nombre>`     | Solo documentación                    |
-| `test/<nombre>`     | Solo tests                            |
-| `security/<nombre>` | Correcciones de seguridad             |
+The values below come from `rules/flow.json` (`branch_naming`) and
+`rules/commit-format.env` in `lumina-w/engineering-standards`, which the hooks
+and CI enforce. A test there keeps this table identical to them.
+
+### Branch names
+
+Format: `<type>/<short-kebab-case-description>`, or
+`<type>/<TICKET-123>-<description>` with a ticket.
+
+| Type | Use it for |
+|---|---|
+| `feature` | A new capability (`feat` is accepted too) |
+| `fix` | A bug fix |
+| `chore` | Maintenance with no behaviour change |
+| `refactor` | Restructuring code without changing behaviour |
+| `docs` | Documentation only |
+| `test` | Tests only |
+| `security` | A security fix or hardening |
+
+- One task, one branch, one pull request.
+- Never a `claude/` prefix or any tool's auto-generated name.
+- Exempt: `renovate/*` and `dependabot/*`, opened by bots.
+
+### Commit messages
+
+Format: `<type>(<scope>): <imperative description>`
+
+| Rule | Value |
+|---|---|
+| Scope | Mandatory, from the list below |
+| Header length | 72 characters at most (a trailing ` (#<number>)` does not count) |
+| Description | Imperative, lowercase after `: `, no trailing period, no em dash |
+| Body | Optional: why the change exists, not what the diff does |
+| Breaking change | `!` after the scope and a `BREAKING CHANGE:` footer |
+
+| Type | Use it for |
+|---|---|
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `style` | Formatting with no logic change |
+| `refactor` | Code change that neither fixes nor adds |
+| `perf` | A performance improvement |
+| `test` | Adding or fixing tests |
+| `build` | Build system, packaging or dependency tooling |
+| `ci` | CI configuration and workflows |
+| `chore` | Maintenance that fits no other type |
+| `revert` | Reverting an earlier commit |
+
+| Scope | Area |
+|---|---|
+| `api` | API endpoints and contracts |
+| `ui` | User interface |
+| `db` | Database, models and migrations |
+| `auth` | Authentication and authorization |
+| `ci` | CI pipelines |
+| `deploy` | Deployment and infrastructure |
+| `docs` | Documentation |
+| `config` | Configuration and rules |
+| `tests` | Test suites and fixtures |
+| `security` | Security controls |
+| `deps` | Dependencies |
+| `core` | Core domain logic |
+| `seo` | Search engine optimization |
+| `a11y` | Accessibility |
+| `billing` | Billing and payments |
+| `release` | Versions and releases |
+
+Examples: `feat(auth): add password reset endpoint`,
+`fix(ui): keep the toast above open dialogs`.
+
+The pull request title uses the same format; it becomes the merge commit's
+message.
+
+## Flujo de trabajo
 
 Branch base: `dev`. Toda rama nueva sale de `dev` y su PR va a `dev`. El release
 sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
-(`.github/workflows/validate-pr-base.yml` lo rechaza en CI).
-
-## Flujo de trabajo
+(`.github/workflows/validate-pr-base.yml` lo rechaza en CI). CI valida el formato
+de commits y del título del PR con `.commitlintrc.json` (`commit-lint.yml` en cada
+push, `pr-title.yml` en el título del PR).
 
 1. Crear branch desde `dev`:
    ```bash
@@ -84,27 +168,6 @@ pedir permiso, siguiendo el mismo flujo de arriba: una rama y un PR por tarea.
 No mergea nada a mano — a `dev` lo mergea el workflow, y a `stg`/`main` solo
 Valentina. La regla completa vive en `CLAUDE.md` § Shared git flow, que manda
 sobre este archivo si los dos dicen algo distinto.
-
-## Mensajes de commit
-
-Formato: `<type>(<scope>): <imperative summary>`, en inglés, scope obligatorio,
-minúscula después de los dos puntos, máximo 72 caracteres. Aplica igual al
-título del PR, que va en el mensaje del merge commit en `dev`.
-
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
-  `ci`, `chore`, `revert`.
-- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`,
-  `security`, `deps`, `core`, `seo`, `a11y`, `billing`.
-
-CI lo valida con `.commitlintrc.json` (`commit-lint.yml` en cada push,
-`pr-title.yml` en el título del PR). Detalle en `CLAUDE.md` § Shared git flow.
-
-Ejemplo:
-
-```
-feat(ui): add a species filter to the animals table
-fix(auth): stop the redirect loop when mustChangePassword is true
-```
 
 ## Agregar un nuevo módulo (feature)
 
