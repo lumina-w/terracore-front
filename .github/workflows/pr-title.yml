@@ -12,9 +12,7 @@ permissions:
 
 jobs:
   pr-title:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-pr-title.yml@v0.36.0
+    uses: lumina-w/engineering-standards/.github/workflows/shared-pr-title.yml@v1.0.1
     with:
       runner-label: ubuntu-latest
       dev-standards-ref: v0.6.0
-    secrets:
-      DEV_STANDARDS_DEPLOY_KEY: ${{ secrets.DEV_STANDARDS_DEPLOY_KEY }}
