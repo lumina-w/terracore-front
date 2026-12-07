@@ -16,7 +16,7 @@ on:
 
 jobs:
   analyze:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v1.11.2
+    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v1.11.3
     # Logic in lumina-w/engineering-standards (shared-codeql.yml). security-events: write is
     # the only one needed to publish results to Code scanning; the other two
     # are requested by the action itself.
