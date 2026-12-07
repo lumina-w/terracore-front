@@ -2,6 +2,8 @@ Estado al 2026-12-07. Cambio en curso: adopción de engineering-standards (issue
 
 Qué hizo este cambio: paso de v1.7.0. `docs/CONTRIBUTING.md` lleva la sección "Branches and commits" de `templates/docs/CONTRIBUTING.md` sin cambios, reemplaza la tabla "Estructura de branches" y la lista "Mensajes de commit" que la duplicaban (lo propio del repo, rama base `dev` y qué workflows validan commits y títulos, pasó a "Flujo de trabajo") y agrega `## Contents`, escrito a mano con las reglas de `docs_toc.py` (el script no se pudo ejecutar en el entorno del agente).
 
+Arreglo de CI (ronda 1 de fix): `ci / Lint, build & test` falló en `src/test/profilePassword.test.tsx` ("creates the first password of a Google account..."), ajeno al diff de docs. Era una carrera del test: `ProfileModal` arranca con `hasPassword = true` (muestra "Contraseña actual") y la quita cuando llega `/auth/users/me/`; el test afirmaba la ausencia apenas aparecía "Guardar cambios", que ya existe antes de esa respuesta. Ahora espera la ausencia con `waitFor`; la afirmación es la misma. Los cinco comandos de done pasan en local (321 archivos, 2915 tests).
+
 Ya resuelto en dev por el PR #355, sin cambio en #360:
 - `.agents/agent-standard.md` (v1.4.0, v1.6.0, v1.9.0 paso 3): idéntico byte a byte a v1.11.1 (`cmp`).
 - `renovate.json` (v1.9.0 paso 1): preset fijado en `#v1.11.1`; no hay `.github/dependabot.yml`.
