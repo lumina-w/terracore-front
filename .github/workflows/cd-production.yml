@@ -27,7 +27,7 @@ jobs:
       - run: npm run test
       - run: npm run build
 
-  # Logic in lumina-w/agents (shared-cd-docker-publish.yml). No environment
+  # Logic in lumina-w/engineering-standards (shared-cd-docker-publish.yml). No environment
   # pin here, at the caller job or the `with: environment` input, same as
   # before this moved to the reusable workflow: the production GitHub
   # Environment has a protection rule that rejects the job outright (fails
@@ -40,7 +40,7 @@ jobs:
   docker-publish:
     name: Build, scan and push image to GHCR
     needs: [lint-build-test]
-    uses: lumina-w/agents/.github/workflows/shared-cd-docker-publish.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-cd-docker-publish.yml@v1.13.0
     permissions:
       contents: read
       packages: write

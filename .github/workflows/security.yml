@@ -20,10 +20,10 @@ permissions:
 jobs:
   # Informativo, NO bloqueante (a diferencia del pip-audit --strict del back):
   # el reporte queda en los logs sin cortar el merge. Subir a bloqueante es una
-  # decisión aparte (blocking: true). Lógica en lumina-w/agents
+  # decisión aparte (blocking: true). Lógica en lumina-w/engineering-standards
   # (shared-security-audit-node.yml).
   audit:
-    uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
+    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v1.13.0
     with:
       runner-label: ubuntu-latest
       package-manager: npm

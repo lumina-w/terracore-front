@@ -24,16 +24,16 @@ npm run preview      # Preview built dist/
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
 request. Run the four scripts locally before pushing. Since `ci.yml`'s `ci`
-job calls `lumina-w/agents`' `shared-ci-vite-react.yml`, its checks report as
+job calls `lumina-w/engineering-standards`' `shared-ci-vite-react.yml`, its checks report as
 `ci / Lint, build & test` and `ci / Docker build (frontend)`, plus a new
 `ci / gate` (green only when both of the above are); branch protection's
 required checks list must use these names, not the bare ones from before
-this moved to `agents`. `cd-staging.yml` re-runs the same four scripts as a
+this moved to the shared workflows. `cd-staging.yml` re-runs the same four scripts as a
 gate (`lint-build-test`), then its inline `docker-publish` job builds the
 image, scans it with Trivy (fails on any fixable CRITICAL) and only then pushes
 it to GHCR tagged `stg-<full commit sha>`, on every push to `stg`, and
 dispatches `front-image-updated` to `terracore-back`. `cd-production.yml` does
-the same through `lumina-w/agents`' `shared-cd-docker-publish.yml`, tagged
+the same through `lumina-w/engineering-standards`' `shared-cd-docker-publish.yml`, tagged
 `main-<full commit sha>`, on every push to `main`. Each image gets exactly one
 tag, no floating `staging`/`latest`/short-sha tags. `cd-staging.yml`'s
 `docker-publish` job runs in the `staging` GitHub Environment, so its `VITE_*`
@@ -55,7 +55,7 @@ fixing or confirming that rule in Settings → Environments → production.
 ## CI runner: GitHub-hosted `ubuntu-latest`
 
 CI and automation jobs of the app repos (`*-back`, `*-front`) run on GitHub-hosted
-`ubuntu-latest` runners. The shared workflows in `lumina-w/agents` get it through
+`ubuntu-latest` runners. The shared workflows in `lumina-w/engineering-standards` get it through
 `runner-label: ubuntu-latest`. Only the `*-docs` and `*-page` repos stay on the org's
 ephemeral `[self-hosted, build, lumina-w]` runner, which runs one job at a time for every
 repo in the org: an app job there would queue behind them (and deadlock when a job waits
