@@ -1,7 +1,7 @@
 import type { Animal } from '@/features/animales/types'
-import { ANIMAL_TYPE_ICON, ANIMAL_TYPE_TONE } from './animal-icons'
+import { ANIMAL_TYPE_ICON, ANIMAL_TYPE_TONE } from '@/components/ui/animal-icons'
 import { PawPrint } from 'lucide-react'
-import { TypeIconChip, type TypeIconSize } from './type-icon-chip'
+import { TypeIconChip, type TypeIconSize } from '@/components/ui/type-icon-chip'
 
 /**
  * The chip next to an animal's name: the icon of its type (a horse for Equino,

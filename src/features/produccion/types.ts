@@ -1,4 +1,4 @@
-import type { Branch, ProductionType } from './catalog'
+import type { Branch, ProductionType } from '@/features/produccion/catalog'
 
 export type SupplyItem = {
   name: string

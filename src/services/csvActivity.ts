@@ -1,4 +1,4 @@
-import { fetchWithAuth } from './auth'
+import { fetchWithAuth } from '@/services/auth'
 
 type ImportCounts = { created?: number; updated?: number }
 

@@ -39,7 +39,7 @@ vi.mock('dexie-react-hooks', async () => {
     },
   }
 })
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => net.status }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: null }),
@@ -103,8 +103,8 @@ import { db } from '@/lib/db'
 import { pullFromServer } from '@/lib/sync'
 import { useSync } from '@/hooks/useSync'
 import { SaludAnimalPage } from '@/features/salud-animal/salud-animal-page'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
-import { FakeSupplyServer } from './fakeSupplyServer'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
+import { FakeSupplyServer } from '@/test/fakeSupplyServer'
 
 const fake = db as unknown as FakeDb
 

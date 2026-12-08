@@ -7,8 +7,8 @@ import {
   parseCropsCsv,
   type CropImportRow,
   type ParseCropsOptions,
-} from './cultivosCsv'
-import { cropOwnSpecs, cropSharedColumns } from './importSpecs'
+} from '@/features/cultivos/cultivosCsv'
+import { cropOwnSpecs, cropSharedColumns } from '@/features/cultivos/importSpecs'
 
 /**
  * The CSV/Excel import of Cultivos on the shared `CsvImportModal`. What happens

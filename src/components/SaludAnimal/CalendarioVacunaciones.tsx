@@ -3,9 +3,9 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { useActiveFacility } from '@/context/facility-context'
 import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
-import { VacunacionesSemanal } from './VacunacionesSemanal'
-import { VacunacionesMensual } from './VacunacionesMensual'
-import { todayDate, getWeekStart, addDays, isoDateStr } from './utils'
+import { VacunacionesSemanal } from '@/components/SaludAnimal/VacunacionesSemanal'
+import { VacunacionesMensual } from '@/components/SaludAnimal/VacunacionesMensual'
+import { todayDate, getWeekStart, addDays, isoDateStr } from '@/components/SaludAnimal/utils'
 
 type CalSubTab = 'semanal' | 'mensual'
 

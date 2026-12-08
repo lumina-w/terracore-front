@@ -16,9 +16,9 @@ import type {
   Statement,
   Supplier,
   SupplierDraft,
-} from './types'
+} from '@/features/finance/types'
 import { ApiError, throwApiError } from '@/lib/apiError'
-import { hasLevel } from './tabs'
+import { hasLevel } from '@/features/finance/tabs'
 
 const BASE = '/api/v1/finance'
 

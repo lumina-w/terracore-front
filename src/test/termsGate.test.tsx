@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 // queue of deferred actions run here, over an in-memory Dexie. The heavy parts
 // around them (sync loop, facility picker, the pages themselves) are stand-ins,
 // the same way routeGuardsSession.test.tsx does it.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/hooks/useDBInit', () => ({ useDBInit: () => ({ status: 'ready', error: null }) }))
 vi.mock('@/context/SyncContext', () => ({
   SyncProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -41,7 +41,7 @@ import App from '@/App'
 import { db } from '@/lib/db'
 import { clearTenantInactive } from '@/lib/tenantInactive'
 import { ACCEPT_TERMS_DEDUPE, ACCEPT_TERMS_PATH } from '@/lib/terms'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 const ME = '/api/v1/auth/users/me/'

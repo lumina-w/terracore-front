@@ -1,4 +1,4 @@
-import { useDataSynced } from './useDataSynced'
+import { useDataSynced } from '@/hooks/useDataSynced'
 import { useState, useEffect, useCallback } from 'react'
 import { fetchWithAuth } from '@/services/auth'
 import { TENANT_STATUS_CHANGED, type OperationType } from '@/lib/operation'

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { fetchWithAuth } from '@/services/auth'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 const BASE = '/api/v1/production/movements'
 const json = { 'Content-Type': 'application/json' }

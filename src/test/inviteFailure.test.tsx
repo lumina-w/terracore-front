@@ -3,7 +3,7 @@ import { render, renderHook, screen, waitFor, act, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { ApiError } from '@/lib/apiError'
@@ -12,7 +12,7 @@ import { inviteUsuario } from '@/features/usuarios/usuariosService'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { processPendingActions, wasQueued } from '@/lib/pendingActions'
 import type { Usuario } from '@/features/usuarios/types'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

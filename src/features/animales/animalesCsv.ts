@@ -11,7 +11,12 @@ import {
 import { parseDecimalInput } from '@/features/produccion/numbers'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
-import { ANIMAL_SEXOS, EXIT_REASON_LABEL, type Animal, type ExitReason } from './types'
+import {
+  ANIMAL_SEXOS,
+  EXIT_REASON_LABEL,
+  type Animal,
+  type ExitReason,
+} from '@/features/animales/types'
 
 export const ANIMAL_TIPOS: Animal['tipo'][] = [
   'Bovino',

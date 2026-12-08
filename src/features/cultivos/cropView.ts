@@ -6,7 +6,7 @@ import {
   CROP_TYPES,
   cropDisplayName,
   type Crop,
-} from './types'
+} from '@/features/cultivos/types'
 
 export const TYPE_OPTIONS = CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])
 /** How the cycle stands, as the Ciclo column and its filter name it. */

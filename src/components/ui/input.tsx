@@ -1,7 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
-import { INPUT_SIZE, type InputSize } from './input-size'
-import { Tooltip } from './info-tip'
+import { INPUT_SIZE, type InputSize } from '@/components/ui/input-size'
+import { Tooltip } from '@/components/ui/info-tip'
 
 export type { InputSize }
 

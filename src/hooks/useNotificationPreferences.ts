@@ -3,7 +3,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { wasQueued } from '@/lib/pendingActions'
 import { subscribeBrowserPush, unsubscribeBrowserPush } from '@/lib/webPush'
-import { useDataSynced } from './useDataSynced'
+import { useDataSynced } from '@/hooks/useDataSynced'
 
 export type NotificationCategory = { key: string; label: string }
 

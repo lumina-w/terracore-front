@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   getStoredToken: () => localStorage.getItem('tc_access'),
@@ -11,7 +11,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { OfflineError, STALE_HEADER } from '@/lib/apiCache'
 import { writeStatusCache } from '@/lib/statusCache'
 import { loadLoteCosts, loadStatements, loadSummary } from '@/features/finance/localFinance'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

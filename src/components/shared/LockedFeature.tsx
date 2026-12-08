@@ -1,7 +1,7 @@
 import type React from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useRole } from '@/hooks/useRole'
-import { UpgradeAction } from './UpgradeAction'
+import { UpgradeAction } from '@/components/shared/UpgradeAction'
 
 /**
  * What a section the plan does not include shows in its place: what it does, a

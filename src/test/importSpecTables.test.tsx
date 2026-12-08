@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 // required set of each module is the list its parser/validator uses, so the
 // table cannot drift from it. Everything is required except Notas (and the
 // columns that are optional by contract, listed per module).
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
 import type { ImportColumnSpec } from '@/components/shared/importSpec'

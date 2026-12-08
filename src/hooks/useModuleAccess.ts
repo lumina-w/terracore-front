@@ -1,6 +1,6 @@
 import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { showsAnimals, showsCrops } from '@/lib/operation'
-import { useTenantStatus, type TenantStatus } from './useTenantStatus'
+import { useTenantStatus, type TenantStatus } from '@/hooks/useTenantStatus'
 
 export type ModuleAccess = {
   animals: boolean

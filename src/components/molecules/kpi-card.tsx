@@ -3,10 +3,10 @@ import { Popover } from '@/components/ui/popover'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import { SkeletonStatus, useInitialSkeleton } from '@/components/ui/skeleton'
-import { ChartTooltip } from './chart-tooltip'
-import { Collapse } from './collapse'
-import { kpiStatusTone, type KpiStatus } from './kpiStatus'
-import { toneChip, type Tone } from './tones'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
+import { Collapse } from '@/components/molecules/collapse'
+import { kpiStatusTone, type KpiStatus } from '@/components/molecules/kpiStatus'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 
 /**
  * The one summary card of the app: Panel, Finanzas, Producción and the summary rows of

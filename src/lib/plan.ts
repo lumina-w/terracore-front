@@ -1,5 +1,5 @@
-import { ApiError } from './apiError'
-import { readStatusCache } from './statusCache'
+import { ApiError } from '@/lib/apiError'
+import { readStatusCache } from '@/lib/statusCache'
 
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 

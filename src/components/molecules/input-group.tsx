@@ -5,7 +5,10 @@ import { CircleAlert } from 'lucide-react'
 import type { InputProps } from '@/components/ui/input'
 import { FieldRule, type FieldRuleItem } from '@/components/ui/field-rule'
 import { InfoTip, Tooltip } from '@/components/ui/info-tip'
-import { controlledFieldIsFilled, useReportRequiredField } from './form-validity'
+import {
+  controlledFieldIsFilled,
+  useReportRequiredField,
+} from '@/components/molecules/form-validity'
 
 const DEFAULT_ID_DISABLED_TIP =
   'Se calcula automáticamente con el prefijo del tipo o módulo y el siguiente consecutivo disponible (ej. PREFIJO-001).'

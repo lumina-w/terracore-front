@@ -17,8 +17,8 @@ import { addToOutbox } from '@/lib/outbox'
 import { todayInBogota } from '@/lib/dates'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
-import { useOnlineStatus } from './useOnlineStatus'
-import { useWriteFacility } from './useWriteFacility'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { useWriteFacility } from '@/hooks/useWriteFacility'
 
 export type BulkDeleteResult = { deleted_count: number; message: string }
 

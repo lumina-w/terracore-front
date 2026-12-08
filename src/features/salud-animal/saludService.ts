@@ -1,13 +1,18 @@
 import { commaDecimal } from '@/components/shared/importCommon'
 import { db } from '@/lib/db'
-import { VAC_COLUMNS } from './importSpecs'
+import { VAC_COLUMNS } from '@/features/salud-animal/importSpecs'
 import { toQtyString } from '@/lib/quantity'
 import { doseToStock } from '@/lib/doseToStock'
-import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
+import { isNextDoseDueWithin, isNextDoseExpired } from '@/features/salud-animal/doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
-import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
+import type {
+  BackendVaccineRecord,
+  VacunaRecord,
+  AnimalSimple,
+  SupplyDecreased,
+} from '@/features/salud-animal/types'
 import type { Insumo } from '@/features/insumos/types'
-import { TIPO_EVENTO_LABEL } from './types'
+import { TIPO_EVENTO_LABEL } from '@/features/salud-animal/types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import type { Usuario } from '@/features/usuarios/types'

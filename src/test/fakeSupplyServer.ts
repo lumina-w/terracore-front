@@ -1,4 +1,4 @@
-import { jsonResponse } from './fakeDexie'
+import { jsonResponse } from '@/test/fakeDexie'
 
 /**
  * In-memory stand-in for the backend endpoints that touch a supply, following

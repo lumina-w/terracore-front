@@ -1,5 +1,5 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
-import type { CropImportRow } from './cultivosCsv'
+import type { CropImportRow } from '@/features/cultivos/cultivosCsv'
 import {
   CLOSE_REASONS,
   LEGACY_CROP_TYPES,
@@ -13,7 +13,7 @@ import {
   type CropType,
   type LossCause,
   type PartialLoss,
-} from './types'
+} from '@/features/cultivos/types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import {

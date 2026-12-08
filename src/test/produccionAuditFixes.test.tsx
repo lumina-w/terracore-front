@@ -41,7 +41,7 @@ import { ProduccionPage } from '@/features/produccion/produccion-page'
 import { BatchDetailModal, type StockLine } from '@/features/produccion/BatchDetailModal'
 import type { LoteProd } from '@/features/produccion/types'
 import type { BatchMovement } from '@/hooks/useBatchMovements'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 const noop = vi.fn()
 

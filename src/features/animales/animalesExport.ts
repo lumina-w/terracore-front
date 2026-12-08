@@ -1,7 +1,7 @@
 import { commaDecimal } from '@/components/shared/importCommon'
 import { PURPOSE_LABEL } from '@/features/produccion/catalog'
-import { ANIMAL_CSV_COLS } from './importSpecs'
-import { EXIT_REASON_LABEL, type Animal } from './types'
+import { ANIMAL_CSV_COLS } from '@/features/animales/importSpecs'
+import { EXIT_REASON_LABEL, type Animal } from '@/features/animales/types'
 
 function csvEscape(v: unknown) {
   const s = v == null ? '' : String(v)

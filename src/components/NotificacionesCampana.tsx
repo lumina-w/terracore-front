@@ -19,7 +19,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
-import { NotificationDetailModal } from './NotificationDetailModal'
+import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { useToast } from '@/hooks/useToast'
 
 function fmtAgo(iso: string) {

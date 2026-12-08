@@ -17,7 +17,7 @@ vi.mock('dexie-react-hooks', async () => {
     },
   }
 })
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => false }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: null }),
@@ -35,7 +35,7 @@ import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
 import { VacunacionesMensual } from '@/components/SaludAnimal/VacunacionesMensual'
 import { localToday, addDaysISO } from '@/features/salud-animal/doseStatus'
 import type { VacunaRecord } from '@/features/salud-animal/types'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 const TODAY = localToday()

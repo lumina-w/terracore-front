@@ -6,12 +6,12 @@ import { lockedRowProps, LOCKED_ROW_CLASS, type FacilityLock } from '@/lib/facil
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ModalOverlay } from '@/components/molecules/modal-shell'
-import { VacunasImportModal } from './saludImport'
-import { VAC_FIELD_ORDER, type VacFieldKey } from './importSpecs'
+import { VacunasImportModal } from '@/features/salud-animal/saludImport'
+import { VAC_FIELD_ORDER, type VacFieldKey } from '@/features/salud-animal/importSpecs'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { NotesInput } from '@/components/molecules/form-modal'
-import { DOSE_UNITS as UNIDADES } from './types'
+import { DOSE_UNITS as UNIDADES } from '@/features/salud-animal/types'
 import { todayInBogota } from '@/lib/dates'
 import { QTY_DECIMALS, fmtQty, quantityFromClean } from '@/lib/quantity'
 import {
@@ -22,8 +22,8 @@ import {
   localToday,
   nextDoseState,
   type NextDoseState,
-} from './doseStatus'
-import { buildAnimalSummary } from './animalSummary'
+} from '@/features/salud-animal/doseStatus'
+import { buildAnimalSummary } from '@/features/salud-animal/animalSummary'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'

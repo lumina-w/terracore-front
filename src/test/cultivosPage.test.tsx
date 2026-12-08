@@ -1,4 +1,4 @@
-import { buildXlsx } from './xlsxFixture'
+import { buildXlsx } from '@/test/xlsxFixture'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -74,7 +74,7 @@ import { checkExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, triggerDownload } from '@/lib/csv'
 import { CSV_HEADERS, CSV_REQUIRED_HEADERS, parseCropsCsv } from '@/features/cultivos/cultivosCsv'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 function crop(over: Partial<Crop> = {}): Crop {
   return {

@@ -45,22 +45,27 @@ import { useRole } from '@/hooks/useRole'
 import { db } from '@/lib/db'
 import { blocks } from '@/lib/facilityLock'
 import { QTY_DECIMALS } from '@/lib/quantity'
-import { FinancePeriodBar } from './FinancePeriodBar'
-import { CalcExplainer } from './CalcExplainer'
-import { explain } from './calculationGuide'
-import { useFinancePeriod } from './useFinancePeriod'
-import { filterByDateRange } from './summaryPeriod'
+import { FinancePeriodBar } from '@/features/finance/FinancePeriodBar'
+import { CalcExplainer } from '@/features/finance/CalcExplainer'
+import { explain } from '@/features/finance/calculationGuide'
+import { useFinancePeriod } from '@/features/finance/useFinancePeriod'
+import { filterByDateRange } from '@/features/finance/summaryPeriod'
 import { cn } from '@/lib/utils'
-import { FacilityField } from './FacilityField'
-import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import { availableToSell, outstandingFor, paidFor, saleTotal } from './moneyService'
-import type { Sale, SaleDraft } from './moneyTypes'
-import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
+import { FacilityField } from '@/features/finance/FacilityField'
+import { fmtDate, fmtMoney, fmtNumber, todayISO } from '@/features/finance/format'
+import {
+  availableToSell,
+  outstandingFor,
+  paidFor,
+  saleTotal,
+} from '@/features/finance/moneyService'
+import type { Sale, SaleDraft } from '@/features/finance/moneyTypes'
+import { BalanceCell, PaymentsPanel } from '@/features/finance/PaymentsPanel'
+import { Field, ModalShell, RowActions, inputCls, tdCls } from '@/features/finance/ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { useToast } from '@/hooks/useToast'
-import type { TabCreateProps } from './tabs'
-import { SalesCharts } from './SalesCharts'
+import type { TabCreateProps } from '@/features/finance/tabs'
+import { SalesCharts } from '@/features/finance/SalesCharts'
 
 interface BatchOption {
   id: string

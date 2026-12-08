@@ -16,7 +16,7 @@ import {
   type ExitReason,
   type MovementDraft,
 } from '@/hooks/useBatchMovements'
-import type { LoteProd } from './types'
+import type { LoteProd } from '@/features/produccion/types'
 
 type Reason = ExitReason | 'venta'
 

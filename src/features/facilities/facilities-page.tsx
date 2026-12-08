@@ -45,10 +45,10 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { resolvePlanLimit } from '@/lib/plan'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { cn } from '@/lib/utils'
-import { FacilityAccessModal } from './facility-access-modal'
-import { FacilityDetailModal } from './facility-detail-modal'
-import { FacilityEditModal, FacilityFields } from './facility-edit-modal'
-import { FacilityUsers } from './facility-users'
+import { FacilityAccessModal } from '@/features/facilities/facility-access-modal'
+import { FacilityDetailModal } from '@/features/facilities/facility-detail-modal'
+import { FacilityEditModal, FacilityFields } from '@/features/facilities/facility-edit-modal'
+import { FacilityUsers } from '@/features/facilities/facility-users'
 import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import {
@@ -56,11 +56,11 @@ import {
   LocationMoveModal,
   LocationDetailModal,
   LocationEditModal,
-} from './facility-locations'
+} from '@/features/facilities/facility-locations'
 import { useLocations, type Location } from '@/hooks/useLocations'
-import { FacilityLimitError } from './facilitiesService'
-import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
-import type { Facility, FacilityDraft, FacilityType } from './types'
+import { FacilityLimitError } from '@/features/facilities/facilitiesService'
+import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from '@/features/facilities/types'
+import type { Facility, FacilityDraft, FacilityType } from '@/features/facilities/types'
 import { useToast } from '@/hooks/useToast'
 import { useModalHistory } from '@/hooks/useModalHistory'
 

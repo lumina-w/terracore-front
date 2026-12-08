@@ -16,12 +16,12 @@ vi.mock('dexie-react-hooks', async () => {
     },
   }
 })
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db, type SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
 import { SyncRejectionsButton, SyncRejectionsList } from '@/components/shared/SyncRejections'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

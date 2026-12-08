@@ -12,8 +12,8 @@ import React from 'react'
 // cell that is ambiguous or not a number is a row error, not a wrong figure. The rows of
 // a CSV, of an Excel sheet and of an import made offline all come out of the same
 // parser, so each path is checked on what leaves the device.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/components/layout/AppLayout', () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
@@ -75,9 +75,9 @@ import { useRole } from '@/hooks/useRole'
 import { parseQuantityText } from '@/lib/quantity'
 import { parsePesoCSV, parsePrecioAdqCSV } from '@/features/animales/animalesService'
 import { AnimalesPage } from '@/features/animales/animales-page'
-import { buildXlsx, type Cell } from './xlsxFixture'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
-import { openImportExport } from './importExportMenu'
+import { buildXlsx, type Cell } from '@/test/xlsxFixture'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
+import { openImportExport } from '@/test/importExportMenu'
 
 // Parsing a workbook is far slower than a CSV; on a loaded CI runner it outlasts
 // findBy's default one-second wait.

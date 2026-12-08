@@ -10,14 +10,14 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'
 import { PageSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
-import { HerramientasImportModal } from './herramientasImport'
+import { HerramientasImportModal } from '@/features/herramientas/herramientasImport'
 import {
   TOOL_FIELD_ORDER,
   TOOL_EXPORT_HEADERS,
   TOOL_NOTES_MAX,
   DUPLICATE_TOOL_CODE_MSG,
   type ToolFieldKey,
-} from './importSpecs'
+} from '@/features/herramientas/importSpecs'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { facilityFieldState } from '@/lib/facilityField'
 import { FormFacility, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'

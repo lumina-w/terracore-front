@@ -1,5 +1,5 @@
-import { BRANCH_LABEL } from './catalog'
-import type { LoteProd, SupplyItem } from './types'
+import { BRANCH_LABEL } from '@/features/produccion/catalog'
+import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 
 /** The "Rama" of a batch: Pecuaria or Agrícola. */
 export function batchBranch(l: Pick<LoteProd, 'rama' | 'crop'>): string {

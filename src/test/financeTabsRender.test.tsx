@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
 // The header: which facility is picked, and whether there is a picker at all.
@@ -35,7 +35,7 @@ vi.mock('@/components/layout/AppLayout', () => ({
 import { db } from '@/lib/db'
 import { fetchWithAuth } from '@/services/auth'
 import { FinancePage } from '@/features/finance/FinancePage'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 const fake = db as unknown as FakeDb
 const SUMMARY = {
   mes: 'noviembre 2026',

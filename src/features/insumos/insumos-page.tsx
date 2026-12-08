@@ -11,14 +11,14 @@ import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { InsumosImportModal } from './insumosImport'
+import { InsumosImportModal } from '@/features/insumos/insumosImport'
 import {
   INSUMO_CONTENT_UNITS,
   INSUMO_CSV_COLS,
   INSUMO_FIELD_ORDER,
   nextInsumoCode,
   type InsumoFieldKey,
-} from './importSpecs'
+} from '@/features/insumos/importSpecs'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
 import { CreatedAtValue } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'

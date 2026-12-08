@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { fetchWithAuth } from '@/services/auth'
 import { seedLocalDB, isDBSeeded } from '@/lib/seed'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 export type DBStatus = 'idle' | 'loading' | 'seeding' | 'ready' | 'offline-no-data'
 

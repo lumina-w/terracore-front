@@ -9,15 +9,15 @@ import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { useRole } from '@/hooks/useRole'
 import { usePayments } from '@/hooks/useMoneyRecords'
 import { cn } from '@/lib/utils'
-import { fmtDate, fmtMoney, todayISO } from './format'
-import { outstandingFor, paidFor } from './moneyService'
+import { fmtDate, fmtMoney, todayISO } from '@/features/finance/format'
+import { outstandingFor, paidFor } from '@/features/finance/moneyService'
 import {
   PAYMENT_METHOD_LABEL,
   type Payment,
   type PaymentMethod,
   type PaymentTarget,
-} from './moneyTypes'
-import { Field, ModalShell, inputCls } from './ui'
+} from '@/features/finance/moneyTypes'
+import { Field, ModalShell, inputCls } from '@/features/finance/ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { useToast } from '@/hooks/useToast'
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm'

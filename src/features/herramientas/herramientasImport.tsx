@@ -20,8 +20,8 @@ import {
   TOOL_NOTES_MAX,
   toolOwnSpecs,
   toolSharedColumns,
-} from './importSpecs'
-import type { Condicion, Herramienta } from './types'
+} from '@/features/herramientas/importSpecs'
+import type { Condicion, Herramienta } from '@/features/herramientas/types'
 
 export const TOOL_CONDICIONES: readonly Condicion[] = [
   'Bueno',

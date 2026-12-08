@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 // The live query is Dexie's own; the sum it runs is `healthCostOf`.
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => 75000.5 }))
 

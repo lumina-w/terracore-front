@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useActiveFacility } from '@/context/facility-context'
-import { NO_FACILITY, facilityOptions } from './facilityOptions'
-import { Field } from './ui'
+import { NO_FACILITY, facilityOptions } from '@/features/finance/facilityOptions'
+import { Field } from '@/features/finance/ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 
 /**

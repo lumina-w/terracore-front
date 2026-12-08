@@ -1,5 +1,5 @@
-import { hasLevel } from './tabs'
-import type { FinancePlanLevel, FinanceSummary } from './types'
+import { hasLevel } from '@/features/finance/tabs'
+import type { FinancePlanLevel, FinanceSummary } from '@/features/finance/types'
 
 /** A text that is the same on every plan, or one that changes with it. */
 type PerPlan = string | Partial<Record<FinancePlanLevel, string>>

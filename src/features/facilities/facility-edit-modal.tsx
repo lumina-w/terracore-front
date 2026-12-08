@@ -12,10 +12,10 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { useFacilityAccessDraft } from '@/hooks/useFacilityAccessDraft'
 import { useLocationsDraft } from '@/hooks/useLocationsDraft'
-import { FacilityAccessPanel } from './facility-access-modal'
-import { LocationsDraftEditor } from './facility-locations'
-import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
-import type { Facility, FacilityDraft, FacilityType } from './types'
+import { FacilityAccessPanel } from '@/features/facilities/facility-access-modal'
+import { LocationsDraftEditor } from '@/features/facilities/facility-locations'
+import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from '@/features/facilities/types'
+import type { Facility, FacilityDraft, FacilityType } from '@/features/facilities/types'
 
 const TYPE_ICON: Record<FacilityType, string> = {
   farm: 'tractor',

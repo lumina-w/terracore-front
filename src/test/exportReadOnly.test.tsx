@@ -54,7 +54,7 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { checkExportApproval } from '@/services/exportRequest'
 import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 const noop = vi.fn()
 

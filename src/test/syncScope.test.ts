@@ -4,13 +4,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 // not in any later incremental pull: it just stops coming. A pull that asks
 // for everything and reads every page is what says it, and that pull drops
 // what the user can no longer see, unless this device still has a change of it.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({ getStoredToken: () => null }))
 
 import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { pullFromServer, requestFullPull, syncAll } from '@/lib/sync'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

@@ -20,7 +20,7 @@ import {
   type EffectLine,
 } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 export type CreateVacunaResult = Awaited<ReturnType<typeof offlineMutation>> & {
   /**

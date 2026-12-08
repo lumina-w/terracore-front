@@ -3,9 +3,9 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney } from './format'
-import type { Payment } from './moneyTypes'
-import type { Purchase, Supplier } from './types'
+import { fmtMoney } from '@/features/finance/format'
+import type { Payment } from '@/features/finance/moneyTypes'
+import type { Purchase, Supplier } from '@/features/finance/types'
 
 const SUPPLIER_SERIES = [
   { key: 'comprado', label: 'Comprado', color: chartColor(1) },

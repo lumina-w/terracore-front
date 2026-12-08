@@ -25,7 +25,7 @@ import {
   type CropClosure,
   type LossCause,
   type PartialLoss,
-} from './types'
+} from '@/features/cultivos/types'
 
 const NOTE_MAX = 500
 

@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn() }))
 
 import { fetchWithAuth } from '@/services/auth'
 import { cropFromRow, cropToPayload, importCrops } from '@/features/cultivos/cultivosService'
 import type { CropDraft } from '@/features/cultivos/types'
 import { db } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const RECORDS: CropDraft[] = [
   {

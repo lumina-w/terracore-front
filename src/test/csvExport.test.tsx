@@ -29,7 +29,7 @@ import { HerramientasPage } from '@/features/herramientas/herramientas-page'
 import { InsumosPage } from '@/features/insumos/insumos-page'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import { AnimalesPage } from '@/features/animales/animales-page'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,

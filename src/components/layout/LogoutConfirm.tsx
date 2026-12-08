@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { CancelButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
-import { logoutWarning } from './useNavSession'
+import { logoutWarning } from '@/components/layout/useNavSession'
 
 /**
  * The sign-out confirmation of both menus (`SidebarNav`, `MobileNav`), so they offer

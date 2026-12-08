@@ -1,6 +1,6 @@
 import { normalizeType } from '@/features/produccion/catalog'
-import { PRODUCTION_BRANCH_FALLBACK, PRODUCTION_TYPE_GLYPH } from './production-icons'
-import { TypeIconChip, type TypeIconSize } from './type-icon-chip'
+import { PRODUCTION_BRANCH_FALLBACK, PRODUCTION_TYPE_GLYPH } from '@/components/ui/production-icons'
+import { TypeIconChip, type TypeIconSize } from '@/components/ui/type-icon-chip'
 
 /** The coloured square next to a production batch's name: the glyph of its production type (or branch). */
 export function ProductionTypeIcon({

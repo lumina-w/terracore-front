@@ -17,9 +17,9 @@ import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { readLiveSupplies } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
-import { useWriteFacility } from './useWriteFacility'
+import { useWriteFacility } from '@/hooks/useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 export function useInsumos() {
   const isOnline = useOnlineStatus()

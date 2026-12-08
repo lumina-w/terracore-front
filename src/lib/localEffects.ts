@@ -1,4 +1,4 @@
-import { db, type LocalEffect, type SyncModelKey } from './db'
+import { db, type LocalEffect, type SyncModelKey } from '@/lib/db'
 import { roundQty } from '@/lib/quantity'
 
 /**

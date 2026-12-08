@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(async () => new Response('[]', { status: 200 })),
   getStoredToken: () => null,
@@ -46,7 +46,7 @@ vi.mock('@/lib/dates', async (importOriginal) => {
 })
 
 import { db } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import {
   mergeWorkEntries,
   validateWorkerEligibility,

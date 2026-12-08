@@ -5,7 +5,7 @@ import {
   isCropClosed,
   type Crop,
 } from '@/features/cultivos/types'
-import type { DonutSlice } from './animalBreakdown'
+import type { DonutSlice } from '@/components/dashboard/animalBreakdown'
 
 /** How the "Cultivos" donut slices the crops. */
 export const CROP_GROUPINGS = [

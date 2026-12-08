@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { facilityFieldState, type FacilityOption } from '@/lib/facilityField'
 import { orderFormFields } from '@/lib/fieldOrder'
-import { type ProdFieldKey } from './produccionCsv'
+import { type ProdFieldKey } from '@/features/produccion/produccionCsv'
 import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { isMissing } from '@/lib/requiredFields'
 import { todayInBogota } from '@/lib/dates'
@@ -39,10 +39,15 @@ import {
   typesOfBranch,
   type Branch,
   type ProductionType,
-} from './catalog'
-import { batchProductionCost } from './batchFields'
-import { DECIMAL_INPUT_HINT, DECIMAL_LIMITS, fmtCOP, parseDecimalInput } from './numbers'
-import { BATCH_STATUS_LABEL, type LoteProd } from './types'
+} from '@/features/produccion/catalog'
+import { batchProductionCost } from '@/features/produccion/batchFields'
+import {
+  DECIMAL_INPUT_HINT,
+  DECIMAL_LIMITS,
+  fmtCOP,
+  parseDecimalInput,
+} from '@/features/produccion/numbers'
+import { BATCH_STATUS_LABEL, type LoteProd } from '@/features/produccion/types'
 
 const UNITS = ['L', 'kg', 'unidades', 'docena', 'saco', 'caja', 'g', 'ml']
 const LEGACY_PREFIX = 'legacy:'

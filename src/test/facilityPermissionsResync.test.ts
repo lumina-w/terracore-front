@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 // Changing the facilities the user of this device may see asks the next sync
 // for a full pull: the incremental one neither brings the rows of a facility
 // gained nor drops the ones of a facility lost.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/lib/sync', () => ({ requestFullPull: vi.fn() }))
 vi.mock('@/features/facilities/facilitiesService', () => ({
   getFacilityPermissions: vi.fn(),

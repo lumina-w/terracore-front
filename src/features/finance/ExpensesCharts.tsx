@@ -3,15 +3,15 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
-import { EXPENSE_CATEGORY_LABEL, type Expense, type Payment } from './moneyTypes'
+import { fmtMoney, todayISO, fmtMoneyCompact } from '@/features/finance/format'
+import { EXPENSE_CATEGORY_LABEL, type Expense, type Payment } from '@/features/finance/moneyTypes'
 import {
   filterByDateRange,
   inPeriodPhrase,
   monthsInRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
+} from '@/features/finance/summaryPeriod'
 
 const EXPENSE_SERIES = [
   { key: 'gastos', label: 'Gastos registrados', color: chartColor(1) },

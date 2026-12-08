@@ -6,8 +6,8 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigate,
 }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(async () => new Response('[]', { status: 200 })),
   getStoredToken: () => null,
@@ -29,7 +29,7 @@ vi.mock('@/features/finance/format', async (importOriginal) => ({
 }))
 
 import { db } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import { BatchExitModal } from '@/features/produccion/BatchStockModals'
 import { SalesTab } from '@/features/finance/SalesTab'
 import type { LoteProd } from '@/features/produccion/types'

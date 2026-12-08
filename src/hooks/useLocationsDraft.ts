@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useLocations } from './useLocations'
+import { useLocations } from '@/hooks/useLocations'
 
 const sameName = (a: string, b: string) =>
   a.trim().localeCompare(b.trim(), 'es', { sensitivity: 'base' }) === 0
