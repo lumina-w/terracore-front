@@ -10,8 +10,8 @@ import { Popover } from '@/components/ui/popover'
 import { SearchField } from '@/components/molecules/search-field'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
-import { DatePickerInput } from './form-fields'
-import { emptyFilterValue, hasFilterValue } from './filterKinds'
+import { DatePickerInput } from '@/components/shared/form-fields'
+import { emptyFilterValue, hasFilterValue } from '@/components/shared/filterKinds'
 
 export interface RangeFilter {
   min: string

@@ -1,4 +1,4 @@
-import type { BackendUser, Usuario, UpdateMePayload } from './types'
+import type { BackendUser, Usuario, UpdateMePayload } from '@/features/usuarios/types'
 import { toDocumentType } from '@/lib/document'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'

@@ -5,7 +5,7 @@ import type { LoteProd, BackendBatch, SupplyDiscount } from '@/features/producci
 import { fromBackend, toBackend } from '@/features/produccion/produccionService'
 import { fromBackend as supplyFromBackend } from '@/features/insumos/insumosService'
 import type { BackendSupply, Insumo } from '@/features/insumos/types'
-import { useCropOptions } from './useCultivos'
+import { useCropOptions } from '@/hooks/useCultivos'
 import { fetchWithAuth } from '@/services/auth'
 import { db, type SyncModelKey } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
@@ -26,9 +26,9 @@ import {
   type EffectLine,
 } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
-import { useWriteFacility } from './useWriteFacility'
+import { useWriteFacility } from '@/hooks/useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { todayInBogota } from '@/lib/dates'
 
 export type CreateLoteResult = {

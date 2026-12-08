@@ -8,7 +8,7 @@ import { ListSkeleton } from '@/components/ui/skeleton'
 import { relativeTime } from '@/lib/dates'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import type { AppNotification } from '@/hooks/useNotifications'
-import { wasSeen, type ActivityEntry } from './activitySeen'
+import { wasSeen, type ActivityEntry } from '@/components/dashboard/activitySeen'
 import { useActivityRefresh } from '@/hooks/useActivityRefresh'
 import { usePendingActivity } from '@/hooks/usePendingActivity'
 import {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import {
@@ -15,7 +15,7 @@ import {
   lockedRowProps,
 } from '@/lib/facilityLock'
 import { useLockedModalSetter } from '@/hooks/useFacilityLock'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

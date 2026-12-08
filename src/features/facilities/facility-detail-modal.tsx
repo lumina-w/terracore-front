@@ -6,10 +6,10 @@ import type { Location } from '@/hooks/useLocations'
 import { useLocations } from '@/hooks/useLocations'
 import type { Usuario } from '@/features/usuarios/types'
 import { cn } from '@/lib/utils'
-import { FacilityLocationCards } from './facility-locations'
-import { FacilityUsers } from './facility-users'
-import { FACILITY_TYPE_LABEL } from './types'
-import type { Facility, FacilityType } from './types'
+import { FacilityLocationCards } from '@/features/facilities/facility-locations'
+import { FacilityUsers } from '@/features/facilities/facility-users'
+import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
+import type { Facility, FacilityType } from '@/features/facilities/types'
 
 const TYPE_ICON: Record<FacilityType, string> = {
   farm: 'tractor',

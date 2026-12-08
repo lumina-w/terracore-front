@@ -8,8 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { RowActions as BaseRowActions } from '@/components/shared/DataTable'
-import { CalcExplainer } from './CalcExplainer'
-import type { Explanation } from './calculationGuide'
+import { CalcExplainer } from '@/features/finance/CalcExplainer'
+import type { Explanation } from '@/features/finance/calculationGuide'
 
 export const thCls =
   'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'

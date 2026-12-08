@@ -7,8 +7,16 @@ import { IconButton } from '@/components/ui/icon-button'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
-import { VacCalCard } from './VacCalCard'
-import { todayISO, CAL_DAYS_ES, fmtDate, fmtShort, isoDateStr, addDays, calBadge } from './utils'
+import { VacCalCard } from '@/components/SaludAnimal/VacCalCard'
+import {
+  todayISO,
+  CAL_DAYS_ES,
+  fmtDate,
+  fmtShort,
+  isoDateStr,
+  addDays,
+  calBadge,
+} from '@/components/SaludAnimal/utils'
 
 interface VacunacionesSemanalProps {
   weekStart: Date

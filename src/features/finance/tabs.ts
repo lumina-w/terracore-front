@@ -1,4 +1,4 @@
-import type { FinancePlanLevel } from './types'
+import type { FinancePlanLevel } from '@/features/finance/types'
 
 export type FinanceTabKey =
   | 'resumen'

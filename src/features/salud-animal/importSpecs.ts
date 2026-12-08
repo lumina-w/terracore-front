@@ -10,7 +10,7 @@ import {
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
 import { deriveCsvOrder } from '@/lib/fieldOrder'
-import { DOSE_UNITS } from './types'
+import { DOSE_UNITS } from '@/features/salud-animal/types'
 
 /**
  * Canonical order of Salud animal (Historial) fields: shared by the table,

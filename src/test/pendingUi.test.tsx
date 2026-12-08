@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/services/auth', () => ({ fetchWithAuth, getStoredToken: () => null }))
 vi.mock('@/context/facility-context', () => ({
@@ -20,7 +20,7 @@ import { useDataSynced } from '@/hooks/useDataSynced'
 import { announceDataSynced } from '@/lib/pendingActions'
 import { resetWarmCache, warmApiCache } from '@/lib/warmCache'
 import type { SyncRejection } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

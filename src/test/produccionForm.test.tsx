@@ -46,7 +46,7 @@ import type { LoteProd } from '@/features/produccion/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Usuario } from '@/features/usuarios/types'
 import type { Facility } from '@/features/facilities/types'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,

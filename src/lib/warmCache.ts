@@ -12,7 +12,7 @@
  * The payment history is the administrator's (`ADMIN_ONLY`): it is only asked
  * for when the caller says the user is one, so the other roles never request it.
  */
-import { db } from './db'
+import { db } from '@/lib/db'
 
 type Fetcher = (url: string, options?: RequestInit) => Promise<Response>
 type PagesFetcher = <T>(url: string) => Promise<T[]>

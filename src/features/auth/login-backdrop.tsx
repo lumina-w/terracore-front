@@ -1,4 +1,4 @@
-import './login-backdrop.css'
+import '@/features/auth/login-backdrop.css'
 
 /** TerraCore green behind the auth form, with orange glows drifting slowly. */
 export function LoginBackdrop() {

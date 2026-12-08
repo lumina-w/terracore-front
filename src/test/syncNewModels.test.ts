@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({ getStoredToken: () => localStorage.getItem('tc_access') }))
 
 import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { writeStatusCache } from '@/lib/statusCache'
 import { SYNC_MODELS, pullFromServer, pushToServer, syncAll } from '@/lib/sync'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

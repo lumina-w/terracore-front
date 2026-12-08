@@ -10,7 +10,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 /** `limits.facilities` of /billing/status/ counts the rows: ask for it again. */
 function refreshLimits() {

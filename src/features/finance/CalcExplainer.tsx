@@ -3,7 +3,7 @@ import { InfoCard, InfoCardSection } from '@/components/molecules/info-card'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
-import type { Explanation } from './calculationGuide'
+import type { Explanation } from '@/features/finance/calculationGuide'
 
 /**
  * "¿Cómo se calcula?" dropdown that lives inside a card. The button toggles an

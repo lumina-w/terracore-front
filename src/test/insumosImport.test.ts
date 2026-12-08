@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { insumoCsvTemplate, parseInsumosCsv } from '@/features/insumos/insumosImport'
 import { INSUMO_CSV_COLS, insumoImportSpecs } from '@/features/insumos/importSpecs'

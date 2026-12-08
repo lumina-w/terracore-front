@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { wasSeen } from './activitySeen'
+import { wasSeen } from '@/components/dashboard/activitySeen'
 
 const base = {
   id: 'n1',

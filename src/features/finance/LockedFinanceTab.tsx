@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { LockedFeature } from '@/components/shared/LockedFeature'
 import { db } from '@/lib/db'
-import type { LockedTabKey } from './tabs'
+import type { LockedTabKey } from '@/features/finance/tabs'
 
 /** What each Profesional tab does, said to a plan that does not have it. */
 const COPY: Record<LockedTabKey, { title: string; description: string }> = {

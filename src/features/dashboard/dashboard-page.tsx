@@ -8,8 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import type { KpiStatus } from '@/components/molecules/kpiStatus'
-import { kpiSub } from './kpiSub'
-import { fmtVariation, resultVariation } from './financeKpi'
+import { kpiSub } from '@/features/dashboard/kpiSub'
+import { fmtVariation, resultVariation } from '@/features/dashboard/financeKpi'
 import {
   ANIMAL_TYPES,
   ANIMAL_TYPE_LABEL,
@@ -20,14 +20,14 @@ import {
 } from '@/components/molecules/type-items'
 import { EXPENSE_CATEGORIES } from '@/components/dashboard/financeCategories'
 import { cropTypeLabel } from '@/components/dashboard/cropBreakdown'
-import { formatDateES } from './formatDateES'
-import { lowStockRows, type LowStockSupply } from './lowStockRows'
+import { formatDateES } from '@/features/dashboard/formatDateES'
+import { lowStockRows, type LowStockSupply } from '@/features/dashboard/lowStockRows'
 import {
   productionKpiBreakdown,
   productionKpiFigure,
   productionKpiProducts,
   productionMonthTotal,
-} from './productionUnitsKpi'
+} from '@/features/dashboard/productionUnitsKpi'
 import { ListRow } from '@/components/molecules/list-row'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SectionCard } from '@/components/molecules/section-card'

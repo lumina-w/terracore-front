@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui/input'
-import { FormField } from './form-modal'
+import { FormField } from '@/components/molecules/form-modal'
 
 function formatCreatedAt(value?: string): string {
   const date = value ? new Date(value) : new Date()

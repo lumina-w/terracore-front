@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { strToU8 } from 'fflate'
-import { buildXlsx, type Cell } from './xlsxFixture'
+import { buildXlsx, type Cell } from '@/test/xlsxFixture'
 import {
   MAX_XLSX_BYTES,
   MAX_XLSX_ROWS,

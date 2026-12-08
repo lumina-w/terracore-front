@@ -10,8 +10,8 @@ import {
 } from '@/components/shared/importCommon'
 import { deriveCsvOrder } from '@/lib/fieldOrder'
 import { AVIAN_SPECIES, PURPOSES_BY_TYPE, PURPOSE_LABEL } from '@/features/produccion/catalog'
-import { ANIMAL_NOTES_MAX, ANIMAL_PRICE_ZERO_HINT } from './animalesCsv'
-import { ANIMAL_SEXOS, EXIT_REASON_LABEL } from './types'
+import { ANIMAL_NOTES_MAX, ANIMAL_PRICE_ZERO_HINT } from '@/features/animales/animalesCsv'
+import { ANIMAL_SEXOS, EXIT_REASON_LABEL } from '@/features/animales/types'
 
 const ID_PREFIXES: [string, string][] = [
   ['BOV', 'Bovino'],

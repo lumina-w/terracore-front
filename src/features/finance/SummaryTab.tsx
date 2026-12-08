@@ -17,23 +17,23 @@ import { capitalize } from '@/lib/chartColors'
 import { cn } from '@/lib/utils'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFinanceSummary } from '@/hooks/useFinance'
-import { CalcExplainer } from './CalcExplainer'
-import { explain } from './calculationGuide'
-import { FigureDetailModal, type OpenTarget } from './FigureDetailModal'
-import { fmtMoney, productLabel, todayISO, fmtMoneyCompact } from './format'
-import type { DetailFigure } from './moneyTypes'
+import { CalcExplainer } from '@/features/finance/CalcExplainer'
+import { explain } from '@/features/finance/calculationGuide'
+import { FigureDetailModal, type OpenTarget } from '@/features/finance/FigureDetailModal'
+import { fmtMoney, productLabel, todayISO, fmtMoneyCompact } from '@/features/finance/format'
+import type { DetailFigure } from '@/features/finance/moneyTypes'
 import {
   PERIODS,
   inPeriodPhrase,
   periodRange,
   periodTitleSuffix,
   type PeriodKey,
-} from './summaryPeriod'
-import { FinancePeriodBar } from './FinancePeriodBar'
-import { useFinancePeriod } from './useFinancePeriod'
-import { hasLevel } from './tabs'
-import { AmountRow, CardNote, StateMessage } from './ui'
-import type { FinanceSummary } from './types'
+} from '@/features/finance/summaryPeriod'
+import { FinancePeriodBar } from '@/features/finance/FinancePeriodBar'
+import { useFinancePeriod } from '@/features/finance/useFinancePeriod'
+import { hasLevel } from '@/features/finance/tabs'
+import { AmountRow, CardNote, StateMessage } from '@/features/finance/ui'
+import type { FinanceSummary } from '@/features/finance/types'
 
 /** Colours of the two sides of a balance, the same as the Panel's finance card. */
 const IN = { chipClass: 'bg-success-100 text-success-foreground', barClass: 'bg-success' }

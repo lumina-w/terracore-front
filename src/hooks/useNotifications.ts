@@ -1,4 +1,4 @@
-import { useDataSynced } from './useDataSynced'
+import { useDataSynced } from '@/hooks/useDataSynced'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   announceNotificationsRead,
@@ -6,7 +6,7 @@ import {
 } from '@/features/notifications/notificationTypes'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
-import { useActivityRefresh } from './useActivityRefresh'
+import { useActivityRefresh } from '@/hooks/useActivityRefresh'
 
 export type AppNotification = {
   id: string

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { isQueueable, processPendingActions } from '@/lib/pendingActions'
@@ -11,7 +11,7 @@ import {
   meRequiresTerms,
 } from '@/lib/terms'
 import { AuthError, acceptTerms, fetchLive, registerUser, saveTokens } from '@/services/auth'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 // The backend stores when each account accepted the Términos and the Política de
 // privacidad. The signup sends the checkbox, and an account without an acceptance

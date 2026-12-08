@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event'
 // A crop's cycle: closing it (reason, date, cause, note), reopening it, partial
 // losses, how they travel to the server and how they read back from Dexie.
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: null, facilities: [] }),
 }))
@@ -36,7 +36,7 @@ import {
   lostArea,
   type Crop,
 } from '@/features/cultivos/types'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

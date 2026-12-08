@@ -1,4 +1,4 @@
-import type { LoteProd } from './types'
+import type { LoteProd } from '@/features/produccion/types'
 import type { CreateLoteResult } from '@/hooks/useProduccion'
 import { ApiError } from '@/lib/apiError'
 

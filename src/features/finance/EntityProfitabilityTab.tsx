@@ -23,9 +23,9 @@ import {
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { usePagination } from '@/hooks/usePagination'
 import { useAnimalProfitability, useCropProfitability } from '@/hooks/useFinance'
-import { fmtMoney, fmtPct } from './format'
-import { StateMessage } from './ui'
-import type { AnimalProfitabilityRow, CropProfitabilityRow } from './types'
+import { fmtMoney, fmtPct } from '@/features/finance/format'
+import { StateMessage } from '@/features/finance/ui'
+import type { AnimalProfitabilityRow, CropProfitabilityRow } from '@/features/finance/types'
 
 const num = (value: number | string | null) => (value === null ? null : Number(value))
 function money<T>(key: string, label: string, value: (row: T) => number | string): ColumnDef<T> {

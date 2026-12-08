@@ -59,7 +59,7 @@ import {
 } from '@/services/exportRequest'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import type { LoteProd } from '@/features/produccion/types'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 

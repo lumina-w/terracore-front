@@ -1,15 +1,15 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import { toQtyString } from '@/lib/quantity'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
-import { BATCH_STATUSES, type BackendBatch, type LoteProd } from './types'
+import { BATCH_STATUSES, type BackendBatch, type LoteProd } from '@/features/produccion/types'
 import {
   LEGACY_TYPES,
   PRODUCTION_TYPES,
   TYPE_INFO,
   normalizeType,
   type ProductionType,
-} from './catalog'
-import { toDecimalString } from './numbers'
+} from '@/features/produccion/catalog'
+import { toDecimalString } from '@/features/produccion/numbers'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 

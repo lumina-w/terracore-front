@@ -17,9 +17,14 @@ import { cn } from '@/lib/utils'
 import { ProductionTypeIcon } from '@/components/ui/production-type-icon'
 import { fmtQty } from '@/lib/quantity'
 import type { BatchMovement } from '@/hooks/useBatchMovements'
-import { batchBranch, batchProductionCost, stockFlow, unitMargin } from './batchFields'
-import { fmtCOP } from './numbers'
-import { BATCH_STATUS_LABEL, type LoteProd } from './types'
+import {
+  batchBranch,
+  batchProductionCost,
+  stockFlow,
+  unitMargin,
+} from '@/features/produccion/batchFields'
+import { fmtCOP } from '@/features/produccion/numbers'
+import { BATCH_STATUS_LABEL, type LoteProd } from '@/features/produccion/types'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 

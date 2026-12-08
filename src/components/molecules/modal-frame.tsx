@@ -1,9 +1,9 @@
 import React from 'react'
 import { ModalLayer } from '@/components/molecules/modal-layer'
 import { cn } from '@/lib/utils'
-import { toneChip, type Tone } from './tones'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
-import { ModalCloseButton } from './modal-close'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 
 type ModalFrameProps = {
   /** Icon shown in the 36 px chip next to the title. */

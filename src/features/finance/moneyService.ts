@@ -14,7 +14,7 @@ import type {
   WorkLogDraft,
   Worker,
   WorkerDraft,
-} from './moneyTypes'
+} from '@/features/finance/moneyTypes'
 
 function num(v: string | number | null | undefined): number {
   return Number(v ?? 0)

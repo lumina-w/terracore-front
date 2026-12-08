@@ -12,9 +12,13 @@ import {
   animalesTemplateRows,
   parseAnimalesCsv,
   type ImportFacility,
-} from './animalesCsv'
-import { ANIMAL_CSV_COLS, animalOwnSpecs, animalSharedColumns } from './importSpecs'
-import type { Animal } from './types'
+} from '@/features/animales/animalesCsv'
+import {
+  ANIMAL_CSV_COLS,
+  animalOwnSpecs,
+  animalSharedColumns,
+} from '@/features/animales/importSpecs'
+import type { Animal } from '@/features/animales/types'
 
 export function AnimalesImportModal({
   existingIds,

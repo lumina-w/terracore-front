@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 const logout = vi.hoisted(() => vi.fn())
 vi.mock('@/context/auth-context', () => ({ useAuth: () => ({ logout }) }))
 vi.mock('@/services/auth', () => ({
@@ -10,7 +10,7 @@ vi.mock('@/services/auth', () => ({
 
 import { db } from '@/lib/db'
 import { useNavSession } from '@/components/layout/useNavSession'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

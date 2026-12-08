@@ -31,7 +31,7 @@ import {
   consumedSupplies,
   type ConsumptionPeriod,
   type ConsumptionSupply,
-} from './supplyConsumption'
+} from '@/components/dashboard/supplyConsumption'
 
 interface BarEntry {
   label: string

@@ -1,4 +1,4 @@
-import type { Facility, FacilityPermission } from './types'
+import type { Facility, FacilityPermission } from '@/features/facilities/types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { ApiError, toApiError } from '@/lib/apiError'
 import { readStatusCache } from '@/lib/statusCache'

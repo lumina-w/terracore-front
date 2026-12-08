@@ -6,8 +6,8 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtMoneyShort, fmtPeriod, fmtMoneyCompact } from './format'
-import type { Statement } from './types'
+import { fmtMoney, fmtMoneyShort, fmtPeriod, fmtMoneyCompact } from '@/features/finance/format'
+import type { Statement } from '@/features/finance/types'
 
 const RESULT_SERIES = [
   { key: 'ingresos', label: 'Ingresos', color: chartColor(0) },

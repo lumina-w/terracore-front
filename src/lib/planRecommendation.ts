@@ -1,4 +1,4 @@
-import { FACILITY_LIMIT } from './plan'
+import { FACILITY_LIMIT } from '@/lib/plan'
 
 // The ceilings each plan sells, mirrored from the landing. Profesional was read
 // here as 15 users and 3 sites, neither of which is on sale any more.

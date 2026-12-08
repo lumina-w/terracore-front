@@ -4,7 +4,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
-import type { WorkLog, Worker } from './moneyTypes'
+import type { WorkLog, Worker } from '@/features/finance/moneyTypes'
 
 export type ModuleWorkSource = 'produccion' | 'salud' | 'personal'
 

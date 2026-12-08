@@ -6,9 +6,14 @@ import { Tooltip } from '@/components/ui/info-tip'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
-import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
-import { useNavSession } from './useNavSession'
-import { LogoutConfirm } from './LogoutConfirm'
+import {
+  decodeRole,
+  getRoleFromToken,
+  getRoleLabel,
+  getVisibleNavGroups,
+} from '@/components/layout/navigation'
+import { useNavSession } from '@/components/layout/useNavSession'
+import { LogoutConfirm } from '@/components/layout/LogoutConfirm'
 
 /**
  * The menu from the desktop breakpoint (`lg`) up: the same items and actions as

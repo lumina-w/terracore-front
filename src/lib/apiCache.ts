@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { db } from './db'
+import { db } from '@/lib/db'
 
 /**
  * Read cache of the REST API, the offline support of the screens that are not

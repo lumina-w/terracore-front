@@ -6,7 +6,7 @@ import {
   queueImportedRows,
 } from '@/lib/offlineImport'
 import { offlineMutation } from '@/lib/offlineMutation'
-import type { BackendAnimal, Animal, ExitReason } from './types'
+import type { BackendAnimal, Animal, ExitReason } from '@/features/animales/types'
 import { parseDecimalInput } from '@/features/produccion/numbers'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'

@@ -17,7 +17,7 @@ vi.mock('@/services/auth', () => ({
   fetchAllPages: vi.fn(),
   getStoredToken: () => null,
 }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
@@ -25,8 +25,8 @@ import { pullFromServer, pushToServer, syncAll } from '@/lib/sync'
 import { useInsumos } from '@/hooks/useInsumos'
 import { fromBackend } from '@/features/insumos/insumosService'
 import type { BackendSupply } from '@/features/insumos/types'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
-import { FakeSupplyServer } from './fakeSupplyServer'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
+import { FakeSupplyServer } from '@/test/fakeSupplyServer'
 
 const fake = db as unknown as FakeDb
 

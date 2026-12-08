@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { fetchWithAuth } from '@/services/auth'
 import { pullFromServer } from '@/lib/sync'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 const BASE = '/api/v1/facilities/locations'
 const json = { 'Content-Type': 'application/json' }

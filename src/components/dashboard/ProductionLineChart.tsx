@@ -20,7 +20,7 @@ import { Chip } from '@/components/ui/chip'
 import { ChartChipGroup, ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { todayInBogota } from '@/lib/dates'
 import { fmtQty } from '@/lib/quantity'
-import { MONTHS_ES_FULL } from './productionUnits'
+import { MONTHS_ES_FULL } from '@/components/dashboard/productionUnits'
 import {
   PRODUCTION_PERIODS,
   buildProductionSeries,
@@ -28,7 +28,7 @@ import {
   type ProductionPeriod,
   type ProductionSerie,
   type SeriesBatch,
-} from './productionSeries'
+} from '@/components/dashboard/productionSeries'
 import {
   ALL_ORIGINS,
   batchesFromOrigin,
@@ -36,7 +36,7 @@ import {
   type OriginAnimal,
   type OriginBatch,
   type OriginCrop,
-} from './productionOriginFilter'
+} from '@/components/dashboard/productionOriginFilter'
 
 export type ChartBatch = SeriesBatch & Partial<OriginBatch>
 

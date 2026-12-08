@@ -7,7 +7,7 @@ import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
 import type { Insumo } from '@/features/insumos/types'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { toQtyString } from '@/lib/quantity'
-import { localToday } from './doseStatus'
+import { localToday } from '@/features/salud-animal/doseStatus'
 import {
   VAC_COLUMNS,
   VAC_NOTES_MAX,
@@ -16,9 +16,9 @@ import {
   VAC_TYPE_OPTIONS,
   vacImportSpecs,
   vacSharedColumns,
-} from './importSpecs'
-import type { VacunaImportRow } from './saludService'
-import { DOSE_UNITS } from './types'
+} from '@/features/salud-animal/importSpecs'
+import type { VacunaImportRow } from '@/features/salud-animal/saludService'
+import { DOSE_UNITS } from '@/features/salud-animal/types'
 
 /** An animal the file may name (or identify by code); its facility picks the right vaccine supply. */
 export interface VacImportAnimal {

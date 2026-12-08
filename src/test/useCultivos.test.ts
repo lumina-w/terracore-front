@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 const facility = vi.hoisted(() => ({ id: null as string | null }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
@@ -20,7 +20,7 @@ import { db } from '@/lib/db'
 import { fetchWithAuth } from '@/services/auth'
 import { useCultivos } from '@/hooks/useCultivos'
 import type { CropDraft } from '@/features/cultivos/types'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

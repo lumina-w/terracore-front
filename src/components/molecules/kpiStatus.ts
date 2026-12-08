@@ -1,4 +1,4 @@
-import type { Tone } from './tones'
+import type { Tone } from '@/components/molecules/tones'
 
 /**
  * How a KPI card reads its state, so every module colours the same situation the same

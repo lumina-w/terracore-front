@@ -11,7 +11,7 @@ vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({ crops: true, animals: false }),
 }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { SummaryTab } from '@/features/finance/SummaryTab'
 import { visibleFinanceTabs } from '@/features/finance/tabs'

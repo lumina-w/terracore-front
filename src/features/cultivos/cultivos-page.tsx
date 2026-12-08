@@ -16,7 +16,7 @@ import {
 import { CreatedAtField } from '@/components/molecules/created-at-field'
 import { facilityFieldState } from '@/lib/facilityField'
 import { orderByFieldKeys, orderFormFields } from '@/lib/fieldOrder'
-import { type CropFieldKey } from './cultivosCsv'
+import { type CropFieldKey } from '@/features/cultivos/cultivosCsv'
 import { isMissing } from '@/lib/requiredFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -95,11 +95,16 @@ import {
   cycleLabel,
   nextCropCode,
   viewCrops,
-} from './cropView'
-import { importCrops } from './cultivosService'
-import { cropsToCsv, lossesToCell, type CropImportRow } from './cultivosCsv'
-import { CultivosImportModal } from './cultivosImport'
-import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from './cycleModals'
+} from '@/features/cultivos/cropView'
+import { importCrops } from '@/features/cultivos/cultivosService'
+import { cropsToCsv, lossesToCell, type CropImportRow } from '@/features/cultivos/cultivosCsv'
+import { CultivosImportModal } from '@/features/cultivos/cultivosImport'
+import {
+  CloseCycleModal,
+  CycleBadge,
+  PartialLossModal,
+  ReopenCycleModal,
+} from '@/features/cultivos/cycleModals'
 import {
   CLOSE_REASONS,
   CLOSE_REASON_LABEL,
@@ -121,7 +126,7 @@ import {
   type CropType,
   type LossCause,
   type PartialLoss,
-} from './types'
+} from '@/features/cultivos/types'
 import { fmtCOP } from '@/features/animales/format'
 import { useToast } from '@/hooks/useToast'
 import { useCsvImport } from '@/hooks/useCsvImport'

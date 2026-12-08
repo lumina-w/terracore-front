@@ -1,6 +1,6 @@
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
-import type { CalBadge } from './utils'
+import type { CalBadge } from '@/components/SaludAnimal/utils'
 
 interface VacCalCardProps {
   animalNombre: string

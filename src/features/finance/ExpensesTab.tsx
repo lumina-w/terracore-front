@@ -38,20 +38,24 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { useExpenses, usePayments, useWorkLogs, useWorkers } from '@/hooks/useMoneyRecords'
 import { useUsuarios } from '@/hooks/useUsuarios'
-import { mergeWorkEntries, useModuleWorkHours, validateWorkerEligibility } from './personnelHours'
+import {
+  mergeWorkEntries,
+  useModuleWorkHours,
+  validateWorkerEligibility,
+} from '@/features/finance/personnelHours'
 import { useSuppliers } from '@/hooks/useFinance'
-import { useExpenseLinks } from './useRecordLinks'
+import { useExpenseLinks } from '@/features/finance/useRecordLinks'
 import { useRole } from '@/hooks/useRole'
 import { blocks } from '@/lib/facilityLock'
 import { cn } from '@/lib/utils'
-import { FacilityField } from './FacilityField'
-import { fmtDate, fmtMoney, todayISO } from './format'
-import { FinancePeriodBar } from './FinancePeriodBar'
-import { CalcExplainer } from './CalcExplainer'
-import { explain } from './calculationGuide'
-import { useFinancePeriod } from './useFinancePeriod'
-import { filterByDateRange } from './summaryPeriod'
-import { outstandingFor } from './moneyService'
+import { FacilityField } from '@/features/finance/FacilityField'
+import { fmtDate, fmtMoney, todayISO } from '@/features/finance/format'
+import { FinancePeriodBar } from '@/features/finance/FinancePeriodBar'
+import { CalcExplainer } from '@/features/finance/CalcExplainer'
+import { explain } from '@/features/finance/calculationGuide'
+import { useFinancePeriod } from '@/features/finance/useFinancePeriod'
+import { filterByDateRange } from '@/features/finance/summaryPeriod'
+import { outstandingFor } from '@/features/finance/moneyService'
 import {
   EXPENSE_CATEGORY_LABEL,
   PERSONNEL_CATEGORIES,
@@ -59,15 +63,15 @@ import {
   type ExpenseCategory,
   type ExpenseDraft,
   type Worker,
-} from './moneyTypes'
-import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
+} from '@/features/finance/moneyTypes'
+import { BalanceCell, PaymentsPanel } from '@/features/finance/PaymentsPanel'
+import { Field, ModalShell, RowActions, inputCls, tdCls } from '@/features/finance/ui'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
 import { useToast } from '@/hooks/useToast'
-import type { TabCreateProps } from './tabs'
-import type { FinancePlanLevel } from './types'
-import { ExpensesCharts } from './ExpensesCharts'
+import type { TabCreateProps } from '@/features/finance/tabs'
+import type { FinancePlanLevel } from '@/features/finance/types'
+import { ExpensesCharts } from '@/features/finance/ExpensesCharts'
 
 function emptyDraft(facilityId: string | null): ExpenseDraft {
   return {

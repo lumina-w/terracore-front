@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
     facilityId: null,
@@ -29,7 +29,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { pullFromServer } from '@/lib/sync'
 import { readLiveSupplies } from '@/lib/localEffects'
 import { useProduccion } from '@/hooks/useProduccion'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import type { LoteProd } from '@/features/produccion/types'
 
 const fake = db as unknown as FakeDb

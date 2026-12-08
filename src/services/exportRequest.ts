@@ -1,4 +1,4 @@
-import { fetchWithAuth, getStoredToken } from './auth'
+import { fetchWithAuth, getStoredToken } from '@/services/auth'
 import { ownerFromToken } from '@/lib/localData'
 import { isTempId, wasQueued } from '@/lib/pendingActions'
 import { readStatusCache } from '@/lib/statusCache'

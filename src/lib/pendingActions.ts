@@ -1,7 +1,7 @@
-import { db, type PendingAction } from './db'
-import { OfflineError, OFFLINE_WRITE_MESSAGE } from './apiCache'
-import { apiErrorMessage } from './apiError'
-import { ACCEPT_TERMS_DEDUPE } from './terms'
+import { db, type PendingAction } from '@/lib/db'
+import { OfflineError, OFFLINE_WRITE_MESSAGE } from '@/lib/apiCache'
+import { apiErrorMessage } from '@/lib/apiError'
+import { ACCEPT_TERMS_DEDUPE } from '@/lib/terms'
 
 /**
  * Queue of deferred REST actions: the offline support of every write that is
@@ -229,7 +229,7 @@ const nowIso = () => new Date().toISOString()
 async function patchStatus(changes: Json): Promise<Json | null> {
   const merged = await cacheMerge('/api/v1/billing/status/', changes)
   try {
-    const { readStatusCache, writeStatusCache } = await import('./statusCache')
+    const { readStatusCache, writeStatusCache } = await import('@/lib/statusCache')
     const current = readStatusCache<Json>()
     if (current) writeStatusCache({ ...current, ...changes })
   } catch {

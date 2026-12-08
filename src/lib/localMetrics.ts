@@ -1,9 +1,9 @@
-import { db } from './db'
+import { db } from '@/lib/db'
 import { isNextDoseDueWithin, isNextDoseExpired } from '@/features/salud-animal/doseStatus'
 import { roundQty } from '@/lib/quantity'
-import { provisionalDeltas, withProvisionalStock } from './localEffects'
-import { todayInBogota } from './dates'
-import { readMovementLedger, type LedgerEntry } from './localMovements'
+import { provisionalDeltas, withProvisionalStock } from '@/lib/localEffects'
+import { todayInBogota } from '@/lib/dates'
+import { readMovementLedger, type LedgerEntry } from '@/lib/localMovements'
 import type {
   AnimalProfitabilityResponse,
   AnimalProfitabilityRow,

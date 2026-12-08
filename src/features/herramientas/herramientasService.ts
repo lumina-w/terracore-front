@@ -1,6 +1,6 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
-import type { BackendTool, Herramienta } from './types'
+import type { BackendTool, Herramienta } from '@/features/herramientas/types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'

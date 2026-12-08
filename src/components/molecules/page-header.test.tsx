@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { PageHeader } from './page-header'
+import { PageHeader } from '@/components/molecules/page-header'
 
 describe('PageHeader', () => {
   it('caps the subtitle at a reading width by default', () => {

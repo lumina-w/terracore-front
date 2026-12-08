@@ -1,4 +1,4 @@
-import { db } from './db'
+import { db } from '@/lib/db'
 
 /**
  * Acceptance of the Términos and the Política de privacidad.

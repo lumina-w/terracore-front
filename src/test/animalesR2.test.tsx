@@ -160,7 +160,7 @@ import { useRole } from '@/hooks/useRole'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { AnimalesPage } from '@/features/animales/animales-page'
 import type { Animal } from '@/features/animales/types'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 

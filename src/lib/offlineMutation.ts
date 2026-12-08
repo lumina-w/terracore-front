@@ -1,8 +1,8 @@
-import { addToOutbox } from './outbox'
-import { db, type SyncModelKey } from './db'
-import { throwApiError } from './apiError'
-import { applyServerAnswer } from './sync'
-import { settleSentEffects } from './localEffects'
+import { addToOutbox } from '@/lib/outbox'
+import { db, type SyncModelKey } from '@/lib/db'
+import { throwApiError } from '@/lib/apiError'
+import { applyServerAnswer } from '@/lib/sync'
+import { settleSentEffects } from '@/lib/localEffects'
 
 type Model = SyncModelKey
 

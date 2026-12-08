@@ -1,4 +1,4 @@
-import { todayInBogota } from './dates'
+import { todayInBogota } from '@/lib/dates'
 
 /** Periods of Histórico: its monthly list (`month`), three presets and a custom range. */
 export type HistoryPeriod = 'month' | '7d' | '90d' | '180d' | 'custom'

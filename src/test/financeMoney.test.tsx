@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => false }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: 'f-1', facilities: [] }),
@@ -24,7 +24,7 @@ import { localFigureDetail } from '@/features/finance/figureDetail'
 import { periodRange } from '@/features/finance/summaryPeriod'
 import { usePayments, useSales } from '@/hooks/useMoneyRecords'
 import type { LocalSnapshot } from '@/lib/localMetrics'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

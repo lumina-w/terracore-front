@@ -1,7 +1,7 @@
 import React from 'react'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
-import { toneChip } from './tones'
+import { toneChip } from '@/components/molecules/tones'
 
 type EmptyStateProps = {
   /** Lucide icon name of the module ("rabbit", "sprout"...). */

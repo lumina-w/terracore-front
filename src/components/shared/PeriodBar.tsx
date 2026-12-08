@@ -1,8 +1,8 @@
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { Icon } from '@/components/ui/icon'
 import { todayInBogota } from '@/lib/dates'
-import { DatePickerInput } from './form-fields'
-import { PRODUCTION_PERIODS, type PeriodOption } from './periods'
+import { DatePickerInput } from '@/components/shared/form-fields'
+import { PRODUCTION_PERIODS, type PeriodOption } from '@/components/shared/periods'
 
 /**
  * The period control of Producción and Histórico: a segmented control and, when

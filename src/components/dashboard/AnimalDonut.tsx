@@ -13,7 +13,7 @@ import {
   type AnimalGrouping,
   type DonutAnimal,
   type DonutGrouping,
-} from './animalBreakdown'
+} from '@/components/dashboard/animalBreakdown'
 
 const ALL_TYPES = 'Especie'
 const typeLabel = (t: string) => (t === 'avicola' ? 'Avícola' : capitalize(t))

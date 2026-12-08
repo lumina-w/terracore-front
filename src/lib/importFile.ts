@@ -1,5 +1,5 @@
-import { csvEscape } from './csv'
-import { detectBinaryFileKind, unsupportedFileTypeError } from './fileValidation'
+import { csvEscape } from '@/lib/csv'
+import { detectBinaryFileKind, unsupportedFileTypeError } from '@/lib/fileValidation'
 
 /**
  * Reads the file picked in an import modal and hands back CSV text, whatever the

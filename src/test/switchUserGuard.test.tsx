@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('@react-oauth/google', () => ({ useGoogleLogin: () => () => undefined }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 const login = vi.fn()
 vi.mock('@/context/auth-context', () => ({
   useAuth: () => ({
@@ -21,7 +21,7 @@ import { db } from '@/lib/db'
 import { LoginPage } from '@/features/auth/login-page'
 import { foreignPendingCount } from '@/lib/localData'
 import { addToOutbox } from '@/lib/outbox'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

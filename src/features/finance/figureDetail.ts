@@ -7,7 +7,7 @@ import {
   type DetailFigure,
   type DetailResponse,
   type DetailRow,
-} from './moneyTypes'
+} from '@/features/finance/moneyTypes'
 
 type Row = Record<string, unknown>
 

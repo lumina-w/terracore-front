@@ -11,12 +11,12 @@ vi.mock('@/context/facility-context', () => ({
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => false }))
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { useInsumos } from '@/hooks/useInsumos'
 import type { Insumo } from '@/features/insumos/types'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

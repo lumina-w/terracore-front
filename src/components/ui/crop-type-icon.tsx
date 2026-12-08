@@ -1,5 +1,5 @@
-import { CROP_TYPE_GLYPH } from './crop-icons'
-import { TypeIconChip, type TypeIconSize } from './type-icon-chip'
+import { CROP_TYPE_GLYPH } from '@/components/ui/crop-icons'
+import { TypeIconChip, type TypeIconSize } from '@/components/ui/type-icon-chip'
 
 /**
  * The chip next to a crop's name: the icon of its category on that category's

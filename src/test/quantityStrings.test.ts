@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // Quantities now serialize with 3 decimals ('1.250'): every mapper and parser
 // reads them as numbers, with no drift and no trailing zeros on screen.
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { fetchAllPages } from '@/services/auth'
 import { db } from '@/lib/db'
@@ -19,7 +19,7 @@ import {
 import { purchaseFromBackend, lossFromBackend } from '@/features/finance/financeService'
 import { fmtQty, quantityFromClean } from '@/lib/quantity'
 import { readMovementLedger } from '@/lib/localMovements'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import type { BackendSupply } from '@/features/insumos/types'
 import type { BackendBatch } from '@/features/produccion/types'
 

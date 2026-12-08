@@ -7,8 +7,14 @@ import { IconButton } from '@/components/ui/icon-button'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
-import { VacCalCard } from './VacCalCard'
-import { todayISO, CAL_DAYS_ES, MONTH_NAMES_ES, fmtDate, calBadge } from './utils'
+import { VacCalCard } from '@/components/SaludAnimal/VacCalCard'
+import {
+  todayISO,
+  CAL_DAYS_ES,
+  MONTH_NAMES_ES,
+  fmtDate,
+  calBadge,
+} from '@/components/SaludAnimal/utils'
 
 interface VacunacionesMensualProps {
   monthView: { year: number; month: number }

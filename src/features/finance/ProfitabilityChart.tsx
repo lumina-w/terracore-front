@@ -3,7 +3,7 @@ import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtMoneyShort } from './format'
+import { fmtMoney, fmtMoneyShort } from '@/features/finance/format'
 
 type ProfitabilityMetric = 'revenue' | 'costs' | 'profit'
 
