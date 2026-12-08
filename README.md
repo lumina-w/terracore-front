@@ -201,7 +201,7 @@ Automatic on every push to `stg` (staging) and `main` (production), to the Hosti
 3. The four `VITE_` vars from the table above are GitHub Actions secrets passed as Docker build-args
 4. SPA fallback and cache rules live in `nginx.conf`; the CSP and other security headers in the VPS proxy config (`terracore-back/backend/nginx/nginx.prod.conf`)
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshooting.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshooting. Technical roadmap for this repository: [docs/roadmap-2026-12-03.md](docs/roadmap-2026-12-03.md). Product-wide internal documentation lives in `lumina-w/luminaw-os` (`docs/products/terracore/`).
 
 ## SEO & A11y
 
