@@ -84,7 +84,9 @@ describe('ProfileModal password tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
     await screen.findByRole('button', { name: 'Guardar cambios' })
 
-    expect(screen.queryByText('Contraseña actual')).not.toBeInTheDocument()
+    // The form starts with the current-password field and drops it once the
+    // profile answer arrives, so wait for that instead of racing it.
+    await waitFor(() => expect(screen.queryByText('Contraseña actual')).not.toBeInTheDocument())
     const inputs = screen.getAllByPlaceholderText('••••••••')
     expect(inputs).toHaveLength(2)
     fireEvent.change(inputs[0], { target: { value: 'Nueva-Clave-2026' } })
