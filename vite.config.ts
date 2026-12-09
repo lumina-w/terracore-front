@@ -30,7 +30,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       devOptions: { enabled: true },
-      includeAssets: ['favicon.ico', 'logo.png', 'apple-touch-icon.png'],
+      includeAssets: ['logo.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'logo.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'TerraCore',
         short_name: 'TerraCore',
