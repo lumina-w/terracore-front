@@ -9,6 +9,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 - [Pending](#pending)
 - [Later](#later)
 - [AI assistant (pending)](#ai-assistant-pending)
+- [Brand icons](#brand-icons)
 - [Engineering standards adoption (audit 2026-12-07)](#engineering-standards-adoption-audit-2026-12-07)
   - [Repo settings and metadata](#repo-settings-and-metadata)
   - [1. Agent and git flow text](#1-agent-and-git-flow-text)
@@ -56,6 +57,10 @@ Chat UI of the app assistant, from the TerraCore AI assistants proposal. Not imp
 - Revocation from the settings (admin only).
 - "Generar PDF" button in Finance.
 - Visible usage counter and a clear message on reaching the limit (the backend answers 429).
+
+## Brand icons
+
+- [ ] **PWA icons and favicons**: `includeAssets` in `vite.config.ts` lists a `favicon.ico` that does not exist (the favicon is `logo.ico`). Regenerate `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `logo.ico` (today 16 px only; make it 16, 32 and 48 px) from the brand master, add `favicon-16x16.png` and `favicon-32x32.png` with their links in `index.html`, and the square brand logo (`terracore-logo.png` and `.webp`). The change is on the branch `chore/refresh-brand-icons` (pushed, no pull request yet). Depends on: the owner.
 
 ## Engineering standards adoption (audit 2026-12-07)
 
