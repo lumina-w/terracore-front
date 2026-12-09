@@ -122,7 +122,7 @@ src/
 ├── services/      # Cross-feature services (auth.ts)
 ├── pages/         # Top-level pages not tied to a feature module
 └── test/          # Test setup/utilities
-docs/              # API_INTEGRATION, ARCHITECTURE, CONTRIBUTING, DEPLOYMENT, DESIGN, roadmap-2026-10-19, SETUP, TESTING
+docs/              # API_INTEGRATION, ARCHITECTURE, CONTRIBUTING, DEPLOYMENT, DESIGN, roadmap, SETUP, TESTING
                    # (the design specs components-spec.md, molecules-spec.md and organisms-spec.md sit at the repo root)
 public/            # Static assets
 scripts/           # Repo scripts
