@@ -40,6 +40,16 @@ Product-wide decisions (pricing, business, owner decisions) are tracked in `terr
   - Push order between models and duplicates from a lost response: they need a change in the client or in the `/sync/` protocol (front and back).
 - [ ] **Financial history per facility, open part**: a scoped user on a single-facility account has no selector to reach their history, no backfill of earlier months, rows of a deleted facility. See `open-findings`, "Financial history per facility". Repos: `terracore-front` and `terracore-back`.
 - [ ] **Sessions, open part**: unencrypted tokens in the browser, among the items left after closing sessions on password change. See `open-findings`, "Sessions and roles". Repos: `terracore-front` and `terracore-back`.
+- [ ] **Module table and icon consistency** (owner's UI review, 2026-11-25). Applies to every module:
+  - Tools (Herramientas): the icon and its color adapt to the tool's type or name, as in the other modules.
+  - The ID column is as wide as its content. The name column is as wide as its content and wraps to at most two lines, never three.
+  - Amount columns (cost, prices and similar) show their numbers in bold with one distinct color for expense, income, positive and negative.
+  - Every other column is plain text: no chips and no colored text. The exceptions keep their chip or color: condition, health, status and movement. The history type column in Production is plain text, without a chip.
+- [ ] **Animals written off (Dados de baja)**: one column shows "Saludable" next to "Baja: venta". Find out why both values share the column and split or fix it.
+- [ ] **Animal health (Salud animal)**:
+  - Alerts: upcoming vaccinations in two columns on desktop and one on tablet and mobile.
+  - "Por animal" table: show "Name / ID" in one column, the type without the ID, and the animal's status as the first column. Explain to the owner which column the "dose status" refers to.
+  - History table: no standalone ID column, use "Name / ID". The type column keeps its chip; no other column has one.
 
 ## Later
 
