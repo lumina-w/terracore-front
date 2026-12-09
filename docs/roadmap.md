@@ -50,6 +50,7 @@ Product-wide decisions (pricing, business, owner decisions) are tracked in `terr
   - Alerts: upcoming vaccinations in two columns on desktop and one on tablet and mobile.
   - "Por animal" table: show "Name / ID" in one column, the type without the ID, and the animal's status as the first column. Explain to the owner which column the "dose status" refers to.
   - History table: no standalone ID column, use "Name / ID". The type column keeps its chip; no other column has one.
+- [ ] **Two open PRs edit roadmap files that no longer exist on `dev`.** #274 (`docs/move-internal-docs-ai-roadmap`) edits `docs/roadmap-2026-12-03.md` and #269 (`docs/product-catalog-roadmap`) edits `docs/roadmap-2026-10-19.md`; #406 replaced both with `docs/roadmap.md`. Port whatever they still add (doc link updates, the live product catalog plan) into `docs/roadmap.md` or the docs they touch, then close them. The main checkout of this repo sits on #274's branch with six uncommitted files (`.env.example`, `CLAUDE.md`, `README.md`, `docs/API_INTEGRATION.md`, `docs/SETUP.md`, `vite.config.ts`): decide whether they belong to #274 before switching it back to `dev`.
 
 ## Later
 
