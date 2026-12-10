@@ -3,16 +3,16 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
-import type { Payment } from './moneyTypes'
+import { fmtMoney, todayISO, fmtMoneyCompact } from '@/features/finance/format'
+import type { Payment } from '@/features/finance/moneyTypes'
 import {
   filterByDateRange,
   inPeriodPhrase,
   monthsInRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
-import type { Purchase } from './types'
+} from '@/features/finance/summaryPeriod'
+import type { Purchase } from '@/features/finance/types'
 
 const PURCHASE_SERIES = [
   { key: 'compras', label: 'Compras registradas', color: chartColor(1) },

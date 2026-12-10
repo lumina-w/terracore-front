@@ -18,21 +18,21 @@ import { useFinanceSummary, useSuppliers } from '@/hooks/useFinance'
 import { useTabActions, type TabCreateAction } from '@/hooks/useTabActions'
 import { useLeaveTo, useReopen } from '@/hooks/useReturnTo'
 import { useTour } from '@/hooks/useTour'
-import type { DetailFigure } from './moneyTypes'
-import { ExpensesTab } from './ExpensesTab'
-import { FinanceTrendCard } from './FinanceTrendCard'
-import { FinancePeriodProvider } from './useFinancePeriod'
-import type { OpenTarget } from './FigureDetailModal'
-import { LockedFinanceTab } from './LockedFinanceTab'
-import { LossesTab } from './LossesTab'
-import { PersonnelTab } from './PersonnelTab'
-import { ProfitabilityTab } from './ProfitabilityTab'
-import { PurchasesTab } from './PurchasesTab'
-import { ResourcesTab } from './ResourcesTab'
-import { SalesTab } from './SalesTab'
-import { StatementsTab } from './StatementsTab'
-import { SummaryTab } from './SummaryTab'
-import { SuppliersTab } from './SuppliersTab'
+import type { DetailFigure } from '@/features/finance/moneyTypes'
+import { ExpensesTab } from '@/features/finance/ExpensesTab'
+import { FinanceTrendCard } from '@/features/finance/FinanceTrendCard'
+import { FinancePeriodProvider } from '@/features/finance/useFinancePeriod'
+import type { OpenTarget } from '@/features/finance/FigureDetailModal'
+import { LockedFinanceTab } from '@/features/finance/LockedFinanceTab'
+import { LossesTab } from '@/features/finance/LossesTab'
+import { PersonnelTab } from '@/features/finance/PersonnelTab'
+import { ProfitabilityTab } from '@/features/finance/ProfitabilityTab'
+import { PurchasesTab } from '@/features/finance/PurchasesTab'
+import { ResourcesTab } from '@/features/finance/ResourcesTab'
+import { SalesTab } from '@/features/finance/SalesTab'
+import { StatementsTab } from '@/features/finance/StatementsTab'
+import { SummaryTab } from '@/features/finance/SummaryTab'
+import { SuppliersTab } from '@/features/finance/SuppliersTab'
 import {
   FINANCE_CREATE,
   isFacilityScoped,
@@ -42,7 +42,7 @@ import {
   visibleFinanceTabs,
   type FinanceTabKey,
   type TabCreateProps,
-} from './tabs'
+} from '@/features/finance/tabs'
 
 // What the next plan adds to these figures; Enterprise has no next plan.
 const FINANCE_UPSELL: Record<string, { text: string; plan: 'profesional' | 'enterprise' }> = {

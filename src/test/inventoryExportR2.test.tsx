@@ -60,7 +60,7 @@ import { InsumosPage } from '@/features/insumos/insumos-page'
 import { HerramientasPage } from '@/features/herramientas/herramientas-page'
 import type { Insumo } from '@/features/insumos/types'
 import type { Herramienta } from '@/features/herramientas/types'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 

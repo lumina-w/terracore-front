@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { offlineMutation } from '@/lib/offlineMutation'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // A change the server refuses in a push of /sync/ is undone on the device and
 // kept, with the reason, where the user can see it.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({ getStoredToken: () => null }))
 
 import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { pullFromServer, pushToServer, syncAll } from '@/lib/sync'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

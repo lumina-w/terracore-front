@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('react-dom/client', () => ({ createRoot: () => ({ render: vi.fn() }) }))
 vi.mock('@/App.tsx', () => ({ default: () => null }))
 
-import viteConfig from '../../vite.config.ts?raw'
+import viteConfig from '/vite.config.ts?raw'
 import { LEGACY_API_CACHE, dropLegacyApiCache } from '@/lib/swCache'
 
 /** jsdom has no Cache API: each test that needs one puts its own in place. */

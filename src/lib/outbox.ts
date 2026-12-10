@@ -1,4 +1,4 @@
-import { db, type SyncModelKey } from './db'
+import { db, type SyncModelKey } from '@/lib/db'
 
 type OutboxModel = SyncModelKey
 

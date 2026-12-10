@@ -12,7 +12,7 @@ import {
   groupCrops,
   type CropGrouping,
   type DonutCrop,
-} from './cropBreakdown'
+} from '@/components/dashboard/cropBreakdown'
 
 const ALL_TYPES = 'Tipo de cultivo'
 

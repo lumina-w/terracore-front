@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
 vi.mock('@/services/auth', () => ({
@@ -16,7 +16,7 @@ import { useFacilities } from '@/hooks/useFacilities'
 import { FacilityLimitError } from '@/features/facilities/facilitiesService'
 import { writeStatusCache } from '@/lib/statusCache'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 const DRAFT = { name: 'Finca Norte', type: 'farm' as const, address: 'Km 4', is_active: true }

@@ -1,4 +1,4 @@
-import { useLocations } from './useLocations'
+import { useLocations } from '@/hooks/useLocations'
 
 /** A place name as `ensure` compares it: no case or accents. */
 const placeKey = (name: string) => name.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()

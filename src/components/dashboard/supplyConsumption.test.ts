@@ -4,7 +4,7 @@ import {
   consumedCategories,
   consumedSupplies,
   periodStart,
-} from './supplyConsumption'
+} from '@/components/dashboard/supplyConsumption'
 
 const supplies = [
   { id: 's1', name: 'Concentrado', category: 'alimento' },

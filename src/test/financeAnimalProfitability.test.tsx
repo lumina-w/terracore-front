@@ -9,7 +9,7 @@ vi.mock('@/context/facility-context', () => ({
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/hooks/useModuleAccess', () => ({ useModuleAccess: () => access }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { fetchWithAuth } from '@/services/auth'
 import { ProfitabilityTab } from '@/features/finance/ProfitabilityTab'

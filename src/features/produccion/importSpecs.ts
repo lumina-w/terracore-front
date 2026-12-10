@@ -8,7 +8,11 @@ import {
   textRule,
   type SharedImportColumns,
 } from '@/components/shared/importCommon'
-import { IMPORT_HEADERS, NOTES_MAX, isRequiredImportColumn } from './produccionCsv'
+import {
+  IMPORT_HEADERS,
+  NOTES_MAX,
+  isRequiredImportColumn,
+} from '@/features/produccion/produccionCsv'
 
 /** Units the form offers, listed as examples in the spec. */
 export const DEFAULT_UNITS = ['L', 'kg', 'unidades', 'saco', 'caja', 'g', 'ml']

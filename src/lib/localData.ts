@@ -1,6 +1,6 @@
-import { db } from './db'
-import { dropLegacyApiCache } from './swCache'
-import { clearLocalAvatar } from './localAvatar'
+import { db } from '@/lib/db'
+import { dropLegacyApiCache } from '@/lib/swCache'
+import { clearLocalAvatar } from '@/lib/localAvatar'
 
 const OWNER_ROW = 'owner'
 

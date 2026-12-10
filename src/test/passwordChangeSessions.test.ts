@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { OfflineError } from '@/lib/apiCache'
 import { db } from '@/lib/db'
@@ -16,7 +16,7 @@ import {
   refreshSessionIfDue,
   saveTokens,
 } from '@/services/auth'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 // The backend closes the sessions of a user when the password changes: a reset
 // (the emailed link) closes all of them, a change by the signed-in user closes

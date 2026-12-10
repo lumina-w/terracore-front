@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/features/insumos/insumosService', async (orig) => ({
   ...(await orig<typeof import('@/features/insumos/insumosService')>()),
   getStockMovements: vi.fn().mockResolvedValue([]),

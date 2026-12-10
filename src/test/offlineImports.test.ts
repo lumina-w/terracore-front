@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
@@ -15,7 +15,7 @@ import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { importLotes } from '@/features/produccion/produccionService'
 import { importVacunas } from '@/features/salud-animal/saludService'
 import { importCrops } from '@/features/cultivos/cultivosService'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import type { Animal } from '@/features/animales/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Herramienta } from '@/features/herramientas/types'

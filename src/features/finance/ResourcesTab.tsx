@@ -9,10 +9,10 @@ import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
-import { explainAll, splitEntriesByPlan } from './calculationGuide'
-import { FINANCE_TABS, hasLevel, type FinanceTabKey } from './tabs'
-import type { FinancePlanLevel } from './types'
-import { CardNote, tdCls, thCls } from './ui'
+import { explainAll, splitEntriesByPlan } from '@/features/finance/calculationGuide'
+import { FINANCE_TABS, hasLevel, type FinanceTabKey } from '@/features/finance/tabs'
+import type { FinancePlanLevel } from '@/features/finance/types'
+import { CardNote, tdCls, thCls } from '@/features/finance/ui'
 
 const PLAN_LABELS: Record<FinancePlanLevel, string> = {
   semilla: 'Plan Semilla',

@@ -1,8 +1,8 @@
-import { FinancePeriodBar } from './FinancePeriodBar'
-import { useFinancePeriod } from './useFinancePeriod'
-import { LoteCostsTab } from './LoteCostsTab'
+import { FinancePeriodBar } from '@/features/finance/FinancePeriodBar'
+import { useFinancePeriod } from '@/features/finance/useFinancePeriod'
+import { LoteCostsTab } from '@/features/finance/LoteCostsTab'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
-import { EntityProfitabilityTab } from './EntityProfitabilityTab'
+import { EntityProfitabilityTab } from '@/features/finance/EntityProfitabilityTab'
 
 /**
  * The Rentabilidad tab. `tabs.ts` only shows it from Profesional, the plan the

@@ -2,8 +2,8 @@ import React from 'react'
 import { Navigate } from 'react-router-dom'
 import { useModuleAccess, type ModuleAccess } from '@/hooks/useModuleAccess'
 import { LockedFeature } from '@/components/shared/LockedFeature'
-import { AppLayout } from './AppLayout'
-import { ProtectedRoute } from './ProtectedRoute'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 
 export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan.'
 

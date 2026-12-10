@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
@@ -17,7 +17,7 @@ import { useFacilities } from '@/hooks/useFacilities'
 import { fetchAllPages, fetchWithAuth } from '@/services/auth'
 import { FacilityProvider } from '@/context/facility-context'
 import { db } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import {
   useFinanceSummary,
   useLoteCosts,

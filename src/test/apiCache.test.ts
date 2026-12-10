@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { fetchWithAuth, saveTokens } from '@/services/auth'
 import { OfflineError, isStale, markFresh, readCachedList } from '@/lib/apiCache'
 import { filterCropsLocally } from '@/features/cultivos/cultivosService'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import type { Crop } from '@/features/cultivos/types'
 
 const fake = db as unknown as FakeDb

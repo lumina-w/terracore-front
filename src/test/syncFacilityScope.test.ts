@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 // states the scope it was cut by (`facility_scope`), the device remembers the one
 // of its last sync, and when they differ it pulls everything again and drops what
 // the user can no longer see, without ever losing a pending change.
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({ getStoredToken: () => null }))
 const resetWarmCache = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/warmCache', () => ({ resetWarmCache }))
@@ -15,7 +15,7 @@ import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { seedLocalDB } from '@/lib/seed'
 import { pullFromServer, syncAll } from '@/lib/sync'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

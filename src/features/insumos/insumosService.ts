@@ -8,7 +8,12 @@ import {
 } from '@/lib/offlineImport'
 import { wasQueued } from '@/lib/pendingActions'
 import { addToOutbox } from '@/lib/outbox'
-import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
+import type {
+  BackendSupply,
+  BackendStockMovement,
+  Insumo,
+  StockMovement,
+} from '@/features/insumos/types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useActiveFacility } from '@/context/facility-context'
-import { useWriteFacility } from './useWriteFacility'
+import { useWriteFacility } from '@/hooks/useWriteFacility'
 import { ApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
@@ -55,8 +55,8 @@ import {
 } from '@/lib/localMetrics'
 import type { LocalSnapshot } from '@/lib/localMetrics'
 import { knownLevel } from '@/features/finance/localFinance'
-import { useDataSynced } from './useDataSynced'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useDataSynced } from '@/hooks/useDataSynced'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)

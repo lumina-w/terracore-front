@@ -1,8 +1,8 @@
 import { commaDecimal, parseCommaDecimal } from '@/components/shared/importCommon'
-import type { LoteProd, SupplyItem } from './types'
+import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import type { Usuario } from '@/features/usuarios/types'
-import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
-import { BATCH_STATUS_LABEL } from './types'
+import { PRODUCT_TYPE_LABELS, matchProductType } from '@/features/produccion/produccionService'
+import { BATCH_STATUS_LABEL } from '@/features/produccion/types'
 import {
   BRANCH_LABEL,
   TYPE_INFO,
@@ -10,9 +10,9 @@ import {
   typesOfBranch,
   type Branch,
   type ProductionType,
-} from './catalog'
+} from '@/features/produccion/catalog'
 import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
-import { DECIMAL_LIMITS } from './numbers'
+import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
 import {
   canonicalHeader,
   checkFacilityCell,
@@ -21,7 +21,7 @@ import {
   headerIndex,
   parseMoneyCell,
 } from '@/components/shared/importCommon'
-import { batchBranch, batchProductionCost } from './batchFields'
+import { batchBranch, batchProductionCost } from '@/features/produccion/batchFields'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { deriveCsvOrder } from '@/lib/fieldOrder'
 

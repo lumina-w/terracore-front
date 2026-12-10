@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { useLocations, type Location } from '@/hooks/useLocations'
 import type { DraftLocation, LocationsDraft } from '@/hooks/useLocationsDraft'
 import { CustomSelect } from '@/components/shared/form-fields'
-import type { Facility } from './types'
+import type { Facility } from '@/features/facilities/types'
 
 /** The places of one facility, as mini cards on its card. */
 export function FacilityLocationCards({

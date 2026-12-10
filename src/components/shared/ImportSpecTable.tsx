@@ -4,8 +4,8 @@ import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
-import { DATA_TYPE_LABEL, type ImportColumnSpec } from './importSpec'
-import { RuleList } from './RuleList'
+import { DATA_TYPE_LABEL, type ImportColumnSpec } from '@/components/shared/importSpec'
+import { RuleList } from '@/components/shared/RuleList'
 
 const TH =
   'text-left px-3 py-2 font-semibold whitespace-nowrap text-2xs uppercase tracking-[0.06em] text-muted-foreground'

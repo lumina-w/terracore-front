@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { ImportColumnSpec, ImportRule } from './importSpec'
-import { RuleList } from './RuleList'
+import type { ImportColumnSpec, ImportRule } from '@/components/shared/importSpec'
+import { RuleList } from '@/components/shared/RuleList'
 
 /**
  * Column rules that mean the same in every module's CSV/Excel import, so the spec table

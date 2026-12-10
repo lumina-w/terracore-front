@@ -30,7 +30,7 @@ import {
   type CropStatus,
   type LossCause,
   type PartialLoss,
-} from './types'
+} from '@/features/cultivos/types'
 
 /**
  * Canonical field keys of Cultivos. The CSV subset and order are defined in

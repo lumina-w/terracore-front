@@ -1,5 +1,5 @@
 import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
-import { LIST_PERIODS, type ListPeriodKey } from './summaryPeriod'
+import { LIST_PERIODS, type ListPeriodKey } from '@/features/finance/summaryPeriod'
 
 export function FinancePeriodBar<T extends string = ListPeriodKey>({
   period,

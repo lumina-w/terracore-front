@@ -3,15 +3,15 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, fmtNumber, todayISO, fmtMoneyCompact } from './format'
-import type { Payment, Sale } from './moneyTypes'
+import { fmtMoney, fmtNumber, todayISO, fmtMoneyCompact } from '@/features/finance/format'
+import type { Payment, Sale } from '@/features/finance/moneyTypes'
 import {
   filterByDateRange,
   inPeriodPhrase,
   monthsInRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
+} from '@/features/finance/summaryPeriod'
 
 const SALES_SERIES = [
   { key: 'ventas', label: 'Ventas registradas', color: chartColor(0) },

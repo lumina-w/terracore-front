@@ -6,12 +6,12 @@ import type { Transaction } from 'dexie'
 // the test drives the same code that Dexie runs when a v2 database opens.
 vi.mock('@/lib/db', async (importOriginal) => {
   const { dropOutboxBookkeeping } = await importOriginal<typeof import('@/lib/db')>()
-  return { ...(await import('./fakeDexie')).fakeDbModule(), dropOutboxBookkeeping }
+  return { ...(await import('@/test/fakeDexie')).fakeDbModule(), dropOutboxBookkeeping }
 })
 
 import { db, dropOutboxBookkeeping } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

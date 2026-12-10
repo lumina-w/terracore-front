@@ -1,8 +1,12 @@
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import React, { useEffect, useRef, useState } from 'react'
-import { ImportSpecTable, RequiredLegend } from './ImportSpecTable'
-import type { ImportColumnSpec } from './importSpec'
-import { buildImportSpecs, requiredSummary, type SharedImportColumns } from './importCommon'
+import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
+import type { ImportColumnSpec } from '@/components/shared/importSpec'
+import {
+  buildImportSpecs,
+  requiredSummary,
+  type SharedImportColumns,
+} from '@/components/shared/importCommon'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
 import { toneChip } from '@/components/molecules/tones'
@@ -15,9 +19,9 @@ import { readImportFile } from '@/lib/importFile'
 import { withImportProgress } from '@/lib/offlineImport'
 import { cn } from '@/lib/utils'
 import { TextAction } from '@/components/ui/text-action'
-import { ImportAnimation } from './ImportAnimation'
+import { ImportAnimation } from '@/components/shared/ImportAnimation'
 
-export type { SharedImportColumns } from './importCommon'
+export type { SharedImportColumns } from '@/components/shared/importCommon'
 
 /** One row of the "especificaciones de columnas" table. */
 export type CsvSpec = ImportColumnSpec

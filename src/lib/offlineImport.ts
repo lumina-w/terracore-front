@@ -1,6 +1,6 @@
-import { db, type SyncModelKey } from './db'
-import { offlineMutation, isNetworkError } from './offlineMutation'
-import { batchConsumption, setEffect, vaccineDiscount } from './localEffects'
+import { db, type SyncModelKey } from '@/lib/db'
+import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
+import { batchConsumption, setEffect, vaccineDiscount } from '@/lib/localEffects'
 
 /**
  * Offline path of the CSV imports. The `/import/` endpoints need the server, but

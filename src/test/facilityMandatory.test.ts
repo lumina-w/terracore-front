@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 const ctx = vi.hoisted(() => ({
   facilityId: null as string | null,
   facilities: [] as unknown[],
@@ -38,7 +38,7 @@ import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { importLotes } from '@/features/produccion/produccionService'
 import { importCrops } from '@/features/cultivos/cultivosService'
 import { FACILITY_REQUIRED_EVENT, FacilityRequiredError } from '@/lib/facilityGuard'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import type { Animal } from '@/features/animales/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Herramienta } from '@/features/herramientas/types'

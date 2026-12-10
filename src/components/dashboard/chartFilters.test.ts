@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { groupAnimals } from './animalBreakdown'
-import { buildProductionSeries, lastMonths } from './productionSeries'
+import { groupAnimals } from '@/components/dashboard/animalBreakdown'
+import { buildProductionSeries, lastMonths } from '@/components/dashboard/productionSeries'
 
 describe('groupAnimals', () => {
   const herd = [

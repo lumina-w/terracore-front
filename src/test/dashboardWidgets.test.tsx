@@ -5,8 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
-vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
@@ -16,7 +16,7 @@ import { useAuth } from '@/context/auth-context'
 import { useFacilities } from '@/hooks/useFacilities'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 import { FacilityProvider } from '@/context/facility-context'
 import { HeaderFacilityPicker } from '@/components/layout/HeaderFacilityPicker'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'

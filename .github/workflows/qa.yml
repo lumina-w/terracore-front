@@ -1,0 +1,38 @@
+name: QA agent
+
+# Thin caller. The QA agent lives once in lumina-w/agents (qa-agent.yml). It runs when an
+# issue gets the testing-qa-ready label and validates what is already on dev; toolchain
+# and checks are the same as the dev agent caller (claude.yml).
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  qa:
+    if: github.event.label.name == 'testing-qa-ready'
+    uses: lumina-w/agents/.github/workflows/qa-agent.yml@v5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      packages: read
+      id-token: write
+      actions: read
+    secrets: inherit
+    with:
+      runner-label: ubuntu-latest
+      docs_repo: terracore-docs
+      toolchain: npm
+      node_version: "20.x"
+      install_command: npm ci
+      verify_commands: |
+        npm run format:check
+        npm run lint
+        npm run type-check
+        npm run test
+        npm run build
+      extra_allowed_tools: |
+        Bash(npm run format)
+        Bash(npx vitest run:*)
+      context_files: |
+        docs/CONTRIBUTING.md

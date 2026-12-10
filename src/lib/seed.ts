@@ -1,6 +1,6 @@
-import { db } from './db'
-import { claimLocalData, ownerFromToken } from './localData'
-import { FACILITY_SCOPE, scopeOfWalk, SYNC_MODELS, walkSyncPages, type SyncModel } from './sync'
+import { db } from '@/lib/db'
+import { claimLocalData, ownerFromToken } from '@/lib/localData'
+import { FACILITY_SCOPE, scopeOfWalk, SYNC_MODELS, walkSyncPages, type SyncModel } from '@/lib/sync'
 import { getStoredToken, type fetchWithAuth as FetchWithAuth } from '@/services/auth'
 
 type FetchFn = typeof FetchWithAuth

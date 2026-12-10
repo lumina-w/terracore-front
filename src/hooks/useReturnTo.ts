@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { withoutModalGuard } from './useEscapeToClose'
+import { withoutModalGuard } from '@/hooks/useEscapeToClose'
 
 type ReturnState = { reopen?: unknown; open?: unknown } & Record<string, unknown>
 

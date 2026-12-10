@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // What the server answers to a write made online, stored over a row whose
 // offline change still waits in the outbox (`applyServerAnswer`).
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
@@ -14,7 +14,7 @@ import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { adjustStock, invertStockMovement } from '@/features/insumos/insumosService'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

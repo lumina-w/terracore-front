@@ -5,8 +5,8 @@ import { FinanceChartCard } from '@/components/dashboard/FinanceChartCard'
 import { useActiveFacility } from '@/context/facility-context'
 import { todayInBogota } from '@/lib/dates'
 import { readSnapshot } from '@/lib/localMetrics'
-import type { FinancePlanLevel } from './types'
-import { useFinancePeriod } from './useFinancePeriod'
+import type { FinancePlanLevel } from '@/features/finance/types'
+import { useFinancePeriod } from '@/features/finance/useFinancePeriod'
 
 /**
  * Income, expenses and result of each month in the active finance period, beside

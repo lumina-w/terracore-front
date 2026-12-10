@@ -5,7 +5,7 @@ import {
   typeLabel,
   type ProductionType,
 } from '@/features/produccion/catalog'
-import { MONTHS_ES } from './productionUnits'
+import { MONTHS_ES } from '@/components/dashboard/productionUnits'
 
 /** Monthly series for the "Producción" line chart. */
 

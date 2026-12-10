@@ -1,6 +1,10 @@
-import { parseISO } from './dates'
-import { isNextDoseDueWithin, isNextDoseExpired, localToday } from './doseStatus'
-import type { AnimalSimple, VacunaRecord } from './types'
+import { parseISO } from '@/features/salud-animal/dates'
+import {
+  isNextDoseDueWithin,
+  isNextDoseExpired,
+  localToday,
+} from '@/features/salud-animal/doseStatus'
+import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 
 /** The "Por animal" row of Salud animal: one animal and what its vaccine records add up to. */
 export interface AnimalHealthSummary {

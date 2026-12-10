@@ -28,7 +28,7 @@ import {
   insumoOwnSpecs,
   insumoPrefixOf,
   insumoSharedColumns,
-} from './importSpecs'
+} from '@/features/insumos/importSpecs'
 
 export interface ParseInsumosOptions {
   /** IDs already in the system: a row repeating one cannot be imported. */

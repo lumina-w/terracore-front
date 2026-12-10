@@ -5,7 +5,11 @@ import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvIm
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { syncAfterImport } from '@/lib/afterImport'
 import type { Usuario } from '@/features/usuarios/types'
-import { DEFAULT_UNITS, prodImportSpecs, prodSharedColumns } from './importSpecs'
+import {
+  DEFAULT_UNITS,
+  prodImportSpecs,
+  prodSharedColumns,
+} from '@/features/produccion/importSpecs'
 import {
   IMPORT_HEADERS,
   exampleRowsForOperation,
@@ -13,8 +17,8 @@ import {
   parseProduccionCsv,
   productLabelsForOperation,
   type ImportFacility,
-} from './produccionCsv'
-import type { LoteProd } from './types'
+} from '@/features/produccion/produccionCsv'
+import type { LoteProd } from '@/features/produccion/types'
 import { cropDisplayName, type Crop } from '@/features/cultivos/types'
 
 /**

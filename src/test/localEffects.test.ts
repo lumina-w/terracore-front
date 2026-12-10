@@ -25,7 +25,7 @@ vi.mock('@/services/auth', () => ({
   fetchAllPages: vi.fn(),
   getStoredToken: () => null,
 }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { pullFromServer, syncAll } from '@/lib/sync'
@@ -38,7 +38,7 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import { createdBatchMessage } from '@/features/produccion/produccionStock'
 import type { LoteProd } from '@/features/produccion/types'
 import type { VacunaRecord } from '@/features/salud-animal/types'
-import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
+import { jsonResponse, resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 type Row = Record<string, unknown>

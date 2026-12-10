@@ -15,7 +15,7 @@ import {
   CROP_NOTE_MAX,
   CROP_OPTIONAL_COLS,
   CSV_HEADERS,
-} from './cultivosCsv'
+} from '@/features/cultivos/cultivosCsv'
 import {
   CLOSE_REASONS,
   CLOSE_REASON_LABEL,
@@ -27,7 +27,7 @@ import {
   CROP_TYPE_PREFIX,
   LOSS_CAUSES,
   LOSS_CAUSE_LABEL,
-} from './types'
+} from '@/features/cultivos/types'
 
 /** The ID, Ubicación, Sede and Notas columns of Cultivos, described by the shared base. */
 export function cropSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {

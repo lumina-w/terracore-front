@@ -1,5 +1,5 @@
 import { isTrialReadOnly, trialNeedsCard } from '@/lib/trial'
-import { useTenantStatus } from './useTenantStatus'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 
 /**
  * What the account's billing state lets the user do on screen. The backend

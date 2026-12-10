@@ -21,7 +21,7 @@ import { monthsInRange } from '@/features/finance/summaryPeriod'
 import type { ExpenseBreakdown, FinancePlanLevel } from '@/features/finance/types'
 import { chartColor } from '@/lib/chartColors'
 import { financeSummary, type LocalSnapshot } from '@/lib/localMetrics'
-import { PRODUCTION_PERIODS, lastMonths } from './productionSeries'
+import { PRODUCTION_PERIODS, lastMonths } from '@/components/dashboard/productionSeries'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const FINANCE_PERIODS = [
@@ -30,8 +30,8 @@ export const FINANCE_PERIODS = [
 ] as const
 
 export type FinancePeriod = (typeof FINANCE_PERIODS)[number]['value']
-import { MONTHS_ES_FULL } from './productionUnits'
-import { EXPENSE_CATEGORIES } from './financeCategories'
+import { MONTHS_ES_FULL } from '@/components/dashboard/productionUnits'
+import { EXPENSE_CATEGORIES } from '@/components/dashboard/financeCategories'
 
 const SERIES = [
   { key: 'ingresos', label: 'Ingresos' },

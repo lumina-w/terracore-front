@@ -2,9 +2,9 @@
  * `useLiveQuery` for tests that run on `fakeDexie`: runs the querier on mount
  * and again whenever a fake table changes, like Dexie's own live query does.
  *
- *   vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
+ *   vi.mock('dexie-react-hooks', async () => (await import('@/test/liveQuery')).liveQueryModule())
  */
-import { onFakeDbChange } from './fakeDexie'
+import { onFakeDbChange } from '@/test/fakeDexie'
 
 export async function liveQueryModule() {
   const React = await import('react')

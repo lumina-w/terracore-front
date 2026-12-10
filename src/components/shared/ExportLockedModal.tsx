@@ -1,7 +1,7 @@
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { useRole } from '@/hooks/useRole'
-import { UpgradeAction } from './UpgradeAction'
+import { UpgradeAction } from '@/components/shared/UpgradeAction'
 
 /** What "Exportar CSV" opens on a plan that does not sell export (Semilla). */
 export function ExportLockedModal({ onClose }: { onClose: () => void }) {

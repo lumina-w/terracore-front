@@ -2,7 +2,7 @@ import React from 'react'
 import { Navigate } from 'react-router-dom'
 import { useModuleAccess, type ModuleAccess } from '@/hooks/useModuleAccess'
 import { OPERATION_BLOCKED_MSG } from '@/lib/operation'
-import { ProtectedRoute } from './ProtectedRoute'
+import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 
 interface OperationRouteProps {
   children: React.ReactNode

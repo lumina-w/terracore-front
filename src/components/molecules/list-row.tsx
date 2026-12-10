@@ -1,6 +1,6 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
-import { toneChip, type Tone } from './tones'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 
 type ListRowProps = {
   /** Leading visual: an Avatar or an icon. Wrapped in a 32 px chip when `icon` is used. */

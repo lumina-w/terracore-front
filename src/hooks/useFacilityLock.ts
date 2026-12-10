@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { blocks, facilityLockOf, type FacilityLock } from '@/lib/facilityLock'
-import { useFacilities } from './useFacilities'
+import { useFacilities } from '@/hooks/useFacilities'
 
 /**
  * `lockOf(facilityId)` for the rows of a list: whether the record's facility is

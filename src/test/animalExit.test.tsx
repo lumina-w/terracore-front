@@ -20,7 +20,7 @@ vi.mock('@/services/auth', () => ({
   fetchAllPages: vi.fn(),
   getStoredToken: () => null,
 }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { applyAnimalFilters, useAnimales } from '@/hooks/useAnimales'
@@ -31,7 +31,7 @@ import {
   toBackend,
 } from '@/features/animales/animalesService'
 import type { Animal, BackendAnimal } from '@/features/animales/types'
-import { resetFakeDb, type FakeDb } from './fakeDexie'
+import { resetFakeDb, type FakeDb } from '@/test/fakeDexie'
 
 const fake = db as unknown as FakeDb
 

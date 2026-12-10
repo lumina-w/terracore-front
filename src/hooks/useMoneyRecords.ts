@@ -37,8 +37,8 @@ import { db } from '@/lib/db'
 import { assertFacilityAllows } from '@/lib/facilityLock'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { fetchWithAuth } from '@/services/auth'
-import { useOnlineStatus } from './useOnlineStatus'
-import { useWriteFacility } from './useWriteFacility'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { useWriteFacility } from '@/hooks/useWriteFacility'
 
 const BASE = '/api/v1/finance'
 const json = { 'Content-Type': 'application/json' }

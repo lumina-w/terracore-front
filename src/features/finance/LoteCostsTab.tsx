@@ -38,12 +38,12 @@ import {
   inPeriodPhrase,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
-import { CalcExplainer } from './CalcExplainer'
-import { explainAll } from './calculationGuide'
-import { fmtMoney, fmtMoneyCompact, fmtPct, productLabel } from './format'
-import { CardNote, StateMessage } from './ui'
-import { ProfitabilityChart } from './ProfitabilityChart'
+} from '@/features/finance/summaryPeriod'
+import { CalcExplainer } from '@/features/finance/CalcExplainer'
+import { explainAll } from '@/features/finance/calculationGuide'
+import { fmtMoney, fmtMoneyCompact, fmtPct, productLabel } from '@/features/finance/format'
+import { CardNote, StateMessage } from '@/features/finance/ui'
+import { ProfitabilityChart } from '@/features/finance/ProfitabilityChart'
 
 type LoteCost = ReturnType<typeof useLoteCosts>['loteCosts'][number]
 

@@ -5,9 +5,9 @@ import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { readSnapshot } from '@/lib/localMetrics'
 import { cn } from '@/lib/utils'
-import { FIGURE_LABEL, fetchFigureDetail, localFigureDetail } from './figureDetail'
-import { fmtDate, fmtMoney, fmtPeriod } from './format'
-import type { DetailFigure, DetailResponse, DetailRow } from './moneyTypes'
+import { FIGURE_LABEL, fetchFigureDetail, localFigureDetail } from '@/features/finance/figureDetail'
+import { fmtDate, fmtMoney, fmtPeriod } from '@/features/finance/format'
+import type { DetailFigure, DetailResponse, DetailRow } from '@/features/finance/moneyTypes'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 
 /** A record a row of the detail leads to: a money record of Finanzas, or another module. */

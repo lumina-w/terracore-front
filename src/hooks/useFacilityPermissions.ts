@@ -1,4 +1,4 @@
-import { useDataSynced } from './useDataSynced'
+import { useDataSynced } from '@/hooks/useDataSynced'
 import { useState, useEffect, useCallback } from 'react'
 import type { FacilityPermission } from '@/features/facilities/types'
 import {

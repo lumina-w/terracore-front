@@ -1,20 +1,20 @@
 import React, { Suspense } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from './context/auth-context'
-import { PageLoader } from './components/shared/PageLoader'
-import { StatusScreen } from './components/molecules/status-screen'
-import { AppLayout } from './components/layout/AppLayout'
-import { ProtectedRoute } from './components/layout/ProtectedRoute'
-import { PlanRoute } from './components/layout/PlanRoute'
-import { OperationRoute } from './components/layout/OperationRoute'
-import { AdminRoute } from './components/layout/AdminRoute'
-import { PlanBlockedToast } from './components/shared/PlanBlockedToast'
-import { TenantInactiveScreen } from './components/shared/TenantInactiveScreen'
-import { ErrorBoundary } from './components/shared/ErrorBoundary'
-import { NotFound } from './pages/NotFound'
-import { useDBInit } from './hooks/useDBInit'
-import { SyncProvider } from './context/SyncContext'
-import { FacilityProvider } from './context/facility-context'
+import { AuthProvider, useAuth } from '@/context/auth-context'
+import { PageLoader } from '@/components/shared/PageLoader'
+import { StatusScreen } from '@/components/molecules/status-screen'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
+import { PlanRoute } from '@/components/layout/PlanRoute'
+import { OperationRoute } from '@/components/layout/OperationRoute'
+import { AdminRoute } from '@/components/layout/AdminRoute'
+import { PlanBlockedToast } from '@/components/shared/PlanBlockedToast'
+import { TenantInactiveScreen } from '@/components/shared/TenantInactiveScreen'
+import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
+import { NotFound } from '@/pages/NotFound'
+import { useDBInit } from '@/hooks/useDBInit'
+import { SyncProvider } from '@/context/SyncContext'
+import { FacilityProvider } from '@/context/facility-context'
 import { WifiOff, Loader2 } from 'lucide-react'
 
 // Semilla sees Herramientas with a lock instead of losing it from the menu.
@@ -26,45 +26,45 @@ const TOOLS_LOCKED = {
 }
 
 const LoginPage = React.lazy(() =>
-  import('./features/auth/login-page').then((m) => ({ default: m.LoginPage })),
+  import('@/features/auth/login-page').then((m) => ({ default: m.LoginPage })),
 )
 const DashboardPage = React.lazy(() =>
-  import('./features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
+  import('@/features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 )
 const AnimalesPage = React.lazy(() =>
-  import('./features/animales/animales-page').then((m) => ({ default: m.AnimalesPage })),
+  import('@/features/animales/animales-page').then((m) => ({ default: m.AnimalesPage })),
 )
 const CultivosPage = React.lazy(() =>
-  import('./features/cultivos/cultivos-page').then((m) => ({ default: m.CultivosPage })),
+  import('@/features/cultivos/cultivos-page').then((m) => ({ default: m.CultivosPage })),
 )
 const InsumosPage = React.lazy(() =>
-  import('./features/insumos/insumos-page').then((m) => ({ default: m.InsumosPage })),
+  import('@/features/insumos/insumos-page').then((m) => ({ default: m.InsumosPage })),
 )
 const HerramientasPage = React.lazy(() =>
-  import('./features/herramientas/herramientas-page').then((m) => ({
+  import('@/features/herramientas/herramientas-page').then((m) => ({
     default: m.HerramientasPage,
   })),
 )
 const ProduccionPage = React.lazy(() =>
-  import('./features/produccion/produccion-page').then((m) => ({ default: m.ProduccionPage })),
+  import('@/features/produccion/produccion-page').then((m) => ({ default: m.ProduccionPage })),
 )
 const SaludAnimalPage = React.lazy(() =>
-  import('./features/salud-animal/salud-animal-page').then((m) => ({ default: m.SaludAnimalPage })),
+  import('@/features/salud-animal/salud-animal-page').then((m) => ({ default: m.SaludAnimalPage })),
 )
 const UsuariosPage = React.lazy(() =>
-  import('./features/usuarios/usuarios-page').then((m) => ({ default: m.UsuariosPage })),
+  import('@/features/usuarios/usuarios-page').then((m) => ({ default: m.UsuariosPage })),
 )
 const ResetPasswordPage = React.lazy(() =>
-  import('./features/auth/reset-password-page').then((m) => ({ default: m.ResetPasswordPage })),
+  import('@/features/auth/reset-password-page').then((m) => ({ default: m.ResetPasswordPage })),
 )
 const AcceptInvitationPage = React.lazy(() =>
-  import('./features/auth/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage })),
+  import('@/features/auth/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage })),
 )
 const ChangePasswordPage = React.lazy(() =>
-  import('./features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
+  import('@/features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
 )
 const AcceptTermsPage = React.lazy(() =>
-  import('./features/auth/AcceptTermsPage').then((m) => ({ default: m.AcceptTermsPage })),
+  import('@/features/auth/AcceptTermsPage').then((m) => ({ default: m.AcceptTermsPage })),
 )
 const NotificationsPage = React.lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({

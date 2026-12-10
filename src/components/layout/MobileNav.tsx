@@ -6,9 +6,9 @@ import { Icon } from '@/components/ui/icon'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
-import { getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
-import { useNavSession } from './useNavSession'
-import { LogoutConfirm } from './LogoutConfirm'
+import { getRoleFromToken, getRoleLabel, getVisibleNavGroups } from '@/components/layout/navigation'
+import { useNavSession } from '@/components/layout/useNavSession'
+import { LogoutConfirm } from '@/components/layout/LogoutConfirm'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 /** Preferred order for the two tabs that sit after "Inicio"; the first visible ones win. */

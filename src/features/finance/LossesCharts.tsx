@@ -3,15 +3,15 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtMoney, todayISO, fmtMoneyCompact } from './format'
+import { fmtMoney, todayISO, fmtMoneyCompact } from '@/features/finance/format'
 import {
   filterByDateRange,
   inPeriodPhrase,
   monthsInRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
-import type { LossCause, LossRecord } from './types'
+} from '@/features/finance/summaryPeriod'
+import type { LossCause, LossRecord } from '@/features/finance/types'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
   enfermedad: 'Enfermedad',

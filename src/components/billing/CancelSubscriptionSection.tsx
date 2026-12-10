@@ -7,7 +7,7 @@ import { SectionCard } from '@/components/molecules/section-card'
 import { useRole } from '@/hooks/useRole'
 import { fmtLongDate } from '@/lib/dates'
 import { revokeCancellation } from '@/features/billing/billingService'
-import { CancelSubscriptionModal } from './CancelSubscriptionModal'
+import { CancelSubscriptionModal } from '@/components/billing/CancelSubscriptionModal'
 import type { BillingStatus } from '@/hooks/useBilling'
 import { useToast } from '@/hooks/useToast'
 

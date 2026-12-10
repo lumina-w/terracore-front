@@ -1,4 +1,4 @@
-import type { ColFilterVal, FilterKind, RangeFilter } from './SortableTh'
+import type { ColFilterVal, FilterKind, RangeFilter } from '@/components/shared/SortableTh'
 
 export function emptyFilterValue(kind: FilterKind): ColFilterVal {
   if (kind === 'text' || kind === 'digits') return ''

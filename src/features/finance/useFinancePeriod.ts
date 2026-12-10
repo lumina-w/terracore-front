@@ -5,7 +5,7 @@ import {
   listPeriodRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
+} from '@/features/finance/summaryPeriod'
 
 type FinancePeriodContextValue = {
   period: ListPeriodKey

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
-vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
     facilityId: 'f1',

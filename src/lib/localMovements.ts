@@ -1,6 +1,6 @@
-import { db } from './db'
-import { readCachedList } from './apiCache'
-import { todayInBogota } from './dates'
+import { db } from '@/lib/db'
+import { readCachedList } from '@/lib/apiCache'
+import { todayInBogota } from '@/lib/dates'
 
 /**
  * Stock movements as far as this device knows them, for the offline summary of

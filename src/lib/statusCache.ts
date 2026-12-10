@@ -1,4 +1,4 @@
-import { ownerFromToken } from './localData'
+import { ownerFromToken } from '@/lib/localData'
 
 /**
  * Last known `/billing/status/` of the signed-in user, kept in localStorage so

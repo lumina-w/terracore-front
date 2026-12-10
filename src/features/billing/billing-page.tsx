@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 import { useRole } from '@/hooks/useRole'
-import { PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
+import { PAYMENT_LABEL, PAYMENT_COLOR } from '@/features/billing/labels'
 import {
   OPERATION_TYPES,
   OPERATION_TYPE_HINT,

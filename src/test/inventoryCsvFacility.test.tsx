@@ -88,7 +88,7 @@ import { importInsumos } from '@/features/insumos/insumosService'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { InsumosPage } from '@/features/insumos/insumos-page'
 import { HerramientasPage } from '@/features/herramientas/herramientas-page'
-import { openImportExport } from './importExportMenu'
+import { openImportExport } from '@/test/importExportMenu'
 
 const noop = vi.fn()
 

@@ -3,15 +3,20 @@ import { DonutChart } from '@/components/molecules/donut-chart'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
-import { fmtNumber, todayISO, fmtMoneyCompact } from './format'
-import { PERSONNEL_CATEGORIES, type Expense, type WorkLog, type Worker } from './moneyTypes'
+import { fmtNumber, todayISO, fmtMoneyCompact } from '@/features/finance/format'
+import {
+  PERSONNEL_CATEGORIES,
+  type Expense,
+  type WorkLog,
+  type Worker,
+} from '@/features/finance/moneyTypes'
 import {
   filterByDateRange,
   inPeriodPhrase,
   monthsInRange,
   periodTitleSuffix,
   type ListPeriodKey,
-} from './summaryPeriod'
+} from '@/features/finance/summaryPeriod'
 
 type WorkerCost = { total: number; count: number }
 

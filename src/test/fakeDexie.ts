@@ -2,7 +2,7 @@
  * In-memory stand-in for the Dexie tables the sync code uses. jsdom has no
  * IndexedDB, so tests that need real reads and writes mock `@/lib/db` with this:
  *
- *   vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+ *   vi.mock('@/lib/db', async () => (await import('@/test/fakeDexie')).fakeDbModule())
  */
 
 type Row = Record<string, unknown>

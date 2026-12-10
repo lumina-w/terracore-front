@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type LocalToolMaintenance } from '@/lib/db'
 import { fetchWithAuth } from '@/services/auth'
 import { offlineMutation } from '@/lib/offlineMutation'
-import { useOnlineStatus } from './useOnlineStatus'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 export interface ToolMaintenance {
   id: string

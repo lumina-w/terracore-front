@@ -20,7 +20,7 @@ import type {
   CropProfitabilityResponse,
   FinancePlanLevel,
   FinanceSummary,
-} from './types'
+} from '@/features/finance/types'
 
 /**
  * Where a figure on screen comes from:
