@@ -23,5 +23,37 @@
       "Bash(sed -i 's/\"cargo\"/\"position\"/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
       "Bash(sed -i 's/r\\\\.cargo/r.position/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat .claude/CHECKPOINT.md 2>/dev/null || echo 'Sin checkpoint aún.'"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Recuerda correr /checkpoint antes de compactar.' >&2"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Recuerda correr /checkpoint antes de cerrar sesión.' >&2"
+          }
+        ]
+      }
+    ]
   }
 }
