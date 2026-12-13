@@ -8,7 +8,7 @@
 | ----------------- | ------------------------------------------ |
 | Node.js           | 20.x                                       |
 | npm               | 10.x (incluido con Node 20)                |
-| Backend TerraCore | corriendo en `http://127.0.0.1:8000` (dev) |
+| Backend TerraCore | `http://terracore-back.localhost:8003` (dev) |
 
 ## Clonar e instalar
 
@@ -28,7 +28,7 @@ Editar `.env.local`:
 
 ```
 # Solo necesario para builds de producción.
-# En dev, Vite hace proxy automático a 127.0.0.1:8000
+# En dev, Vite hace proxy automático a terracore-back.localhost:8003
 VITE_API_URL=https://terracoreapp.co/api/v1
 
 # Obtener en: console.cloud.google.com → APIs → Credentials → OAuth 2.0 Client IDs
@@ -46,14 +46,14 @@ En desarrollo **no es necesario** `VITE_API_URL` — el proxy de Vite en `vite.c
 
 ```bash
 npm run dev
-# → http://localhost:5173
+# → http://terracore-front.localhost:5176
 ```
 
 El backend debe estar corriendo antes de hacer login.
 
 ## Verificar que todo funciona
 
-1. Abrir `http://localhost:5173/ingresar`
+1. Abrir `http://terracore-front.localhost:5176/ingresar`
 2. Ingresar credenciales válidas del backend local
 3. Verificar que el dashboard carga sin errores en consola
 
@@ -76,5 +76,5 @@ npm run format:check  # Prettier, igual que el CI
 | -------------------------------------- | --------------------------------------------------------------------------------------- |
 | Pantalla en blanco                     | Backend no está corriendo o CORS bloqueado                                              |
 | Error `401` en todas las llamadas      | Token expirado; cerrar sesión y volver a ingresar                                       |
-| `VITE_GOOGLE_OAUTH_CLIENT_ID` inválido | Verificar que el origin `http://localhost:5173` esté autorizado en Google Cloud Console |
-| Puerto 5173 ocupado                    | `npm run dev -- --port 5174`                                                            |
+| `VITE_GOOGLE_OAUTH_CLIENT_ID` inválido | Verificar que el origin `http://terracore-front.localhost:5176` esté autorizado en Google Cloud Console |
+| Puerto 5176 ocupado                    | `npm run dev`                                                            |

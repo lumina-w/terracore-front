@@ -50,10 +50,10 @@ cd TerraCore-App-Frontend
 npm ci
 cp .env.example .env.local
 # edit .env.local with your values
-npm run dev   # http://localhost:5173
+npm run dev # http://terracore-front.localhost:5176
 ```
 
-Node ≥ 20. Backend must be running at the address set in `vite.config.ts` proxy target.
+Node ≥ 20. Backend must be running at `http://terracore-back.localhost:8003` (from ignored `.env.local`).
 
 ### npm Scripts
 
@@ -91,7 +91,7 @@ All client-exposed vars must be `VITE_`-prefixed (Vite-enforced).
 | `VITE_WOMPI_PUBLIC_KEY`       | Yes      | `pub_test_...`                   | Wompi key for card tokenization (`pub_prod_*` in production) |
 | `VITE_WOMPI_BASE_URL`         | Yes      | `https://sandbox.wompi.co/v1`    | Wompi API base URL                                           |
 
-Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests are proxied by Vite to `http://127.0.0.1:8000` (see `vite.config.ts`).
+Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests are proxied by Vite to `http://terracore-back.localhost:8003` (set in ignored `.env.local`).
 
 ## Architecture
 

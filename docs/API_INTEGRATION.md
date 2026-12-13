@@ -8,7 +8,7 @@
 VITE_API_URL=https://terracoreapp.co/api/v1   # producción
 ```
 
-En desarrollo, Vite hace proxy de `/api/*` → `http://127.0.0.1:8000` (ver `vite.config.ts`). No se usa `VITE_API_URL` en dev.
+En desarrollo, Vite hace proxy de `/api/*` → `http://terracore-back.localhost:8003` (ver `vite.config.ts`). No se usa `VITE_API_URL` en dev.
 
 ## Autenticación
 

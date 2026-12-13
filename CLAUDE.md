@@ -13,7 +13,7 @@ wins.
 ## Commands
 
 ```bash
-npm run dev          # Vite dev server (http://localhost:5173)
+npm run dev # http://terracore-front.localhost:5176
 npm run build        # tsc -b && vite build
 npm run lint         # ESLint flat config
 npm run test         # vitest run
@@ -108,7 +108,7 @@ TypeScript errors from `npm run type-check`.
 
 **Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7, Dexie (IndexedDB) for offline-first data, Vitest + Testing Library for tests.
 
-**API proxy:** Dev `/api` and `/media` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+**API proxy:** Dev `/api` and `/media` → `http://terracore-back.localhost:8003` (from `VITE_DEV_API_PROXY` in `.env.local`). Prod uses `VITE_API_URL` env var.
 
 ### Folder structure
 
